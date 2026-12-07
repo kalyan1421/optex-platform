@@ -1,4 +1,5 @@
 import type { LensSelectionView } from '../../lenses/lens-pricing';
+import type { OrderSummaryLineView } from '../order-thumbnail';
 
 /**
  * Response shapes returned by the orders module. These are plain interfaces
@@ -46,6 +47,16 @@ export interface OrderSummaryView {
    * Only set while `status === 'pending_payment'`; `null` otherwise.
    */
   expiresAt: string | null;
+  /**
+   * Customer list only (`GET /orders`): the first line's first product image
+   * as a RAW stored path (resolve it like `product.images`), or null.
+   */
+  image?: string | null;
+  /**
+   * Customer list only (`GET /orders`): each line's name, quantity and the
+   * lens choice + lens price frozen at checkout.
+   */
+  lines?: OrderSummaryLineView[];
 }
 
 /** Full order detail (`GET /orders/:id`), including line items + money breakdown. */

@@ -14,7 +14,15 @@ class LensSummary {
     required this.prescriptionOnFile,
     required this.prescriptionLater,
     this.unavailable = false,
+    this.visionId,
+    this.coatingIds = const <String>[],
+    this.prescriptionId,
   });
+
+  /// Option ids, so "Change lenses" can reopen the picker on this choice.
+  final String? visionId;
+  final List<String> coatingIds;
+  final String? prescriptionId;
 
   final String visionName;
   final num visionPriceKes;
@@ -48,6 +56,13 @@ class LensSummary {
       prescriptionOnFile: raw['prescriptionId'] != null,
       prescriptionLater: raw['prescriptionLater'] as bool? ?? false,
       unavailable: raw['unavailable'] as bool? ?? false,
+      visionId: vision['id'] as String?,
+      coatingIds: <String>[
+        for (final dynamic c
+            in (raw['coatings'] as List<dynamic>? ?? const <dynamic>[]))
+          if (c is Map && c['id'] is String) c['id'] as String,
+      ],
+      prescriptionId: raw['prescriptionId'] as String?,
     );
   }
 

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
+import { customerErrorMessage } from '@/lib/errors';
 
 /**
  * "Buy again" — SPEC-06 R10.
@@ -26,7 +27,9 @@ export default function BuyAgainButton({ orderId, className = '' }) {
       const result = await reorder(orderId);
       if (result.added > 0) router.push('/cart');
     } catch (e) {
-      setError(e?.message ?? 'Could not add these items to your cart. Please try again.');
+      setError(
+        customerErrorMessage(e, 'Could not add these items to your cart. Please try again.'),
+      );
     } finally {
       setBusy(false);
     }

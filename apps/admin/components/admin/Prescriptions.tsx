@@ -7,7 +7,7 @@ import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '../../lib/api';
-import { Pager } from '@/lib/feedback';
+import { errorMessage, Pager } from '@/lib/feedback';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -167,7 +167,7 @@ export function Prescriptions() {
       setTotal(res.total);
       setSummary(res.summary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load prescriptions');
+      setError(errorMessage(err, 'Failed to load prescriptions'));
     } finally {
       setLoading(false);
     }

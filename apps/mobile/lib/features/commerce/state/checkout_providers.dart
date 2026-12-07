@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/checkout_repository.dart';
 import '../domain/checkout_draft.dart';
+import '../domain/customer_error_copy.dart';
 import '../domain/order.dart';
 import 'cart_providers.dart';
 import 'payment_providers.dart';
@@ -21,6 +23,31 @@ final FutureProvider<List<SavedAddress>> savedAddressesProvider =
     FutureProvider<List<SavedAddress>>(
       (Ref ref) => ref.watch(checkoutRepositoryProvider).savedAddresses(),
     );
+
+const String _lastAddressKey = 'checkout.lastAddressId';
+
+/// The saved address the last order on this device went to, so checkout can
+/// start from it when the customer has no default. Never fatal: storage that
+/// cannot be read just means no preference.
+final FutureProvider<String?> lastUsedAddressIdProvider =
+    FutureProvider<String?>((Ref ref) async {
+      try {
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        return prefs.getString(_lastAddressKey);
+      } on Object {
+        return null;
+      }
+    });
+
+/// Records [addressId] as the last one used. Best effort.
+Future<void> rememberLastUsedAddress(String addressId) async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastAddressKey, addressId);
+  } on Object {
+    // Losing a convenience is not worth failing a checkout over.
+  }
+}
 
 /// One order, read fresh from the server.
 ///
@@ -178,7 +205,7 @@ class CheckoutController extends Notifier<CheckoutState> {
       final bool isStock = coded == null && e.statusCode == 409;
       state = state.copyWith(
         placing: false,
-        error: isStock ? null : (coded ?? e.message),
+        error: isStock ? null : (coded ?? customerErrorCopy(e)),
         stockRejection: isStock ? e.message : null,
       );
       return null;

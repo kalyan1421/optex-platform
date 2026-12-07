@@ -8,7 +8,15 @@
  */
 
 /** Why a line could not be (fully) put back in the cart. */
-export type ReorderUnavailableReason = 'discontinued' | 'out_of_stock' | 'limited_stock';
+export type ReorderUnavailableReason =
+  | 'discontinued'
+  | 'out_of_stock'
+  | 'limited_stock'
+  /**
+   * Added frame-only: the line's past lens choice can no longer be sold
+   * (set by the service, not the planner). `added` equals `requested`.
+   */
+  | 'lens_unavailable';
 
 /** One line of the original order. */
 export interface ReorderSourceLine {

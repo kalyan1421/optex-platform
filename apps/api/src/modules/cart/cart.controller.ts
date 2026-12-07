@@ -5,6 +5,7 @@ import { CartService, CartView } from './cart.service';
 import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { ApplyPromoDto } from './dto/apply-promo.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
+import { UpdateCartItemLensDto } from './dto/update-cart-item-lens.dto';
 
 /**
  * Server-side cart for the authenticated storefront customer. Every route
@@ -48,6 +49,19 @@ export class CartController {
     @Body() dto: UpdateCartItemDto,
   ): Promise<CartView> {
     return this.cart.updateItem(authUserId, id, dto.quantity);
+  }
+
+  @Patch('items/:id/lens')
+  @ApiOperation({
+    summary: "Change a cart line's lenses (priced server-side; null = frame only)",
+  })
+  @ApiOkResponse({ description: 'The updated cart' })
+  updateItemLens(
+    @CurrentUser('id') authUserId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateCartItemLensDto,
+  ): Promise<CartView> {
+    return this.cart.updateItemLens(authUserId, id, dto.lens);
   }
 
   @Delete('items/:id')

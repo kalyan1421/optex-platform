@@ -4,9 +4,18 @@
 /// environments) or `live`. Anything other than `live` means no real money
 /// moves, and the app says so on checkout and confirmation.
 class PaymentsConfig {
-  const PaymentsConfig({required this.mode, required this.methods});
+  const PaymentsConfig({
+    required this.mode,
+    required this.methods,
+    this.promoCodes = false,
+  });
 
   final String mode;
+
+  /// Whether customers may enter promo codes (`PROMO_CODES_ENABLED` on the
+  /// API). False unless the server says exactly `true` — there are no
+  /// promotions at launch, and an unreadable config must not show the box.
+  final bool promoCodes;
 
   /// Wire names in the server's order of preference, e.g.
   /// `['cod', 'mpesa', 'pesapal']`.
@@ -33,6 +42,7 @@ class PaymentsConfig {
     return PaymentsConfig(
       mode: mode is String && mode.isNotEmpty ? mode : 'live',
       methods: methods,
+      promoCodes: json['promoCodes'] == true,
     );
   }
 }

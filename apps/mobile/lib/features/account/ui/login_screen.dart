@@ -74,7 +74,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context.push(
       from == null || from.isEmpty
           ? Routes.signup
-          : '${Routes.signup}?from=$from',
+          // `from` arrives decoded from the query string; re-encode it so a
+          // return route with its own query survives the hop to sign-up.
+          : '${Routes.signup}?from=${Uri.encodeComponent(from)}',
     );
   }
 

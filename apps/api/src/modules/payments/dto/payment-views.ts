@@ -79,6 +79,8 @@ export interface ReconcileResult {
 export interface PaymentsConfigView {
   mode: 'mock' | 'sandbox' | 'live';
   methods: ('cod' | 'mpesa' | 'pesapal')[];
+  /** Whether customers may enter promo codes (`PROMO_CODES_ENABLED`, default false). */
+  promoCodes: boolean;
 }
 
 /** One provider transaction in the "needs attention" list. */

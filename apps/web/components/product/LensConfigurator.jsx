@@ -39,7 +39,12 @@ function optionPrice(priceKes) {
   return priceKes > 0 ? `+${kes(priceKes)}` : 'Included';
 }
 
-export default function LensConfigurator({ onChange }) {
+/**
+ * `initial` (optional) preselects a previous choice — the cart's "Change
+ * lenses" passes the line's current `lens` (API `LensSelection` shape). An
+ * option that is no longer offered is simply not preselected.
+ */
+export default function LensConfigurator({ onChange, initial = null }) {
   const { user } = useAuth();
   const [options, setOptions] = useState([]);
   const [visionId, setVisionId] = useState('');
@@ -55,9 +60,23 @@ export default function LensConfigurator({ onChange }) {
       .listOptions()
       .then((rows) => {
         if (!alive) return;
-        setOptions(rows ?? []);
-        const first = (rows ?? []).find((o) => o.kind === 'vision');
+        const list = rows ?? [];
+        setOptions(list);
+        const previous = list.find((o) => o.kind === 'vision' && o.id === initial?.vision?.id);
+        const first = previous ?? list.find((o) => o.kind === 'vision');
         if (first) setVisionId(first.id);
+        if (previous) {
+          const offered = new Set(list.filter((o) => o.kind === 'coating').map((o) => o.id));
+          setCoatingIds(
+            (initial.coatings ?? []).map((c) => c.id).filter((cid) => offered.has(cid)),
+          );
+          if (initial.prescriptionId) {
+            setRxMode('saved');
+            setPrescriptionId(initial.prescriptionId);
+          } else if (initial.prescriptionLater) {
+            setRxMode('later');
+          }
+        }
       })
       .catch(() => {
         if (alive) setOptions([]);
@@ -65,6 +84,9 @@ export default function LensConfigurator({ onChange }) {
     return () => {
       alive = false;
     };
+    // Seeds from `initial` once, on mount; later prop changes must not reset
+    // what the customer has picked since.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

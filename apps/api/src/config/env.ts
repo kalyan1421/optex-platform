@@ -118,6 +118,9 @@ export const envSchema = z
     // C8 cash on delivery. On unless exactly 'false'. A COD order is placed as
     // `received` (never expires) and is marked paid by staff on collection.
     COD_ENABLED: z.string().optional(),
+    // Customer promo codes (cart + checkout). OFF unless exactly 'true' — no
+    // promotions at launch. Admin promotions management stays available.
+    PROMO_CODES_ENABLED: z.string().optional(),
     // Optional ceiling (KES) on a single COD order; unset = no cap.
     COD_MAX_KES: z.preprocess(
       (v) => (v === '' || v === undefined ? undefined : v),

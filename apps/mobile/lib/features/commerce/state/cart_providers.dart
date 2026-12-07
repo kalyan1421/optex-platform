@@ -4,6 +4,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/cart_repository.dart';
 import '../domain/cart.dart';
+import '../domain/customer_error_copy.dart';
 import '../domain/line_option.dart';
 
 final Provider<CartRepository> cartRepositoryProvider =
@@ -77,6 +78,12 @@ class CartController extends AsyncNotifier<Cart> {
   Future<CartActionResult> setQuantity(String lineId, int quantity) =>
       _mutate(() => _repo.setQuantity(lineId, quantity), lineId: lineId);
 
+  /// Changes the lenses on a line; the server re-prices it.
+  Future<CartActionResult> updateLens(
+    String lineId,
+    Map<String, dynamic>? lens,
+  ) => _mutate(() => _repo.updateLens(lineId, lens), lineId: lineId);
+
   Future<CartActionResult> removeLine(String lineId) =>
       _mutate(() => _repo.removeLine(lineId), lineId: lineId);
 
@@ -101,7 +108,7 @@ class CartController extends AsyncNotifier<Cart> {
       // applies fully or throws before touching anything, so what is rendered
       // is still what the server holds — the total "reverts" by never having
       // moved.
-      return CartActionResult.failed(e.message);
+      return CartActionResult.failed(customerErrorCopy(e));
     } finally {
       if (lineId != null) busy.end(lineId);
     }
