@@ -159,10 +159,15 @@ class SlotAvailability {
     required this.branchId,
     required this.date,
     required this.slots,
+    this.closedReason,
   });
 
   final String branchId;
   final String date;
+
+  /// Set when a public holiday or closure (migration 0087) leaves no slot
+  /// that day; shown as `Closed: <reason>`.
+  final String? closedReason;
 
   /// Free `HH:MM` start times, ascending. Already filtered server-side for
   /// branch hours, breaks, per-slot capacity and times that have passed — the
@@ -176,5 +181,6 @@ class SlotAvailability {
         branchId: asText(json['branchId']) ?? '',
         date: asText(json['date']) ?? '',
         slots: asTextList(json['slots']),
+        closedReason: asText(json['closedReason']),
       );
 }

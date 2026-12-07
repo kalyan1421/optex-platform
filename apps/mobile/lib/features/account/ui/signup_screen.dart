@@ -82,7 +82,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     final String? from = widget.from;
     final String target = from == null || from.isEmpty
         ? Routes.login
-        : '${Routes.login}?from=$from';
+        : '${Routes.login}?from=${Uri.encodeComponent(from)}';
     // Replace rather than push: arriving here from login and then pushing
     // login again would build a stack the back button walks in circles.
     if (context.canPop()) {

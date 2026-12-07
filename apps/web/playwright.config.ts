@@ -16,6 +16,29 @@ import { defineConfig, devices } from '@playwright/test';
  * `pnpm dev:api` + `docker compose up -d supabase-kong`, in CI via the e2e job.
  * Playwright starts the web server itself.
  */
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:1112';
+
+/**
+ * Every spec starts with the cookie banner already answered ("essential
+ * only"), so the fixed banner never covers the buttons a journey clicks.
+ * `cookie-consent.spec.ts` opts out with an empty storage state.
+ */
+const CONSENT_ANSWERED = {
+  cookies: [
+    {
+      name: 'optex_cookie_consent',
+      value: 'essential',
+      domain: new URL(BASE_URL).hostname,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ],
+  origins: [],
+};
+
 export default defineConfig({
   testDir: './e2e',
   // The journey steps depend on each other, so a file runs start to finish.
@@ -29,7 +52,8 @@ export default defineConfig({
   globalTeardown: require.resolve('./e2e/global-teardown.ts'),
 
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:1112',
+    baseURL: BASE_URL,
+    storageState: CONSENT_ANSWERED,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

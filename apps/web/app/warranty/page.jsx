@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { LegalPage } from '@/components/legal/LegalPage';
+import MarkdownBlock from '@/components/legal/MarkdownBlock';
+import { loadContentBlock } from '@/lib/content-server';
 
 export const metadata = {
   title: 'Warranty Policy | Optex Opticians',
@@ -6,7 +9,16 @@ export const metadata = {
   alternates: { canonical: '/warranty' },
 };
 
-export default function WarrantyPage() {
+export default async function WarrantyPage() {
+  // Staff-edited text (Admin → Policy Pages) replaces the built-in copy below.
+  const edited = await loadContentBlock('warranty');
+  if (edited) {
+    return (
+      <LegalPage eyebrow="CUSTOMER CARE" title="Warranty Policy">
+        <MarkdownBlock markdown={edited} />
+      </LegalPage>
+    );
+  }
   return (
     <div className="min-h-screen bg-white">
       {/* Hero */}

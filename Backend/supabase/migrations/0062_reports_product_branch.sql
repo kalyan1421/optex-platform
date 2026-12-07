@@ -14,9 +14,12 @@
 -- RANGES are half-open, [p_from, p_to). The API turns the admin's inclusive
 -- calendar dates into Africa/Nairobi midnights before calling.
 --
--- PRODUCT revenue is line revenue (quantity × unit_price_kes, VAT-inclusive
--- shelf price); BRANCH revenue is the order total (what the customer paid,
--- including delivery). The two are different questions and are labelled so in
+-- PRODUCT revenue is line revenue (quantity × unit_price_kes: the catalogue
+-- price, plus the lens price since 0059, EXCLUDING VAT and before any promo
+-- discount; place_order adds 16% VAT on top of the discounted subtotal).
+-- [Comment corrected in wave 4; it used to say "VAT-inclusive", which it is
+-- not.] BRANCH revenue is the order total (what the customer paid: after
+-- discount, including VAT and delivery). The two are different questions and are labelled so in
 -- the admin panel.
 --
 -- BRANCH ATTRIBUTION. SPEC-08 R4 asks for "the branch the customer chose".

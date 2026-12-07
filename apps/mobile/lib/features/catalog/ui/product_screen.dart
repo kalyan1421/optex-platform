@@ -11,6 +11,7 @@ import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
 import '../domain/lens_option.dart';
 import '../../compare/ui/widgets/compare_toggle.dart';
+import '../../try_on/ui/widgets/try_on_button.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
 import 'widgets/add_to_cart_button.dart';
@@ -173,6 +174,7 @@ class _Details extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               StockNotice(product: product),
               const SizedBox(height: AppSpacing.md),
+              TryOnButton(slug: product.slug),
               LensPicker(
                 choice: lens,
                 onChanged: onLensChanged,

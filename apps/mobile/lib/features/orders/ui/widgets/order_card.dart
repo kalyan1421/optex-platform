@@ -9,11 +9,10 @@ import 'pending_payment_card.dart';
 
 /// One row of order history.
 ///
-/// SPEC-11 P0-5 asks for item thumbnails here. `GET /orders` does not return
-/// any — its select is `order_items(quantity)`, so the summary carries a count
-/// and nothing else (see `orders_routes.dart` for the full note). Rather than
-/// firing one detail request per visible row, the tile shows the count on a
-/// placeholder tile and the real thumbnails appear on the detail screen.
+/// SPEC-11 P0-5: `GET /orders` returns the first line's first product image
+/// (`image`) and each line's lens choice (`lines`), so the tile shows a real
+/// thumbnail with the item count over it, and the lenses per line, without a
+/// detail request per row.
 class OrderCard extends StatelessWidget {
   const OrderCard({
     super.key,
@@ -43,6 +42,7 @@ class OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   ProductThumb(
+                    imageUrl: order.image,
                     badge: order.itemCount > 0 ? '${order.itemCount}' : null,
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -82,6 +82,20 @@ class OrderCard extends StatelessWidget {
                             color: theme.colorScheme.outline,
                           ),
                         ),
+                        for (final OrderSummaryLine line in order.lines)
+                          if (line.lens != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                '${line.name}: ${line.lens!.title}',
+                                key: const Key('order-card-lens'),
+                                style: theme.textTheme.bodySmall,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                         const SizedBox(height: AppSpacing.sm),
                         Wrap(
                           spacing: AppSpacing.sm,

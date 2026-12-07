@@ -178,9 +178,9 @@ export function ProductReport() {
 
   const kpis = [
     {
-      label: 'Revenue',
+      label: 'Revenue (excl. VAT)',
       value: s ? formatKes(s.revenueKes) : '—',
-      sub: 'Line revenue, paid orders, net of refunds',
+      sub: 'Line revenue, paid orders, before discounts, net of refunds',
     },
     {
       label: 'Gross margin',
@@ -281,6 +281,8 @@ export function ProductReport() {
         <CardHeader>
           <CardTitle>Details</CardTitle>
           <CardDescription>
+            Revenue = units × line price (frame + lens), excluding VAT, before promo discounts and
+            net of recorded refunds, so it is lower than the order totals on the Branches report.
             Sell-through = sold ÷ (sold + stock on hand). Days of cover = stock ÷ average daily
             sales in the range. Stock is today&apos;s, not as of the range end. Margin uses the GRN
             cost of the serials sold; opening stock has no cost, so margin covers only the costed
@@ -344,7 +346,7 @@ export function ProductReport() {
                 <tr className="border-b">
                   {header(GROUP_LABELS[groupBy], 'name')}
                   {header('Units', 'units')}
-                  {header('Revenue', 'revenue')}
+                  {header('Revenue (excl. VAT)', 'revenue')}
                   {header('Orders', 'orders')}
                   {header('Returns', 'returns', 'Cancelled + refunded units')}
                   {header('Avg price', 'asp', 'Average selling price')}

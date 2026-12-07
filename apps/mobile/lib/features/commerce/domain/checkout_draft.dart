@@ -188,6 +188,25 @@ class SavedAddress {
   );
 }
 
+/// Which saved address checkout should start from: the customer's default,
+/// else the one they used last (when it still exists), else the newest.
+/// Null when there are none.
+SavedAddress? preferredSavedAddress(
+  List<SavedAddress> addresses, {
+  String? lastUsedId,
+}) {
+  if (addresses.isEmpty) return null;
+  for (final SavedAddress a in addresses) {
+    if (a.isDefault) return a;
+  }
+  if (lastUsedId != null) {
+    for (final SavedAddress a in addresses) {
+      if (a.id == lastUsedId) return a;
+    }
+  }
+  return addresses.first;
+}
+
 /// A branch a customer can collect from (`GET /branches`).
 ///
 /// Only the fields checkout needs. The branch-locator slice (SPEC-11 P0-7)

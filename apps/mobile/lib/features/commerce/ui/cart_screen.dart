@@ -9,8 +9,10 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/cart.dart';
 import '../state/cart_providers.dart';
 import '../state/checkout_providers.dart';
+import '../state/payment_providers.dart';
 import 'widgets/delivery_quote_card.dart';
 import 'widgets/cart_line_tile.dart';
+import 'widgets/change_lenses_sheet.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/promo_field.dart';
 
@@ -91,6 +93,8 @@ class _CartBody extends ConsumerWidget {
     final String? stockRejection = ref.watch(
       checkoutControllerProvider.select((CheckoutState s) => s.stockRejection),
     );
+    final bool promoCodesOn =
+        ref.watch(paymentsConfigProvider).value?.promoCodes ?? false;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -125,23 +129,37 @@ class _CartBody extends ConsumerWidget {
               controller.removeLine(line.id),
               successMessage: 'Removed from your cart.',
             ),
+            onChangeLenses: () async {
+              final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
+                context,
+              );
+              final String? done = await showChangeLensesSheet(context, line);
+              if (done == null) return;
+              messenger
+                ..clearSnackBars()
+                ..showSnackBar(SnackBar(content: Text(done)));
+            },
           ),
           const Divider(height: 1),
         ],
         const SizedBox(height: AppSpacing.lg),
-        PromoField(
-          promo: cart.promo,
-          onApply: (String code) async {
-            final CartActionResult result = await controller.applyPromo(code);
-            return result.succeeded ? null : result.message;
-          },
-          onClear: () => _run(
-            context,
-            controller.clearPromo(),
-            successMessage: 'Promo code removed.',
+        // No promotions at launch: the field shows only when the server's
+        // payments config says promo codes are on (PROMO_CODES_ENABLED).
+        if (promoCodesOn) ...<Widget>[
+          PromoField(
+            promo: cart.promo,
+            onApply: (String code) async {
+              final CartActionResult result = await controller.applyPromo(code);
+              return result.succeeded ? null : result.message;
+            },
+            onClear: () => _run(
+              context,
+              controller.clearPromo(),
+              successMessage: 'Promo code removed.',
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         if (cart.delivery != null) ...<Widget>[
           DeliveryQuoteCard(quote: cart.delivery!),
           const SizedBox(height: AppSpacing.md),

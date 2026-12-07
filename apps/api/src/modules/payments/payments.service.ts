@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env';
+import { promoCodesEnabled } from '../../common/promo-codes';
 import { csvDocument } from '../../common/csv';
 import { maskPhone } from '../../common/redact';
 import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
@@ -229,7 +230,11 @@ export class PaymentsService implements OnModuleInit {
     }
     if (mode === 'mock' || this.mpesa.isConfigured()) methods.push('mpesa');
     if (mode === 'mock' || this.pesapal.isConfigured()) methods.push('pesapal');
-    return { mode, methods };
+    // No promotions at launch: clients hide the promo box unless this is true.
+    const promoCodes = promoCodesEnabled(
+      this.config.get('PROMO_CODES_ENABLED', { infer: true }) ?? '',
+    );
+    return { mode, methods, promoCodes };
   }
 
   /**

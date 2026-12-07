@@ -275,6 +275,8 @@ export default function Page() {
   const [slots, setSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState('');
+  /** Holiday / closure reason from the slots endpoint (migration 0087). */
+  const [closedReason, setClosedReason] = useState('');
 
   // Step 3
   const [contactName, setContactName] = useState('');
@@ -347,12 +349,14 @@ export default function Page() {
     if (!selectedBranch || !date) {
       setSlots([]);
       setTime('');
+      setClosedReason('');
       return;
     }
 
     let cancelled = false;
     setSlotsLoading(true);
     setSlotsError('');
+    setClosedReason('');
 
     api.appointments
       .slots({ branchId: selectedBranch.id, date })
@@ -360,6 +364,7 @@ export default function Page() {
         if (cancelled) return;
         const available = res.slots ?? [];
         setSlots(available);
+        setClosedReason(res.closedReason ?? '');
         // Keep the current choice only if it survived; otherwise clear it so
         // the customer cannot submit a time that is no longer offered.
         setTime((current) => (available.includes(current) ? current : ''));
@@ -776,8 +781,12 @@ export default function Page() {
                 </select>
                 {slotsError && <p className="mt-1.5 text-[12px] text-[#E53935]">{slotsError}</p>}
                 {date && !slotsLoading && !slotsError && slots.length === 0 && (
-                  <p className="mt-1.5 text-[12px] text-gray-500">
-                    This branch is closed or fully booked on that date. Try another day.
+                  <p
+                    className={`mt-1.5 text-[12px] ${closedReason ? 'font-semibold text-[#E53935]' : 'text-gray-500'}`}
+                  >
+                    {closedReason
+                      ? `Closed: ${closedReason}. Please pick another day.`
+                      : 'This branch is closed or fully booked on that date. Try another day.'}
                   </p>
                 )}
               </div>

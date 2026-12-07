@@ -75,6 +75,16 @@ function parseKes(text: string): number {
 }
 
 test.describe('Promo code redemption', () => {
+  // Promo codes are OFF at launch (`PROMO_CODES_ENABLED`); the cart then has
+  // no promo box at all (covered by promo-disabled.spec.ts). This suite only
+  // means something against an API with them switched on.
+  test.beforeEach(async ({ request }) => {
+    const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:1111';
+    const res = await request.get(`${base.replace(/\/$/, '')}/api/payments/config`);
+    const cfg = res.ok() ? await res.json() : null;
+    test.skip(cfg?.promoCodes !== true, 'PROMO_CODES_ENABLED is off on this API');
+  });
+
   test.beforeAll(async () => {
     const db = getTestDb();
     const { error } = await db.from('promo_codes').insert({

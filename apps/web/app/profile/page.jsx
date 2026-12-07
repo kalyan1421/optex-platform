@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { resolveImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import CancelOrder from '@/components/orders/CancelOrder';
@@ -1305,7 +1307,20 @@ export default function Page() {
                       key={order.id}
                       className="border-b border-gray-50 transition-colors hover:bg-gray-50"
                     >
-                      <td className="px-6 py-6 font-bold sm:px-8">{order.orderNumber}</td>
+                      <td className="px-6 py-6 font-bold sm:px-8">
+                        <span className="flex items-center gap-3">
+                          {/* First line's photo (`image` on GET /orders). */}
+                          <Image
+                            src={resolveImageUrl(order.image)}
+                            alt=""
+                            width={44}
+                            height={44}
+                            className="h-11 w-11 shrink-0 rounded-lg border border-gray-100 bg-gray-50 object-contain"
+                            data-testid="order-thumbnail"
+                          />
+                          {order.orderNumber}
+                        </span>
+                      </td>
                       <td className="px-6 py-6 text-gray-500 sm:px-8">
                         {formatDate(order.createdAt)}
                       </td>

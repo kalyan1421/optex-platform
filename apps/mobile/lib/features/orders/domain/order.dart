@@ -5,6 +5,8 @@
 /// null in one line item should not blank an entire order history screen.
 library;
 
+import '../../commerce/domain/lens_summary.dart';
+
 /// The product summary joined onto an order line (`OrderItemView.product`).
 class OrderItemProduct {
   const OrderItemProduct({
@@ -44,6 +46,8 @@ class OrderItem {
     required this.lineTotalKes,
     this.lensOption,
     this.product,
+    this.lens,
+    this.lensPriceKes = 0,
   });
 
   final String id;
@@ -56,6 +60,13 @@ class OrderItem {
   /// key/value pairs because SPEC-07's option schema has not landed yet.
   final Map<String, dynamic>? lensOption;
   final OrderItemProduct? product;
+
+  /// The priced lens choice frozen at checkout (`OrderItemView.lens`); null
+  /// for a frame sold as is.
+  final LensSummary? lens;
+
+  /// The lens part of [unitPriceKes] (`OrderItemView.lensPriceKes`).
+  final num lensPriceKes;
 
   String get displayName => product?.name ?? 'Item no longer available';
 
@@ -71,7 +82,33 @@ class OrderItem {
     product: json['product'] is Map<String, dynamic>
         ? OrderItemProduct.fromJson(json['product'] as Map<String, dynamic>)
         : null,
+    lens: LensSummary.fromJson(json['lens']),
+    lensPriceKes: (json['lensPriceKes'] as num?) ?? 0,
   );
+}
+
+/// One line in the order history list (`OrderSummaryView.lines`): just enough
+/// to say what was bought and with which lenses, without a detail request.
+class OrderSummaryLine {
+  const OrderSummaryLine({
+    required this.name,
+    required this.quantity,
+    this.lens,
+    this.lensPriceKes = 0,
+  });
+
+  final String name;
+  final int quantity;
+  final LensSummary? lens;
+  final num lensPriceKes;
+
+  factory OrderSummaryLine.fromJson(Map<String, dynamic> json) =>
+      OrderSummaryLine(
+        name: json['name'] as String? ?? 'Item',
+        quantity: (json['quantity'] as num?)?.toInt() ?? 0,
+        lens: LensSummary.fromJson(json['lens']),
+        lensPriceKes: (json['lensPriceKes'] as num?) ?? 0,
+      );
 }
 
 /// The `shipping` jsonb column, written verbatim from `ShippingAddressDto`.
@@ -144,6 +181,8 @@ class OrderSummary {
     this.createdAt,
     this.expiresAt,
     this.refundedKes = 0,
+    this.image,
+    this.lines = const <OrderSummaryLine>[],
   });
 
   final String id;
@@ -166,6 +205,13 @@ class OrderSummary {
   /// Total of manual refunds staff recorded against the order (wave 4);
   /// 0 when none. Shown as "Refunded KES X".
   final num refundedKes;
+
+  /// The first line's first product image, as a raw stored path (resolve it
+  /// like any product image). Only `GET /orders` sets it.
+  final String? image;
+
+  /// Each line's name, quantity and lens choice. Only `GET /orders` sets it.
+  final List<OrderSummaryLine> lines;
 
   bool get isCancelled => status == 'cancelled';
   bool get isCashOnDelivery => paymentMethod == 'cod';
@@ -192,6 +238,11 @@ class OrderSummary {
     createdAt: parseDate(json['createdAt']),
     expiresAt: parseDate(json['expiresAt']),
     refundedKes: (json['refundedKes'] as num?) ?? 0,
+    image: json['image'] is String ? json['image'] as String : null,
+    lines: (json['lines'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(OrderSummaryLine.fromJson)
+        .toList(growable: false),
   );
 
   static DateTime? parseDate(Object? raw) =>

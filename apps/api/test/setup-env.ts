@@ -37,6 +37,13 @@ process.env.MAX_PENDING_ORDERS = process.env.MAX_PENDING_ORDERS ?? '10000';
 process.env.MFA_ENFORCEMENT_ENABLED = process.env.MFA_ENFORCEMENT_ENABLED ?? 'false';
 
 /**
+ * Promo codes are OFF by default (no promotions at launch). The cart suite
+ * still covers the promo maths, so the e2e run switches them on; the
+ * disabled path (400 PROMO_CODES_DISABLED) is covered by the unit suite.
+ */
+process.env.PROMO_CODES_ENABLED = process.env.PROMO_CODES_ENABLED ?? 'true';
+
+/**
  * Reuse TCP connections across supertest requests.
  *
  * Superagent opens a fresh socket per request and closes it, and macOS parks

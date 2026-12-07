@@ -167,6 +167,7 @@ import type {
   UpdateAppointmentInput,
   UpdateBranchInput,
   UpdateCartItemInput,
+  UpdateCartItemLensInput,
   UpdateMeInput,
   UpdateProductInput,
   UpdatePromoBannerInput,
@@ -190,6 +191,14 @@ import {
   type AdminLensOptionsApi,
   type LensesApi,
 } from './lenses';
+import {
+  createAdminClosuresApi,
+  createAdminContentBlocksApi,
+  createContentApi,
+  type AdminClosuresApi,
+  type AdminContentBlocksApi,
+  type ContentApi,
+} from './content-closures';
 import type {
   BranchReportQuery,
   BranchReportResponse,
@@ -368,6 +377,8 @@ export interface ApiClient {
   issuedPrescriptions: IssuedPrescriptionsApi;
   /** Wave 4 ops & finance: refunds, purchase orders, weekly digest setting. */
   ops: OpsApi;
+  /** Wave 4: editable policy text (public read). */
+  content: ContentApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -532,6 +543,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     removeItem: (itemId) =>
       request<Cart>(`/cart/items/${encodeURIComponent(itemId)}`, {
         method: 'DELETE',
+      }),
+    updateItemLens: (itemId, input) =>
+      request<Cart>(`/cart/items/${encodeURIComponent(itemId)}/lens`, {
+        method: 'PATCH',
+        body: input,
       }),
     applyPromo: (input) => request<Cart>('/cart/apply-promo', { method: 'POST', body: input }),
     clearPromo: () => request<Cart>('/cart/promo', { method: 'DELETE' }),
@@ -715,6 +731,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   const admin: AdminApi = {
     lensOptions: createAdminLensOptionsApi(request),
     delivery: createAdminDeliveryApi(request),
+    closures: createAdminClosuresApi(request),
+    contentBlocks: createAdminContentBlocksApi(request),
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1104,6 +1122,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
     ops: createOpsApi(request),
+    content: createContentApi(request),
   };
 }
 
@@ -1163,6 +1182,11 @@ export interface CartApi {
   updateItem: (itemId: string, input: UpdateCartItemInput) => Promise<Cart>;
   /** `DELETE /cart/items/:id` */
   removeItem: (itemId: string) => Promise<Cart>;
+  /**
+   * `PATCH /cart/items/:id/lens` — "Change lenses". Re-priced server-side;
+   * 400 with a `LENS_*` / `PRESCRIPTION_*` code for a choice to fix.
+   */
+  updateItemLens: (itemId: string, input: UpdateCartItemLensInput) => Promise<Cart>;
   /** `POST /cart/apply-promo` */
   applyPromo: (input: ApplyPromoInput) => Promise<Cart>;
   /** `DELETE /cart/promo` */
@@ -1354,6 +1378,10 @@ export interface AdminApi {
   lensOptions: AdminLensOptionsApi;
   /** Delivery settings editor — `settings.write`. */
   delivery: AdminDeliveryApi;
+  /** Wave 4: public holidays / closures (`appointments.read` / `.settings`). */
+  closures: AdminClosuresApi;
+  /** Wave 4: editable policy text (`content.write`). */
+  contentBlocks: AdminContentBlocksApi;
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;

@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_messenger.dart';
 import '../../../commerce/state/cart_providers.dart';
 import '../../domain/reorder.dart';
 import '../../state/orders_providers.dart';
+import '../../../commerce/domain/customer_error_copy.dart';
 
 /// "Buy again" (SPEC-06 R10).
 ///
@@ -41,7 +42,7 @@ class _BuyAgainButtonState extends ConsumerState<BuyAgainButton> {
       if (!mounted) return;
       if (result.added > 0) context.go(Routes.cart);
     } on ApiException catch (e) {
-      showAppMessage(e.message, isError: true);
+      showAppMessage(customerErrorCopy(e), isError: true);
     } catch (_) {
       showAppMessage(
         'We could not add these items to your cart. Please try again.',

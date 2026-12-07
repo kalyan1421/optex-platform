@@ -100,7 +100,7 @@ function defaultResponse(method: string, path: string, session: TestSession) {
     };
   }
   if (method === 'GET' && path === '/payments/config')
-    return { mode: 'mock', methods: ['cod', 'mpesa', 'pesapal'] };
+    return { mode: 'mock', methods: ['cod', 'mpesa', 'pesapal'], promoCodes: false };
   if (method === 'GET' && path === '/cart') return EMPTY_CART;
   if (method === 'GET' && path === '/me') {
     return {

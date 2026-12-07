@@ -24,10 +24,30 @@ class ReorderResult {
         ? 'Nothing from this order could be added to your cart.'
         : '$added item${added == 1 ? '' : 's'} added to your cart.';
     if (unavailable.isEmpty) return addedPart;
-    final String missing = unavailable
-        .map((ReorderUnavailable u) => u.label)
-        .join(', ');
-    return '$addedPart Not added: $missing.';
+    // A retired lens option does not stop the frame: it is in the cart
+    // without lenses, so it is reported apart from the lines left out.
+    final List<ReorderUnavailable> lensless = unavailable
+        .where((ReorderUnavailable u) => u.isLensUnavailable)
+        .toList();
+    final List<ReorderUnavailable> missing = unavailable
+        .where((ReorderUnavailable u) => !u.isLensUnavailable)
+        .toList();
+    final StringBuffer out = StringBuffer(addedPart);
+    if (missing.isNotEmpty) {
+      out.write(
+        ' Not added: '
+        '${missing.map((ReorderUnavailable u) => u.label).join(', ')}.',
+      );
+    }
+    if (lensless.isNotEmpty) {
+      out.write(
+        ' Added without lenses: '
+        '${lensless.map((ReorderUnavailable u) => u.name).join(', ')}'
+        ' — those lenses are no longer offered. Use "Change lenses" in '
+        'your cart to choose new ones.',
+      );
+    }
+    return out.toString();
   }
 }
 
@@ -44,12 +64,16 @@ class ReorderUnavailable {
   final String productId;
   final String name;
 
-  /// `discontinued` | `out_of_stock` | `limited_stock`.
+  /// `discontinued` | `out_of_stock` | `limited_stock` | `lens_unavailable`
+  /// (the frame was added, but its stored lens option has been retired).
   final String reason;
   final int requested;
   final int added;
 
+  bool get isLensUnavailable => reason == 'lens_unavailable';
+
   String get label => switch (reason) {
+    'lens_unavailable' => '$name (added without lenses)',
     'limited_stock' => '$name (only $added of $requested in stock)',
     'out_of_stock' => '$name (out of stock)',
     _ => '$name (no longer available)',

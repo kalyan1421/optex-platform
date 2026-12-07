@@ -45,6 +45,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { LensesModule } from './modules/lenses/lenses.module';
+import { ContentModule } from './modules/content/content.module';
 import { SupabaseModule } from './supabase/supabase.module';
 import { SupabaseService } from './supabase/supabase.service';
 
@@ -159,6 +160,8 @@ import { SupabaseService } from './supabase/supabase.service';
     ClinicModule,
     // Wave 4 ops & finance: refunds, purchase orders, weekly report digest
     OpsModule,
+    // Wave 4: editable policy text (content_blocks, 0088)
+    ContentModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

@@ -9,6 +9,7 @@ import '../../features/commerce/commerce_routes.dart';
 import '../../features/compare/compare_routes.dart';
 import '../../features/engagement/engagement_routes.dart';
 import '../../features/orders/orders_routes.dart';
+import '../../features/try_on/try_on_routes.dart';
 import 'routes.dart';
 
 /// Splits the feature slices across the five shell branches.
@@ -47,6 +48,7 @@ List<RouteBase> topLevelRoutes() => <RouteBase>[
     Routes.orderConfirmation,
   }),
   ..._pick(clinicalRoutes(), <String>{Routes.prescriptionUpload}),
+  ...tryOnRoutes(),
 ];
 
 /// One entry per tab, in bar order. Index here is the index in [AppShell].

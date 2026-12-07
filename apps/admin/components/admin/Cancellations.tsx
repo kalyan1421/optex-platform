@@ -8,6 +8,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/feedback';
 import { formatKes } from '@optex/ui';
 import { CANCELLATION_REASONS } from '@optex/api-client';
 import type { AdminCancellationRequest } from '@optex/api-client';
@@ -64,7 +65,7 @@ export function Cancellations() {
     try {
       setRequests(await api.admin.cancellations.list(status === 'all' ? undefined : status));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load cancellation requests.');
+      setError(errorMessage(e, 'Could not load cancellation requests.'));
       setRequests([]);
     } finally {
       setLoading(false);
@@ -86,7 +87,7 @@ export function Cancellations() {
       // The API returns a specific, readable reason — a paid order needing
       // acknowledgement, or a request already decided. Show it rather than a
       // generic failure.
-      setError(e instanceof Error ? e.message : 'Could not approve that request.');
+      setError(errorMessage(e, 'Could not approve that request.'));
     } finally {
       setBusyId(null);
     }
@@ -102,7 +103,7 @@ export function Cancellations() {
       setDeclineReason('');
       await load(tab);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not decline that request.');
+      setError(errorMessage(e, 'Could not decline that request.'));
     } finally {
       setBusyId(null);
     }

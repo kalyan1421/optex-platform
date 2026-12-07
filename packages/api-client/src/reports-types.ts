@@ -63,6 +63,7 @@ export interface ProductReportRow {
   listPriceKes: number | null;
   isActive: boolean;
   unitsSold: number;
+  /** Line revenue, quantity × unit price (frame + lens): excl. VAT, before promo discounts. */
   revenueKes: number;
   orders: number;
   cancelledUnits: number;
@@ -135,6 +136,7 @@ export interface BranchReportRow {
   isActive: boolean;
   rank: number | null;
   previousRank: number | null;
+  /** Order totals: after discounts, incl. 16% VAT and delivery. */
   revenueKes: number;
   orders: number;
   units: number;

@@ -13,6 +13,13 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../auth/auth-user';
 import type { Env } from '../../config/env';
 import { csvDocument } from '../../common/csv';
+import { assertPromoCodesEnabled } from '../../common/promo-codes';
+import {
+  resolveFirstImage,
+  summaryLines,
+  type SummaryLineRow,
+  type ThumbnailItemRow,
+} from './order-thumbnail';
 import { CartService } from '../cart/cart.service';
 import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
 import { LensesService } from '../lenses/lenses.service';
@@ -277,6 +284,11 @@ export class OrdersService {
     // (default on). `place_order` places a COD order as `received` with
     // payment_status `pending` — it is fulfilled straight away, never expires,
     // and staff mark the cash collected (`markCodCollected`).
+    // No promotions at launch: a code is refused up-front, before any stock
+    // is reserved, rather than silently ignored (PROMO_CODES_ENABLED).
+    if (dto.promoCode?.trim()) {
+      assertPromoCodesEnabled(this.config.get('PROMO_CODES_ENABLED', { infer: true }) ?? '');
+    }
     const isCod = dto.paymentMethod === CheckoutPaymentMethod.COD;
     if (isCod && !this.codEnabled) {
       throw new BadRequestException({
@@ -502,7 +514,7 @@ export class OrdersService {
     const { data, error, count } = await this.supabase.client
       .from('orders')
       .select(
-        'id, order_number, status, payment_status, payment_method, total_kes, discount_kes, refunded_kes, created_at, order_items(quantity)',
+        'id, order_number, status, payment_status, payment_method, total_kes, discount_kes, refunded_kes, created_at, order_items(quantity, lens_selection, lens_price_kes, product:products(name, images))',
         { count: 'exact' },
       )
       .eq('customer_id', customer.id)
@@ -511,9 +523,15 @@ export class OrdersService {
     if (error) throw toHttpException(error);
 
     const rows = (data ?? []) as unknown as Array<
-      OrderRow & { order_items: { quantity: number }[] | null }
+      OrderRow & { order_items: (SummaryLineRow & ThumbnailItemRow)[] | null }
     >;
-    const summaries = rows.map((r) => this.toSummary(r));
+    // Order cards: a thumbnail (the first line's first product image) and the
+    // lines with their lens choice and lens price, frozen at checkout.
+    const summaries = rows.map((r) => ({
+      ...this.toSummary(r),
+      image: resolveFirstImage(r.order_items),
+      lines: summaryLines(r.order_items),
+    }));
     return this.paginate(summaries, page, pageSize, count ?? summaries.length);
   }
 

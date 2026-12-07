@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { LegalPage, Section, Bullets } from '@/components/legal/LegalPage';
 import { BUSINESS } from '@/lib/business';
+import MarkdownBlock from '@/components/legal/MarkdownBlock';
+import { loadContentBlock } from '@/lib/content-server';
 
 export const metadata = {
   title: 'Returns Policy | Optex Opticians',
@@ -9,7 +11,16 @@ export const metadata = {
   alternates: { canonical: '/returns' },
 };
 
-export default function ReturnsPage() {
+export default async function ReturnsPage() {
+  // Staff-edited text (Admin → Policy Pages) replaces the built-in copy below.
+  const edited = await loadContentBlock('returns');
+  if (edited) {
+    return (
+      <LegalPage eyebrow="CUSTOMER CARE" title="Returns Policy">
+        <MarkdownBlock markdown={edited} />
+      </LegalPage>
+    );
+  }
   return (
     <LegalPage eyebrow="CUSTOMER CARE" title="Returns Policy" updated="7 December 2026">
       <Section title="No general refunds">

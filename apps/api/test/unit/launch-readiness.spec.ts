@@ -95,6 +95,7 @@ describe('PaymentsService mock gate and config (C2/C8/C9)', () => {
     expect(service({ PAYMENTS_MODE: 'mock' }).paymentsConfig()).toEqual({
       mode: 'mock',
       methods: ['cod', 'mpesa', 'pesapal'],
+      promoCodes: false,
     });
   });
 

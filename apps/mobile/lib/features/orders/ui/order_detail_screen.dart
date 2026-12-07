@@ -302,6 +302,22 @@ class _ItemRow extends StatelessWidget {
                   color: theme.colorScheme.outline,
                 ),
               ),
+              // The lens choice and price frozen at checkout, as on web.
+              if (item.lens != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Lenses: ${item.lens!.title}',
+                  key: const Key('order-item-lens'),
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (item.lens!.prescriptionNote != null)
+                  Text(
+                    item.lens!.prescriptionNote!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
+              ],
               if (lens.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.xs),
                 Text(

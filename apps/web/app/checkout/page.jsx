@@ -314,7 +314,8 @@ export default function Page() {
   // revalidates and recomputes it rather than trusting these numbers.
   const localSubtotal = items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
   const subtotal = cartView ? Number(cartView.subtotalKes) : localSubtotal;
-  const promoCode = cartView?.promo?.code ?? null;
+  // Only sent while promo codes are switched on (none at launch).
+  const promoCode = paymentsConfig.promoCodes ? (cartView?.promo?.code ?? null) : null;
   const promoDiscount = cartView ? Number(cartView.discountKes) : 0;
   const deliverySettings = useDeliverySettings();
   const homeDeliveryFeeKes = deliveryFeeKes(deliverySettings, subtotal, 'delivery');
@@ -617,6 +618,15 @@ export default function Page() {
                 <div
                   className="flex cursor-pointer items-center justify-between p-[20px] lg:p-[27px]"
                   onClick={() => setActiveStep(1)}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={activeStep === 1}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveStep(1);
+                    }
+                  }}
                 >
                   <div className="flex items-center gap-[18px]">
                     <div
@@ -761,6 +771,9 @@ export default function Page() {
                           <div className="flex flex-col gap-[12px]">
                             {savedAddresses.map((addr) => (
                               <label
+                                aria-label={
+                                  addr.label ? `Saved address: ${addr.label}` : 'Saved address'
+                                }
                                 key={addr.id}
                                 className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${
                                   selectedAddressId === addr.id
@@ -861,6 +874,7 @@ export default function Page() {
                             <div className="grid grid-cols-1 gap-[27px] sm:grid-cols-2">
                               <div className="flex flex-col gap-[9px]">
                                 <label
+                                  htmlFor="checkout-firstName"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -870,6 +884,7 @@ export default function Page() {
                                   First Name
                                 </label>
                                 <input
+                                  id="checkout-firstName"
                                   type="text"
                                   placeholder="Jane"
                                   value={shipping.firstName}
@@ -882,6 +897,7 @@ export default function Page() {
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
+                                  htmlFor="checkout-lastName"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -891,6 +907,7 @@ export default function Page() {
                                   Last Name
                                 </label>
                                 <input
+                                  id="checkout-lastName"
                                   type="text"
                                   placeholder="Doe"
                                   value={shipping.lastName}
@@ -906,6 +923,7 @@ export default function Page() {
                             {/* Address Row — delivery only */}
                             <div className={`flex flex-col gap-[9px] ${isPickup ? 'hidden' : ''}`}>
                               <label
+                                htmlFor="checkout-address"
                                 className="text-[18px] text-[#141776]"
                                 style={{
                                   fontFamily: 'var(--font-montserrat), sans-serif',
@@ -915,6 +933,7 @@ export default function Page() {
                                 Address Line 1
                               </label>
                               <input
+                                id="checkout-address"
                                 type="text"
                                 placeholder="123 Vision Avenue"
                                 value={shipping.address}
@@ -932,6 +951,7 @@ export default function Page() {
                             >
                               <div className="flex flex-col gap-[9px]">
                                 <label
+                                  htmlFor="checkout-city"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -941,6 +961,7 @@ export default function Page() {
                                   City
                                 </label>
                                 <input
+                                  id="checkout-city"
                                   type="text"
                                   placeholder="London"
                                   value={shipping.city}
@@ -953,6 +974,7 @@ export default function Page() {
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
+                                  htmlFor="checkout-postal"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -962,6 +984,7 @@ export default function Page() {
                                   Postcode
                                 </label>
                                 <input
+                                  id="checkout-postal"
                                   type="text"
                                   placeholder="EC1V 2NX"
                                   value={shipping.postal}
@@ -984,6 +1007,7 @@ export default function Page() {
                             >
                               <div className="flex flex-col gap-[9px]">
                                 <label
+                                  htmlFor="checkout-phone"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -993,6 +1017,7 @@ export default function Page() {
                                   Phone Number
                                 </label>
                                 <input
+                                  id="checkout-phone"
                                   type="tel"
                                   placeholder="0712 345 678"
                                   value={shipping.phone}
@@ -1007,6 +1032,7 @@ export default function Page() {
                                 className={`flex flex-col gap-[9px] ${isPickup ? 'hidden' : ''}`}
                               >
                                 <label
+                                  htmlFor="checkout-county"
                                   className="text-[18px] text-[#141776]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
@@ -1016,6 +1042,7 @@ export default function Page() {
                                   County
                                 </label>
                                 <select
+                                  id="checkout-county"
                                   value={shipping.county}
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, county: e.target.value }))
@@ -1080,6 +1107,15 @@ export default function Page() {
                 <div
                   className="flex cursor-pointer items-center justify-between p-[20px] lg:p-[27px]"
                   onClick={() => setActiveStep(2)}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={activeStep === 2}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveStep(2);
+                    }
+                  }}
                 >
                   <div className="flex items-center gap-[18px]">
                     <div
@@ -1115,7 +1151,10 @@ export default function Page() {
                   <div className="px-5 pb-6 lg:px-[36px] lg:pb-[36px]">
                     <div className="border-t border-[#F8FAFC] pt-[27px]">
                       <div className="flex flex-col gap-[27px]">
-                        <label className="flex cursor-pointer items-start gap-4 rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] p-[18px] transition-colors focus-within:border-[#141776] focus-within:bg-white">
+                        <label
+                          aria-label={isPickup ? 'Branch collection' : 'Standard delivery'}
+                          className="flex cursor-pointer items-start gap-4 rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] p-[18px] transition-colors focus-within:border-[#141776] focus-within:bg-white"
+                        >
                           <input
                             type="radio"
                             name="delivery"
@@ -1175,6 +1214,15 @@ export default function Page() {
                 <div
                   className="flex cursor-pointer items-center justify-between p-[20px] lg:p-[27px]"
                   onClick={() => setActiveStep(3)}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={activeStep === 3}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveStep(3);
+                    }
+                  }}
                 >
                   <div className="flex items-center gap-[18px]">
                     <div
@@ -1212,6 +1260,7 @@ export default function Page() {
                       <div className="flex flex-col gap-[18px]">
                         {offeredMethods.map((pm) => (
                           <label
+                            aria-label={pm.label}
                             key={pm.id}
                             className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${paymentMethod === pm.value ? 'border-[#141776] bg-white' : 'border-[#C7C5D4] bg-[#F3F3F6] hover:border-[#141776]'}`}
                           >

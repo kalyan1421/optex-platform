@@ -32,7 +32,11 @@ export interface ProductReportRow {
   listPriceKes: number | null;
   isActive: boolean;
   unitsSold: number;
-  /** Line revenue, quantity × unit price (VAT-inclusive), net of refunds (0092), KES. */
+  /**
+   * Line revenue, quantity × unit price (frame + lens), KES. EXCLUDES VAT
+   * (place_order adds 16% on top), is before promo discounts, and is net of
+   * recorded refunds (0092: scaled by 1 − refunded ÷ order total).
+   */
   revenueKes: number;
   /** Orders containing the product. For groups, summed across products. */
   orders: number;

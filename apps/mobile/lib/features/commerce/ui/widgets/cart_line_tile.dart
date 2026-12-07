@@ -19,12 +19,16 @@ class CartLineTile extends StatelessWidget {
     required this.line,
     required this.onQuantityChanged,
     required this.onRemove,
+    this.onChangeLenses,
     this.busy = false,
   });
 
   final CartLine line;
   final ValueChanged<int> onQuantityChanged;
   final VoidCallback onRemove;
+
+  /// Reopens the lens picker for this line. Null hides the action.
+  final VoidCallback? onChangeLenses;
   final bool busy;
 
   @override
@@ -55,6 +59,22 @@ class CartLineTile extends StatelessWidget {
                 Text(line.product.name, style: theme.textTheme.titleSmall),
                 if (line.lens != null) _LensLines(lens: line.lens!),
                 LineOptionChips(option: line.option),
+                if (onChangeLenses != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: Key('change-lenses-${line.id}'),
+                      onPressed: busy ? null : onChangeLenses,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: Text(
+                        line.lens == null ? 'Add lenses' : 'Change lenses',
+                      ),
+                    ),
+                  ),
                 if (unit != null)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -118,7 +138,7 @@ class _LensLines extends StatelessWidget {
             Text(rx, style: small?.copyWith(color: theme.colorScheme.outline)),
           if (lens.unavailable)
             Text(
-              'No longer available — please remove and choose again',
+              'No longer available — use "Change lenses" to choose again',
               style: small?.copyWith(color: theme.colorScheme.error),
             ),
         ],
