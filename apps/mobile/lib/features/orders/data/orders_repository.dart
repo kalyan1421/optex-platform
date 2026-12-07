@@ -95,13 +95,11 @@ class OrdersRepository {
   Future<CancellationOutcome> requestCancellation(
     String orderId, {
     String? reason,
+    String? reasonCode,
   }) async {
-    final String? trimmed = reason?.trim();
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
       '$_orders/$orderId/cancellation',
-      body: <String, dynamic>{
-        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
-      },
+      body: cancellationRequestBody(reason: reason, reasonCode: reasonCode),
     );
     return CancellationOutcome.fromJson(json);
   }

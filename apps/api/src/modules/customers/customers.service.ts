@@ -4,11 +4,14 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
 import { escapeForPostgrestFilter } from '../../common/postgrest';
+import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
 import type { AdminCustomerDto } from './dto/customer.dto';
+import type { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 import type { CustomerStatus } from './dto/set-customer-status.dto';
 
 /**
@@ -62,7 +65,10 @@ export class CustomersService {
    *
    * Unscoped roles (`super_admin`) pass `undefined` and keep the full list.
    */
-  async listForAdmin(search?: string, branchId?: string): Promise<AdminCustomerDto[]> {
+  async listForAdmin(
+    query: AdminCustomersQueryDto,
+    branchId?: string,
+  ): Promise<Paginated<AdminCustomerDto>> {
     // `!inner` turns the embed into an inner join: only customers with at
     // least one appointment matching the filter below come back. The embedded
     // rows themselves are stripped before returning — they exist to filter,
@@ -71,35 +77,49 @@ export class CustomersService {
       ? `${CUSTOMER_COLUMNS}, appointments!inner(branch_id)`
       : CUSTOMER_COLUMNS;
 
-    let query = this.supabase.client
+    // Wave 3: server-side pages replace F-14's `.limit(500)` cap.
+    const { page, pageSize, from, to } = pageRange(query.page, query.pageSize);
+    const sort = resolveSort(
+      query.sort,
+      { created_at: 'created_at', full_name: 'full_name', email: 'email' },
+      'created_at',
+      query.sortDir,
+      query.sort === 'full_name' || query.sort === 'email' ? 'asc' : 'desc',
+    );
+
+    let builder = this.supabase.client
       .from('customers')
-      .select(columns)
-      .order('created_at', { ascending: false })
-      // F-14: was unbounded — the admin table pulled every customer ever
-      // registered on each visit. Search narrows it; this bounds the rest.
-      .limit(500);
+      .select(columns, { count: 'exact' })
+      .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+      .order('id', { ascending: true });
 
     if (branchId) {
-      query = query.eq('appointments.branch_id', branchId);
+      builder = builder.eq('appointments.branch_id', branchId);
     }
+    if (query.status === 'active') builder = builder.is('deactivated_at', null);
+    if (query.status === 'deactivated') builder = builder.not('deactivated_at', 'is', null);
 
+    const search = query.search?.trim();
     if (search) {
       const safe = escapeForPostgrestFilter(search).trim();
       if (safe) {
-        query = query.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%`);
+        builder = builder.or(
+          `full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%`,
+        );
       }
     }
 
-    const { data, error } = await query;
+    const { data, error, count } = await builder.range(from, to);
 
     if (error) {
       this.logger.error(`Failed to load customers: ${error.message}`);
-      throw new InternalServerErrorException('Failed to load customers');
+      throw toHttpException(error);
     }
 
-    return ((data ?? []) as unknown as (AdminCustomerDto & { appointments?: unknown })[]).map(
+    const rows = ((data ?? []) as unknown as (AdminCustomerDto & { appointments?: unknown })[]).map(
       ({ appointments: _appointments, ...customer }) => customer as AdminCustomerDto,
     );
+    return paginated(rows, page, pageSize, count);
   }
 
   /**

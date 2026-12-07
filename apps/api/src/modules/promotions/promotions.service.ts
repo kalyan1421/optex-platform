@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { assertImageUpload } from '../../common/image-upload';
+import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
+import { sanitizeSearchTerm } from '../../common/search-term';
 import { toHttpException } from '../../common/supabase-error';
+import type { AdminPromoCodesQueryDto } from './dto/admin-promo-codes-query.dto';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -207,19 +210,41 @@ export class PromotionsService {
 
   // ─── Admin: promo codes ───────────────────────────────────────────────────
 
-  /** List all promo codes, newest first. */
-  async listCodes(): Promise<PromoCodeRow[]> {
-    const { data, error } = await this.supabase.client
+  /**
+   * Admin promo-code list, paginated (wave 3 — replaces F-14's 500-row cap),
+   * searchable by code, filterable by status.
+   */
+  async listCodes(q: AdminPromoCodesQueryDto = {}): Promise<Paginated<PromoCodeRow>> {
+    const { page, pageSize, from, to } = pageRange(q.page, q.pageSize);
+    const sort = resolveSort(
+      q.sort,
+      { created_at: 'created_at', code: 'code', uses: 'uses', expires_at: 'expires_at' },
+      'created_at',
+      q.sortDir,
+      q.sort === 'code' ? 'asc' : 'desc',
+    );
+    let builder = this.supabase.client
       .from('promo_codes')
-      .select('*')
-      .order('created_at', { ascending: false })
-      // F-14: was unbounded. Promo codes are few today but nothing prunes
-      // expired ones, so the list only ever grows.
-      .limit(500);
+      .select('*', { count: 'exact' })
+      .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+      .order('id', { ascending: true });
+
+    const term = sanitizeSearchTerm(q.search);
+    if (q.search?.trim() && !term) return paginated([], page, pageSize, 0);
+    if (term) builder = builder.ilike('code', `%${term}%`);
+
+    const nowIso = new Date().toISOString();
+    if (q.status === 'inactive') builder = builder.eq('is_active', false);
+    if (q.status === 'expired') builder = builder.lt('expires_at', nowIso);
+    if (q.status === 'active') {
+      builder = builder.eq('is_active', true).or(`expires_at.is.null,expires_at.gte.${nowIso}`);
+    }
+
+    const { data, error, count } = await builder.range(from, to);
     if (error) {
       throw new InternalServerErrorException('Failed to list promo codes');
     }
-    return (data ?? []) as PromoCodeRow[];
+    return paginated((data ?? []) as PromoCodeRow[], page, pageSize, count);
   }
 
   /** Create a promo code. Code is uppercased; duplicates are rejected (409-ish). */

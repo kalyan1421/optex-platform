@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { api } from '@/lib/api';
 import { formatKes } from '@optex/ui';
+import { CANCELLATION_REASONS } from '@optex/api-client';
 import type { AdminCancellationRequest } from '@optex/api-client';
 
 /**
@@ -39,6 +40,11 @@ function timeAgo(iso: string): string {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+/** Label for a coded cancellation reason; unknown codes show as-is. */
+function reasonCodeLabel(code: string): string {
+  return CANCELLATION_REASONS.find((r) => r.code === code)?.label ?? code;
 }
 
 export function Cancellations() {
@@ -196,7 +202,14 @@ export function Cancellations() {
 
                   <div>
                     <p className="text-muted-foreground text-xs font-medium uppercase">Reason</p>
-                    <p className="text-sm">{req.reason || 'No reason given.'}</p>
+                    {req.reason_code && (
+                      <p className="text-sm font-medium">{reasonCodeLabel(req.reason_code)}</p>
+                    )}
+                    {req.reason ? (
+                      <p className="text-sm">{req.reason}</p>
+                    ) : (
+                      !req.reason_code && <p className="text-sm">No reason given.</p>
+                    )}
                   </div>
 
                   {req.status === 'declined' && req.decline_reason && (

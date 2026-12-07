@@ -227,7 +227,7 @@ describe('Prescriptions (e2e)', () => {
   describe('admin', () => {
     it('refuses a non-admin on every admin route', async () => {
       await request(app.getHttpServer())
-        .get('/api/admin/prescriptions')
+        .get('/api/admin/prescriptions?pageSize=100')
         .set(auth(otherToken))
         .expect(403);
       await request(app.getHttpServer())
@@ -238,10 +238,10 @@ describe('Prescriptions (e2e)', () => {
 
     it('can list and download any customer’s prescription', async () => {
       const list = await request(app.getHttpServer())
-        .get('/api/admin/prescriptions')
+        .get('/api/admin/prescriptions?pageSize=100')
         .set(auth(adminToken))
         .expect(200);
-      expect(list.body.find((p: { id: string }) => p.id === prescriptionIds[0])).toBeDefined();
+      expect(list.body.data.find((p: { id: string }) => p.id === prescriptionIds[0])).toBeDefined();
 
       const dl = await request(app.getHttpServer())
         .get(`/api/admin/prescriptions/${prescriptionIds[0]}/download`)

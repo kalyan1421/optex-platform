@@ -20,11 +20,18 @@ import {
   SlidersHorizontal,
   ClipboardCheck,
   Truck,
+  AlertTriangle,
 } from 'lucide-react';
 import { useCurrentUser } from '@/lib/user-context';
 
 const TABS = [
   { href: '/inventory', label: 'Stock Levels', Icon: Boxes, permission: 'inventory.read' },
+  {
+    href: '/inventory/low-stock',
+    label: 'Low stock',
+    Icon: AlertTriangle,
+    permission: 'inventory.read',
+  },
   {
     href: '/inventory/receiving',
     label: 'Receiving',

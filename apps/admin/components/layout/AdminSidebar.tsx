@@ -33,8 +33,6 @@ import { api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/user-context';
 import { ROUTE_PERMISSIONS } from '@/lib/route-permissions';
 
-const lowStockCount = 3;
-
 /**
  * Each `item.id` is looked up in `lib/route-permissions.ts`'s
  * `ROUTE_PERMISSIONS` map (CR-01 R1) to decide visibility — a single shared
@@ -117,6 +115,23 @@ export default function AdminSidebar() {
       })
       // A failed badge must never break the sidebar — it is decoration on a
       // navigation element every admin page renders.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, ready, hasPermission]);
+
+  // Low-stock badge (wave 3): server count of rows at/below their reorder
+  // point, branch-scoped by the API. Same shape as the badge above.
+  const [lowStockCount, setLowStockCount] = useState(0);
+  useEffect(() => {
+    if (!ready || !hasPermission('inventory.read')) return;
+    let cancelled = false;
+    api.admin.lowStock
+      .count()
+      .then(({ count }) => {
+        if (!cancelled) setLowStockCount(count);
+      })
       .catch(() => {});
     return () => {
       cancelled = true;

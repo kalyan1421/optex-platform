@@ -110,6 +110,6 @@ export class OrdersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RequestCancellationDto,
   ) {
-    return this.cancellation.request(authUserId, id, dto.reason);
+    return this.cancellation.request(authUserId, id, dto.reason, dto.reasonCode);
   }
 }

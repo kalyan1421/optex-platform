@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { CANCELLATION_REASONS } from '@optex/api-client';
 import { api } from '@/lib/api';
 
 /**
@@ -18,12 +19,16 @@ import { api } from '@/lib/api';
  * the same rules are enforced again on POST.
  */
 
+/** SPEC-06 R8: the fixed reasons a customer may pick (staff/system codes excluded). */
+const CUSTOMER_REASONS = CANCELLATION_REASONS.filter((r) => r.audience === 'customer');
+
 /** Four states: ineligible, requestable, pending, decided. */
 export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [reasonCode, setReasonCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -45,12 +50,17 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
   }, [load]);
 
   async function submit() {
+    if (!reasonCode) {
+      setError('Please choose a reason.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
-      await api.orders.requestCancellation(orderId, reason.trim() || undefined);
+      await api.orders.requestCancellation(orderId, reason.trim() || undefined, reasonCode);
       setOpen(false);
       setReason('');
+      setReasonCode('');
       await load();
       onChanged?.();
     } catch (e) {
@@ -164,9 +174,37 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
 
             <label
               className="mb-1.5 block text-[13px] font-semibold text-[#464652]"
+              htmlFor="cancel-reason-code"
+            >
+              Reason
+            </label>
+            <select
+              id="cancel-reason-code"
+              value={reasonCode}
+              onChange={(e) => {
+                setReasonCode(e.target.value);
+                setError('');
+              }}
+              className="focus:border-brand-blue mb-4 w-full rounded-[12px] border border-[#C7C5D4] bg-white px-3 py-2 text-[15px] outline-none"
+            >
+              <option value="" disabled>
+                Choose a reason…
+              </option>
+              {CUSTOMER_REASONS.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+
+            <label
+              className="mb-1.5 block text-[13px] font-semibold text-[#464652]"
               htmlFor="cancel-reason"
             >
-              Reason <span className="font-normal text-gray-400">(optional)</span>
+              Details{' '}
+              <span className="font-normal text-gray-400">
+                {reasonCode === 'other' ? '(please tell us more)' : '(optional)'}
+              </span>
             </label>
             <textarea
               id="cancel-reason"
@@ -189,6 +227,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
                 onClick={() => {
                   setOpen(false);
                   setError('');
+                  setReasonCode('');
                 }}
                 className="rounded-full border border-[#C7C5D4] px-5 py-2.5 text-[13px] font-bold text-[#464652] transition-colors hover:bg-gray-50"
               >
@@ -197,7 +236,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
               <button
                 type="button"
                 onClick={submit}
-                disabled={submitting}
+                disabled={submitting || !reasonCode}
                 className="hover:bg-brand-blue rounded-full bg-[#141776] px-5 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60"
               >
                 {submitting ? 'Sending…' : 'Send request'}

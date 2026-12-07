@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Paginated } from '../../common/pagination';
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { CustomersService } from './customers.service';
 import { AdminCustomerDto } from './dto/customer.dto';
 import { SetCustomerStatusDto } from './dto/set-customer-status.dto';
+import { AdminCustomersQueryDto } from './dto/admin-customers-query.dto';
 
 /**
  * Customer directory. Mounted at `/api/admin/customers` (global prefix applied
@@ -25,19 +27,16 @@ export class AdminCustomersController {
   @RequirePermission('customers.read')
   @Get()
   @ApiOperation({ summary: 'List customers with their orders' })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    description: 'Case-insensitive match across name, email and phone.',
+  @ApiOkResponse({
+    description: 'Paginated customers ({ data, page, pageSize, total, totalPages })',
   })
-  @ApiOkResponse({ type: [AdminCustomerDto], description: 'Customers, newest signup first' })
   list(
     @CurrentUser() user: AuthUser,
-    @Query('search') search?: string,
-  ): Promise<AdminCustomerDto[]> {
+    @Query() query: AdminCustomersQueryDto,
+  ): Promise<Paginated<AdminCustomerDto>> {
     // `user.branchId` is set only for the branch-scoped roles; Super Admin
     // passes `undefined` and keeps the unscoped directory.
-    return this.customers.listForAdmin(search?.trim() || undefined, user.branchId ?? undefined);
+    return this.customers.listForAdmin(query, user.branchId ?? undefined);
   }
 
   @RequirePermission('customers.write')

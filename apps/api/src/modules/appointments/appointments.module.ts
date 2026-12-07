@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AppointmentsController } from './appointments.controller';
 import { AdminAppointmentsController } from './admin-appointments.controller';
 import { AppointmentsService } from './appointments.service';
+import { AdminAppointmentSettingsController } from './admin-appointment-settings.controller';
+import { AppointmentSettingsService } from './appointment-settings.service';
 
 /**
  * APPOINTMENTS module — basic SOW booking flow (eye test / frame fitting /
@@ -16,7 +18,11 @@ import { AppointmentsService } from './appointments.service';
  * the orchestrator.
  */
 @Module({
-  controllers: [AppointmentsController, AdminAppointmentsController],
-  providers: [AppointmentsService],
+  controllers: [
+    AppointmentsController,
+    AdminAppointmentsController,
+    AdminAppointmentSettingsController,
+  ],
+  providers: [AppointmentsService, AppointmentSettingsService],
 })
 export class AppointmentsModule {}

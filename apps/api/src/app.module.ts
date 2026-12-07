@@ -19,6 +19,7 @@ import { validate } from './config/env';
 import { HealthModule } from './health/health.module';
 import { AccountModule } from './modules/account/account.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
+import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
 import { AdminMetricsModule } from './modules/admin-metrics/admin-metrics.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthFlowModule } from './modules/auth/auth-flow.module';
@@ -147,6 +148,8 @@ import { SupabaseService } from './supabase/supabase.service';
     AddressesModule,
     WishlistModule,
     CustomerNotificationsModule,
+    // Wave 3 admin-ops: low stock, Customer 360, cancellation analytics
+    AdminOpsModule,
     // Wave 3: lens configurator + delivery settings
     LensesModule,
     // CR-01 Phase 1B, R3 + R4 (reports)

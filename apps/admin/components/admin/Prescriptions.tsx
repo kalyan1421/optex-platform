@@ -7,6 +7,7 @@ import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '../../lib/api';
+import { Pager } from '@/lib/feedback';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -118,12 +119,8 @@ function LensGrid({ row }: { row: PrescriptionRow }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-/**
- * Mirrors the server-side cap in `prescriptions.service.ts` (`.limit(500)`).
- * Kept as a named constant so the "showing a partial list" notice below stays
- * tied to the number it is actually about.
- */
-const PRESCRIPTION_PAGE_LIMIT = 500;
+/** Rows per page; search, status filter and paging run server-side (wave 3). */
+const PAGE_SIZE = 20;
 
 export function Prescriptions() {
   const [prescriptions, setPrescriptions] = useState<PrescriptionRow[]>([]);
@@ -131,61 +128,62 @@ export function Prescriptions() {
   const [error, setError] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  /** Per-status totals from the server, for the summary tiles. */
+  const [summary, setSummary] = useState<{ pending: number; processed: number } | null>(null);
   const [statusFilter, setStatusFilter] = useState<'All' | 'pending' | 'processed'>('All');
   const [viewItem, setViewItem] = useState<PrescriptionRow | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
   /** Validation message from the API for status / download actions. */
   const [actionError, setActionError] = useState('');
-  /** True when the API returned a full page, i.e. there are probably more. */
-  const [truncated, setTruncated] = useState(false);
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
+
+  // Debounced so a keystroke is not a request; a new search goes to page 1.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const rows = await api.admin.prescriptions.list();
-      setPrescriptions(rows as unknown as PrescriptionRow[]);
-      // Frontend audit F-04. `GET /admin/prescriptions` caps at
-      // PRESCRIPTION_PAGE_LIMIT rows server-side, and this screen filters and
-      // counts what it received — so past the cap the search silently missed
-      // records and the three summary tiles understated the real totals with
-      // no indication anything was missing. The endpoint currently filters
-      // only by `customerId`, so there is no search parameter to push down
-      // without widening the API; until there is, say plainly that the view
-      // is partial rather than letting the numbers read as totals.
-      setTruncated(rows.length >= PRESCRIPTION_PAGE_LIMIT);
+      // Wave 3: the endpoint pages, searches and filters server-side and
+      // returns per-status totals, so the tiles are real totals rather than
+      // counts of whatever happened to be loaded (the old 500-row cap).
+      const res = await api.admin.prescriptions.list({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        status: statusFilter === 'All' ? undefined : statusFilter,
+      });
+      setPrescriptions(res.data as unknown as PrescriptionRow[]);
+      setTotal(res.total);
+      setSummary(res.summary);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load prescriptions');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, debouncedSearch, statusFilter]);
 
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
 
-  // ── Filtered list ──────────────────────────────────────────────────────────
-
-  const filtered = prescriptions.filter((p) => {
-    const name = p.customer?.full_name ?? '';
-    const email = p.customer?.email ?? '';
-    const matchSearch =
-      searchTerm === '' ||
-      name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.id.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchStatus = statusFilter === 'All' || p.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
-
   // ── Computed summary ───────────────────────────────────────────────────────
 
-  const totalCount = prescriptions.length;
-  const pendingCount = prescriptions.filter((p) => p.status === 'pending').length;
-  const processedCount = prescriptions.filter((p) => p.status === 'processed').length;
+  const pendingCount = summary?.pending ?? 0;
+  const processedCount = summary?.processed ?? 0;
+  // `total` is the filtered count; with a status filter on, the tile still
+  // shows every prescription.
+  const totalCount = statusFilter === 'All' ? total : pendingCount + processedCount;
 
   // ── Mark processed ─────────────────────────────────────────────────────────
 
@@ -204,6 +202,9 @@ export function Prescriptions() {
           prev.map((p) =>
             p.id === id ? { ...p, status: updated.status, processed_at: updated.processed_at } : p,
           ),
+        );
+        setSummary((sm) =>
+          sm ? { pending: Math.max(0, sm.pending - 1), processed: sm.processed + 1 } : sm,
         );
         setActionError('');
       } catch (err) {
@@ -258,13 +259,6 @@ export function Prescriptions() {
           <Button variant="ghost" size="sm" onClick={fetchAll} className="ml-auto">
             Retry
           </Button>
-        </div>
-      )}
-
-      {!loading && truncated && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Showing the most recent {PRESCRIPTION_PAGE_LIMIT} prescriptions. There are more than this,
-          so the counts below and the search cover only what is listed.
         </div>
       )}
 
@@ -334,14 +328,17 @@ export function Prescriptions() {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <CardTitle>Prescription Queue</CardTitle>
-              <CardDescription>{loading ? '…' : `${filtered.length} records`}</CardDescription>
+              <CardDescription>{loading ? '…' : `${total} records`}</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex gap-1">
                 {(['All', 'pending', 'processed'] as const).map((s) => (
                   <button
                     key={s}
-                    onClick={() => setStatusFilter(s)}
+                    onClick={() => {
+                      setStatusFilter(s);
+                      setPage(1);
+                    }}
                     className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
                       statusFilter === s
                         ? 'bg-[#141776] text-white'
@@ -381,14 +378,14 @@ export function Prescriptions() {
               <tbody>
                 {loading ? (
                   <TableSkeleton cols={5} />
-                ) : filtered.length === 0 ? (
+                ) : prescriptions.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-sm text-gray-400">
                       No prescriptions found
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((p) => (
+                  prescriptions.map((p) => (
                     <tr key={p.id} className="border-b hover:bg-gray-50">
                       <td className="whitespace-nowrap px-3 py-3 text-xs text-gray-500">
                         {fmtDate(p.created_at)}
@@ -454,6 +451,13 @@ export function Prescriptions() {
               </tbody>
             </table>
           </div>
+          <Pager
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPage={setPage}
+            disabled={loading}
+          />
         </CardContent>
       </Card>
 

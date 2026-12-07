@@ -15,6 +15,8 @@
  * - Timestamps are ISO-8601 strings.
  */
 
+import type { AdminListQuery, CancellationReasonCode } from './admin-ops';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared envelopes
 // ─────────────────────────────────────────────────────────────────────────────
@@ -538,6 +540,8 @@ export interface AdminOrderStatusInput {
 /** Body for `PATCH /admin/orders/:id/cancel` (`AdminDirectCancelDto`) — SPEC-06 R3. */
 export interface AdminOrderCancelInput {
   reason?: string;
+  /** SPEC-06 R8: a code from `CANCELLATION_REASONS` (customer or staff audience). */
+  reasonCode?: CancellationReasonCode;
   acknowledgePaid?: boolean;
 }
 
@@ -773,8 +777,10 @@ export interface SlotsQuery {
 export interface Slots {
   branchId: string;
   date: string;
-  /** Free 30-minute slot start times as 24h HH:MM, ascending. */
+  /** Free slot start times as 24h HH:MM, ascending. */
   slots: string[];
+  /** The branch's slot length in minutes (wave 3; 30 by default). */
+  slotMinutes?: number;
 }
 
 /** Body for `POST /appointments` (`CreateAppointmentDto`). */
@@ -807,11 +813,15 @@ export interface RescheduleAppointmentInput {
 }
 
 /** Query for `GET /admin/appointments` (`AdminAppointmentQueryDto`). */
-export interface AdminAppointmentQuery {
+export interface AdminAppointmentQuery extends AdminListQuery {
   branchId?: string;
   status?: AppointmentStatus;
   /** YYYY-MM-DD */
   date?: string;
+  /** Inclusive range, YYYY-MM-DD (wave 3). */
+  from?: string;
+  to?: string;
+  sort?: 'scheduled_at' | 'created_at' | 'status';
 }
 
 /** Body for `PATCH /admin/appointments/:id` (`UpdateAppointmentDto`). */
@@ -1019,9 +1029,11 @@ export interface WishlistItem {
 }
 
 /** Query for `GET /admin/prescriptions` (`PrescriptionQueryDto`). */
-export interface PrescriptionQuery {
+export interface PrescriptionQuery extends AdminListQuery {
   /** Filter by `customers.id` (the `prescriptions.customer_id` value). */
   customerId?: string;
+  status?: PrescriptionStatus;
+  sort?: 'created_at' | 'processed_at';
 }
 
 /** A short-lived signed download URL (prescriptions download endpoints). */
@@ -1750,6 +1762,8 @@ export interface AdminCancellationRequest {
   id: string;
   order_id: string;
   reason: string | null;
+  /** Coded reason (see `CANCELLATION_REASONS`); null on requests made before codes existed. */
+  reason_code?: string | null;
   status: 'pending' | 'approved' | 'declined';
   status_at_request: string;
   decline_reason: string | null;

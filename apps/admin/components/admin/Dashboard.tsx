@@ -1,6 +1,14 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { TrendingUp, DollarSign, ShoppingBag, Users, CalendarCheck } from 'lucide-react';
+import Link from 'next/link';
+import {
+  TrendingUp,
+  DollarSign,
+  ShoppingBag,
+  Users,
+  CalendarCheck,
+  AlertTriangle,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
@@ -19,6 +27,7 @@ import {
 } from 'recharts';
 import { api } from '../../lib/api';
 import { LoadError, errorMessage } from '@/lib/feedback';
+import { useCurrentUser } from '@/lib/user-context';
 import type { DashboardResponse, RecentOrder, TopProduct } from '@optex/api-client';
 import { formatKes } from '@optex/ui';
 
@@ -122,6 +131,24 @@ export function Dashboard() {
     };
   }, [period, reloadKey]);
 
+  // Low-stock count (wave 3) — only for roles that can open the inventory.
+  const { ready, hasPermission } = useCurrentUser();
+  const canSeeInventory = ready && hasPermission('inventory.read');
+  const [lowStockCount, setLowStockCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!canSeeInventory) return;
+    let cancelled = false;
+    api.admin.lowStock
+      .count()
+      .then(({ count }) => {
+        if (!cancelled) setLowStockCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeInventory, reloadKey]);
+
   const kpiCards = [
     {
       title: 'Revenue (Month)',
@@ -192,6 +219,30 @@ export function Dashboard() {
           );
         })}
       </div>
+
+      {canSeeInventory && lowStockCount !== null && (
+        <Link
+          href="/inventory/low-stock"
+          className={`flex items-center justify-between rounded-lg border p-4 transition-colors ${
+            lowStockCount > 0
+              ? 'border-amber-200 bg-amber-50 hover:bg-amber-100'
+              : 'border-gray-200 bg-white hover:bg-gray-50'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle
+              className={`h-5 w-5 ${lowStockCount > 0 ? 'text-amber-500' : 'text-gray-400'}`}
+            />
+            <span className="text-sm font-medium text-gray-900">
+              Low stock:{' '}
+              {lowStockCount > 0
+                ? `${lowStockCount} stock row${lowStockCount === 1 ? '' : 's'} at or below the reorder point`
+                : 'nothing below its reorder point'}
+            </span>
+          </div>
+          <span className="text-sm font-medium text-[#2E3192]">View →</span>
+        </Link>
+      )}
 
       {/* Charts row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

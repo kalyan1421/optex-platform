@@ -100,7 +100,7 @@ describe('Admin customers (e2e)', () => {
 
   it('refuses a non-admin on every admin route', async () => {
     await request(app.getHttpServer())
-      .get('/api/admin/customers')
+      .get('/api/admin/customers?pageSize=100')
       .set(auth(otherToken))
       .expect(403);
     await request(app.getHttpServer())
@@ -112,14 +112,14 @@ describe('Admin customers (e2e)', () => {
 
   it('lists customers with their orders embedded', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/admin/customers')
+      .get('/api/admin/customers?pageSize=100')
       .set(auth(adminToken))
       .expect(200);
 
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThan(0);
-    expect(res.body[0]).toHaveProperty('orders');
-    expect(res.body[0]).toHaveProperty('deactivated_at');
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    expect(res.body.data[0]).toHaveProperty('orders');
+    expect(res.body.data[0]).toHaveProperty('deactivated_at');
   });
 
   it('404s setting status on a nonexistent customer', async () => {
@@ -157,10 +157,10 @@ describe('Admin customers (e2e)', () => {
     expect(await canSignIn(target.email)).toBe(false);
 
     const list = await request(app.getHttpServer())
-      .get('/api/admin/customers')
+      .get('/api/admin/customers?pageSize=100')
       .set(auth(adminToken))
       .expect(200);
-    const row = list.body.find((c: { id: string }) => c.id === customerId);
+    const row = list.body.data.find((c: { id: string }) => c.id === customerId);
     expect(row.deactivated_at).not.toBeNull();
   });
 

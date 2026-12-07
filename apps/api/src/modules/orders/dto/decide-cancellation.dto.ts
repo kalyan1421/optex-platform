@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { STAFF_REASON_CODES, type CancellationReasonCode } from '../cancellation-reasons';
 
 /** Body for `PATCH /api/admin/cancellations/:id/approve`. */
 export class ApproveCancellationDto {
@@ -39,6 +40,15 @@ export class AdminDirectCancelDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  @ApiPropertyOptional({
+    enum: STAFF_REASON_CODES,
+    description: 'SPEC-06 R8: reason code from the fixed list; `reason` carries any free text.',
+    example: 'out_of_stock',
+  })
+  @IsOptional()
+  @IsIn(STAFF_REASON_CODES as unknown as string[])
+  reasonCode?: CancellationReasonCode;
 
   @ApiPropertyOptional({
     description:

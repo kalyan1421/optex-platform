@@ -184,17 +184,17 @@ describe('Reviews (e2e)', () => {
   describe('admin moderation', () => {
     it('refuses a non-admin on every admin route', async () => {
       await request(app.getHttpServer())
-        .get('/api/admin/reviews')
+        .get('/api/admin/reviews?pageSize=100')
         .set(auth(otherToken))
         .expect(403);
     });
 
     it('lists every status, including pending, for an admin', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/admin/reviews')
+        .get('/api/admin/reviews?pageSize=100')
         .set(auth(adminToken))
         .expect(200);
-      const forThisProduct = res.body.filter(
+      const forThisProduct = res.body.data.filter(
         (r: { product_id: string }) => r.product_id === productId,
       );
       expect(forThisProduct.length).toBeGreaterThanOrEqual(2);
@@ -206,10 +206,12 @@ describe('Reviews (e2e)', () => {
 
     it('filters by status', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/admin/reviews?status=approved')
+        .get('/api/admin/reviews?status=approved&pageSize=100')
         .set(auth(adminToken))
         .expect(200);
-      expect(res.body.some((r: { product_id: string }) => r.product_id === productId)).toBe(false);
+      expect(res.body.data.some((r: { product_id: string }) => r.product_id === productId)).toBe(
+        false,
+      );
     });
 
     it('409s moderating a review that does not exist', async () => {
@@ -222,10 +224,10 @@ describe('Reviews (e2e)', () => {
 
     it('approving surfaces the review on the public list and the aggregate', async () => {
       const pending = await request(app.getHttpServer())
-        .get('/api/admin/reviews?status=pending')
+        .get('/api/admin/reviews?status=pending&pageSize=100')
         .set(auth(adminToken))
         .expect(200);
-      const mine = pending.body.find(
+      const mine = pending.body.data.find(
         (r: { product_id: string; rating: number }) => r.product_id === productId && r.rating === 4,
       );
 
@@ -246,10 +248,10 @@ describe('Reviews (e2e)', () => {
 
     it('a second approval brings the aggregate to a rounded average', async () => {
       const pending = await request(app.getHttpServer())
-        .get('/api/admin/reviews?status=pending')
+        .get('/api/admin/reviews?status=pending&pageSize=100')
         .set(auth(adminToken))
         .expect(200);
-      const second = pending.body.find(
+      const second = pending.body.data.find(
         (r: { product_id: string; rating: number }) => r.product_id === productId && r.rating === 3,
       );
 

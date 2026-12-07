@@ -12,9 +12,15 @@ export class SlotsResponseDto {
   date!: string;
 
   @ApiProperty({
-    description: 'Free 30-minute slot start times as 24h HH:MM, ascending.',
+    description: 'Free slot start times as 24h HH:MM, ascending (slot length: slotMinutes).',
     type: [String],
     example: ['09:00', '09:30', '10:00'],
   })
   slots!: string[];
+
+  @ApiProperty({
+    description: "The branch's slot length in minutes (migration 0072; 30 by default).",
+    example: 30,
+  })
+  slotMinutes!: number;
 }

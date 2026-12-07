@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { MapPin, Phone, Clock, Edit, Check, Users, Plus, Power } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '../ui/card';
@@ -30,6 +31,13 @@ interface Branch {
   hoursWeekday: string;
   hoursSaturday: string;
   hoursSunday: string;
+  /**
+   * Read-only per-day summary of the stored hours, e.g. `Mon–Thu 09:00 - 18:00`.
+   * After creation, hours (and breaks) are edited on the appointment slot
+   * settings page, which keeps the per-weekday structure; this page used to
+   * write Mon–Fri back as one range, overwriting per-day hours set there.
+   */
+  hoursSummary?: string[];
   lat: string;
   lng: string;
   mapEmbedUrl: string;
@@ -77,6 +85,34 @@ function buildHours(b: Branch): Record<string, [string, string] | null> {
 /** Weekday keys of `branches.hours`, in the order the slot engine expects. */
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri'] as const;
 
+const DAY_LABELS: Record<string, string> = {
+  mon: 'Mon',
+  tue: 'Tue',
+  wed: 'Wed',
+  thu: 'Thu',
+  fri: 'Fri',
+  sat: 'Sat',
+  sun: 'Sun',
+};
+
+/** Groups consecutive days with the same range: `["Mon–Fri: 09:00 - 18:00", ...]`. */
+function summarizeHours(hours: Record<string, unknown>): string[] {
+  const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 1; i <= days.length; i++) {
+    const prev = rangeToText(hours[days[i - 1]]);
+    if (i < days.length && rangeToText(hours[days[i]]) === prev) continue;
+    const label =
+      start === i - 1
+        ? DAY_LABELS[days[start]]
+        : `${DAY_LABELS[days[start]]}–${DAY_LABELS[days[i - 1]]}`;
+    out.push(`${label}: ${prev}`);
+    start = i;
+  }
+  return out;
+}
+
 /** Accepts `["09:00","18:00"]` and renders it as `09:00 - 18:00`. */
 function rangeToText(range: unknown): string {
   if (!Array.isArray(range) || range.length < 2) return 'Closed';
@@ -120,6 +156,7 @@ function mapDbRowToBranch(branch: Record<string, unknown>): Branch {
     hoursWeekday,
     hoursSaturday,
     hoursSunday,
+    hoursSummary: summarizeHours(hours),
     lat,
     lng,
     mapEmbedUrl,
@@ -153,7 +190,7 @@ function EditBranchDialog({
           <DialogDescription>
             {creating
               ? 'Add a store location. Hours look like "09:00 - 18:00", or "Closed".'
-              : 'Update address, phone, hours, and coordinates'}
+              : 'Update address, phone and coordinates'}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -200,35 +237,54 @@ function EditBranchDialog({
               onChange={(e) => setDraft((d) => ({ ...d, phone: e.target.value }))}
             />
           </div>
-          <div className="space-y-2">
-            <Label>Opening Hours</Label>
-            <div className="grid gap-2">
-              <div className="grid grid-cols-3 items-center gap-2">
-                <span className="col-span-1 text-sm text-gray-500">Mon – Fri</span>
-                <Input
-                  className="col-span-2"
-                  value={draft.hoursWeekday}
-                  onChange={(e) => setDraft((d) => ({ ...d, hoursWeekday: e.target.value }))}
-                />
+          {!creating && (
+            <div className="space-y-1.5">
+              <Label>Opening Hours</Label>
+              <div className="text-sm text-gray-600">
+                {(branch.hoursSummary ?? []).map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
               </div>
-              <div className="grid grid-cols-3 items-center gap-2">
-                <span className="col-span-1 text-sm text-gray-500">Saturday</span>
-                <Input
-                  className="col-span-2"
-                  value={draft.hoursSaturday}
-                  onChange={(e) => setDraft((d) => ({ ...d, hoursSaturday: e.target.value }))}
-                />
-              </div>
-              <div className="grid grid-cols-3 items-center gap-2">
-                <span className="col-span-1 text-sm text-gray-500">Sunday</span>
-                <Input
-                  className="col-span-2"
-                  value={draft.hoursSunday}
-                  onChange={(e) => setDraft((d) => ({ ...d, hoursSunday: e.target.value }))}
-                />
+              <p className="text-xs text-gray-500">
+                Per-day hours and breaks are set in{' '}
+                <Link href="/appointments/settings" className="text-brand-blue underline">
+                  Appointment slot settings
+                </Link>
+                .
+              </p>
+            </div>
+          )}
+          {creating && (
+            <div className="space-y-2">
+              <Label>Opening Hours</Label>
+              <div className="grid gap-2">
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="col-span-1 text-sm text-gray-500">Mon – Fri</span>
+                  <Input
+                    className="col-span-2"
+                    value={draft.hoursWeekday}
+                    onChange={(e) => setDraft((d) => ({ ...d, hoursWeekday: e.target.value }))}
+                  />
+                </div>
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="col-span-1 text-sm text-gray-500">Saturday</span>
+                  <Input
+                    className="col-span-2"
+                    value={draft.hoursSaturday}
+                    onChange={(e) => setDraft((d) => ({ ...d, hoursSaturday: e.target.value }))}
+                  />
+                </div>
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="col-span-1 text-sm text-gray-500">Sunday</span>
+                  <Input
+                    className="col-span-2"
+                    value={draft.hoursSunday}
+                    onChange={(e) => setDraft((d) => ({ ...d, hoursSunday: e.target.value }))}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Latitude</Label>
@@ -395,26 +451,20 @@ export function Branches() {
       try {
         const lat = parseFloat(updated.lat);
         const lng = parseFloat(updated.lng);
-        // Mon–Fri share one range (the client confirmed all 27 branches follow
-        // the same pattern); Saturday and Sunday are set independently.
-        const hours = buildHours(updated);
-
         await api.admin.branches.update(updated.id, {
           name: updated.name,
           address: updated.address,
           phone: updated.phone,
           ...(Number.isFinite(lat) ? { lat } : {}),
           ...(Number.isFinite(lng) ? { lng } : {}),
-          hours,
+          // `hours` deliberately not sent: it is owned by the appointment slot
+          // settings page after creation (per-day hours + breaks).
           capacity: updated.capacity,
         });
         setSaveError('');
       } catch (e) {
         setBranches(previous);
-        setSaveError(
-          (e as Error)?.message ??
-            'Could not save the branch. Hours must look like "09:00 - 18:00", or "Closed".',
-        );
+        setSaveError((e as Error)?.message ?? 'Could not save the branch.');
       }
     })();
   }
@@ -514,9 +564,9 @@ export function Branches() {
                     <div className="flex items-start gap-2.5 text-gray-600">
                       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#141776]" />
                       <div>
-                        <p>Mon – Fri: {branch.hoursWeekday}</p>
-                        <p>Sat: {branch.hoursSaturday}</p>
-                        <p>Sun: {branch.hoursSunday}</p>
+                        {(branch.hoursSummary ?? []).map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 text-gray-600">

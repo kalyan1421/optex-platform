@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { CUSTOMER_REASON_CODES, type CancellationReasonCode } from '../cancellation-reasons';
 
 /**
  * Body for `POST /api/orders/:id/cancellation`.
@@ -18,4 +19,14 @@ export class RequestCancellationDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  @ApiPropertyOptional({
+    enum: CUSTOMER_REASON_CODES,
+    description:
+      'SPEC-06 R8: the reason picked from the fixed list. Optional; free text goes in `reason`.',
+    example: 'wrong_size_or_style',
+  })
+  @IsOptional()
+  @IsIn(CUSTOMER_REASON_CODES as unknown as string[])
+  reasonCode?: CancellationReasonCode;
 }

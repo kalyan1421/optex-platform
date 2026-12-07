@@ -1,17 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { ReviewsService } from './reviews.service';
 import { UpdateReviewDto } from './dto/update-review.dto';
-import { AdminReviewDto, REVIEW_STATUSES, ReviewDto, type ReviewStatus } from './dto/review.dto';
+import { AdminReviewDto, ReviewDto } from './dto/review.dto';
+import { AdminReviewsQueryDto } from './dto/admin-reviews-query.dto';
+import type { Paginated } from '../../common/pagination';
 
 /**
  * Super-admin review moderation. Mounted at `/api/admin/reviews` (global prefix
@@ -28,17 +23,9 @@ export class AdminReviewsController {
 
   @Get()
   @ApiOperation({ summary: 'List reviews (optionally filtered by status)' })
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: REVIEW_STATUSES,
-    description: 'Filter by moderation status.',
-  })
-  @ApiOkResponse({ type: [AdminReviewDto], description: 'Matching reviews' })
-  list(@Query('status') status?: ReviewStatus): Promise<AdminReviewDto[]> {
-    // Ignore any out-of-enum value rather than 400 — treated as "no filter".
-    const filter = REVIEW_STATUSES.includes(status as ReviewStatus) ? status : undefined;
-    return this.reviews.listForAdmin(filter);
+  @ApiOkResponse({ description: 'Paginated reviews ({ data, page, pageSize, total, totalPages })' })
+  list(@Query() query: AdminReviewsQueryDto): Promise<Paginated<AdminReviewDto>> {
+    return this.reviews.listForAdmin(query);
   }
 
   @Patch(':id')

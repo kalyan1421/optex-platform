@@ -458,7 +458,7 @@ describe('Appointments (e2e)', () => {
   describe('admin', () => {
     it('refuses a non-admin on every admin route', async () => {
       await request(app.getHttpServer())
-        .get('/api/admin/appointments')
+        .get('/api/admin/appointments?pageSize=100')
         .set(auth(otherToken))
         .expect(403);
     });
@@ -473,12 +473,12 @@ describe('Appointments (e2e)', () => {
       appointmentIds.push(created.body.id);
 
       const res = await request(app.getHttpServer())
-        .get('/api/admin/appointments')
+        .get('/api/admin/appointments?pageSize=100')
         .query({ branchId, date })
         .set(auth(adminToken))
         .expect(200);
 
-      const row = res.body.find((a: { id: string }) => a.id === created.body.id);
+      const row = res.body.data.find((a: { id: string }) => a.id === created.body.id);
       expect(row).toBeDefined();
       // `full_name` is null for this fixture (signup didn't set it) — `email`
       // is what the trigger always populates, and is enough to prove the

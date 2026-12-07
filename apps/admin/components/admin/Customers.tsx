@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Search, Eye, MoreVertical } from 'lucide-react';
+import { Search, Eye, MoreVertical, ArrowUpDown } from 'lucide-react';
+import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -15,7 +16,10 @@ import { Skeleton } from '../ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/user-context';
-import { LoadError, errorMessage, toastError } from '@/lib/feedback';
+import { LoadError, Pager, errorMessage, toastError } from '@/lib/feedback';
+
+const PAGE_SIZE = 20;
+type SortKey = 'created_at' | 'full_name';
 
 interface DbOrder {
   id: string;
@@ -76,17 +80,31 @@ export function Customers() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'deactivated'>('all');
+  const [sort, setSort] = useState<SortKey>('created_at');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  // Frontend audit F-04. The search box used to filter `customers` in the
-  // browser while the fetch below asked for an unfiltered list, which the API
-  // caps at 500 rows. Past 500 customers, searching for someone who exists
-  // returned nothing — the box looked like it worked and quietly did not.
-  // `GET /admin/customers` has taken a `search` parameter all along; this
-  // sends it. Debounced so a keystroke is not a request.
+  // Search, filter and sort all run server-side (wave 3 pagination); the
+  // search is debounced so a keystroke is not a request, and any change of
+  // query goes back to page 1.
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
+
+  function toggleSort(key: SortKey) {
+    if (sort === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSort(key);
+      setSortDir(key === 'full_name' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -94,9 +112,16 @@ export function Customers() {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await api.admin.customers.list(debouncedSearch || undefined);
+        const res = await api.admin.customers.list({
+          page,
+          pageSize: PAGE_SIZE,
+          search: debouncedSearch || undefined,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          sort,
+          sortDir,
+        });
 
-        const mapped: Customer[] = data.map((row) => {
+        const mapped: Customer[] = res.data.map((row) => {
           const orders: DbOrder[] = Array.isArray(row.orders) ? row.orders : [];
           const totalSpent = orders.reduce((sum, o) => sum + (o.total_kes ?? 0), 0);
           return {
@@ -114,7 +139,10 @@ export function Customers() {
 
         // A response that arrived after the user typed further is stale and
         // must not overwrite the newer one.
-        if (!cancelled) setCustomers(mapped);
+        if (!cancelled) {
+          setCustomers(mapped);
+          setTotal(res.total);
+        }
       } catch (e) {
         if (!cancelled) setLoadError(errorMessage(e, 'Could not load customers'));
       } finally {
@@ -124,7 +152,7 @@ export function Customers() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, reloadKey]);
+  }, [debouncedSearch, statusFilter, sort, sortDir, page, reloadKey]);
 
   async function handleSetStatus(customer: Customer, deactivate: boolean) {
     const verb = deactivate ? 'Deactivate' : 'Reactivate';
@@ -153,16 +181,6 @@ export function Customers() {
     }
   }
 
-  // Narrows what the server already matched, so the table responds on the
-  // keystroke rather than waiting out the debounce. It can only ever be a
-  // subset of a correct result — the authoritative filter is the query above.
-  const filtered = customers.filter(
-    (c) =>
-      c.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (c.phone ?? '').includes(searchTerm),
-  );
-
   // "View orders" → the Orders page, server-searched for this customer.
   // Email is the most specific key the orders search matches on.
   function viewOrders(customer: Customer) {
@@ -189,17 +207,19 @@ export function Customers() {
       <div className="grid grid-cols-3 gap-4">
         <Card>
           <CardContent className="p-5">
-            <p className="text-sm text-gray-500">Total Customers</p>
+            <p className="text-sm text-gray-500">
+              {debouncedSearch || statusFilter !== 'all' ? 'Matching Customers' : 'Total Customers'}
+            </p>
             {loading ? (
               <Skeleton className="mt-1 h-8 w-12" />
             ) : (
-              <p className="mt-1 text-2xl font-bold">{customers.length}</p>
+              <p className="mt-1 text-2xl font-bold">{total}</p>
             )}
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-sm text-gray-500">Active</p>
+            <p className="text-sm text-gray-500">Active (this page)</p>
             {loading ? (
               <Skeleton className="mt-1 h-8 w-12" />
             ) : (
@@ -211,7 +231,7 @@ export function Customers() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-sm text-gray-500">Total Revenue</p>
+            <p className="text-sm text-gray-500">Revenue (this page)</p>
             {loading ? (
               <Skeleton className="mt-1 h-8 w-24" />
             ) : (
@@ -229,17 +249,32 @@ export function Customers() {
               {loading ? (
                 <Skeleton className="h-4 w-32" />
               ) : (
-                <CardDescription>{`${filtered.length} customers`}</CardDescription>
+                <CardDescription>{`${total} customers`}</CardDescription>
               )}
             </div>
-            <div className="relative w-72">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <Input
-                placeholder="Search by name, email or phone..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Filter by account status"
+                className="h-9 rounded-md border px-2 text-sm"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as 'all' | 'active' | 'deactivated');
+                  setPage(1);
+                }}
+              >
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="deactivated">Inactive</option>
+              </select>
+              <div className="relative w-72">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Input
+                  placeholder="Search by name, email or phone..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -249,7 +284,13 @@ export function Customers() {
               <thead>
                 <tr className="border-b">
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
-                    Customer
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1"
+                      onClick={() => toggleSort('full_name')}
+                    >
+                      Customer <ArrowUpDown className="h-3 w-3" />
+                    </button>
                   </th>
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">Phone</th>
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">Orders</th>
@@ -257,7 +298,13 @@ export function Customers() {
                     Total Spent
                   </th>
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
-                    Join Date
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1"
+                      onClick={() => toggleSort('created_at')}
+                    >
+                      Join Date <ArrowUpDown className="h-3 w-3" />
+                    </button>
                   </th>
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">Status</th>
                   <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
@@ -266,10 +313,15 @@ export function Customers() {
               <tbody>
                 {loading
                   ? [...Array(5)].map((_, i) => <SkeletonRow key={i} />)
-                  : filtered.map((customer) => (
+                  : customers.map((customer) => (
                       <tr key={customer.id} className="border-b hover:bg-gray-50">
                         <td className="px-3 py-3">
-                          <p className="text-sm font-medium">{customer.full_name}</p>
+                          <Link
+                            href={`/customers/${customer.id}`}
+                            className="text-sm font-medium text-[#141776] hover:underline"
+                          >
+                            {customer.full_name || customer.email || 'Unnamed customer'}
+                          </Link>
                           <p className="text-xs text-gray-500">{customer.email}</p>
                         </td>
                         <td className="px-3 py-3 text-sm">{customer.phone ?? '—'}</td>
@@ -345,6 +397,13 @@ export function Customers() {
               </tbody>
             </table>
           </div>
+          <Pager
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPage={setPage}
+            disabled={loading}
+          />
         </CardContent>
       </Card>
 
@@ -425,6 +484,12 @@ export function Customers() {
               </div>
 
               <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => router.push(`/customers/${selectedCustomer.id}`)}
+                >
+                  Open full profile
+                </Button>
                 {canReadOrders && (
                   <Button variant="outline" onClick={() => viewOrders(selectedCustomer)}>
                     View orders

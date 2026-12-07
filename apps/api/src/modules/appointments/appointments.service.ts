@@ -7,6 +7,9 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
+import { sanitizeSearchTerm } from '../../common/search-term';
+import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -17,6 +20,12 @@ import type { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto'
 import type { AdminAppointmentQueryDto } from './dto/admin-appointment-query.dto';
 import type { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import type { SlotsResponseDto } from './dto/slots-response.dto';
+import {
+  bookingsPerSlot,
+  generateSlots,
+  normalizeDayBreaks,
+  normalizeSlotMinutes,
+} from './slot-schedule';
 import {
   DEFAULT_APPOINTMENT_STATUS,
   type AdminAppointmentDto,
@@ -71,12 +80,6 @@ const APPOINTMENT_STATUS_NOTIFICATION_COPY: Partial<
 };
 
 /**
- * Booking grid resolution, in minutes. Candidate slots are generated on this
- * interval across a branch's open hours for the requested weekday.
- */
-const SLOT_MINUTES = 30;
-
-/**
  * Africa/Nairobi has a fixed +03:00 offset year-round (no DST). All wall-clock
  * `date` + `time` inputs are interpreted in this zone, and stored `scheduled_at`
  * (UTC) is read back in this zone to derive the local slot time.
@@ -127,21 +130,30 @@ export class AppointmentsService {
   /**
    * Returns the free `HH:MM` slot start times for `branchId` on `date`.
    * Candidate slots come from the branch's `hours` for that weekday (sliced on
-   * {@link SLOT_MINUTES}); slots already taken by non-cancelled appointments are
+   * the branch `slot_minutes`, migration 0072); slots already taken by non-cancelled appointments are
    * excluded.
    */
   async getAvailableSlots(branchId: string, date: string): Promise<SlotsResponseDto> {
-    const { hours, breaks, capacity } = await this.loadBranchSchedule(branchId);
+    const { hours, breaks, capacity, slotMinutes } = await this.loadBranchSchedule(branchId);
     const dayKey = WEEKDAY_KEYS[this.weekdayIndex(date)];
     const window = hours?.[dayKey];
 
     // Closed that day (null or omitted) → no slots.
     if (!window || !Array.isArray(window) || window.length < 2) {
-      return { branchId, date, slots: [] };
+      return { branchId, date, slots: [], slotMinutes };
     }
 
-    const candidates = this.generateSlots(window[0], window[1], breaks?.[dayKey]);
-    const taken = await this.takenCounts(branchId, date);
+    const candidates = generateSlots(
+      window[0],
+      window[1],
+      normalizeDayBreaks(breaks?.[dayKey]),
+      slotMinutes,
+    );
+    const taken = bookingsPerSlot(
+      candidates,
+      await this.bookingStarts(branchId, date),
+      slotMinutes,
+    );
 
     // P-06: a slot that has already started is not available, whether that is
     // last year or twenty minutes ago. Without this, asking for 2020-01-01
@@ -155,7 +167,7 @@ export class AppointmentsService {
       (t) => (taken.get(t) ?? 0) < capacity && new Date(this.toUtcIso(date, t)).getTime() >= now,
     );
 
-    return { branchId, date, slots };
+    return { branchId, date, slots, slotMinutes };
   }
 
   // ─── Customer: create / read / cancel / reschedule ─────────────────────────
@@ -307,14 +319,21 @@ export class AppointmentsService {
   async listForAdmin(
     query: AdminAppointmentQueryDto,
     user: AuthUser,
-  ): Promise<AdminAppointmentDto[]> {
+  ): Promise<Paginated<AdminAppointmentDto>> {
+    // Wave 3: server-side pages replace F-14's `.limit(500)` cap.
+    const { page, pageSize, from, to } = pageRange(query.page, query.pageSize);
+    const sort = resolveSort(
+      query.sort,
+      { scheduled_at: 'scheduled_at', created_at: 'created_at', status: 'status' },
+      'scheduled_at',
+      query.sortDir,
+    );
+
     let q = this.supabase.client
       .from('appointments')
-      .select(ADMIN_APPOINTMENT_COLUMNS)
-      .order('scheduled_at', { ascending: false })
-      // F-14: was unbounded. The admin view is date-filtered in practice, but
-      // an unfiltered call pulled every booking in the system's history.
-      .limit(500);
+      .select(ADMIN_APPOINTMENT_COLUMNS, { count: 'exact' })
+      .order(sort.column, { ascending: sort.ascending })
+      .order('id', { ascending: true });
 
     const branchFilter = user.branchId ?? query.branchId;
     if (branchFilter) q = q.eq('branch_id', branchFilter);
@@ -325,8 +344,26 @@ export class AppointmentsService {
       const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString();
       q = q.gte('scheduled_at', start).lt('scheduled_at', end);
     }
+    if (query.from) q = q.gte('scheduled_at', this.toUtcIso(query.from, '00:00'));
+    if (query.to) {
+      const end = new Date(
+        new Date(this.toUtcIso(query.to, '00:00')).getTime() + 24 * 60 * 60 * 1000,
+      ).toISOString();
+      q = q.lt('scheduled_at', end);
+    }
 
-    const { data, error } = await q;
+    // Search: contact name/phone on the booking, or the linked customer's
+    // name/email/phone (resolved first — PostgREST cannot OR across an embed).
+    const term = sanitizeSearchTerm(query.search);
+    if (query.search?.trim() && !term) return paginated([], page, pageSize, 0);
+    if (term) {
+      const clauses = [`contact_name.ilike.*${term}*`, `contact_phone.ilike.*${term}*`];
+      const customerIds = await this.searchCustomerIds(term);
+      if (customerIds.length > 0) clauses.push(`customer_id.in.(${customerIds.join(',')})`);
+      q = q.or(clauses.join(','));
+    }
+
+    const { data, error, count } = await q.range(from, to);
     if (error) {
       this.logger.error(`Failed to list appointments (admin): ${error.message}`);
       throw new InternalServerErrorException('Failed to list appointments');
@@ -349,11 +386,26 @@ export class AppointmentsService {
     const unwrap = <T>(embed: RawEmbed<T>): T | null =>
       Array.isArray(embed) ? (embed[0] ?? null) : embed;
 
-    return ((data ?? []) as unknown as RawAdminAppointmentRow[]).map((row) => ({
+    const rows = ((data ?? []) as unknown as RawAdminAppointmentRow[]).map((row) => ({
       ...row,
       customer: unwrap(row.customer),
       branch: unwrap(row.branch),
     }));
+    return paginated(rows, page, pageSize, count);
+  }
+
+  /** Customer ids whose name, email or phone matches `term` (max 200). */
+  private async searchCustomerIds(term: string): Promise<string[]> {
+    const clauses = [`full_name.ilike.*${term}*`, `email.ilike.*${term}*`];
+    const digits = term.replace(/\D/g, '');
+    if (digits.length >= 6) clauses.push(`phone.ilike.*${digits.slice(-9)}*`);
+    const { data, error } = await this.supabase.client
+      .from('customers')
+      .select('id')
+      .or(clauses.join(','))
+      .limit(200);
+    if (error) throw toHttpException(error);
+    return ((data ?? []) as { id: string }[]).map((r) => r.id);
   }
 
   /**
@@ -453,7 +505,7 @@ export class AppointmentsService {
       throw new BadRequestException('That appointment time is in the past');
     }
 
-    const { hours, breaks, capacity } = await this.loadBranchSchedule(branchId);
+    const { hours, breaks, capacity, slotMinutes } = await this.loadBranchSchedule(branchId);
     const dayKey = WEEKDAY_KEYS[this.weekdayIndex(date)];
     const window = hours?.[dayKey];
 
@@ -461,27 +513,36 @@ export class AppointmentsService {
       throw new BadRequestException('The branch is closed on the requested date');
     }
 
-    const candidates = this.generateSlots(window[0], window[1], breaks?.[dayKey]);
+    const candidates = generateSlots(
+      window[0],
+      window[1],
+      normalizeDayBreaks(breaks?.[dayKey]),
+      slotMinutes,
+    );
     if (!candidates.includes(time)) {
       throw new BadRequestException('The requested time is not an available slot for this branch');
     }
 
-    const taken = await this.takenCounts(branchId, date, excludeId);
+    const taken = bookingsPerSlot(
+      candidates,
+      await this.bookingStarts(branchId, date, excludeId),
+      slotMinutes,
+    );
     if ((taken.get(time) ?? 0) >= capacity) {
       throw new ConflictException('That slot is already booked');
     }
   }
 
   /**
-   * Returns non-cancelled booking counts per `HH:MM` slot time for a branch
-   * on a date. Optionally excludes one id (rescheduling a booking must not
-   * count it against its own former or prospective slot).
+   * Nairobi-local `HH:MM` start times of a branch's non-cancelled bookings on
+   * a date (bucketed into slots by `bookingsPerSlot`). Optionally excludes one
+   * id (rescheduling a booking must not count it against its own slot).
    */
-  private async takenCounts(
+  private async bookingStarts(
     branchId: string,
     date: string,
     excludeId?: string,
-  ): Promise<Map<string, number>> {
+  ): Promise<string[]> {
     const start = this.toUtcIso(date, '00:00');
     const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString();
 
@@ -501,26 +562,30 @@ export class AppointmentsService {
       throw new InternalServerErrorException('Failed to load availability');
     }
 
-    const counts = new Map<string, number>();
-    for (const row of (data ?? []) as { scheduled_at: string }[]) {
-      const key = this.toNairobiTime(row.scheduled_at);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
+    return ((data ?? []) as { scheduled_at: string }[]).map((row) =>
+      this.toNairobiTime(row.scheduled_at),
+    );
   }
 
-  /** Loads (and validates existence of) a branch's `hours`, `breaks`, and `capacity`. */
-  private async loadBranchSchedule(
-    branchId: string,
-  ): Promise<{ hours: WeekdayWindows | null; breaks: WeekdayWindows | null; capacity: number }> {
+  /**
+   * Loads (and validates existence of) a branch's `hours`, `breaks`,
+   * `capacity` and `slot_minutes` (migration 0072).
+   */
+  private async loadBranchSchedule(branchId: string): Promise<{
+    hours: WeekdayWindows | null;
+    breaks: Record<string, unknown> | null;
+    capacity: number;
+    slotMinutes: number;
+  }> {
     const { data, error } = await this.supabase.client
       .from('branches')
-      .select('hours, breaks, capacity')
+      .select('hours, breaks, capacity, slot_minutes')
       .eq('id', branchId)
       .maybeSingle<{
         hours: WeekdayWindows | null;
-        breaks: WeekdayWindows | null;
+        breaks: Record<string, unknown> | null;
         capacity: number;
+        slot_minutes: number | null;
       }>();
 
     if (error) {
@@ -530,7 +595,12 @@ export class AppointmentsService {
     if (!data) {
       throw new NotFoundException(`Branch ${branchId} not found`);
     }
-    return { hours: data.hours ?? null, breaks: data.breaks ?? null, capacity: data.capacity ?? 1 };
+    return {
+      hours: data.hours ?? null,
+      breaks: data.breaks ?? null,
+      capacity: data.capacity ?? 1,
+      slotMinutes: normalizeSlotMinutes(data.slot_minutes),
+    };
   }
 
   /** Fetches an appointment by id, or 404. */
@@ -668,41 +738,6 @@ export class AppointmentsService {
     const hh = String(local.getUTCHours()).padStart(2, '0');
     const mm = String(local.getUTCMinutes()).padStart(2, '0');
     return `${hh}:${mm}`;
-  }
-
-  /**
-   * Generates `HH:MM` slot start times from `open` (inclusive) up to but not
-   * including `close`, stepping by {@link SLOT_MINUTES}. A slot is dropped
-   * when it overlaps `brk` at all — a slot starting exactly at `brk`'s end
-   * remains bookable, since `[m, m + SLOT_MINUTES)` no longer intersects
-   * `[breakStart, breakEnd)` at that point.
-   */
-  private generateSlots(open: string, close: string, brk?: [string, string] | null): string[] {
-    const start = this.minutesOf(open);
-    const end = this.minutesOf(close);
-    const breakStart = brk ? this.minutesOf(brk[0]) : null;
-    const breakEnd = brk ? this.minutesOf(brk[1]) : null;
-    const slots: string[] = [];
-    for (let m = start; m + SLOT_MINUTES <= end; m += SLOT_MINUTES) {
-      if (
-        breakStart !== null &&
-        breakEnd !== null &&
-        m < breakEnd &&
-        m + SLOT_MINUTES > breakStart
-      ) {
-        continue;
-      }
-      const hh = String(Math.floor(m / 60)).padStart(2, '0');
-      const mm = String(m % 60).padStart(2, '0');
-      slots.push(`${hh}:${mm}`);
-    }
-    return slots;
-  }
-
-  /** Minutes-since-midnight for an `HH:MM` string. */
-  private minutesOf(hhmm: string): number {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
   }
 }
 
