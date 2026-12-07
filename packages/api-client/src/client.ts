@@ -156,6 +156,12 @@ import type {
   UpdateStaffInput,
   SetStaffStatusInput,
 } from './types';
+import type {
+  BranchReportQuery,
+  BranchReportResponse,
+  ProductReportQuery,
+  ProductReportResponse,
+} from './reports-types';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -967,6 +973,26 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       request<AnalyticsResponse>('/admin/analytics', {
         query: query as QueryParams | undefined,
       }),
+    reports: {
+      products: (query) =>
+        request<ProductReportResponse>('/admin/reports/products', {
+          query: query as QueryParams | undefined,
+        }),
+      productsCsv: (query) =>
+        request<string>('/admin/reports/products/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
+      branches: (query) =>
+        request<BranchReportResponse>('/admin/reports/branches', {
+          query: query as QueryParams | undefined,
+        }),
+      branchesCsv: (query) =>
+        request<string>('/admin/reports/branches/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
+    },
   };
 
   return {
@@ -1417,4 +1443,15 @@ export interface AdminApi {
   dashboard: (query?: DashboardQuery) => Promise<DashboardResponse>;
   /** `GET /admin/analytics` */
   analytics: (query?: AnalyticsQuery) => Promise<AnalyticsResponse>;
+  /** CR-01 R3/R4 reports — permission `reports.read`. */
+  reports: {
+    /** `GET /admin/reports/products` */
+    products: (query?: ProductReportQuery) => Promise<ProductReportResponse>;
+    /** `GET /admin/reports/products/export` → CSV text (all rows). */
+    productsCsv: (query?: ProductReportQuery) => Promise<string>;
+    /** `GET /admin/reports/branches` */
+    branches: (query?: BranchReportQuery) => Promise<BranchReportResponse>;
+    /** `GET /admin/reports/branches/export` → CSV text. */
+    branchesCsv: (query?: BranchReportQuery) => Promise<string>;
+  };
 }

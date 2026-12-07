@@ -38,6 +38,7 @@ import { EyeRecordsModule } from './modules/eye-records/eye-records.module';
 import { PrescriptionsModule } from './modules/prescriptions/prescriptions.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -144,6 +145,8 @@ import { SupabaseService } from './supabase/supabase.service';
     AddressesModule,
     WishlistModule,
     CustomerNotificationsModule,
+    // CR-01 Phase 1B, R3 + R4 (reports)
+    ReportsModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

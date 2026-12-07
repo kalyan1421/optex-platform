@@ -19,6 +19,8 @@ import {
   Ban,
   UserCog,
   ScrollText,
+  PackageSearch,
+  Trophy,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -43,6 +45,13 @@ const navGroups = [
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    label: 'Reports',
+    items: [
+      { id: 'reports/products', label: 'Product Analysis', icon: PackageSearch },
+      { id: 'reports/branches', label: 'Branch Ranking', icon: Trophy },
     ],
   },
   {
@@ -133,7 +142,8 @@ export default function AdminSidebar() {
           // "not held" — the sidebar starts empty and fills in once
           // `/auth/me` resolves, rather than flashing every item first.
           const visibleItems = group.items.filter((item) => {
-            const permission = ROUTE_PERMISSIONS[item.id];
+            // Nested items (`reports/products`) are gated by their top segment.
+            const permission = ROUTE_PERMISSIONS[item.id.split('/')[0]];
             return !permission || hasPermission(permission);
           });
           if (visibleItems.length === 0) return null;
