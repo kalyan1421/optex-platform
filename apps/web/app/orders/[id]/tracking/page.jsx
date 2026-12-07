@@ -133,6 +133,7 @@ const PAYMENT_STATUS_STYLES = {
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
   failed: 'bg-red-50 text-red-700 border-red-200',
   refunded: 'bg-gray-50 text-gray-600 border-gray-200',
+  partially_refunded: 'bg-gray-50 text-gray-600 border-gray-200',
 };
 
 function formatDate(iso) {
@@ -188,6 +189,7 @@ export default function OrderTrackingPage() {
           payment_method: detail.paymentMethod,
           mpesa_ref: null,
           total_kes: detail.totalKes,
+          refunded_kes: Number(detail.refundedKes ?? 0),
           created_at: detail.createdAt,
           updated_at: detail.createdAt,
           shipping: detail.shipping,
@@ -343,6 +345,13 @@ export default function OrderTrackingPage() {
                 {formatKesNumber(order.total_kes)}
               </span>
             </div>
+            {order.refunded_kes > 0 && (
+              <div className="flex w-full items-center justify-end gap-1">
+                <span className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-[12px] font-bold text-gray-700">
+                  Refunded KES {formatKesNumber(order.refunded_kes)}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* SPEC-06 R1 — request cancellation from the tracking page. The

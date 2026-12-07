@@ -108,10 +108,22 @@ class OrderCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (order.hasRefund) ...<Widget>[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Refunded ${formatKes(order.refundedKes)}',
+                            key: const Key('order-card-refunded'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.info,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         // Contract C8: an unpaid COD order is not "awaiting
                         // payment" — say what is due on delivery instead.
                         if (order.isCashOnDelivery &&
                             order.paymentStatus != 'paid' &&
+                            order.paymentStatus != 'partially_refunded' &&
                             !order.isCancelled) ...<Widget>[
                           const SizedBox(height: AppSpacing.xs),
                           Text(

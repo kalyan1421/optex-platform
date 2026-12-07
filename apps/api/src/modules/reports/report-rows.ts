@@ -19,6 +19,7 @@ import type {
 import {
   competitionRanks,
   daysOfCover,
+  marginFigures,
   pct,
   pctChange,
   round2,
@@ -43,6 +44,10 @@ export interface ProductSalesDbRow {
   refunded_units: number | string;
   current_stock: number | string;
   last_sold_at: string | null;
+  /** Wave 4 (0092): sold units with a known GRN cost, their net revenue, and their cost. */
+  costed_units?: number | string;
+  costed_revenue_kes?: number | string;
+  cogs_kes?: number | string;
 }
 
 /** A row of `report_branch_revenue`. */
@@ -70,16 +75,30 @@ const num = (v: number | string | null | undefined): number => {
 const NO_BRAND = '(No brand)';
 const NO_CATEGORY = '(No category)';
 
-function finish(
-  base: Omit<
-    ProductReportRow,
-    'returnRatePct' | 'avgSellingPriceKes' | 'sellThroughPct' | 'daysOfCover' | 'neverSold'
-  >,
-  days: number,
-): ProductReportRow {
+type MarginKeys = 'costCoveragePct' | 'cogsKes' | 'grossMarginKes' | 'grossMarginPct';
+
+type RowBase = Omit<
+  ProductReportRow,
+  | 'returnRatePct'
+  | 'avgSellingPriceKes'
+  | 'sellThroughPct'
+  | 'daysOfCover'
+  | 'neverSold'
+  | MarginKeys
+> & { costedRevenueKes: number; rawCogsKes: number };
+
+function finish(base: RowBase, days: number): ProductReportRow {
   const returns = base.cancelledUnits + base.refundedUnits;
+  const { costedRevenueKes, rawCogsKes, ...rest } = base;
+  const margin = marginFigures({
+    unitsSold: base.unitsSold,
+    costedUnits: base.costedUnits,
+    costedRevenueKes,
+    cogsKes: rawCogsKes,
+  });
   return {
-    ...base,
+    ...rest,
+    ...margin,
     revenueKes: round2(base.revenueKes),
     returnRatePct: pct(returns, base.unitsSold + returns),
     avgSellingPriceKes: base.unitsSold > 0 ? round2(base.revenueKes / base.unitsSold) : null,
@@ -114,13 +133,16 @@ export function buildProductRows(
           refundedUnits: num(r.refunded_units),
           currentStock: num(r.current_stock),
           lastSoldAt: r.last_sold_at,
+          costedUnits: num(r.costed_units),
+          costedRevenueKes: num(r.costed_revenue_kes),
+          rawCogsKes: num(r.cogs_kes),
         },
         days,
       ),
     );
   }
 
-  const groups = new Map<string, Parameters<typeof finish>[0]>();
+  const groups = new Map<string, RowBase>();
   for (const r of db) {
     const key =
       groupBy === 'brand'
@@ -144,6 +166,9 @@ export function buildProductRows(
       refundedUnits: 0,
       currentStock: 0,
       lastSoldAt: null,
+      costedUnits: 0,
+      costedRevenueKes: 0,
+      rawCogsKes: 0,
     };
     g.productCount += 1;
     g.isActive = g.isActive || r.is_active;
@@ -153,6 +178,9 @@ export function buildProductRows(
     g.cancelledUnits += num(r.cancelled_units);
     g.refundedUnits += num(r.refunded_units);
     g.currentStock += num(r.current_stock);
+    g.costedUnits += num(r.costed_units);
+    g.costedRevenueKes += num(r.costed_revenue_kes);
+    g.rawCogsKes += num(r.cogs_kes);
     if (r.last_sold_at && (!g.lastSoldAt || r.last_sold_at > g.lastSoldAt)) {
       g.lastSoldAt = r.last_sold_at;
     }
@@ -188,6 +216,8 @@ const PRODUCT_SORT_KEY: Record<ProductSort, (r: ProductReportRow) => number | st
   sellThrough: (r) => r.sellThroughPct,
   daysOfCover: (r) => r.daysOfCover,
   lastSold: (r) => r.lastSoldAt,
+  margin: (r) => r.grossMarginKes,
+  marginPct: (r) => r.grossMarginPct,
 };
 
 export function sortProductRows(
@@ -213,7 +243,16 @@ export function summariseProducts(
   perProduct: ProductReportRow[],
 ): ProductReportSummary {
   const neverSold = perProduct.filter((r) => r.neverSold && r.isActive);
+  // Summary margin re-derives from each row's costed subset; rows whose
+  // margin is unknown contribute nothing to it (but do count toward coverage).
+  const margin = marginFigures({
+    unitsSold: rows.reduce((s, r) => s + r.unitsSold, 0),
+    costedUnits: rows.reduce((s, r) => s + r.costedUnits, 0),
+    costedRevenueKes: rows.reduce((s, r) => s + (r.grossMarginKes ?? 0) + (r.cogsKes ?? 0), 0),
+    cogsKes: rows.reduce((s, r) => s + (r.cogsKes ?? 0), 0),
+  });
   return {
+    ...margin,
     unitsSold: rows.reduce((s, r) => s + r.unitsSold, 0),
     revenueKes: round2(rows.reduce((s, r) => s + r.revenueKes, 0)),
     cancelledUnits: rows.reduce((s, r) => s + r.cancelledUnits, 0),

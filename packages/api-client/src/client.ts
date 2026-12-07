@@ -211,6 +211,7 @@ import type {
   ProductReportQuery,
   ProductReportResponse,
 } from './reports-types';
+import { createOpsApi, type OpsApi } from './ops';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -380,6 +381,8 @@ export interface ApiClient {
   clinic: ClinicApi;
   /** CR-01 R5: the customer's issued e-prescriptions. */
   issuedPrescriptions: IssuedPrescriptionsApi;
+  /** Wave 4 ops & finance: refunds, purchase orders, weekly digest setting. */
+  ops: OpsApi;
   /** Wave 4: editable policy text (public read). */
   content: ContentApi;
   /** R5 follow-ups: consultation types, optometrist patterns and leave (`clinic.manage`). */
@@ -1130,6 +1133,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     lenses: createLensesApi(request),
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
+    ops: createOpsApi(request),
     content: createContentApi(request),
     clinicSettings: createClinicSettingsApi(request),
     bookingOptions: createBookingOptionsApi(request),

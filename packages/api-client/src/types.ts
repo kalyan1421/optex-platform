@@ -267,7 +267,7 @@ export type OrderStatus =
   | 'cancelled';
 
 /** `payment_status` enum. */
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded';
 
 /** Accepted payment methods at checkout (`CheckoutPaymentMethod`). */
 export type CheckoutPaymentMethod = 'cod' | 'mpesa' | 'pesapal';
@@ -396,6 +396,11 @@ export interface OrderSummary {
   paymentMethod: string | null;
   totalKes: number;
   discountKes: number;
+  /**
+   * Wave 4: total of manual refunds recorded against the order, KES (0 when
+   * none). Customers see "Refunded KES X" when it is above 0.
+   */
+  refundedKes: number;
   itemCount: number;
   createdAt: string;
   /**
@@ -472,6 +477,20 @@ export interface AdminOrderDetail extends OrderDetail {
   pesapalTransaction: OrderPaymentTransaction | null;
   /** The prescription uploaded for this order (most recent), or null. */
   prescription: AdminOrderPrescription | null;
+  /** Wave 4: manual refunds recorded against the order, oldest first. */
+  refunds: AdminOrderRefund[];
+}
+
+/** One manual refund on the admin order detail (Optex does not refund automatically). */
+export interface AdminOrderRefund {
+  id: string;
+  amountKes: number;
+  method: string;
+  reference: string | null;
+  note: string | null;
+  refundedAt: string;
+  recordedByRole: string | null;
+  createdAt: string;
 }
 
 /**
@@ -1727,6 +1746,8 @@ export interface Grn {
   notes: string | null;
   created_at: string;
   posted_at: string | null;
+  /** Wave 4: purchase order this GRN was received against, if any. */
+  purchase_order_id?: string | null;
   items: GrnItem[];
 }
 export interface CreateGrnItemInput {
@@ -1738,6 +1759,8 @@ export interface CreateGrnInput {
   supplier_id: string;
   branch_id: string;
   notes?: string;
+  /** Wave 4: receive against a sent / partially received purchase order. */
+  purchase_order_id?: string;
   items: CreateGrnItemInput[];
 }
 export interface PostGrnInput {

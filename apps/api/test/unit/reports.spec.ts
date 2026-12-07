@@ -376,7 +376,7 @@ describe('report query DTOs', () => {
     [{ to: '2026-11-1' }],
     [{ branchId: 'not-a-uuid' }],
     [{ groupBy: 'supplier' }],
-    [{ sort: 'margin' }],
+    [{ sort: 'profit' }],
     [{ dir: 'up' }],
     [{ only: 'dead' }],
     [{ pageSize: '500' }],

@@ -44,6 +44,15 @@ export class CreateGrnDto {
   @IsString()
   notes?: string;
 
+  @ApiProperty({
+    description: 'Purchase order this delivery is received against (wave 4, optional).',
+    required: false,
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  purchase_order_id?: string;
+
   @ApiProperty({ type: [CreateGrnItemDto], description: 'Lines — one per product on this GRN.' })
   @IsArray()
   @ArrayMinSize(1)
@@ -133,6 +142,9 @@ export class GrnDto {
 
   @ApiProperty({ nullable: true })
   posted_at!: string | null;
+
+  @ApiProperty({ nullable: true, format: 'uuid' })
+  purchase_order_id!: string | null;
 
   @ApiProperty({ type: [GrnItemDto] })
   items!: GrnItemDto[];

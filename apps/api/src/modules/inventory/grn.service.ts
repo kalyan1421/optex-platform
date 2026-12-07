@@ -11,8 +11,13 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { CreateGrnDto, CreateGrnItemDto, GrnDto, PostGrnDto } from './dto/grn.dto';
 
+/** `purchase_order_id` since migration 0093 (wave 4 purchase orders). */
+const GRN_COLUMNS =
+  'id, grn_number, supplier_id, branch_id, status, notes, created_at, posted_at, purchase_order_id';
+
 interface GrnHeaderRow {
   id: string;
+  purchase_order_id: string | null;
   grn_number: string;
   supplier_id: string;
   branch_id: string;
@@ -52,10 +57,16 @@ export class GrnService {
   }
 
   async create(dto: CreateGrnDto, actorUser: AuthUser): Promise<GrnDto> {
+    if (dto.purchase_order_id) await this.assertPurchaseOrderReceivable(dto);
     const { data: header, error: headerError } = await this.db
       .from('goods_received_notes')
-      .insert({ supplier_id: dto.supplier_id, branch_id: dto.branch_id, notes: dto.notes ?? null })
-      .select('id, grn_number, supplier_id, branch_id, status, notes, created_at, posted_at')
+      .insert({
+        supplier_id: dto.supplier_id,
+        branch_id: dto.branch_id,
+        notes: dto.notes ?? null,
+        purchase_order_id: dto.purchase_order_id ?? null,
+      })
+      .select(GRN_COLUMNS)
       .single();
     if (headerError) {
       this.logger.error(`Failed to create GRN: ${headerError.message}`);
@@ -86,9 +97,43 @@ export class GrnService {
       resourceType: 'goods_received_notes',
       resourceId: grn.id,
       after: created,
-      metadata: { branchId: dto.branch_id, supplierId: dto.supplier_id },
+      metadata: {
+        branchId: dto.branch_id,
+        supplierId: dto.supplier_id,
+        purchaseOrderId: dto.purchase_order_id ?? null,
+      },
     });
     return created;
+  }
+
+  /**
+   * Wave 4: a GRN may be received against a purchase order (migration 0093).
+   * The PO must be sent or partially received, and from the same supplier.
+   * The database re-checks the state when the GRN is posted.
+   */
+  private async assertPurchaseOrderReceivable(dto: CreateGrnDto): Promise<void> {
+    const { data, error } = await this.db
+      .from('purchase_orders')
+      .select('id, po_number, status, supplier_id')
+      .eq('id', dto.purchase_order_id as string)
+      .maybeSingle();
+    if (error) {
+      this.logger.error(`Failed to load purchase order: ${error.message}`);
+      throw new InternalServerErrorException('Failed to load the purchase order');
+    }
+    if (!data) throw new NotFoundException('Purchase order not found');
+    if (data.status !== 'sent' && data.status !== 'partially_received') {
+      throw new ConflictException({
+        code: 'PO_INVALID_STATE',
+        message: `Purchase order ${data.po_number} is ${String(data.status).replace(/_/g, ' ')}; only a sent or partially received PO can be received against.`,
+      });
+    }
+    if (data.supplier_id !== dto.supplier_id) {
+      throw new BadRequestException({
+        code: 'PO_SUPPLIER_MISMATCH',
+        message: 'The GRN supplier must match the purchase order supplier.',
+      });
+    }
   }
 
   async findAllForAdmin(filters: {
@@ -98,7 +143,7 @@ export class GrnService {
   }): Promise<GrnDto[]> {
     let query = this.db
       .from('goods_received_notes')
-      .select('id, grn_number, supplier_id, branch_id, status, notes, created_at, posted_at')
+      .select(GRN_COLUMNS)
       .order('created_at', { ascending: false });
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.supplierId) query = query.eq('supplier_id', filters.supplierId);
@@ -116,7 +161,7 @@ export class GrnService {
   async findById(id: string): Promise<GrnDto> {
     const { data, error } = await this.db
       .from('goods_received_notes')
-      .select('id, grn_number, supplier_id, branch_id, status, notes, created_at, posted_at')
+      .select(GRN_COLUMNS)
       .eq('id', id)
       .maybeSingle();
     if (error) {
@@ -130,7 +175,7 @@ export class GrnService {
   private async loadDraft(id: string): Promise<GrnHeaderRow> {
     const { data, error } = await this.db
       .from('goods_received_notes')
-      .select('id, grn_number, supplier_id, branch_id, status, notes, created_at, posted_at')
+      .select(GRN_COLUMNS)
       .eq('id', id)
       .maybeSingle();
     if (error) {
@@ -227,6 +272,12 @@ export class GrnService {
       this.logger.error(`Failed to post GRN ${id}: ${error.message}`);
       if (error.code === '23505') {
         throw new BadRequestException('One of these serial numbers is already registered');
+      }
+      if (error.message?.includes('purchase_order_not_receivable')) {
+        throw new ConflictException({
+          code: 'PO_INVALID_STATE',
+          message: 'The linked purchase order is no longer open (cancelled or not sent).',
+        });
       }
       throw new InternalServerErrorException('Failed to post GRN');
     }

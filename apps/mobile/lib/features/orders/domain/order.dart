@@ -180,6 +180,7 @@ class OrderSummary {
     this.paymentMethod,
     this.createdAt,
     this.expiresAt,
+    this.refundedKes = 0,
     this.image,
     this.lines = const <OrderSummaryLine>[],
   });
@@ -201,6 +202,10 @@ class OrderSummary {
   /// otherwise.
   final DateTime? expiresAt;
 
+  /// Total of manual refunds staff recorded against the order (wave 4);
+  /// 0 when none. Shown as "Refunded KES X".
+  final num refundedKes;
+
   /// The first line's first product image, as a raw stored path (resolve it
   /// like any product image). Only `GET /orders` sets it.
   final String? image;
@@ -210,6 +215,7 @@ class OrderSummary {
 
   bool get isCancelled => status == 'cancelled';
   bool get isCashOnDelivery => paymentMethod == 'cod';
+  bool get hasRefund => refundedKes > 0;
 
   /// Still payable online: unpaid, `pending_payment`, not COD, and not past
   /// its deadline. The server is the authority (409 ORDER_NOT_PAYABLE); this
@@ -231,6 +237,7 @@ class OrderSummary {
     itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
     createdAt: parseDate(json['createdAt']),
     expiresAt: parseDate(json['expiresAt']),
+    refundedKes: (json['refundedKes'] as num?) ?? 0,
     image: json['image'] is String ? json['image'] as String : null,
     lines: (json['lines'] as List<dynamic>? ?? const <dynamic>[])
         .whereType<Map<String, dynamic>>()
@@ -259,6 +266,7 @@ class OrderDetail extends OrderSummary {
     super.paymentMethod,
     super.createdAt,
     super.expiresAt,
+    super.refundedKes,
     this.promoCode,
     this.shipping,
     this.notes,
@@ -290,6 +298,7 @@ class OrderDetail extends OrderSummary {
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       createdAt: OrderSummary.parseDate(json['createdAt']),
       expiresAt: OrderSummary.parseDate(json['expiresAt']),
+      refundedKes: (json['refundedKes'] as num?) ?? 0,
       subtotalKes: (json['subtotalKes'] as num?) ?? 0,
       vatKes: (json['vatKes'] as num?) ?? 0,
       shippingKes: (json['shippingKes'] as num?) ?? 0,

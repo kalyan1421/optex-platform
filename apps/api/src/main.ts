@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+// Error monitoring first (a no-op unless SENTRY_DSN is set) so it can hook
+// the HTTP stack before Nest loads it.
+import './observability/instrument';
 
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';

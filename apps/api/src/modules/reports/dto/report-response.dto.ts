@@ -34,7 +34,8 @@ export interface ProductReportRow {
   unitsSold: number;
   /**
    * Line revenue, quantity × unit price (frame + lens), KES. EXCLUDES VAT
-   * (place_order adds 16% on top) and is before promo discounts.
+   * (place_order adds 16% on top), is before promo discounts, and is net of
+   * recorded refunds (0092: scaled by 1 − refunded ÷ order total).
    */
   revenueKes: number;
   /** Orders containing the product. For groups, summed across products. */
@@ -53,6 +54,20 @@ export interface ProductReportRow {
   /** Latest counted sale up to the end of the range (ever, not only in range). */
   lastSoldAt: string | null;
   neverSold: boolean;
+  /**
+   * Wave 4 margin (0092). Revenue is net of refunds. Cost is known only for
+   * units received through a GRN; margin covers those units alone and is
+   * `null` when none has a cost (never estimated).
+   */
+  costedUnits: number;
+  /** costedUnits / unitsSold, %, or null with no sales. */
+  costCoveragePct: number | null;
+  /** Cost of the costed units sold, KES. */
+  cogsKes: number | null;
+  /** Net revenue of the costed units minus their cost, KES. */
+  grossMarginKes: number | null;
+  /** grossMarginKes / net revenue of the costed units, %. */
+  grossMarginPct: number | null;
 }
 
 export interface ProductReportSummary {
@@ -67,6 +82,11 @@ export interface ProductReportSummary {
   productsNeverSold: number;
   /** Never-sold products still holding stock — the dead-stock candidates. */
   neverSoldStockUnits: number;
+  costedUnits: number;
+  costCoveragePct: number | null;
+  cogsKes: number | null;
+  grossMarginKes: number | null;
+  grossMarginPct: number | null;
 }
 
 export interface ProductReportResponse {

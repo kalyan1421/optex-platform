@@ -132,6 +132,12 @@ class _Body extends StatelessWidget {
                 value: formatKes(order.totalKes),
                 emphasised: true,
               ),
+              if (order.hasRefund)
+                DetailRow(
+                  key: const Key('order-detail-refunded'),
+                  label: 'Refunded',
+                  value: 'Refunded ${formatKes(order.refundedKes)}',
+                ),
             ],
           ),
         ),

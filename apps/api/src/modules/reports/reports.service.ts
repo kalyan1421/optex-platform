@@ -82,8 +82,9 @@ export class ReportsService {
       'Category',
       'Products',
       'Units sold',
-      // Line prices exclude VAT (place_order adds 16% on top) and are pre-discount.
-      'Revenue excl. VAT (KES)',
+      // Line prices exclude VAT (place_order adds 16% on top), are pre-discount,
+      // and are net of recorded refunds (0092).
+      'Net revenue excl. VAT (KES)',
       'Orders',
       'Cancelled units',
       'Refunded units',
@@ -95,6 +96,11 @@ export class ReportsService {
       'Days of cover',
       'Last sold',
       'Never sold',
+      'Units with known cost',
+      'Cost coverage %',
+      'COGS (KES, known-cost units)',
+      'Gross margin (KES, known-cost units)',
+      'Gross margin %',
     ];
     return csvDocument(
       header,
@@ -117,6 +123,11 @@ export class ReportsService {
         r.daysOfCover,
         r.lastSoldAt,
         r.neverSold ? 'yes' : 'no',
+        r.costedUnits,
+        r.costCoveragePct,
+        r.cogsKes?.toFixed(2),
+        r.grossMarginKes?.toFixed(2),
+        r.grossMarginPct,
       ]),
     );
   }

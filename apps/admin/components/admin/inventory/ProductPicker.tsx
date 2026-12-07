@@ -32,6 +32,7 @@ export function ProductPicker({
   placeholder = 'Product',
   allowNone,
   noneLabel = 'None',
+  valueLabel,
 }: {
   value: string;
   onChange: (id: string) => void;
@@ -39,6 +40,8 @@ export function ProductPicker({
   /** Offer an explicit "none" choice that sets the value to ''. */
   allowNone?: boolean;
   noneLabel?: string;
+  /** Label for a preset `value` the picker has not seen chosen (e.g. prefilled from a PO). */
+  valueLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -103,7 +106,8 @@ export function ProductPicker({
           className="w-full justify-between font-normal"
         >
           <span className={`truncate ${label ? '' : 'text-gray-500'}`}>
-            {label ?? (value ? 'Selected product' : allowNone ? noneLabel : placeholder)}
+            {label ??
+              (value ? (valueLabel ?? 'Selected product') : allowNone ? noneLabel : placeholder)}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>

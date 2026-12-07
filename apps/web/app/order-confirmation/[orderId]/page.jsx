@@ -144,6 +144,10 @@ const PAYMENT_STATUS_BADGE = {
   pending: { label: 'Awaiting payment', cls: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
   failed: { label: 'Payment failed', cls: 'bg-red-50 text-red-700 border-red-200' },
   refunded: { label: 'Refunded', cls: 'bg-gray-50 text-gray-700 border-gray-200' },
+  partially_refunded: {
+    label: 'Partly refunded',
+    cls: 'bg-gray-50 text-gray-700 border-gray-200',
+  },
   cod: { label: 'Pay on delivery', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   expired: { label: 'Expired', cls: 'bg-gray-50 text-gray-600 border-gray-200' },
   cancelled: { label: 'Cancelled', cls: 'bg-gray-50 text-gray-600 border-gray-200' },
@@ -201,6 +205,7 @@ function toDisplayOrder(detail) {
     id: detail.id,
     order_number: detail.orderNumber,
     total_kes: detail.totalKes,
+    refunded_kes: Number(detail.refundedKes ?? 0),
     subtotal_kes: detail.subtotalKes,
     vat_kes: detail.vatKes,
     shipping_kes: detail.shippingKes,
@@ -398,6 +403,7 @@ export default function Page() {
   const subtotal = Number(order.subtotal_kes ?? 0);
   const vat = Number(order.vat_kes ?? 0);
   const total = Number(order.total_kes ?? 0);
+  const refunded = Number(order.refunded_kes ?? 0);
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
@@ -569,6 +575,14 @@ export default function Page() {
                   </span>
                 </div>
               </div>
+              {refunded > 0 && (
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-medium text-gray-500">Refunded</span>
+                  <span className="font-bold text-gray-700">
+                    Refunded KES {formatKesNumber(refunded)}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Shipping address */}

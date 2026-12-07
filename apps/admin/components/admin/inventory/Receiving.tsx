@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, PackageCheck, Trash2 } from 'lucide-react';
-import type { Grn, Supplier } from '@optex/api-client';
+import type { Grn, PurchaseOrder, Supplier } from '@optex/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
@@ -43,6 +43,8 @@ import {
 
 interface DraftLine {
   product_id: string;
+  /** Display label when prefilled from a purchase order. */
+  label?: string;
   unit_cost_kes: string;
   quantity_ordered: string;
 }
@@ -65,6 +67,9 @@ export function Receiving() {
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([{ ...BLANK_LINE }]);
   const [saving, setSaving] = useState(false);
+  // Wave 4: receive against an open purchase order (optional).
+  const [openPos, setOpenPos] = useState<PurchaseOrder[]>([]);
+  const [poId, setPoId] = useState('');
 
   const [postTarget, setPostTarget] = useState<Grn | null>(null);
   const [serialInputs, setSerialInputs] = useState<Record<string, string>>({});
@@ -102,6 +107,33 @@ export function Receiving() {
     setBranchId(user?.branchId ?? '');
     setNotes('');
     setLines([{ ...BLANK_LINE }]);
+    setPoId('');
+    // Sent or partly received POs can be received against.
+    void Promise.all([
+      api.ops.purchaseOrders.list({ status: 'sent' }),
+      api.ops.purchaseOrders.list({ status: 'partially_received' }),
+    ])
+      .then(([a, b]) => setOpenPos([...a, ...b]))
+      .catch(() => setOpenPos([]));
+  }
+
+  /** Prefill supplier, branch and the still-outstanding lines from a PO. */
+  function choosePo(id: string) {
+    const value = id === 'none' ? '' : id;
+    setPoId(value);
+    const po = openPos.find((p) => p.id === value);
+    if (!po) return;
+    setSupplierId(po.supplierId);
+    if (po.branchId) setBranchId(po.branchId);
+    const remaining = po.lines
+      .filter((l) => l.quantityOrdered > l.quantityReceived)
+      .map((l) => ({
+        product_id: l.productId,
+        label: [l.productName, l.productSku].filter(Boolean).join(' · ') || undefined,
+        unit_cost_kes: String(l.expectedUnitCostKes),
+        quantity_ordered: String(l.quantityOrdered - l.quantityReceived),
+      }));
+    setLines(remaining.length ? remaining : [{ ...BLANK_LINE }]);
   }
 
   async function handleCreate() {
@@ -126,6 +158,7 @@ export function Receiving() {
         supplier_id: supplierId,
         branch_id: branchId,
         notes: notes || undefined,
+        purchase_order_id: poId || undefined,
         items,
       });
       setCreateOpen(false);
@@ -299,6 +332,31 @@ export function Receiving() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-1">
+            {openPos.length > 0 && (
+              <div className="space-y-1.5">
+                <Label>Purchase order (optional)</Label>
+                <Select value={poId || 'none'} onValueChange={choosePo}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not against a purchase order</SelectItem>
+                    {openPos.map((po) => (
+                      <SelectItem key={po.id} value={po.id}>
+                        {po.poNumber} · {po.supplierName ?? 'Supplier'}
+                        {po.status === 'partially_received' ? ' · part received' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {poId && (
+                  <p className="text-xs text-gray-500">
+                    Lines are prefilled with what is still outstanding. Posting this note updates
+                    the PO&apos;s received quantities.
+                  </p>
+                )}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label>Supplier</Label>
@@ -341,9 +399,12 @@ export function Receiving() {
                   <div className="min-w-0 flex-1">
                     <ProductPicker
                       value={line.product_id}
+                      valueLabel={line.label}
                       onChange={(v) =>
                         setLines((prev) =>
-                          prev.map((l, j) => (j === i ? { ...l, product_id: v } : l)),
+                          prev.map((l, j) =>
+                            j === i ? { ...l, product_id: v, label: undefined } : l,
+                          ),
                         )
                       }
                     />

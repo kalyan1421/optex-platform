@@ -19,6 +19,7 @@
     "@optex/db": "workspace:*",
     "@optex/ui": "workspace:*",
     "@optex/validators": "workspace:*",
+    "@sentry/nextjs": "^11.23.0",
     "@supabase/ssr": "0.5.2",
     "@supabase/supabase-js": "2.45.6",
     "leaflet": "^1.9.4",
