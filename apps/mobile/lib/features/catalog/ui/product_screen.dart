@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
+import '../../compare/ui/widgets/compare_toggle.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
 import 'widgets/add_to_cart_button.dart';
@@ -54,6 +55,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: <Widget>[
+          if (product.value != null) CompareToggle(product: product.value!),
           if (product.value != null) WishlistButton(product: product.value!),
         ],
       ),

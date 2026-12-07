@@ -36,6 +36,8 @@ enum UploadPhase {
   done,
 }
 
+enum _Source { camera, gallery, files }
+
 /// What the customer is blocked by, when they are blocked by a permission.
 enum PermissionBlock { none, camera, gallery, both }
 
@@ -132,18 +134,56 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   /// "retake" half of the confirm step.
   void discard() => state = const PrescriptionUploadState();
 
-  Future<void> pickFromCamera() => _pick(fromCamera: true);
+  Future<void> pickFromCamera() => _pick(_Source.camera);
 
-  Future<void> pickFromGallery() => _pick(fromCamera: false);
+  Future<void> pickFromGallery() => _pick(_Source.gallery);
 
-  Future<void> _pick({required bool fromCamera}) async {
+  /// A PDF or existing scan from the document picker.
+  Future<void> pickFromFiles() => _pick(_Source.files);
+
+  /// One tap from the confirm step back into the same source: the camera
+  /// again for a photo just taken, the same picker for a chosen file. If the
+  /// customer backs out, they land on the source chooser rather than on the
+  /// discarded file.
+  Future<void> retake() async {
+    final ScanFile? scan = state.scan;
+    if (scan == null || state.isBusy) return;
+    final _Source source = scan.fromCamera
+        ? _Source.camera
+        : scan.fromFiles
+        ? _Source.files
+        : _Source.gallery;
+    state = PrescriptionUploadState(measurements: state.measurements);
+    await _pick(source);
+  }
+
+  /// Crop / rotate the image in hand. Backing out of the editor keeps the
+  /// original; a failure keeps it too, with a message.
+  Future<void> crop() async {
+    final ScanFile? scan = state.scan;
+    if (scan == null || !scan.mime.isImage || state.isBusy) return;
+    final ScanPickResult result = await ref.read(scanPickerProvider).crop(scan);
+    if (!ref.mounted) return;
+    if (result.isPicked) {
+      state = state.copyWith(scan: result.file, clearError: true);
+    } else if (result.failure != ScanPickFailure.cancelled) {
+      state = state.copyWith(
+        error:
+            'That photo could not be edited. You can still send it as it is.',
+      );
+    }
+  }
+
+  Future<void> _pick(_Source source) async {
     if (state.isBusy) return;
     state = state.copyWith(phase: UploadPhase.picking, clearError: true);
 
     final ScanPicker picker = ref.read(scanPickerProvider);
-    final ScanPickResult result = fromCamera
-        ? await picker.fromCamera()
-        : await picker.fromGallery();
+    final ScanPickResult result = switch (source) {
+      _Source.camera => await picker.fromCamera(),
+      _Source.gallery => await picker.fromGallery(),
+      _Source.files => await picker.fromFiles(),
+    };
 
     if (result.isPicked) {
       state = state.copyWith(

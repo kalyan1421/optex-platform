@@ -1,4 +1,6 @@
 import java.io.FileInputStream
+import java.net.URI
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -18,6 +20,28 @@ val hasReleaseKeystore = keystorePropertiesFile.exists()
 if (hasReleaseKeystore) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
+
+// App Links host (Android intent filters, see AndroidManifest.xml). Derived
+// from the same `--dart-define=OPTEX_WEB_URL=...` the Dart code reads, so the
+// host the app claims and the host it builds links for cannot drift apart.
+// Flutter hands dart-defines to Gradle as a comma-separated list of base64
+// `KEY=VALUE` strings. Override explicitly with `-PoptexWebHost=example.com`.
+// Changing the host also needs the matching assetlinks.json on that host; see
+// apps/mobile/README.md ("App Links / Universal Links").
+val defaultWebHost = "optex-staging.vercel.app"
+val optexWebHost: String = (project.findProperty("optexWebHost") as String?)
+    ?: (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.mapNotNull { encoded ->
+            runCatching {
+                String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+            }.getOrNull()
+        }
+        ?.firstOrNull { it.startsWith("OPTEX_WEB_URL=") }
+        ?.substringAfter("=")
+        ?.let { runCatching { URI(it).host }.getOrNull() }
+        ?.takeIf { it.isNotBlank() }
+    ?: defaultWebHost
 
 android {
     namespace = "ke.co.optex.mobile"
@@ -51,6 +75,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["optexWebHost"] = optexWebHost
     }
 
     signingConfigs {

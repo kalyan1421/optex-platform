@@ -10,6 +10,7 @@ import '../domain/clinic_branch.dart';
 import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
 import 'reschedule_sheet.dart';
+import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
 
 /// The customer's own bookings, upcoming first.
@@ -163,15 +164,15 @@ class _AppointmentCard extends ConsumerWidget {
     // Branch names are not on the appointment row, so they are resolved from
     // the branch list. Unresolved is fine — the time is the thing that matters
     // and it never waits on a second request.
-    final String? branchName = ref
+    final ClinicBranch? branch = ref
         .watch(clinicBranchesProvider)
         .maybeWhen(
           data: (List<ClinicBranch> branches) => branches
               .where((ClinicBranch b) => b.id == appointment.branchId)
-              .map((ClinicBranch b) => b.name)
               .firstOrNull,
           orElse: () => null,
         );
+    final String? branchName = branch?.name;
 
     return ClinicalCard(
       title: appointment.type.label,
@@ -227,16 +228,19 @@ class _AppointmentCard extends ConsumerWidget {
             ),
           ],
 
-          // The device-calendar action that is deliberately absent.
-          //
-          // TODO(core): "add to calendar" needs a calendar plugin
-          // (`add_2_calendar` for a one-shot hand-off to the OS calendar app,
-          // or `device_calendar` for writing directly). Neither is in
-          // `pubspec.yaml`, and this slice may not add a dependency, so the
-          // affordance is left out rather than shipped as a button that does
-          // nothing. Everything it needs is already here: `scheduledAt` is the
-          // exact UTC instant, the type gives the title and the branch gives
-          // the location.
+          // Only for a visit still ahead: a past or closed booking in the
+          // calendar is noise.
+          if (appointment.isUpcoming) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AddToCalendarButton(
+                appointment: appointment,
+                branch: branch,
+                dense: true,
+              ),
+            ),
+          ],
           if (blocked != null) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
             InlineNotice(

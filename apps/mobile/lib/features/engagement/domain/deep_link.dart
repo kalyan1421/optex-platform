@@ -1,4 +1,5 @@
 import '../../../core/router/routes.dart';
+import '../../../core/router/web_links.dart';
 
 /// Turns a server-authored link or a push payload into an in-app route.
 ///
@@ -34,10 +35,44 @@ class DeepLinks {
       return _withQuery(path, uri.query);
     }
 
+    // A full storefront URL (`https://<OPTEX_WEB_URL host>/orders/<id>`) is
+    // translated; any other site stays out of the app.
+    if (uri.scheme == 'https' || uri.scheme == 'http') {
+      return routeForWebLink(uri);
+    }
     if (uri.hasScheme) return null;
     if (!value.startsWith('/')) return null;
 
-    return _withQuery(uri.path, uri.query);
+    // Storefront aliases (`/profile`, `/order-confirmation/<id>`) become app
+    // routes; app paths map to themselves; anything unknown passes through.
+    return appRouteForPath(uri.path, query: uri.query) ??
+        _withQuery(uri.path, uri.query);
+  }
+
+  /// Builds a route from a `type` + `id` pair, the generic shape a sender can
+  /// use instead of a link: `{type: 'order', id: '<uuid>'}`.
+  ///
+  /// For `product` the id is the product **slug** (product pages are addressed
+  /// by slug). Unknown types return null.
+  static String? forType(String? type, String? id) {
+    final String t = type?.trim().toLowerCase() ?? '';
+    final String i = id?.trim() ?? '';
+    final bool hasId = i.isNotEmpty;
+    return switch (t) {
+      'order' ||
+      'order_status' ||
+      'order_update' => hasId ? Routes.orderDetailOf(i) : Routes.orders,
+      'order_tracking' ||
+      'tracking' => hasId ? Routes.orderTrackingOf(i) : Routes.orders,
+      'appointment' || 'appointment_reminder' => Routes.appointments,
+      'product' => hasId ? Routes.productOf(i) : Routes.shop,
+      'category' => hasId ? Routes.categoryOf(i) : Routes.shop,
+      'prescription' || 'prescriptions' => Routes.prescriptions,
+      'offer' || 'promotion' => Routes.shop,
+      'account' => Routes.account,
+      'notification' || 'notifications' => Routes.notifications,
+      _ => null,
+    };
   }
 
   /// Builds a route from the identifiers a push payload carries, preferring the

@@ -11,6 +11,7 @@ import '../domain/clinic_branch.dart';
 import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
+import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/slot_pickers.dart';
 import '../../engagement/ui/push_prompt.dart';
@@ -666,12 +667,9 @@ class _BookedScreen extends StatelessWidget {
               ),
             ),
 
-            // TODO(core): an "Add to calendar" button belongs here. It needs a
-            // calendar plugin (`add_2_calendar` or `device_calendar`), and this
-            // slice may not add a dependency — so the button is omitted rather
-            // than shipped inert. `appointment.scheduledAt` is the exact UTC
-            // instant it would need.
             const SizedBox(height: AppSpacing.lg),
+            AddToCalendarButton(appointment: appointment, branch: branch),
+            const SizedBox(height: AppSpacing.sm),
             FilledButton(onPressed: onDone, child: const Text('Done')),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(

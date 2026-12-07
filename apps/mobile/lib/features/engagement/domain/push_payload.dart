@@ -21,6 +21,12 @@ import 'notification_category.dart';
 ///
 /// The remaining keys are not sent yet but are understood if they ever are:
 ///   orderId, appointmentId, productSlug  — when the sender gives ids, not a link
+///   route          an explicit in-app route; wins over `link` when both are set
+///   type + id      generic entity reference, e.g. `{type: order, id: <uuid>}`
+///                  (see [DeepLinks.forType])
+///
+/// Resolution order for a tap: route → link → type+id → the entity ids. When
+/// none resolves, the service opens the notification centre.
 class PushPayload {
   const PushPayload({
     this.category,
@@ -31,6 +37,9 @@ class PushPayload {
     this.notificationId,
     this.title,
     this.body,
+    this.explicitRoute,
+    this.type,
+    this.id,
   });
 
   final NotificationCategory? category;
@@ -42,6 +51,13 @@ class PushPayload {
   final String? title;
   final String? body;
 
+  /// The `route` key: an in-app path (or `optex://` / storefront URL).
+  final String? explicitRoute;
+
+  /// The `type` + `id` keys.
+  final String? type;
+  final String? id;
+
   factory PushPayload.fromData(Map<String, dynamic> data) => PushPayload(
     category: NotificationCategory.tryParse(_str(data['category'])),
     link: _str(data['link']),
@@ -52,6 +68,9 @@ class PushPayload {
         _str(data['notificationId']) ?? _str(data['notification_id']),
     title: _str(data['title']),
     body: _str(data['body']),
+    explicitRoute: _str(data['route']),
+    type: _str(data['type']),
+    id: _str(data['id']),
   );
 
   /// Re-parses what [encode] wrote. Used when a tap arrives through
@@ -75,12 +94,17 @@ class PushPayload {
     if (appointmentId != null) 'appointmentId': appointmentId,
     if (productSlug != null) 'productSlug': productSlug,
     if (notificationId != null) 'notificationId': notificationId,
+    if (explicitRoute != null) 'route': explicitRoute,
+    if (type != null) 'type': type,
+    if (id != null) 'id': id,
   });
 
   /// Where tapping this notification should land, or null to fall back to the
   /// notification centre.
   String? get route =>
+      DeepLinks.resolve(explicitRoute) ??
       DeepLinks.resolve(link) ??
+      DeepLinks.forType(type, id) ??
       DeepLinks.forEntity(
         orderId: orderId,
         appointmentId: appointmentId,

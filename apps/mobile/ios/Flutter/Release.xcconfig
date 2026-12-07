@@ -1,1 +1,5 @@
 #include "Generated.xcconfig"
+
+// Storefront host for Universal Links (Runner.entitlements, applinks:).
+// Keep in step with --dart-define=OPTEX_WEB_URL. See apps/mobile/README.md.
+OPTEX_WEB_HOST = optex-staging.vercel.app

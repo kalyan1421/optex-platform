@@ -93,6 +93,12 @@ const nextConfig = {
   // to send.
   async headers() {
     return [
+      // iOS Universal Links: the AASA file has no extension, so without this
+      // it is served as application/octet-stream and Apple ignores it.
+      {
+        source: '/.well-known/apple-app-site-association',
+        headers: [{ key: 'Content-Type', value: 'application/json' }],
+      },
       {
         source: '/:path*',
         headers: [
