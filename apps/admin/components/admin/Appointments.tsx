@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   CalendarCheck,
   Clock,
@@ -26,7 +27,12 @@ import { api } from '../../lib/api';
 import type { AppointmentStatus as ApiAppointmentStatus, AuditLogEntry } from '@optex/api-client';
 import { Input } from '../ui/input';
 import { useCurrentUser } from '@/lib/user-context';
-import { LoadError, errorMessage } from '@/lib/feedback';
+import { LoadError, Pager, errorMessage } from '@/lib/feedback';
+import type { AdminAppointmentQuery } from '@optex/api-client';
+
+/** Rows per page for multi-day views; a single-day view loads the whole day. */
+const PAGE_SIZE = 20;
+const DAY_PAGE_SIZE = 100;
 
 type AppointmentStatus =
   | 'Pending'
@@ -158,6 +164,11 @@ export function Appointments() {
   const [dateFilter, setDateFilter] = useState('');
   const serverFiltered = statusFilter !== ANY_STATUS || !!dateFilter;
   const [filter, setFilter] = useState('Today');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  /** Server totals for the summary tiles and the tab badges. */
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const [countsKey, setCountsKey] = useState(0);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [detailTarget, setDetailTarget] = useState<Appointment | null>(null);
   // `null` = not loaded (or the caller lacks `audit_log.read` — Branch
@@ -193,6 +204,59 @@ export function Appointments() {
   weekEnd.setDate(weekEnd.getDate() + (6 - weekEnd.getDay()));
   const WEEK_END = weekEnd.toLocaleDateString('en-CA');
 
+  /**
+   * The server query for a quick tab. Wave 3 moved every filter server-side:
+   * the list is paginated, so filtering a loaded page in the browser would
+   * silently miss rows on other pages.
+   */
+  function tabQuery(f: string): AdminAppointmentQuery {
+    if (f === 'Today') return { date: TODAY };
+    if (f === 'Tomorrow') return { date: TOMORROW };
+    if (f === 'This Week') return { from: TODAY, to: WEEK_END };
+    if (f === 'Pending') return { status: 'pending' };
+    return {};
+  }
+
+  const activeQuery: AdminAppointmentQuery = serverFiltered
+    ? {
+        ...(statusFilter !== ANY_STATUS ? { status: statusFilter as ApiAppointmentStatus } : {}),
+        ...(dateFilter ? { date: dateFilter } : {}),
+      }
+    : tabQuery(filter);
+  // A single-day view (a branch's day sheet) loads the whole day at once.
+  const pageSize = activeQuery.date ? DAY_PAGE_SIZE : PAGE_SIZE;
+  const queryKey = JSON.stringify(activeQuery);
+
+  // Any change of filter goes back to page 1.
+  useEffect(() => {
+    setPage(1);
+  }, [queryKey]);
+
+  // Totals for the tiles and tab badges: one 1-row request per view.
+  useEffect(() => {
+    let cancelled = false;
+    const views: [string, AdminAppointmentQuery][] = [
+      ...FILTERS.map((f) => [f, tabQuery(f)] as [string, AdminAppointmentQuery]),
+      ['Confirmed', { status: 'confirmed' }],
+    ];
+    void Promise.allSettled(
+      views.map(([, q]) => api.admin.appointments.list({ ...q, page: 1, pageSize: 1 })),
+    ).then((results) => {
+      if (cancelled) return;
+      const next: Record<string, number> = {};
+      results.forEach((res, i) => {
+        if (res.status === 'fulfilled') next[views[i][0]] = res.value.total;
+      });
+      setCounts(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // TODAY / TOMORROW / WEEK_END are derived from the clock on each render;
+    // re-fetching on reload is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey, countsKey]);
+
   useEffect(() => {
     // GET /admin/appointments now resolves customer and branch names (G-9),
     // so the panel no longer joins against Supabase to render a row.
@@ -201,13 +265,18 @@ export function Appointments() {
     setLoadError(null);
     api.admin.appointments
       .list({
-        ...(statusFilter !== ANY_STATUS ? { status: statusFilter as ApiAppointmentStatus } : {}),
-        ...(dateFilter ? { date: dateFilter } : {}),
+        ...activeQuery,
+        page,
+        pageSize,
+        ...(activeQuery.date || activeQuery.from
+          ? { sort: 'scheduled_at' as const, sortDir: 'asc' as const }
+          : {}),
       })
-      .then((rows) => {
+      .then((res) => {
         if (cancelled) return;
+        setTotal(res.total);
         setAppointments(
-          rows.map((row) => {
+          res.data.map((row) => {
             const customerName = row.customer?.full_name ?? row.contact_name ?? 'Guest';
             const phone = row.customer?.phone ?? row.contact_phone ?? '—';
             const isoStr = row.scheduled_at ?? '';
@@ -246,7 +315,9 @@ export function Appointments() {
     return () => {
       cancelled = true;
     };
-  }, [statusFilter, dateFilter, reloadKey]);
+    // activeQuery is captured through queryKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey, page, pageSize, reloadKey]);
 
   /**
    * Load real availability for the reschedule dialog whenever the target
@@ -285,18 +356,6 @@ export function Appointments() {
     };
   }, [rescheduleTarget, newDate]);
 
-  function matchesFilter(a: Appointment, f: string): boolean {
-    if (f === 'Today') return a.scheduledAt === TODAY;
-    if (f === 'Tomorrow') return a.scheduledAt === TOMORROW;
-    if (f === 'This Week') return a.scheduledAt >= TODAY && a.scheduledAt <= WEEK_END;
-    if (f === 'Pending') return a.status === 'Pending';
-    return true;
-  }
-
-  const filtered = serverFiltered
-    ? appointments
-    : appointments.filter((a) => matchesFilter(a, filter));
-
   /** Close out a visit: completed or no-show (C6 — admin PATCH accepts both). */
   function closeVisit(id: string, status: 'completed' | 'no_show') {
     void (async () => {
@@ -305,6 +364,7 @@ export function Appointments() {
         const display: AppointmentStatus = status === 'completed' ? 'Completed' : 'No-show';
         setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: display } : a)));
         setDetailTarget((d) => (d && d.id === id ? { ...d, status: display } : d));
+        setCountsKey((k) => k + 1);
         setActionError('');
       } catch (e) {
         setActionError(errorMessage(e, 'Could not update the appointment.'));
@@ -319,6 +379,7 @@ export function Appointments() {
         setAppointments((prev) =>
           prev.map((a) => (a.id === id ? { ...a, status: 'Confirmed' } : a)),
         );
+        setCountsKey((k) => k + 1);
         setActionError('');
       } catch (e) {
         setActionError((e as Error)?.message ?? 'Could not confirm the appointment.');
@@ -333,6 +394,7 @@ export function Appointments() {
         setAppointments((prev) =>
           prev.map((a) => (a.id === id ? { ...a, status: 'Cancelled' } : a)),
         );
+        setCountsKey((k) => k + 1);
         setActionError('');
       } catch (e) {
         setActionError((e as Error)?.message ?? 'Could not cancel the appointment.');
@@ -369,6 +431,7 @@ export function Appointments() {
           ),
         );
         setRescheduleTarget(null);
+        setCountsKey((k) => k + 1);
         setNewDate('');
         setNewTime('');
         setRescheduleError('');
@@ -384,17 +447,23 @@ export function Appointments() {
     })();
   }
 
-  const todayCount = appointments.filter((a) => a.scheduledAt === TODAY).length;
-  const pendingCount = appointments.filter((a) => a.status === 'Pending').length;
-  const confirmedCount = appointments.filter((a) => a.status === 'Confirmed').length;
+  const todayCount = counts?.Today ?? 0;
+  const pendingCount = counts?.Pending ?? 0;
+  const confirmedCount = counts?.Confirmed ?? 0;
+  const allCount = counts?.All ?? 0;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Appointments</h2>
-        <p className="mt-1 text-gray-500">
-          Manage eye test, frame fitting, and consultation bookings
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Appointments</h2>
+          <p className="mt-1 text-gray-500">
+            Manage eye test, frame fitting, and consultation bookings
+          </p>
+        </div>
+        <Button variant="outline" asChild>
+          <Link href="/appointments/settings">Slot settings</Link>
+        </Button>
       </div>
 
       {/* Summary cards */}
@@ -407,7 +476,7 @@ export function Appointments() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Today</p>
-                {loading ? (
+                {counts === null ? (
                   <Skeleton className="mt-0.5 h-8 w-10" />
                 ) : (
                   <p className="text-2xl font-bold">{todayCount}</p>
@@ -424,7 +493,7 @@ export function Appointments() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Pending</p>
-                {loading ? (
+                {counts === null ? (
                   <Skeleton className="mt-0.5 h-8 w-10" />
                 ) : (
                   <p className="text-2xl font-bold">{pendingCount}</p>
@@ -441,7 +510,7 @@ export function Appointments() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Confirmed</p>
-                {loading ? (
+                {counts === null ? (
                   <Skeleton className="mt-0.5 h-8 w-10" />
                 ) : (
                   <p className="text-2xl font-bold">{confirmedCount}</p>
@@ -460,7 +529,7 @@ export function Appointments() {
             empty count and no other signal an admin reasonably concludes the
             bookings never arrived rather than that they are on another day. */}
         {FILTERS.map((f) => {
-          const count = appointments.filter((a) => matchesFilter(a, f)).length;
+          const count = counts?.[f];
           return (
             <button
               key={f}
@@ -473,7 +542,7 @@ export function Appointments() {
               }`}
             >
               {f}
-              {!loading && !serverFiltered && (
+              {count !== undefined && !serverFiltered && (
                 <span className={filter === f ? 'ml-1.5 text-white/70' : 'ml-1.5 text-gray-400'}>
                   {count}
                 </span>
@@ -523,7 +592,7 @@ export function Appointments() {
           {loading ? (
             <Skeleton className="h-4 w-32" />
           ) : (
-            <CardDescription>{`${filtered.length} appointments`}</CardDescription>
+            <CardDescription>{`${total} appointments`}</CardDescription>
           )}
         </CardHeader>
         <CardContent>
@@ -547,16 +616,15 @@ export function Appointments() {
               <tbody>
                 {loading ? (
                   [...Array(5)].map((_, i) => <SkeletonRow key={i} />)
-                ) : filtered.length === 0 ? (
+                ) : appointments.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-3 py-10 text-center">
                       <p className="text-sm font-medium text-gray-600">
                         No appointments match &ldquo;{filter}&rdquo;
                       </p>
-                      {appointments.length > 0 && filter !== 'All' && (
+                      {allCount > 0 && filter !== 'All' && !serverFiltered && (
                         <p className="mt-1 text-sm text-gray-500">
-                          {appointments.length} booking{appointments.length === 1 ? '' : 's'} on
-                          other dates.{' '}
+                          {allCount} booking{allCount === 1 ? '' : 's'} in total.{' '}
                           <button
                             type="button"
                             onClick={() => setFilter('All')}
@@ -566,7 +634,7 @@ export function Appointments() {
                           </button>
                         </p>
                       )}
-                      {appointments.length === 0 && (
+                      {counts !== null && allCount === 0 && (
                         <p className="mt-1 text-sm text-gray-500">
                           Bookings made in the storefront appear here.
                         </p>
@@ -574,7 +642,7 @@ export function Appointments() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((apt) => (
+                  appointments.map((apt) => (
                     <tr key={apt.id} className="border-b hover:bg-gray-50">
                       <td className="px-3 py-3">
                         <button
@@ -693,6 +761,13 @@ export function Appointments() {
               </tbody>
             </table>
           </div>
+          <Pager
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPage={setPage}
+            disabled={loading}
+          />
           {actionError && (
             <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
               {actionError}

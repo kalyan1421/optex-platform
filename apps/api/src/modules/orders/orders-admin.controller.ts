@@ -138,6 +138,7 @@ export class OrdersAdminController {
       user,
       dto.reason,
       dto.acknowledgePaid ?? false,
+      dto.reasonCode,
     );
   }
 

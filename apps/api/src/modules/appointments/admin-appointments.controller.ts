@@ -9,6 +9,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
+import type { Paginated } from '../../common/pagination';
 import type { AuthUser } from '../../auth/auth-user';
 import { AppointmentsService } from './appointments.service';
 import { AdminAppointmentQueryDto } from './dto/admin-appointment-query.dto';
@@ -31,11 +32,13 @@ export class AdminAppointmentsController {
   @RequirePermission('appointments.read')
   @Get()
   @ApiOperation({ summary: 'List appointments (optional branch/status/date filters)' })
-  @ApiOkResponse({ type: [AppointmentDto], description: 'Matching appointments' })
+  @ApiOkResponse({
+    description: 'Paginated appointments ({ data, page, pageSize, total, totalPages })',
+  })
   list(
     @Query() query: AdminAppointmentQueryDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<AdminAppointmentDto[]> {
+  ): Promise<Paginated<AdminAppointmentDto>> {
     return this.appointments.listForAdmin(query, user);
   }
 

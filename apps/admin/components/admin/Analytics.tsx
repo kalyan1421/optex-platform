@@ -19,6 +19,7 @@ import {
 import { formatKes } from '@optex/ui';
 import { api } from '../../lib/api';
 import { LoadError, errorMessage } from '@/lib/feedback';
+import { CancellationReasons } from './analytics/CancellationReasons';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
@@ -480,6 +481,9 @@ export function Analytics() {
           </CardContent>
         </Card>
       </div>
+
+      {/* SPEC-06 R8 — cancellation reasons over the same range */}
+      <CancellationReasons from={from} to={to} disabled={customInvalid} />
     </div>
   );
 }

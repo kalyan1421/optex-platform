@@ -8,6 +8,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Textarea } from '../ui/textarea';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '@/lib/api';
+import { Pager } from '@/lib/feedback';
+import type { AdminReviewsQuery } from '@optex/api-client';
+
+const PAGE_SIZE = 20;
+const STATUS_PARAM: Record<'Pending' | 'Approved' | 'Flagged', AdminReviewsQuery['status']> = {
+  Pending: 'pending',
+  Approved: 'approved',
+  Flagged: 'flagged',
+};
+type SortChoice = 'created_at:desc' | 'created_at:asc' | 'rating:desc' | 'rating:asc';
 
 type ReviewStatus = 'Pending' | 'Approved' | 'Flagged';
 
@@ -46,6 +56,13 @@ export function Reviews() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'All' | ReviewStatus>('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sortChoice, setSortChoice] = useState<SortChoice>('created_at:desc');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  /** Per-status totals for the pills (server counts, not the loaded page). */
+  const [counts, setCounts] = useState<Record<'All' | ReviewStatus, number> | null>(null);
+  const [countsKey, setCountsKey] = useState(0);
   const [replyTarget, setReplyTarget] = useState<Review | null>(null);
   const [replyText, setReplyText] = useState('');
   /** The row an approve/flag request is in flight for — disables its own
@@ -55,11 +72,57 @@ export function Reviews() {
   const [replySaving, setReplySaving] = useState(false);
   const [replyError, setReplyError] = useState('');
 
+  // Search, status and sort run server-side (wave 3 pagination). Debounced so
+  // a keystroke is not a request; any change of query goes back to page 1.
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const statuses = ['All', 'Pending', 'Approved', 'Flagged'] as const;
+    void Promise.allSettled(
+      statuses.map((st) =>
+        api.admin.reviews.list({
+          page: 1,
+          pageSize: 1,
+          search: debouncedSearch || undefined,
+          status: st === 'All' ? undefined : STATUS_PARAM[st],
+        }),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const next = { All: 0, Pending: 0, Approved: 0, Flagged: 0 };
+      results.forEach((res, i) => {
+        if (res.status === 'fulfilled') next[statuses[i]] = res.value.total;
+      });
+      setCounts(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, countsKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
-        const data = await api.admin.reviews.list();
-        const mapped: Review[] = data.map((s) => ({
+        const [sort, sortDir] = sortChoice.split(':') as ['created_at' | 'rating', 'asc' | 'desc'];
+        const res = await api.admin.reviews.list({
+          page,
+          pageSize: PAGE_SIZE,
+          search: debouncedSearch || undefined,
+          status: statusFilter === 'All' ? undefined : STATUS_PARAM[statusFilter],
+          sort,
+          sortDir,
+        });
+        if (cancelled) return;
+        const mapped: Review[] = res.data.map((s) => ({
           id: s.id,
           customer: s.customer_name || 'Anonymous',
           product: s.product_name || '—',
@@ -70,21 +133,17 @@ export function Reviews() {
           adminReply: s.admin_reply || '',
         }));
         setReviews(mapped);
+        setTotal(res.total);
       } catch (e) {
         console.error('Failed to load reviews:', e);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, []);
-
-  const filtered = reviews.filter((r) => {
-    const matchStatus = statusFilter === 'All' || r.status === statusFilter;
-    const matchSearch =
-      r.customer.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.product.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchStatus && matchSearch;
-  });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, statusFilter, sortChoice, page]);
 
   /**
    * Approve/flag used to update `reviews` before the request even started
@@ -102,6 +161,7 @@ export function Reviews() {
       await api.admin.reviews.moderate(id, { status });
       const label = status === 'approved' ? 'Approved' : 'Flagged';
       setReviews((prev) => prev.map((r) => (r.id === id ? { ...r, status: label } : r)));
+      setCountsKey((k) => k + 1);
     } catch (e) {
       console.error(`Failed to ${status === 'approved' ? 'approve' : 'flag'} review:`, e);
       setActionError((e as Error)?.message ?? `Could not ${status} that review.`);
@@ -134,13 +194,6 @@ export function Reviews() {
     }
   }
 
-  const counts = {
-    All: reviews.length,
-    Pending: reviews.filter((r) => r.status === 'Pending').length,
-    Approved: reviews.filter((r) => r.status === 'Approved').length,
-    Flagged: reviews.filter((r) => r.status === 'Flagged').length,
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -153,17 +206,35 @@ export function Reviews() {
         {(['All', 'Pending', 'Approved', 'Flagged'] as const).map((s) => (
           <button
             key={s}
-            onClick={() => setStatusFilter(s)}
+            onClick={() => {
+              setStatusFilter(s);
+              setPage(1);
+            }}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
               statusFilter === s
                 ? 'bg-[#141776] text-white'
                 : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
             }`}
           >
-            {s} ({counts[s]})
+            {s}
+            {counts ? ` (${counts[s]})` : ''}
           </button>
         ))}
-        <div className="relative ml-auto">
+        <select
+          aria-label="Sort reviews"
+          className="ml-auto h-9 rounded-md border px-2 text-sm"
+          value={sortChoice}
+          onChange={(e) => {
+            setSortChoice(e.target.value as SortChoice);
+            setPage(1);
+          }}
+        >
+          <option value="created_at:desc">Newest first</option>
+          <option value="created_at:asc">Oldest first</option>
+          <option value="rating:desc">Highest rating</option>
+          <option value="rating:asc">Lowest rating</option>
+        </select>
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
             placeholder="Search..."
@@ -196,7 +267,10 @@ export function Reviews() {
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((review) => (
+          {reviews.length === 0 && (
+            <p className="py-10 text-center text-sm text-gray-500">No reviews match.</p>
+          )}
+          {reviews.map((review) => (
             <Card key={review.id}>
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-4">
@@ -266,6 +340,7 @@ export function Reviews() {
           ))}
         </div>
       )}
+      <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} disabled={loading} />
 
       {/* Reply dialog */}
       <Dialog

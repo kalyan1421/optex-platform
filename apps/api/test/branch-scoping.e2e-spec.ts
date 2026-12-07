@@ -221,11 +221,11 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
 
       const token = await newBranchManager(branchA);
       const res = await request(app.getHttpServer())
-        .get(`/api/admin/appointments?branchId=${branchB}`)
+        .get(`/api/admin/appointments?branchId=${branchB}&pageSize=100`)
         .set(auth(token))
         .expect(200);
 
-      const ids = res.body.map((a: { id: string }) => a.id);
+      const ids = res.body.data.map((a: { id: string }) => a.id);
       expect(ids).toContain(apptA!.id);
       expect(ids).not.toContain(apptB!.id);
     });
@@ -332,17 +332,17 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
     it("GET /admin/customers only returns customers seen at the caller's branch", async () => {
       const tokenA = await newBranchManager(branchA);
       const resA = await request(app.getHttpServer())
-        .get('/api/admin/customers')
+        .get('/api/admin/customers?pageSize=100')
         .set(auth(tokenA))
         .expect(200);
-      expect(resA.body.map((c: { id: string }) => c.id)).toContain(scopedCustomerId);
+      expect(resA.body.data.map((c: { id: string }) => c.id)).toContain(scopedCustomerId);
 
       const tokenB = await newBranchManager(branchB);
       const resB = await request(app.getHttpServer())
-        .get('/api/admin/customers')
+        .get('/api/admin/customers?pageSize=100')
         .set(auth(tokenB))
         .expect(200);
-      expect(resB.body.map((c: { id: string }) => c.id)).not.toContain(scopedCustomerId);
+      expect(resB.body.data.map((c: { id: string }) => c.id)).not.toContain(scopedCustomerId);
     });
 
     it('keeps the scope under search, and never leaks the filter join', async () => {
@@ -350,13 +350,13 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
 
       // Search must narrow within the branch, never escape it.
       const res = await request(app.getHttpServer())
-        .get('/api/admin/customers?search=branch-scoping-cust-a')
+        .get('/api/admin/customers?search=branch-scoping-cust-a&pageSize=100')
         .set(auth(tokenB))
         .expect(200);
-      expect(res.body.map((c: { id: string }) => c.id)).not.toContain(scopedCustomerId);
+      expect(res.body.data.map((c: { id: string }) => c.id)).not.toContain(scopedCustomerId);
 
       // The `appointments` embed exists to filter and must not reach the client.
-      for (const row of res.body) {
+      for (const row of res.body.data) {
         expect(row).not.toHaveProperty('appointments');
       }
     });
@@ -364,11 +364,11 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
     it('still returns the full directory for an unscoped Super Admin', async () => {
       const token = await newSuperAdmin();
       const res = await request(app.getHttpServer())
-        .get('/api/admin/customers')
+        .get('/api/admin/customers?pageSize=100')
         .set(auth(token))
         .expect(200);
-      expect(res.body.map((c: { id: string }) => c.id)).toContain(scopedCustomerId);
-      for (const row of res.body) {
+      expect(res.body.data.map((c: { id: string }) => c.id)).toContain(scopedCustomerId);
+      for (const row of res.body.data) {
         expect(row).not.toHaveProperty('appointments');
       }
     });

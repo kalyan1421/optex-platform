@@ -7,6 +7,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
+import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
+import { sanitizeSearchTerm } from '../../common/search-term';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -101,6 +103,19 @@ export interface PrescriptionRow {
   status: string;
   processed_at: string | null;
   created_at: string;
+}
+
+export interface AdminPrescriptionCustomer {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
+/** One page of the admin prescription list, plus per-status totals. */
+export interface AdminPrescriptionPage
+  extends Paginated<PrescriptionRow & { customer: AdminPrescriptionCustomer | null }> {
+  summary: { pending: number; processed: number };
 }
 
 /**
@@ -241,22 +256,86 @@ export class PrescriptionsService {
 
   // ── Admin-facing (super_admin) ──────────────────────────────────────────────
 
-  /** Lists all prescriptions, optionally filtered by `customerId`. */
-  async listAll(query: PrescriptionQueryDto): Promise<PrescriptionRow[]> {
-    let builder = this.supabase.client
-      .from('prescriptions')
-      .select(PRESCRIPTION_COLUMNS)
-      .order('created_at', { ascending: false });
+  /**
+   * Admin list: paginated (wave 3 — the screen used to load everything and
+   * filter client-side), searchable by customer name/email/phone, with the
+   * customer embedded and per-status totals for the summary tiles.
+   */
+  async listAll(query: PrescriptionQueryDto): Promise<AdminPrescriptionPage> {
+    const { page, pageSize, from, to } = pageRange(query.page, query.pageSize);
+    const sort = resolveSort(
+      query.sort,
+      { created_at: 'created_at', processed_at: 'processed_at' },
+      'created_at',
+      query.sortDir,
+    );
 
-    if (query.customerId) {
-      builder = builder.eq('customer_id', query.customerId);
+    let customerIds: string[] | null = null;
+    const term = sanitizeSearchTerm(query.search);
+    if (query.search?.trim()) {
+      if (!term)
+        return { ...paginated([], page, pageSize, 0), summary: { pending: 0, processed: 0 } };
+      const clauses = [`full_name.ilike.*${term}*`, `email.ilike.*${term}*`];
+      const digits = term.replace(/\D/g, '');
+      if (digits.length >= 6) clauses.push(`phone.ilike.*${digits.slice(-9)}*`);
+      const { data: customers, error: customerError } = await this.supabase.client
+        .from('customers')
+        .select('id')
+        .or(clauses.join(','))
+        .limit(200);
+      if (customerError) throw toHttpException(customerError);
+      customerIds = ((customers ?? []) as { id: string }[]).map((c) => c.id);
+      if (customerIds.length === 0) {
+        return { ...paginated([], page, pageSize, 0), summary: { pending: 0, processed: 0 } };
+      }
     }
 
-    const { data, error } = await builder;
-    if (error) {
-      throw new InternalServerErrorException('Failed to load prescriptions');
-    }
-    return (data ?? []) as PrescriptionRow[];
+    // Shared filters (everything but status) — used by the page and the tiles.
+    const scope = <
+      T extends { eq: (c: string, v: string) => T; in: (c: string, v: string[]) => T },
+    >(
+      b: T,
+    ): T => {
+      let out = b;
+      if (query.customerId) out = out.eq('customer_id', query.customerId);
+      if (customerIds) out = out.in('customer_id', customerIds);
+      return out;
+    };
+
+    let builder = scope(
+      this.supabase.client
+        .from('prescriptions')
+        .select(`${PRESCRIPTION_COLUMNS}, customer:customers(id, full_name, email, phone)`, {
+          count: 'exact',
+        }),
+    )
+      .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+      .order('id', { ascending: true });
+    if (query.status) builder = builder.eq('status', query.status);
+
+    const countFor = (status: PrescriptionStatus) =>
+      scope(
+        this.supabase.client.from('prescriptions').select('id', { count: 'exact', head: true }),
+      ).eq('status', status);
+
+    const [list, pending, processed] = await Promise.all([
+      builder.range(from, to),
+      countFor('pending'),
+      countFor('processed'),
+    ]);
+    if (list.error) throw toHttpException(list.error);
+
+    type Raw = PrescriptionRow & {
+      customer: AdminPrescriptionCustomer | AdminPrescriptionCustomer[] | null;
+    };
+    const rows = ((list.data ?? []) as unknown as Raw[]).map((r) => ({
+      ...r,
+      customer: Array.isArray(r.customer) ? (r.customer[0] ?? null) : r.customer,
+    }));
+    return {
+      ...paginated(rows, page, pageSize, list.count),
+      summary: { pending: pending.count ?? 0, processed: processed.count ?? 0 },
+    };
   }
 
   /** Short-lived signed download URL for any prescription (admin viewer). */

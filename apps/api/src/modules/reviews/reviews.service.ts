@@ -1,11 +1,16 @@
 import { ConflictException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
+import { sanitizeSearchTerm } from '../../common/search-term';
+import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
+import type { AdminReviewsQueryDto } from './dto/admin-reviews-query.dto';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
 import type { CreateReviewDto } from './dto/create-review.dto';
 import type { UpdateReviewDto } from './dto/update-review.dto';
 import {
   DEFAULT_REVIEW_STATUS,
+  REVIEW_STATUSES,
   type AdminReviewDto,
   type ProductReviewsResponseDto,
   type ReviewDto,
@@ -163,22 +168,46 @@ export class ReviewsService {
    * Lists reviews for the admin panel, optionally filtered by moderation
    * `status`. Returns every status when no filter is supplied.
    */
-  async listForAdmin(status?: ReviewStatus): Promise<AdminReviewDto[]> {
+  async listForAdmin(q: AdminReviewsQueryDto): Promise<Paginated<AdminReviewDto>> {
+    // Wave 3: server-side pages replace F-14's `.limit(500)` cap.
+    const { page, pageSize, from, to } = pageRange(q.page, q.pageSize);
+    const sort = resolveSort(
+      q.sort,
+      { created_at: 'created_at', rating: 'rating' },
+      'created_at',
+      q.sortDir,
+    );
     let query = this.supabase.client
       .from('product_reviews')
-      .select(ADMIN_REVIEW_COLUMNS)
-      .order('created_at', { ascending: false })
-      // F-14: was unbounded. The moderation queue is worked newest-first and
-      // nobody scrolls past a few hundred, but "every review ever written" is
-      // not a page size — it grows without limit and the admin panel loads it
-      // on every visit.
-      .limit(500);
+      .select(ADMIN_REVIEW_COLUMNS, { count: 'exact' })
+      .order(sort.column, { ascending: sort.ascending })
+      .order('id', { ascending: true });
 
-    if (status) {
-      query = query.eq('status', status);
+    // An out-of-enum status is ignored (no filter), as before.
+    const status = REVIEW_STATUSES.includes(q.status as ReviewStatus)
+      ? (q.status as ReviewStatus)
+      : undefined;
+    if (status) query = query.eq('status', status);
+    if (q.rating) query = query.eq('rating', q.rating);
+
+    // Search the review text and the product name (resolved to ids first,
+    // since PostgREST cannot OR across an embed).
+    const term = sanitizeSearchTerm(q.search);
+    if (q.search?.trim() && !term) return paginated([], page, pageSize, 0);
+    if (term) {
+      const clauses = [`body.ilike.*${term}*`];
+      const { data: products, error: productError } = await this.supabase.client
+        .from('products')
+        .select('id')
+        .ilike('name', `%${term}%`)
+        .limit(200);
+      if (productError) throw toHttpException(productError);
+      const ids = ((products ?? []) as { id: string }[]).map((p) => p.id);
+      if (ids.length > 0) clauses.push(`product_id.in.(${ids.join(',')})`);
+      query = query.or(clauses.join(','));
     }
 
-    const { data, error } = await query;
+    const { data, error, count } = await query.range(from, to);
 
     if (error) {
       throw new InternalServerErrorException('Failed to load reviews');
@@ -187,7 +216,7 @@ export class ReviewsService {
     // PostgREST returns an embedded to-one join as either an object or a
     // single-element array depending on how it infers the relationship, so
     // normalise both shapes before flattening to `*_name`.
-    return ((data ?? []) as unknown as RawAdminReviewRow[]).map((row) => {
+    const rows = ((data ?? []) as unknown as RawAdminReviewRow[]).map((row) => {
       const { customer, product, ...review } = row;
       const customerRow = Array.isArray(customer) ? (customer[0] ?? null) : customer;
       const productRow = Array.isArray(product) ? (product[0] ?? null) : product;
@@ -198,6 +227,7 @@ export class ReviewsService {
         product_name: productRow?.name ?? null,
       };
     });
+    return paginated(rows, page, pageSize, count);
   }
 
   /**

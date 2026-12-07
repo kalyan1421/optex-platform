@@ -17,6 +17,25 @@
  */
 
 import type {
+  AdminCustomersQuery,
+  AdminPrescriptionPage,
+  AdminPromoCodesQuery,
+  AdminReviewsQuery,
+  AppointmentSettings,
+  CancellationReason,
+  CancellationReasonCode,
+  CancellationReasonsQuery,
+  CancellationReasonsReport,
+  Customer360,
+  CustomerNote,
+  LowStockItem,
+  LowStockQuery,
+  LowStockSettings,
+  PaginatedList,
+  SetReorderPointInput,
+  UpdateAppointmentSettingsInput,
+} from './admin-ops';
+import type {
   MarkCodCollectedInput,
   MockCompletePaymentInput,
   MockCompletePaymentResult,
@@ -499,11 +518,12 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     tracking: (id) => request<OrderTracking>(`/orders/${encodeURIComponent(id)}/tracking`),
     cancellationStatus: (id) =>
       request<CancellationStatus>(`/orders/${encodeURIComponent(id)}/cancellation`),
-    requestCancellation: (id, reason) =>
+    requestCancellation: (id, reason, reasonCode) =>
       request<{ id: string; status: string; createdAt: string; message: string }>(
         `/orders/${encodeURIComponent(id)}/cancellation`,
-        { method: 'POST', body: { reason } },
+        { method: 'POST', body: reasonCode ? { reason, reasonCode } : { reason } },
       ),
+    cancellationReasons: () => request<CancellationReason[]>('/cancellation-reasons'),
   };
 
   // ── payments ───────────────────────────────────────────────────────────────
@@ -759,7 +779,10 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       },
     },
     promos: {
-      list: () => request<PromoCode[]>('/admin/promo-codes'),
+      list: (query) =>
+        request<PaginatedList<PromoCode>>('/admin/promo-codes', {
+          query: query as QueryParams | undefined,
+        }),
       create: (input) => request<PromoCode>('/admin/promo-codes', { method: 'POST', body: input }),
       update: (id, input) =>
         request<PromoCode>(`/admin/promo-codes/${encodeURIComponent(id)}`, {
@@ -810,9 +833,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         }),
     },
     reviews: {
-      list: (status) =>
-        request<AdminReview[]>('/admin/reviews', {
-          query: status ? { status } : undefined,
+      list: (query) =>
+        request<PaginatedList<AdminReview>>('/admin/reviews', {
+          query: query as QueryParams | undefined,
         }),
       moderate: (id, input) =>
         request<Review>(`/admin/reviews/${encodeURIComponent(id)}`, {
@@ -822,7 +845,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     },
     appointments: {
       list: (query) =>
-        request<AdminAppointment[]>('/admin/appointments', {
+        request<PaginatedList<AdminAppointment>>('/admin/appointments', {
           query: query as QueryParams,
         }),
       update: (id, input) =>
@@ -845,7 +868,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     },
     prescriptions: {
       list: (query) =>
-        request<Prescription[]>('/admin/prescriptions', {
+        request<AdminPrescriptionPage>('/admin/prescriptions', {
           query: query as QueryParams | undefined,
         }),
       download: (id) =>
@@ -857,9 +880,15 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         }),
     },
     customers: {
-      list: (search) =>
-        request<AdminCustomer[]>('/admin/customers', {
-          query: search ? { search } : undefined,
+      list: (query) =>
+        request<PaginatedList<AdminCustomer>>('/admin/customers', {
+          query: query as QueryParams | undefined,
+        }),
+      overview: (id) => request<Customer360>(`/admin/customers/${encodeURIComponent(id)}/overview`),
+      addNote: (id, body) =>
+        request<CustomerNote>(`/admin/customers/${encodeURIComponent(id)}/notes`, {
+          method: 'POST',
+          body: { body },
         }),
       setStatus: (id, input) =>
         request<AdminCustomer>(`/admin/customers/${encodeURIComponent(id)}`, {
@@ -959,6 +988,35 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
           method: 'POST',
         }),
     },
+    appointmentSettings: {
+      list: () => request<AppointmentSettings[]>('/admin/appointment-settings'),
+      get: (branchId) =>
+        request<AppointmentSettings>(`/admin/appointment-settings/${encodeURIComponent(branchId)}`),
+      update: (branchId, input) =>
+        request<AppointmentSettings>(
+          `/admin/appointment-settings/${encodeURIComponent(branchId)}`,
+          { method: 'PUT', body: input },
+        ),
+    },
+    lowStock: {
+      list: (query) =>
+        request<PaginatedList<LowStockItem>>('/admin/inventory/low-stock', {
+          query: query as QueryParams | undefined,
+        }),
+      count: () => request<{ count: number }>('/admin/inventory/low-stock/count'),
+      getSettings: () => request<LowStockSettings>('/admin/inventory/low-stock/settings'),
+      updateSettings: (input) =>
+        request<LowStockSettings>('/admin/inventory/low-stock/settings', {
+          method: 'PUT',
+          body: input,
+        }),
+      setReorderPoint: (input) =>
+        request<LowStockItem[]>('/admin/inventory/reorder-point', { method: 'PUT', body: input }),
+    },
+    cancellationReasons: (query) =>
+      request<CancellationReasonsReport>('/admin/analytics/cancellation-reasons', {
+        query: query as QueryParams | undefined,
+      }),
     dashboard: (query) =>
       request<DashboardResponse>('/admin/dashboard', {
         query: query as QueryParams | undefined,
@@ -1069,7 +1127,11 @@ export interface OrdersApi {
   requestCancellation: (
     id: string,
     reason?: string,
+    /** SPEC-06 R8: a customer-audience code from `CANCELLATION_REASONS`. */
+    reasonCode?: CancellationReasonCode,
   ) => Promise<{ id: string; status: string; createdAt: string; message: string }>;
+  /** `GET /cancellation-reasons` (public) — the fixed reason list. */
+  cancellationReasons: () => Promise<CancellationReason[]>;
 }
 
 /** Authenticated payment rails (`/payments/...`). */
@@ -1204,6 +1266,27 @@ export interface ContactApi {
 
 /** Super-admin surface — every route is gated by `@Roles('super_admin')`. */
 export interface AdminApi {
+  /** Wave 3: per-branch appointment slot settings (`appointments.read` / `.settings`). */
+  appointmentSettings: {
+    list: () => Promise<AppointmentSettings[]>;
+    get: (branchId: string) => Promise<AppointmentSettings>;
+    /** 400 `{ code: 'INVALID_SLOT_SETTINGS', message: string[] }` (every problem) on bad input. */
+    update: (
+      branchId: string,
+      input: UpdateAppointmentSettingsInput,
+    ) => Promise<AppointmentSettings>;
+  };
+  /** Wave 3: low-stock alerts (`inventory.read` / `inventory.reorder`). */
+  lowStock: {
+    list: (query?: LowStockQuery) => Promise<PaginatedList<LowStockItem>>;
+    count: () => Promise<{ count: number }>;
+    getSettings: () => Promise<LowStockSettings>;
+    /** Unscoped callers only (403 `BRANCH_SCOPED_SETTING` otherwise). */
+    updateSettings: (input: Partial<LowStockSettings>) => Promise<LowStockSettings>;
+    setReorderPoint: (input: SetReorderPointInput) => Promise<LowStockItem[]>;
+  };
+  /** `GET /admin/analytics/cancellation-reasons` — SPEC-06 R8, `analytics.read`. */
+  cancellationReasons: (query?: CancellationReasonsQuery) => Promise<CancellationReasonsReport>;
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;
@@ -1270,7 +1353,7 @@ export interface AdminApi {
   };
   promos: {
     /** `GET /admin/promo-codes` */
-    list: () => Promise<PromoCode[]>;
+    list: (query?: AdminPromoCodesQuery) => Promise<PaginatedList<PromoCode>>;
     /** `POST /admin/promo-codes` */
     create: (input: CreatePromoCodeInput) => Promise<PromoCode>;
     /** `PATCH /admin/promo-codes/:id` */
@@ -1301,14 +1384,14 @@ export interface AdminApi {
     remove: (id: string) => Promise<void>;
   };
   reviews: {
-    /** `GET /admin/reviews?status=` */
-    list: (status?: Review['status']) => Promise<AdminReview[]>;
+    /** `GET /admin/reviews` — paginated (wave 3). */
+    list: (query?: AdminReviewsQuery) => Promise<PaginatedList<AdminReview>>;
     /** `PATCH /admin/reviews/:id` */
     moderate: (id: string, input: UpdateReviewInput) => Promise<Review>;
   };
   appointments: {
     /** `GET /admin/appointments` — includes resolved customer/branch names */
-    list: (query?: AdminAppointmentQuery) => Promise<AdminAppointment[]>;
+    list: (query?: AdminAppointmentQuery) => Promise<PaginatedList<AdminAppointment>>;
     /** `PATCH /admin/appointments/:id` */
     update: (id: string, input: UpdateAppointmentInput) => Promise<Appointment>;
   };
@@ -1321,16 +1404,20 @@ export interface AdminApi {
     updateStatus: (id: string, input: UpdateEyeRecordStatusInput) => Promise<AdminEyeRecord>;
   };
   prescriptions: {
-    /** `GET /admin/prescriptions?customerId=` */
-    list: (query?: PrescriptionQuery) => Promise<Prescription[]>;
+    /** `GET /admin/prescriptions` — paginated, with per-status totals (wave 3). */
+    list: (query?: PrescriptionQuery) => Promise<AdminPrescriptionPage>;
     /** `GET /admin/prescriptions/:id/download` */
     download: (id: string) => Promise<SignedDownloadUrl>;
     /** `PATCH /admin/prescriptions/:id` */
     updateStatus: (id: string, input: UpdatePrescriptionStatusInput) => Promise<Prescription>;
   };
   customers: {
-    /** `GET /admin/customers?search=` */
-    list: (search?: string) => Promise<AdminCustomer[]>;
+    /** `GET /admin/customers` — paginated, searchable, sortable (wave 3). */
+    list: (query?: AdminCustomersQuery) => Promise<PaginatedList<AdminCustomer>>;
+    /** `GET /admin/customers/:id/overview` — Customer 360, permission-filtered. */
+    overview: (id: string) => Promise<Customer360>;
+    /** `POST /admin/customers/:id/notes` — permission `customers.notes`. */
+    addNote: (id: string, body: string) => Promise<CustomerNote>;
     /** `PATCH /admin/customers/:id` */
     setStatus: (id: string, input: SetCustomerStatusInput) => Promise<AdminCustomer>;
   };

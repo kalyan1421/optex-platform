@@ -22,6 +22,11 @@ import { DatePicker } from '../ui/date-picker';
 import { Skeleton } from '../ui/skeleton';
 import { TableSkeleton } from '../ui/table-skeleton';
 import { api } from '../../lib/api';
+import { Pager } from '@/lib/feedback';
+import type { PromoCode as ApiPromoCode } from '@optex/api-client';
+
+const PROMO_PAGE_SIZE = 20;
+type PromoSort = 'created_at' | 'code' | 'uses';
 
 type DiscountType = 'percentage' | 'fixed';
 
@@ -68,8 +73,33 @@ const EMPTY_BANNER_FORM = {
   sortOrder: '0',
 };
 
+function mapPromoRow(row: ApiPromoCode): PromoCode {
+  return {
+    id: row.id,
+    code: row.code,
+    description: '',
+    discountType: row.discount_type === 'percent' ? 'percentage' : 'fixed',
+    value: row.value,
+    categories: [],
+    maxUses: row.max_uses || 0,
+    uses: row.uses,
+    expiresAt: row.expires_at?.split('T')[0] || '',
+    isActive: row.is_active,
+  };
+}
+
 export function Promotions() {
   const [promos, setPromos] = useState<PromoCode[]>([]);
+  // Promo codes page, search and sort server-side (wave 3); banners are a
+  // short list and still load in one request.
+  const [promoLoading, setPromoLoading] = useState(true);
+  const [promoSearch, setPromoSearch] = useState('');
+  const [debouncedPromoSearch, setDebouncedPromoSearch] = useState('');
+  const [promoSort, setPromoSort] = useState<PromoSort>('created_at');
+  const [promoSortDir, setPromoSortDir] = useState<'asc' | 'desc'>('desc');
+  const [promoPage, setPromoPage] = useState(1);
+  const [promoTotal, setPromoTotal] = useState(0);
+  const [promoReloadKey, setPromoReloadKey] = useState(0);
   const [banners, setBanners] = useState<BannerCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   /** Validation message from the API for promo / banner actions. */
@@ -96,28 +126,53 @@ export function Promotions() {
 
   // ── Data fetch ─────────────────────────────────────────────────────────────
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPromoSearch(promoSearch.trim());
+      setPromoPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [promoSearch]);
+
+  function togglePromoSort(key: PromoSort) {
+    if (promoSort === key) setPromoSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setPromoSort(key);
+      setPromoSortDir(key === 'code' ? 'asc' : 'desc');
+    }
+    setPromoPage(1);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    setPromoLoading(true);
+    api.admin.promos
+      .list({
+        page: promoPage,
+        pageSize: PROMO_PAGE_SIZE,
+        search: debouncedPromoSearch || undefined,
+        sort: promoSort,
+        sortDir: promoSortDir,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setPromos(res.data.map(mapPromoRow));
+        setPromoTotal(res.total);
+      })
+      .catch((e) => {
+        if (!cancelled) console.error(e);
+      })
+      .finally(() => {
+        if (!cancelled) setPromoLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [promoPage, debouncedPromoSearch, promoSort, promoSortDir, promoReloadKey]);
+
+  useEffect(() => {
     (async () => {
       try {
-        const [codes, rawBanners] = await Promise.all([
-          api.admin.promos.list(),
-          api.admin.banners.list(),
-        ]);
-
-        setPromos(
-          codes.map((row) => ({
-            id: row.id,
-            code: row.code,
-            description: '',
-            discountType: row.discount_type === 'percent' ? 'percentage' : 'fixed',
-            value: row.value,
-            categories: [],
-            maxUses: row.max_uses || 0,
-            uses: row.uses,
-            expiresAt: row.expires_at?.split('T')[0] || '',
-            isActive: row.is_active,
-          })),
-        );
-
+        const rawBanners = await api.admin.banners.list();
         setBanners(rawBanners.map(mapBannerRow));
       } catch (e) {
         console.error(e);
@@ -281,6 +336,8 @@ export function Promotions() {
     void (async () => {
       try {
         await api.admin.promos.remove(id);
+        // Refill the page from the server so the next row moves up.
+        setPromoReloadKey((k) => k + 1);
         setActionError('');
       } catch (e) {
         console.error('delete promo failed:', e);
@@ -302,21 +359,8 @@ export function Promotions() {
           ...(newExpiry ? { expires_at: newExpiry } : {}),
           is_active: true,
         });
-        const fresh = await api.admin.promos.list();
-        setPromos(
-          fresh.map((row) => ({
-            id: row.id,
-            code: row.code,
-            description: '',
-            discountType: row.discount_type === 'percent' ? 'percentage' : 'fixed',
-            value: row.value,
-            categories: [],
-            maxUses: row.max_uses || 0,
-            uses: row.uses,
-            expiresAt: row.expires_at?.split('T')[0] || '',
-            isActive: row.is_active,
-          })),
-        );
+        setPromoPage(1);
+        setPromoReloadKey((k) => k + 1);
         setActionError('');
         setAddPromoOpen(false);
         setNewCode('');
@@ -367,8 +411,19 @@ export function Promotions() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Active Codes</CardTitle>
-              <CardDescription>{promos.length} promo codes</CardDescription>
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <CardTitle>Active Codes</CardTitle>
+                  <CardDescription>{promoTotal} promo codes</CardDescription>
+                </div>
+                <Input
+                  placeholder="Search codes…"
+                  aria-label="Search promo codes"
+                  value={promoSearch}
+                  onChange={(e) => setPromoSearch(e.target.value)}
+                  className="w-56"
+                />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
@@ -376,7 +431,13 @@ export function Promotions() {
                   <thead>
                     <tr className="border-b">
                       <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
-                        Code
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1"
+                          onClick={() => togglePromoSort('code')}
+                        >
+                          Code <ArrowUpDown className="h-3 w-3" />
+                        </button>
                       </th>
                       <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
                         Description
@@ -385,7 +446,13 @@ export function Promotions() {
                         Discount
                       </th>
                       <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
-                        Usage
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1"
+                          onClick={() => togglePromoSort('uses')}
+                        >
+                          Usage <ArrowUpDown className="h-3 w-3" />
+                        </button>
                       </th>
                       <th className="px-3 py-3 text-left text-sm font-medium text-gray-700">
                         Expiry
@@ -398,10 +465,17 @@ export function Promotions() {
                       </th>
                     </tr>
                   </thead>
-                  {loading ? (
+                  {promoLoading ? (
                     <TableSkeleton cols={7} />
                   ) : (
                     <tbody>
+                      {promos.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="py-8 text-center text-sm text-gray-400">
+                            No promo codes found
+                          </td>
+                        </tr>
+                      )}
                       {promos.map((p) => (
                         <tr key={p.id} className="border-b hover:bg-gray-50">
                           <td className="px-3 py-3">
@@ -452,6 +526,13 @@ export function Promotions() {
                   )}
                 </table>
               </div>
+              <Pager
+                page={promoPage}
+                pageSize={PROMO_PAGE_SIZE}
+                total={promoTotal}
+                onPage={setPromoPage}
+                disabled={promoLoading}
+              />
             </CardContent>
           </Card>
         </TabsContent>

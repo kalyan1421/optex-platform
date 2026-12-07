@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
 import { SupabaseService } from '../../supabase/supabase.service';
+import {
+  resolveRequestReasonCode,
+  type CancellationReasonCode,
+  type CancellationSource,
+} from './cancellation-reasons';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { EmailService } from '../notifications/email.service';
@@ -202,7 +207,12 @@ export class CancellationService {
   }
 
   /** SPEC-06 R1 — a customer requests cancellation on their own order. */
-  async request(authUserId: string, orderId: string, reason?: string) {
+  async request(
+    authUserId: string,
+    orderId: string,
+    reason?: string,
+    reasonCode?: CancellationReasonCode,
+  ) {
     const order = await this.resolveOwnedOrder(authUserId, orderId);
 
     const eligibility = await this.evaluate(order);
@@ -216,6 +226,7 @@ export class CancellationService {
         order_id: order.id,
         customer_id: order.customer_id,
         reason: reason?.trim() || null,
+        reason_code: reasonCode ?? null,
         status_at_request: order.status,
       })
       .select('id, status, created_at')
@@ -249,7 +260,7 @@ export class CancellationService {
 
     const { data: existing } = await this.db
       .from('order_cancellation_requests')
-      .select('id, status, reason, decline_reason, created_at, decided_at')
+      .select('id, status, reason, reason_code, decline_reason, created_at, decided_at')
       .eq('order_id', order.id)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -288,7 +299,7 @@ export class CancellationService {
     let q = this.db
       .from('order_cancellation_requests')
       .select(
-        'id, order_id, reason, status, status_at_request, decline_reason, decided_at, created_at, ' +
+        'id, order_id, reason, reason_code, status, status_at_request, decline_reason, decided_at, created_at, ' +
           `${orderEmbed}, ` +
           'customer:customers(full_name, email, phone)',
       )
@@ -373,6 +384,31 @@ export class CancellationService {
   }
 
   /**
+   * SPEC-06 R8: records the coded reason on the cancelled order (migration
+   * 0074; `cancelled_at` is stamped by trigger). Best-effort: the order is
+   * already cancelled, so a failure here is logged rather than turned into an
+   * error that would suggest the cancellation itself failed.
+   */
+  private async stampReason(
+    orderId: string,
+    code: CancellationReasonCode | null,
+    note: string | null | undefined,
+    source: CancellationSource,
+  ): Promise<void> {
+    const { error } = await this.db
+      .from('orders')
+      .update({
+        cancel_reason_code: code,
+        cancel_reason_note: note?.trim() || null,
+        cancel_source: source,
+      })
+      .eq('id', orderId);
+    if (error) {
+      this.logger.error(`Could not record cancellation reason on ${orderId}: ${error.message}`);
+    }
+  }
+
+  /**
    * R2 — cancellation and serial restocking are one database transaction.
    * A separate best-effort restock after `orders.status = cancelled` can lose
    * stock permanently if its RPC fails, so `cancel_order_and_restock` owns
@@ -418,7 +454,7 @@ export class CancellationService {
   private async loadPendingRequest(requestId: string, user: AuthUser) {
     const { data, error } = await this.db
       .from('order_cancellation_requests')
-      .select('id, order_id, status')
+      .select('id, order_id, status, reason, reason_code')
       .eq('id', requestId)
       .maybeSingle();
     if (error) {
@@ -476,6 +512,12 @@ export class CancellationService {
     }
 
     await this.cancelAndRestock(order.id, actorUser);
+    await this.stampReason(
+      order.id,
+      resolveRequestReasonCode(req.reason_code, req.reason),
+      req.reason,
+      'customer_request',
+    );
 
     const { error } = await this.db
       .from('order_cancellation_requests')
@@ -527,6 +569,7 @@ export class CancellationService {
     user: AuthUser,
     reason?: string,
     acknowledgePaid = false,
+    reasonCode?: CancellationReasonCode,
   ) {
     const { data: order, error } = await this.db
       .from('orders')
@@ -573,13 +616,19 @@ export class CancellationService {
     const mergedNotes = [order.notes as string | null, note].filter(Boolean).join('\n');
 
     await this.cancelAndRestock(order.id, user, mergedNotes);
+    await this.stampReason(
+      order.id,
+      reasonCode ?? (trimmedReason ? 'other' : null),
+      trimmedReason,
+      'admin',
+    );
 
     await this.auditLog.record({
       actor: user,
       action: 'orders.cancel',
       resourceType: 'orders',
       resourceId: order.id,
-      metadata: { reason: trimmedReason, acknowledgePaid },
+      metadata: { reason: trimmedReason, reasonCode: reasonCode ?? null, acknowledgePaid },
     });
 
     void this.notifyDecision(order.id, 'direct', trimmedReason);

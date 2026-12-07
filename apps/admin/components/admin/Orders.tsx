@@ -30,7 +30,9 @@ import {
   toastError,
   todayStamp,
 } from '@/lib/feedback';
+import { CANCELLATION_REASONS } from '@optex/api-client';
 import type {
+  CancellationReasonCode,
   AdminListOrdersQuery,
   AdminOrderDetail,
   AdminOrderSummary,
@@ -236,6 +238,7 @@ export function Orders() {
 
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelReasonCode, setCancelReasonCode] = useState<CancellationReasonCode | ''>('');
   const [cancelError, setCancelError] = useState('');
   const [cancelBusy, setCancelBusy] = useState(false);
 
@@ -345,6 +348,7 @@ export function Orders() {
     setDetailLoading(true);
     setCancelling(false);
     setCancelReason('');
+    setCancelReasonCode('');
     setCancelError('');
     setTimeline(null);
     void (async () => {
@@ -429,11 +433,16 @@ export function Orders() {
 
   async function handleCancelOrder(acknowledgePaid: boolean) {
     if (!selected) return;
+    if (!cancelReasonCode) {
+      setCancelError('Choose a reason for the cancellation.');
+      return;
+    }
     setCancelBusy(true);
     setCancelError('');
     try {
       await api.admin.orders.cancel(selected.id, {
         reason: cancelReason.trim() || undefined,
+        reasonCode: cancelReasonCode,
         acknowledgePaid,
       });
       setOrders((prev) =>
@@ -443,6 +452,7 @@ export function Orders() {
       setDetail((prev) => (prev ? { ...prev, status: 'cancelled' } : null));
       setCancelling(false);
       setCancelReason('');
+      setCancelReasonCode('');
       toast.success(`Order ${selected.orderNumber} cancelled`);
       refreshTimeline(selected.id);
     } catch (e) {
@@ -1158,10 +1168,29 @@ export function Orders() {
                         For a cancellation asked for by phone or in person, not through the
                         customer&apos;s own request.
                       </p>
+                      <label className="block text-xs font-medium text-red-800">
+                        Reason <span aria-hidden="true">*</span>
+                        <select
+                          required
+                          value={cancelReasonCode}
+                          onChange={(e) =>
+                            setCancelReasonCode(e.target.value as CancellationReasonCode | '')
+                          }
+                          className="mt-1 block h-9 w-full rounded-md border border-red-200 bg-white px-2 text-sm font-normal text-gray-900"
+                        >
+                          <option value="">Choose a reason…</option>
+                          {CANCELLATION_REASONS.filter((r) => r.audience !== 'system').map((r) => (
+                            <option key={r.code} value={r.code}>
+                              {r.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <Textarea
                         value={cancelReason}
                         onChange={(e) => setCancelReason(e.target.value)}
-                        placeholder="Why is this order being cancelled? Shown to the customer."
+                        aria-label="Details (optional)"
+                        placeholder="Details (optional). Shown to the customer."
                         rows={2}
                       />
                       {cancelError && (
@@ -1193,7 +1222,7 @@ export function Orders() {
                         <Button
                           size="sm"
                           className="bg-red-600 hover:bg-red-700"
-                          disabled={cancelBusy}
+                          disabled={cancelBusy || !cancelReasonCode}
                           onClick={() => handleCancelOrder(selected.paymentStatus === 'paid')}
                         >
                           {cancelBusy ? (

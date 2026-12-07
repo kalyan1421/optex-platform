@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { CreatePromoBannerDto } from './dto/create-promo-banner.dto';
 import { CreatePromoCodeDto } from './dto/create-promo-code.dto';
+import { AdminPromoCodesQueryDto } from './dto/admin-promo-codes-query.dto';
 import { UpdatePromoBannerDto } from './dto/update-promo-banner.dto';
 import { UpdatePromoCodeDto } from './dto/update-promo-code.dto';
 import { PromotionsService } from './promotions.service';
@@ -44,9 +46,11 @@ export class PromotionsAdminController {
   @RequirePermission('promotions.read')
   @Get('promo-codes')
   @ApiOperation({ summary: 'List all promo codes' })
-  @ApiOkResponse({ description: 'Array of promo codes' })
-  listCodes(): Promise<unknown[]> {
-    return this.promotions.listCodes();
+  @ApiOkResponse({
+    description: 'Paginated promo codes ({ data, page, pageSize, total, totalPages })',
+  })
+  listCodes(@Query() query: AdminPromoCodesQueryDto): Promise<unknown> {
+    return this.promotions.listCodes(query);
   }
 
   /** Create a new promo code. */

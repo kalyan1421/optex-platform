@@ -4,7 +4,11 @@ import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { PrescriptionQueryDto } from './dto/prescription-query.dto';
 import { UpdatePrescriptionStatusDto } from './dto/update-prescription-status.dto';
-import { PrescriptionRow, PrescriptionsService } from './prescriptions.service';
+import {
+  AdminPrescriptionPage,
+  PrescriptionRow,
+  PrescriptionsService,
+} from './prescriptions.service';
 
 /**
  * Admin prescription viewer. Mounted at `/api/admin/prescriptions` (global
@@ -26,8 +30,11 @@ export class AdminPrescriptionsController {
   @ApiOperation({
     summary: 'List all prescriptions (optionally filtered by customerId)',
   })
-  @ApiOkResponse({ description: 'Prescriptions, newest first' })
-  list(@Query() query: PrescriptionQueryDto): Promise<PrescriptionRow[]> {
+  @ApiOkResponse({
+    description:
+      'Paginated prescriptions ({ data, page, pageSize, total, totalPages, summary }), newest first',
+  })
+  list(@Query() query: PrescriptionQueryDto): Promise<AdminPrescriptionPage> {
     return this.prescriptions.listAll(query);
   }
 

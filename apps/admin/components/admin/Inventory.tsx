@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Download, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
@@ -21,6 +22,8 @@ interface PivotedItem {
   stocks: Record<string, { branchName: string; stock: number }>;
 }
 
+// Grid colouring only. Whether a row is actually "low" is decided by the
+// server against each row's reorder point — see the Low stock tab.
 const LOW = 4;
 
 function stockColor(n: number): string {
@@ -80,6 +83,21 @@ export function Inventory() {
   const [branches, setBranches] = useState<BranchMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [lowStockCount, setLowStockCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.admin.lowStock
+      .count()
+      .then(({ count }) => {
+        if (!cancelled) setLowStockCount(count);
+      })
+      // The banner is a pointer to the Low stock tab; a failure just hides it.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -145,10 +163,6 @@ export function Inventory() {
     })();
   }, []);
 
-  const lowStockItems = items.filter((item) =>
-    branches.some((b) => (item.stocks[b.id]?.stock ?? 0) <= LOW),
-  );
-
   // Use DB branch names for headers; fall back to static labels while loading
   const colHeaders =
     branches.length > 0 ? branches.map((b) => b.name) : ['Nairobi CBD', 'Westlands', 'Mombasa Rd'];
@@ -173,18 +187,22 @@ export function Inventory() {
 
       <LoadError message={loadError} onRetry={() => window.location.reload()} />
 
-      {/* Low stock alert */}
-      {!loading && lowStockItems.length > 0 && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-          <div>
+      {/* Low stock alert — server count against per-row reorder points */}
+      {lowStockCount !== null && lowStockCount > 0 && (
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
             <p className="font-medium text-amber-800">
-              {lowStockItems.length} product(s) below low-stock threshold ({LOW} units)
-            </p>
-            <p className="mt-1 text-sm text-amber-600">
-              {lowStockItems.map((i) => i.name).join(' · ')}
+              {lowStockCount} stock row{lowStockCount === 1 ? '' : 's'} at or below the reorder
+              point
             </p>
           </div>
+          <Link
+            href="/inventory/low-stock"
+            className="shrink-0 text-sm font-medium text-amber-800 underline hover:text-amber-900"
+          >
+            View low stock
+          </Link>
         </div>
       )}
 
