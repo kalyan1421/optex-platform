@@ -14,6 +14,7 @@
 export const ROUTE_PERMISSIONS: Record<string, string> = {
   dashboard: 'dashboard.read',
   analytics: 'analytics.read',
+  reports: 'reports.read',
   products: 'products.read',
   inventory: 'inventory.read',
   orders: 'orders.read',
