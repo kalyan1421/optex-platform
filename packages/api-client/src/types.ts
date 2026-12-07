@@ -781,6 +781,13 @@ export interface Slots {
   slots: string[];
   /** The branch's slot length in minutes (wave 3; 30 by default). */
   slotMinutes?: number;
+  /**
+   * Wave 4 (0087): set when a holiday or closure leaves no slot that day.
+   * Show "Closed: <reason>".
+   */
+  closedReason?: string | null;
+  /** Wave 4: closures on this date, including partial ones. */
+  closures?: import('./content-closures').SlotClosure[];
 }
 
 /** Body for `POST /appointments` (`CreateAppointmentDto`). */
@@ -1307,8 +1314,14 @@ export interface CreateBranchInput {
   capacity?: number;
 }
 
-/** Body for `PATCH /branches/:id` (`UpdateBranchDto`). */
-export type UpdateBranchInput = Partial<CreateBranchInput>;
+/**
+ * Body for `PATCH /branches/:id` (`UpdateBranchDto`). `town` and `maps_url`
+ * accept `null` to clear the stored value.
+ */
+export type UpdateBranchInput = Partial<Omit<CreateBranchInput, 'town' | 'maps_url'>> & {
+  town?: string | null;
+  maps_url?: string | null;
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Account ("me")

@@ -226,7 +226,12 @@ export default function EyeCareForm() {
         if (cancelled) return;
         const available = res?.slots ?? [];
         setSlots(available);
-        if (!available.length) setSlotsError('No times left on this date — please pick another.');
+        if (!available.length)
+          setSlotsError(
+            res?.closedReason
+              ? `Closed: ${res.closedReason}. Please pick another date.`
+              : 'No times left on this date — please pick another.',
+          );
       })
       .catch((err) => {
         if (cancelled) return;

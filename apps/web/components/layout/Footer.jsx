@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import React from 'react';
+import CookieSettingsLink from '@/components/consent/CookieSettingsLink';
 
 /** Footer columns — every entry is a real page. */
 const COLUMNS = [
@@ -21,6 +22,7 @@ const COLUMNS = [
       { label: 'Book Appointment', href: '/appointments' },
       { label: 'Branch Locator', href: '/branch-locator' },
       { label: 'Explore Frames', href: '/shop' },
+      { label: 'Virtual Try-On', href: '/try-on' },
     ],
   },
   {
@@ -339,6 +341,8 @@ const Footer = () => {
             <Link href="/terms" className="hover:text-white">
               Terms
             </Link>
+            {' · '}
+            <CookieSettingsLink className="hover:text-white" />
           </p>
         </div>
       </div>

@@ -142,6 +142,7 @@ export default function Navbar() {
     { name: 'Home', path: '/' },
     { name: 'Shop', path: '/shop', hasDropdown: true },
     { name: 'Eye Care', path: '/eye-care' },
+    { name: 'Try On', path: '/try-on' },
     { name: 'About', path: '/about' },
     { name: 'Contact', path: '/contact' },
   ];

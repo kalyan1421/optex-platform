@@ -32,6 +32,7 @@ const STATIC_ROUTES = [
   { path: '', changeFrequency: 'daily', priority: 1.0 },
   { path: '/shop', changeFrequency: 'daily', priority: 0.9 },
   { path: '/eye-care', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/try-on', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/branch-locator', changeFrequency: 'monthly', priority: 0.8 },
   // NOT /appointments — it requires a signed-in customer and the middleware
   // redirects it to /login, so listing it would advertise a URL that answers

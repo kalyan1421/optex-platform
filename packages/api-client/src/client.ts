@@ -190,6 +190,14 @@ import {
   type AdminLensOptionsApi,
   type LensesApi,
 } from './lenses';
+import {
+  createAdminClosuresApi,
+  createAdminContentBlocksApi,
+  createContentApi,
+  type AdminClosuresApi,
+  type AdminContentBlocksApi,
+  type ContentApi,
+} from './content-closures';
 import type {
   BranchReportQuery,
   BranchReportResponse,
@@ -365,6 +373,8 @@ export interface ApiClient {
   clinic: ClinicApi;
   /** CR-01 R5: the customer's issued e-prescriptions. */
   issuedPrescriptions: IssuedPrescriptionsApi;
+  /** Wave 4: editable policy text (public read). */
+  content: ContentApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -712,6 +722,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   const admin: AdminApi = {
     lensOptions: createAdminLensOptionsApi(request),
     delivery: createAdminDeliveryApi(request),
+    closures: createAdminClosuresApi(request),
+    contentBlocks: createAdminContentBlocksApi(request),
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1100,6 +1112,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     lenses: createLensesApi(request),
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
+    content: createContentApi(request),
   };
 }
 
@@ -1350,6 +1363,10 @@ export interface AdminApi {
   lensOptions: AdminLensOptionsApi;
   /** Delivery settings editor — `settings.write`. */
   delivery: AdminDeliveryApi;
+  /** Wave 4: public holidays / closures (`appointments.read` / `.settings`). */
+  closures: AdminClosuresApi;
+  /** Wave 4: editable policy text (`content.write`). */
+  contentBlocks: AdminContentBlocksApi;
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;

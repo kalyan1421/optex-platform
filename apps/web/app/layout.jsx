@@ -1,12 +1,12 @@
 import './globals.css';
 import { Montserrat, Poppins } from 'next/font/google';
-import Script from 'next/script';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { CompareProvider } from '@/context/CompareContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 import MainLayout from '@/components/layout/MainLayout';
 import CompareTray from '@/components/compare/CompareTray';
+import CookieConsent from '@/components/consent/CookieConsent';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { siteUrl } from '@/lib/site-url';
 import { BUSINESS } from '@/lib/business';
@@ -118,18 +118,8 @@ export default function RootLayout({ children }) {
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
-        {/* GA4 — only when NEXT_PUBLIC_GA_ID is configured; nothing loads otherwise. */}
-        {GA_ID ? (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)},{anonymize_ip:true});`}
-            </Script>
-          </>
-        ) : null}
+        {/* Cookie banner; GA4 (only when NEXT_PUBLIC_GA_ID is set) loads after opt-in. */}
+        <CookieConsent gaId={GA_ID || null} />
       </body>
     </html>
   );

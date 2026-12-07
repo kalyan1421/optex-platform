@@ -122,7 +122,7 @@ export function BranchReport() {
 
   const kpis = [
     {
-      label: 'Revenue',
+      label: 'Revenue (incl. VAT)',
       value: t ? formatKes(t.revenueKes) : '—',
       extra: t ? <ChangeBadge value={t.changePct} /> : null,
     },
@@ -240,10 +240,11 @@ export function BranchReport() {
         <CardHeader>
           <CardTitle>Ranking</CardTitle>
           <CardDescription>
-            Revenue is the order total of paid orders (processing, dispatched or delivered),
-            attributed to the branch that fulfilled them. &ldquo;Unattributed&rdquo; holds orders
-            with no fulfilling branch. An appointment converts when the same customer places a paid
-            order from the appointment day to {data?.conversionDays ?? 30} days after.
+            Revenue is the order total of paid orders (processing, dispatched or delivered): after
+            discounts, including 16% VAT and delivery, attributed to the branch that fulfilled them.
+            &ldquo;Unattributed&rdquo; holds orders with no fulfilling branch. An appointment
+            converts when the same customer places a paid order from the appointment day to{' '}
+            {data?.conversionDays ?? 30} days after.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -253,7 +254,7 @@ export function BranchReport() {
                 <tr className="border-b">
                   {header('#', 'rank')}
                   {header('Branch', 'name')}
-                  {header('Revenue', 'revenue')}
+                  {header('Revenue (incl. VAT)', 'revenue')}
                   {header('Change', 'change', 'vs the previous period')}
                   {header('Orders', 'orders')}
                   {header('AOV', 'aov', 'Average order value')}

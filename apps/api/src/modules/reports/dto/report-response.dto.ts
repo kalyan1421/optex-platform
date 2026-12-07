@@ -32,7 +32,10 @@ export interface ProductReportRow {
   listPriceKes: number | null;
   isActive: boolean;
   unitsSold: number;
-  /** Line revenue, quantity × unit price (VAT-inclusive), KES. */
+  /**
+   * Line revenue, quantity × unit price (frame + lens), KES. EXCLUDES VAT
+   * (place_order adds 16% on top) and is before promo discounts.
+   */
   revenueKes: number;
   /** Orders containing the product. For groups, summed across products. */
   orders: number;

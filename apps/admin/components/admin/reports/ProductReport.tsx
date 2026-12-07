@@ -178,9 +178,9 @@ export function ProductReport() {
 
   const kpis = [
     {
-      label: 'Revenue',
+      label: 'Revenue (excl. VAT)',
       value: s ? formatKes(s.revenueKes) : '—',
-      sub: 'Line revenue, paid orders',
+      sub: 'Line revenue, paid orders, before discounts',
     },
     {
       label: 'Units sold',
@@ -273,8 +273,10 @@ export function ProductReport() {
         <CardHeader>
           <CardTitle>Details</CardTitle>
           <CardDescription>
-            Sell-through = sold ÷ (sold + stock on hand). Days of cover = stock ÷ average daily
-            sales in the range. Stock is today&apos;s, not as of the range end.
+            Revenue = units × line price (frame + lens), excluding VAT and before promo discounts,
+            so it is lower than the order totals on the Branches report. Sell-through = sold ÷ (sold
+            + stock on hand). Days of cover = stock ÷ average daily sales in the range. Stock is
+            today&apos;s, not as of the range end.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -334,7 +336,7 @@ export function ProductReport() {
                 <tr className="border-b">
                   {header(GROUP_LABELS[groupBy], 'name')}
                   {header('Units', 'units')}
-                  {header('Revenue', 'revenue')}
+                  {header('Revenue (excl. VAT)', 'revenue')}
                   {header('Orders', 'orders')}
                   {header('Returns', 'returns', 'Cancelled + refunded units')}
                   {header('Avg price', 'asp', 'Average selling price')}

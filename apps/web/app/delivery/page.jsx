@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { LegalPage, Section, Bullets } from '@/components/legal/LegalPage';
 import { kes } from '@/lib/money';
 import { loadDeliverySettings } from '@/lib/delivery-server';
+import MarkdownBlock from '@/components/legal/MarkdownBlock';
+import { loadContentBlock } from '@/lib/content-server';
 
 export const metadata = {
   title: 'Delivery Policy | Optex Opticians',
@@ -11,7 +13,12 @@ export const metadata = {
 };
 
 export default async function DeliveryPage() {
-  const settings = await loadDeliverySettings();
+  const [settings, notes] = await Promise.all([
+    loadDeliverySettings(),
+    // Staff-edited notes (Admin → Policy Pages) replace the built-in sections
+    // below the charges; the charges themselves always come from settings.
+    loadContentBlock('delivery_notes'),
+  ]);
   return (
     <LegalPage eyebrow="SHIPPING & DELIVERY" title="Delivery Policy" updated="7 December 2026">
       <Section title="Delivery options and charges">
@@ -45,6 +52,15 @@ export default async function DeliveryPage() {
         </p>
       </Section>
 
+      {notes ? <MarkdownBlock markdown={notes} /> : <BuiltInNotes />}
+    </LegalPage>
+  );
+}
+
+/** The built-in delivery notes, shown until staff edit them. */
+function BuiltInNotes() {
+  return (
+    <>
       <Section title="Paying for your order">
         <Bullets
           items={[
@@ -91,6 +107,6 @@ export default async function DeliveryPage() {
           .
         </p>
       </Section>
-    </LegalPage>
+    </>
   );
 }

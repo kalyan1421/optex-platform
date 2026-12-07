@@ -20,6 +20,7 @@ import {
   UserCog,
   ScrollText,
   Glasses,
+  BookOpenText,
   PackageSearch,
   Trophy,
   Stethoscope,
@@ -88,6 +89,7 @@ const navGroups = [
       { id: 'staff', label: 'Staff', icon: UserCog },
       { id: 'audit-log', label: 'Audit Log', icon: ScrollText },
       { id: 'lenses-delivery', label: 'Lenses & Delivery', icon: Glasses },
+      { id: 'content', label: 'Policy Pages', icon: BookOpenText },
     ],
   },
 ];

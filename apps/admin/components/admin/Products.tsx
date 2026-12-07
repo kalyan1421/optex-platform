@@ -44,6 +44,19 @@ import { TableSkeleton } from '../ui/table-skeleton';
 
 type CategoryFilter = 'All' | string;
 
+/** Shown when the frame has a try-on asset (`try_on_image_url`, migration 0086). */
+function TryOnBadge({ url }: { url: string | null | undefined }) {
+  if (!url) return null;
+  return (
+    <span
+      className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-[#2E3192]"
+      title={url}
+    >
+      Try-on ready
+    </span>
+  );
+}
+
 function StockBadge({ isActive }: { isActive: boolean }) {
   if (!isActive)
     return (
@@ -264,6 +277,7 @@ function ProductViewDialog({
           <div className="space-y-5 py-1">
             <div className="flex flex-wrap items-center gap-2">
               <StockBadge isActive={product.is_active} />
+              <TryOnBadge url={product.try_on_image_url} />
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
                 {categoryName(product.category_id)}
               </span>
@@ -986,7 +1000,10 @@ export function Products() {
                                 IMG
                               </div>
                             )}
-                            <span className="text-sm font-medium">{product.name}</span>
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="text-sm font-medium">{product.name}</span>
+                              <TryOnBadge url={product.try_on_image_url} />
+                            </div>
                           </div>
                         </td>
                         <td className="px-3 py-3 font-mono text-sm text-gray-500">{product.sku}</td>
