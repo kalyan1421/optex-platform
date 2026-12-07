@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show PlatformException;
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -69,9 +72,12 @@ class ScanPickResult {
 /// MIME type is sniffed from the bytes afterwards rather than taken from the
 /// filename — see [sniffScanFile].
 class ScanPicker {
-  ScanPicker({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
+  ScanPicker({ImagePicker? picker, ImageCropper? cropper})
+    : _picker = picker ?? ImagePicker(),
+      _cropper = cropper ?? ImageCropper();
 
   final ImagePicker _picker;
+  final ImageCropper _cropper;
 
   static const double _maxEdge = 2000;
   static const int _quality = 75;
@@ -79,6 +85,82 @@ class ScanPicker {
   Future<ScanPickResult> fromCamera() => _pick(ImageSource.camera);
 
   Future<ScanPickResult> fromGallery() => _pick(ImageSource.gallery);
+
+  /// A PDF (or an existing JPG/PNG scan) from the document picker — Files,
+  /// Drive, Downloads. The API accepts PDF, so a clinic's emailed prescription
+  /// can be sent as it is. Not re-encoded: a PDF cannot be, and a file the
+  /// customer chose here is usually already a reasonable size.
+  Future<ScanPickResult> fromFiles() async {
+    final PlatformFile? picked;
+    try {
+      picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png'],
+      );
+    } on PlatformException catch (e) {
+      return ScanPickResult.failed(_mapCode(e.code));
+    } catch (_) {
+      return const ScanPickResult.failed(ScanPickFailure.unknown);
+    }
+    final String? path = picked?.path;
+    if (picked == null || path == null) {
+      return const ScanPickResult.failed(ScanPickFailure.cancelled);
+    }
+    return _validate(path, fromCamera: false, fromFiles: true);
+  }
+
+  /// Crop and rotate an image already in hand, then re-compress it with the
+  /// same long-edge and quality limits as a fresh capture. Returns
+  /// [ScanPickFailure.cancelled] when the customer backs out of the editor
+  /// (the caller keeps the original). PDFs cannot be cropped.
+  Future<ScanPickResult> crop(ScanFile scan) async {
+    if (!scan.mime.isImage) {
+      return const ScanPickResult.failed(ScanPickFailure.unsupportedType);
+    }
+    final CroppedFile? cropped;
+    try {
+      cropped = await _cropper.cropImage(
+        sourcePath: scan.path,
+        maxWidth: _maxEdge.toInt(),
+        maxHeight: _maxEdge.toInt(),
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: _quality,
+        uiSettings: <PlatformUiSettings>[
+          AndroidUiSettings(
+            toolbarTitle: 'Crop prescription',
+            toolbarColor: _brandBlue,
+            toolbarWidgetColor: _white,
+            activeControlsWidgetColor: _brandBlue,
+            lockAspectRatio: false,
+            showCropGrid: true,
+          ),
+          IOSUiSettings(
+            title: 'Crop prescription',
+            aspectRatioLockEnabled: false,
+            resetAspectRatioEnabled: true,
+          ),
+        ],
+      );
+    } on PlatformException {
+      return const ScanPickResult.failed(ScanPickFailure.unknown);
+    } catch (_) {
+      return const ScanPickResult.failed(ScanPickFailure.unknown);
+    }
+    if (cropped == null) {
+      return const ScanPickResult.failed(ScanPickFailure.cancelled);
+    }
+    return _validate(
+      cropped.path,
+      fromCamera: scan.fromCamera,
+      fromFiles: scan.fromFiles,
+      edited: true,
+    );
+  }
+
+  // Brand tokens, mirrored here because the native cropper takes raw colours
+  // and this file is not a widget with a Theme to read.
+  static const Color _brandBlue = Color(0xFF2E3192);
+  static const Color _white = Color(0xFFFFFFFF);
 
   Future<ScanPickResult> _pick(ImageSource source) async {
     final XFile? picked;
@@ -104,7 +186,17 @@ class ScanPicker {
       return const ScanPickResult.failed(ScanPickFailure.cancelled);
     }
 
-    final File file = File(picked.path);
+    return _validate(picked.path, fromCamera: source == ImageSource.camera);
+  }
+
+  /// Sniffs and size-checks a file on disk; shared by every source.
+  Future<ScanPickResult> _validate(
+    String path, {
+    required bool fromCamera,
+    bool fromFiles = false,
+    bool edited = false,
+  }) async {
+    final File file = File(path);
     final ScanMime? mime = await sniffScanFile(file);
     if (mime == null) {
       return const ScanPickResult.failed(ScanPickFailure.unsupportedType);
@@ -120,10 +212,12 @@ class ScanPicker {
 
     return ScanPickResult.picked(
       ScanFile(
-        path: picked.path,
+        path: path,
         bytes: size,
         mime: mime,
-        fromCamera: source == ImageSource.camera,
+        fromCamera: fromCamera,
+        fromFiles: fromFiles,
+        edited: edited,
       ),
     );
   }

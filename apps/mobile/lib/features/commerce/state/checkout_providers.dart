@@ -47,7 +47,7 @@ final FutureProvider<List<PickupBranch>> pickupBranchesProvider =
 class CheckoutState {
   const CheckoutState({
     this.delivery = DeliveryOption.delivery,
-    this.method = PaymentMethodOption.mpesa,
+    this.method = PaymentMethodOption.cod,
     this.order,
     this.placing = false,
     this.error,

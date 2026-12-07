@@ -56,9 +56,14 @@ class CartController extends AsyncNotifier<Cart> {
     required String productId,
     int quantity = 1,
     LineOption? option,
+    Map<String, dynamic>? lens,
   }) => _mutate(
-    () =>
-        _repo.addItem(productId: productId, quantity: quantity, option: option),
+    () => _repo.addItem(
+      productId: productId,
+      quantity: quantity,
+      option: option,
+      lens: lens,
+    ),
   );
 
   /// Sets a line's absolute quantity.

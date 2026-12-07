@@ -235,6 +235,7 @@ class _RequestSheet extends ConsumerStatefulWidget {
 
 class _RequestSheetState extends ConsumerState<_RequestSheet> {
   final TextEditingController _reason = TextEditingController();
+  String? _reasonCode;
   bool _submitting = false;
   String? _error;
 
@@ -245,6 +246,10 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
   }
 
   Future<void> _submit() async {
+    if (_reasonCode == null) {
+      setState(() => _error = 'Please choose a reason.');
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -253,7 +258,11 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     try {
       final CancellationOutcome outcome = await ref
           .read(ordersRepositoryProvider)
-          .requestCancellation(widget.orderId, reason: _reason.text);
+          .requestCancellation(
+            widget.orderId,
+            reason: _reason.text,
+            reasonCode: _reasonCode,
+          );
       if (!mounted) return;
       Navigator.of(context).pop(outcome);
     } catch (error) {
@@ -295,14 +304,36 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+          DropdownButtonFormField<String>(
+            initialValue: _reasonCode,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            items: <DropdownMenuItem<String>>[
+              for (final CancellationReasonOption option
+                  in customerCancellationReasons)
+                DropdownMenuItem<String>(
+                  value: option.code,
+                  child: Text(option.label),
+                ),
+            ],
+            onChanged: _submitting
+                ? null
+                : (String? value) => setState(() {
+                    _reasonCode = value;
+                    _error = null;
+                  }),
+          ),
+          const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _reason,
             enabled: !_submitting,
             maxLines: 3,
             maxLength: 500,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Reason (optional)',
+            decoration: InputDecoration(
+              labelText: _reasonCode == 'other'
+                  ? 'Details (please tell us more)'
+                  : 'Details (optional)',
               hintText: 'e.g. Ordered the wrong frame size',
             ),
           ),
@@ -317,7 +348,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
           ],
           const SizedBox(height: AppSpacing.md),
           FilledButton(
-            onPressed: _submitting ? null : _submit,
+            onPressed: _submitting || _reasonCode == null ? null : _submit,
             child: _submitting
                 ? const SizedBox(
                     width: 18,

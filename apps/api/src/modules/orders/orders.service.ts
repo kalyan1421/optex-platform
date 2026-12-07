@@ -14,8 +14,10 @@ import type { AuthUser } from '../../auth/auth-user';
 import type { Env } from '../../config/env';
 import { csvDocument } from '../../common/csv';
 import { CartService } from '../cart/cart.service';
+import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
+import { LensesService } from '../lenses/lenses.service';
 import type { ClientChannel } from '../../common/client-info';
-import { toHttpException } from '../../common/supabase-error';
+import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -125,8 +127,31 @@ export const TOO_MANY_PENDING_ORDERS = 'TOO_MANY_PENDING_ORDERS';
  */
 export const maxPendingOrders = (): number => positiveIntEnv('MAX_PENDING_ORDERS', 3);
 
-/** Flat delivery fee `place_order` adds for `delivery` (migration 0008). */
-const COD_DELIVERY_FEE_KES = 300;
+/**
+ * The free-form part of a line's `lens_option`: the reserved `lens` key (ids
+ * the API wrote, priced in `lens_selection`) is dropped so clients that render
+ * the free-form keys do not print it.
+ */
+function withoutLensKey(lensOption: unknown): unknown | null {
+  if (!lensOption || typeof lensOption !== 'object') return lensOption ?? null;
+  const rest = { ...(lensOption as Record<string, unknown>) };
+  delete rest.lens;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+/** Review fix (b7debde #6): stable `code` for the open-COD-orders ceiling. */
+export const TOO_MANY_OPEN_COD_ORDERS = 'TOO_MANY_OPEN_COD_ORDERS';
+
+/**
+ * How many open cash-on-delivery orders (in fulfilment, cash not yet
+ * collected) one customer may hold. A COD order reserves stock immediately and
+ * never expires, so without a ceiling one account could take products off sale
+ * at no cost. Read per call so the e2e suite can raise it.
+ */
+export const maxOpenCodOrders = (): number => positiveIntEnv('MAX_OPEN_COD_ORDERS', 3);
+
+/** Statuses in which a COD order is still "open" for {@link maxOpenCodOrders}. */
+export const OPEN_COD_STATUSES = ['received', 'processing', 'dispatched'] as const;
 
 /** C6: admin CSV export ceiling. */
 const ORDER_EXPORT_MAX_ROWS = 10_000;
@@ -185,6 +210,7 @@ export class OrdersService {
     private readonly notifications: CustomerNotificationsService,
     private readonly config: ConfigService<Env, true>,
     private readonly cart: CartService,
+    private readonly lenses: LensesService,
   ) {}
 
   /** C8: cash on delivery offered unless `COD_ENABLED` is exactly 'false'. */
@@ -205,7 +231,12 @@ export class OrdersService {
     const max = this.config.get('COD_MAX_KES', { infer: true });
     if (!max) return;
     const cart = await this.cart.getCart(authUserId);
-    const shipping = deliveryOption === CheckoutDeliveryOption.DELIVERY ? COD_DELIVERY_FEE_KES : 0;
+    // Same fee rule place_order applies (0059 `delivery_fee_kes`).
+    const shipping = computeDeliveryFee(
+      await this.lenses.settingsRow(),
+      Number(cart.subtotalKes ?? 0),
+      deliveryOption,
+    );
     const total = round2(Number(cart.totalKes ?? 0) + shipping);
     if (total > max) {
       throw new BadRequestException({
@@ -257,8 +288,14 @@ export class OrdersService {
     // The unpaid-order ceiling is about stock held by orders that may never
     // be paid; a COD order is a firm order in fulfilment, so it does not count.
     if (!isCod) await this.assertPendingOrderCapacity(customer.id);
+    else await this.assertOpenCodOrderCapacity(customer.id);
 
     const deliveryOption = dto.deliveryOption ?? CheckoutDeliveryOption.DELIVERY;
+    // Refuse pickup up-front with a stable code when the store has switched it
+    // off (place_order enforces the same rule; this gives the nicer error).
+    if (deliveryOption === CheckoutDeliveryOption.PICKUP) {
+      computeDeliveryFee(await this.lenses.settingsRow(), 0, 'pickup');
+    }
     if (isCod) await this.assertWithinCodLimit(authUserId, deliveryOption);
     const shipping = {
       name: dto.shippingAddress.name,
@@ -365,6 +402,31 @@ export class OrdersService {
   }
 
   /**
+   * Review fix (b7debde #6): refuses a COD checkout while the customer already
+   * holds {@link maxOpenCodOrders} COD orders in fulfilment whose cash has not
+   * been collected.
+   */
+  private async assertOpenCodOrderCapacity(customerId: string): Promise<void> {
+    const { count, error } = await this.supabase.client
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('customer_id', customerId)
+      .eq('payment_method', 'cod')
+      .eq('payment_status', 'pending')
+      .in('status', [...OPEN_COD_STATUSES]);
+    if (error) throw toHttpException(error);
+    const limit = maxOpenCodOrders();
+    if ((count ?? 0) >= limit) {
+      throw new ConflictException({
+        code: TOO_MANY_OPEN_COD_ORDERS,
+        message:
+          `You already have ${count} cash-on-delivery orders awaiting delivery. Please wait for ` +
+          'one to be delivered, or pay with M-Pesa or card.',
+      });
+    }
+  }
+
+  /**
    * Stamps the channel on a freshly placed order.
    *
    * Best-effort by design. `place_order` has already committed, so a failure
@@ -466,7 +528,7 @@ export class OrdersService {
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id,
         order_items (
-          id, product_id, quantity, unit_price_kes, lens_option,
+          id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
           product:products ( id, slug, name, brand, images )
         )
         `,
@@ -765,11 +827,22 @@ export class OrdersService {
       ? [existingNotes, dto.note].filter(Boolean).join('\n')
       : existingNotes;
 
-    const { error: updateError } = await this.supabase.client
+    // Conditional on the status we validated the transition against: the
+    // expiry cron (or a concurrent cancel) may have moved the order since the
+    // read above, and an unconditional write would resurrect it.
+    const { data: updatedRows, error: updateError } = await this.supabase.client
       .from('orders')
       .update({ status: nextStatus, notes: mergedNotes })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('status', currentStatus)
+      .select('id');
     if (updateError) throw toHttpException(updateError);
+    if (!updatedRows || updatedRows.length === 0) {
+      throw new ConflictException({
+        code: 'ORDER_STATE_CHANGED',
+        message: 'This order changed while you were editing it. Reload and try again.',
+      });
+    }
 
     // Re-read the full detail via the admin path (no ownership requirement).
     // H-2 FIX: use the variant that returns contact details explicitly rather
@@ -854,22 +927,32 @@ export class OrdersService {
 
     const receipt = `COD-${row.order_number}`;
     const line = `Cash collected (${receipt})${note?.trim() ? `: ${note.trim()}` : ''}`;
-    const { data: updated, error: updateError } = await this.supabase.client
-      .from('orders')
-      .update({
-        payment_status: 'paid',
-        payment_reference: receipt,
-        notes: [row.notes, line].filter(Boolean).join('\n'),
-      })
-      .eq('id', orderId)
-      .eq('payment_method', 'cod')
-      .neq('payment_status', 'paid')
-      .select('id');
+    const collect = (patch: Record<string, unknown>) =>
+      this.supabase.client
+        .from('orders')
+        .update(patch)
+        .eq('id', orderId)
+        .eq('payment_method', 'cod')
+        .neq('status', OrderStatus.CANCELLED) // never mark a cancelled order paid
+        .neq('payment_status', 'paid')
+        .select('id');
+    const patch: Record<string, unknown> = {
+      payment_status: 'paid',
+      payment_reference: receipt,
+      notes: [row.notes, line].filter(Boolean).join('\n'),
+    };
+    let { data: updated, error: updateError } = await collect(patch);
+    if (updateError && isUnknownColumnError(updateError)) {
+      // API deployed before migration 0051: the receipt is still in the notes.
+      this.logger.warn('orders.payment_reference is missing (migration 0051 not applied?).');
+      delete patch.payment_reference;
+      ({ data: updated, error: updateError } = await collect(patch));
+    }
     if (updateError) throw toHttpException(updateError);
     if (!updated || updated.length === 0) {
       throw new ConflictException({
         code: 'ALREADY_PAID',
-        message: 'Cash for this order has already been recorded.',
+        message: 'Cash for this order has already been recorded (or the order was cancelled).',
       });
     }
 
@@ -1036,7 +1119,7 @@ export class OrdersService {
         customer:customers!customer_id ( id, email, full_name, phone ),
         branch:branches ( id, name ),
         order_items (
-          id, product_id, quantity, unit_price_kes, lens_option,
+          id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
           product:products ( id, slug, name, brand, images )
         )
         `,
@@ -1101,7 +1184,9 @@ export class OrdersService {
         quantity: it.quantity,
         unitPriceKes,
         lineTotalKes: round2(unitPriceKes * it.quantity),
-        lensOption: it.lens_option ?? null,
+        lensOption: withoutLensKey(it.lens_option),
+        lens: snapshotToView(it.lens_selection),
+        lensPriceKes: Number(it.lens_price_kes ?? 0),
         product: it.product
           ? {
               id: it.product.id,
@@ -1278,6 +1363,8 @@ interface OrderDetailRow {
     quantity: number;
     unit_price_kes: number;
     lens_option: unknown | null;
+    lens_selection?: unknown | null;
+    lens_price_kes?: number | null;
     product: {
       id: string;
       slug: string;

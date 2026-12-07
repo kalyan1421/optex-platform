@@ -48,12 +48,16 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   final _AuthRefresh refresh = _AuthRefresh(ref);
   ref.onDispose(refresh.dispose);
 
+  // A launch link (custom scheme or App Link) translated into an app route.
+  // When there is one it must override go_router's own reading of the raw
+  // platform value — see initialRouteFromLaunch.
+  final String? launchRoute = initialRouteFromLaunch(
+    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+  );
+
   return GoRouter(
-    initialLocation:
-        initialRouteFromLaunch(
-          WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-        ) ??
-        Routes.home,
+    initialLocation: launchRoute ?? Routes.home,
+    overridePlatformDefaultLocation: launchRoute != null,
     refreshListenable: refresh,
     redirect: (BuildContext context, GoRouterState state) {
       final AuthState auth = ref.read(authControllerProvider);

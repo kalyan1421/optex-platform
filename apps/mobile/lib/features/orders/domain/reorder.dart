@@ -1,0 +1,66 @@
+/// Result of `POST /orders/:id/reorder` ("Buy again", SPEC-06 R10).
+///
+/// Mirrors `ReorderResultView` in `apps/api/src/modules/orders/reorder.service.ts`.
+/// The returned cart itself is not parsed here — it belongs to the commerce
+/// slice, which re-fetches it through the reorder hook.
+class ReorderResult {
+  const ReorderResult({required this.added, required this.unavailable});
+
+  /// Order lines put back in the cart (fully or partly).
+  final int added;
+  final List<ReorderUnavailable> unavailable;
+
+  factory ReorderResult.fromJson(Map<String, dynamic> json) => ReorderResult(
+    added: (json['added'] as num?)?.toInt() ?? 0,
+    unavailable: (json['unavailable'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(ReorderUnavailable.fromJson)
+        .toList(growable: false),
+  );
+
+  /// One customer-facing sentence for the snackbar.
+  String get summary {
+    final String addedPart = added == 0
+        ? 'Nothing from this order could be added to your cart.'
+        : '$added item${added == 1 ? '' : 's'} added to your cart.';
+    if (unavailable.isEmpty) return addedPart;
+    final String missing = unavailable
+        .map((ReorderUnavailable u) => u.label)
+        .join(', ');
+    return '$addedPart Not added: $missing.';
+  }
+}
+
+/// A line the reorder could not fully restore.
+class ReorderUnavailable {
+  const ReorderUnavailable({
+    required this.productId,
+    required this.name,
+    required this.reason,
+    required this.requested,
+    required this.added,
+  });
+
+  final String productId;
+  final String name;
+
+  /// `discontinued` | `out_of_stock` | `limited_stock`.
+  final String reason;
+  final int requested;
+  final int added;
+
+  String get label => switch (reason) {
+    'limited_stock' => '$name (only $added of $requested in stock)',
+    'out_of_stock' => '$name (out of stock)',
+    _ => '$name (no longer available)',
+  };
+
+  factory ReorderUnavailable.fromJson(Map<String, dynamic> json) =>
+      ReorderUnavailable(
+        productId: json['productId'] as String? ?? '',
+        name: json['name'] as String? ?? 'Item',
+        reason: json['reason'] as String? ?? 'discontinued',
+        requested: (json['requested'] as num?)?.toInt() ?? 0,
+        added: (json['added'] as num?)?.toInt() ?? 0,
+      );
+}

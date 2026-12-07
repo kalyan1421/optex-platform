@@ -8,15 +8,19 @@ import '../../state/add_to_cart.dart';
 
 /// Builds the intent for a product. Kept in one place so the card button and
 /// the detail button cannot describe the same tap differently.
-AddToCartIntent intentFor(Product product, {int quantity = 1}) =>
-    AddToCartIntent(
-      productId: product.id,
-      slug: product.slug,
-      name: product.name,
-      priceKes: product.priceKes,
-      quantity: quantity,
-      imageUrl: product.primaryImageUrl,
-    );
+AddToCartIntent intentFor(
+  Product product, {
+  int quantity = 1,
+  Map<String, dynamic>? lens,
+}) => AddToCartIntent(
+  productId: product.id,
+  slug: product.slug,
+  name: product.name,
+  priceKes: product.priceKes,
+  quantity: quantity,
+  imageUrl: product.primaryImageUrl,
+  lens: lens,
+);
 
 /// Runs the commerce slice's handler, if one has been registered.
 ///
@@ -51,10 +55,22 @@ Future<void> performAddToCart(
 /// Disabled — not hidden — when the product is out of stock, so the reason is
 /// legible next to it rather than the control silently vanishing.
 class AddToCartButton extends ConsumerStatefulWidget {
-  const AddToCartButton({super.key, required this.product, this.quantity = 1});
+  const AddToCartButton({
+    super.key,
+    required this.product,
+    this.quantity = 1,
+    this.lens,
+    this.lensIncomplete = false,
+  });
 
   final Product product;
   final int quantity;
+
+  /// Lens choice for the cart's `lens` body; null = frame as sold.
+  final Map<String, dynamic>? lens;
+
+  /// A prescription lens with no prescription decision yet — blocks the add.
+  final bool lensIncomplete;
 
   @override
   ConsumerState<AddToCartButton> createState() => _AddToCartButtonState();
@@ -70,7 +86,7 @@ class _AddToCartButtonState extends ConsumerState<AddToCartButton> {
       await performAddToCart(
         context,
         ref,
-        intentFor(widget.product, quantity: widget.quantity),
+        intentFor(widget.product, quantity: widget.quantity, lens: widget.lens),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -79,7 +95,8 @@ class _AddToCartButtonState extends ConsumerState<AddToCartButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bool enabled = widget.product.isPurchasable && !_busy;
+    final bool enabled =
+        widget.product.isPurchasable && !_busy && !widget.lensIncomplete;
 
     return FilledButton.icon(
       onPressed: enabled ? _onPressed : null,

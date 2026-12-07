@@ -17,6 +17,8 @@ class ScanFile {
     required this.bytes,
     required this.mime,
     required this.fromCamera,
+    this.fromFiles = false,
+    this.edited = false,
   });
 
   final String path;
@@ -30,6 +32,13 @@ class ScanFile {
   /// Whether this came from the camera. Drives the copy on the confirm step —
   /// "Retake" only makes sense for a photo just taken.
   final bool fromCamera;
+
+  /// Whether this came from the document picker (Files / Drive / Downloads)
+  /// rather than the photo library — so "choose another" reopens the same one.
+  final bool fromFiles;
+
+  /// Whether the customer has cropped or rotated it.
+  final bool edited;
 
   File get file => File(path);
 

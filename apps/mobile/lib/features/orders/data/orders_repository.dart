@@ -5,6 +5,7 @@ import '../../engagement/data/offline_cache.dart';
 import '../domain/cancellation.dart';
 import '../domain/order.dart';
 import '../domain/order_tracking.dart';
+import '../domain/reorder.dart';
 
 /// Every orders call, in one place.
 ///
@@ -94,14 +95,22 @@ class OrdersRepository {
   Future<CancellationOutcome> requestCancellation(
     String orderId, {
     String? reason,
+    String? reasonCode,
   }) async {
-    final String? trimmed = reason?.trim();
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
       '$_orders/$orderId/cancellation',
-      body: <String, dynamic>{
-        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
-      },
+      body: cancellationRequestBody(reason: reason, reasonCode: reasonCode),
     );
     return CancellationOutcome.fromJson(json);
+  }
+
+  /// `POST /orders/:id/reorder` — "Buy again" (SPEC-06 R10). Adds the
+  /// order's still-available lines to the caller's cart; availability is the
+  /// server's call and comes back in `unavailable`.
+  Future<ReorderResult> reorder(String orderId) async {
+    final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
+      '$_orders/$orderId/reorder',
+    );
+    return ReorderResult.fromJson(json);
   }
 }

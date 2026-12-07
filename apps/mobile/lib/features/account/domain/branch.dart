@@ -125,6 +125,8 @@ class Branch {
     this.phone,
     this.lat,
     this.lng,
+    this.town,
+    this.mapsUrl,
   });
 
   final String id;
@@ -134,6 +136,13 @@ class Branch {
   final String? phone;
   final double? lat;
   final double? lng;
+
+  /// Town/city (migration 0076).
+  final String? town;
+
+  /// Client-supplied map share link; the directions target when the branch
+  /// has no coordinates.
+  final String? mapsUrl;
   final BranchHours hours;
   final bool isActive;
 
@@ -147,6 +156,8 @@ class Branch {
     phone: json['phone'] as String?,
     lat: (json['lat'] as num?)?.toDouble(),
     lng: (json['lng'] as num?)?.toDouble(),
+    town: json['town'] as String?,
+    mapsUrl: json['maps_url'] as String?,
     hours: BranchHours.fromJson(json['hours'] as Map<String, dynamic>?),
     isActive: json['is_active'] as bool? ?? true,
   );

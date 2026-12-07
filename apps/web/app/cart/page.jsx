@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import EmptyCartState from '@/components/ui/EmptyCartState';
 import { formatKesNumber } from '@optex/ui/lib/format';
-import { DELIVERY_FEE_KES } from '@/lib/pricing';
+import { deliveryFeeKes, remainingForFreeDelivery, useDeliverySettings } from '@/lib/delivery';
 import { PRODUCT_PLACEHOLDER } from '@/lib/product-image';
 
 const TrashIcon = () => (
@@ -111,7 +111,22 @@ const Cart = () => {
   const promoDiscount = cartView ? Number(cartView.discountKes) : 0;
   const promoApplied = cartView?.promo?.code ?? '';
   const estimatedTax = cartView ? Number(cartView.vatKes) : localSubtotal * 0.16;
-  const shippingKes = items.length > 0 ? DELIVERY_FEE_KES : 0;
+  // Delivery is admin-configurable (flat fee, free over a threshold). The
+  // account cart carries the server's own quote; a guest cart computes it from
+  // the same public settings.
+  const deliverySettings = useDeliverySettings();
+  const shippingKes =
+    items.length === 0
+      ? 0
+      : cartView?.delivery
+        ? Number(cartView.delivery.deliveryFeeKes)
+        : deliveryFeeKes(deliverySettings, subtotal);
+  const remainingForFree = cartView?.delivery
+    ? cartView.delivery.remainingForFreeKes
+    : remainingForFreeDelivery(deliverySettings, subtotal);
+  const freeOverKes = cartView?.delivery
+    ? cartView.delivery.freeOverKes
+    : deliverySettings.freeOverKes;
   const totalBeforeShipping = cartView
     ? Number(cartView.totalKes)
     : localSubtotal + localSubtotal * 0.16;
@@ -505,9 +520,38 @@ const Cart = () => {
                       fontWeight: 400,
                     }}
                   >
-                    KES {formatCurrency(shippingKes)}
+                    {shippingKes === 0 ? 'FREE' : `KES ${formatCurrency(shippingKes)}`}
                   </span>
                 </div>
+                {items.length > 0 && freeOverKes != null && (
+                  <div
+                    className="flex flex-col gap-[6px]"
+                    style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                  >
+                    <p className="m-0 text-[14px] text-[#464652]">
+                      {remainingForFree > 0
+                        ? `Add KES ${formatCurrency(remainingForFree)} more for free delivery.`
+                        : 'You qualify for free delivery.'}
+                    </p>
+                    <div
+                      className="h-[6px] w-full overflow-hidden rounded-full bg-[#F3F3F6]"
+                      role="progressbar"
+                      aria-label="Progress to free delivery"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(
+                        Math.min(100, (subtotal / Math.max(1, freeOverKes)) * 100),
+                      )}
+                    >
+                      <div
+                        className="bg-brand-blue h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, (subtotal / Math.max(1, freeOverKes)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[#464652]"
@@ -663,7 +707,10 @@ const Cart = () => {
                       fontWeight: 500,
                     }}
                   >
-                    Standard delivery countrywide, KES {formatCurrency(DELIVERY_FEE_KES)}
+                    Standard delivery countrywide, KES {formatCurrency(deliverySettings.flatFeeKes)}
+                    {deliverySettings.freeOverKes != null &&
+                      ` · free over KES ${formatCurrency(deliverySettings.freeOverKes)}`}
+                    {deliverySettings.nairobiSameDay && ' · same-day in Nairobi'}
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">

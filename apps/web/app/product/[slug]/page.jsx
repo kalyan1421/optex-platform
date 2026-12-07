@@ -10,6 +10,7 @@ import SimilarProducts from '@/components/product/SimilarProducts';
 import ProductGallery from '@/components/product/ProductGallery';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { absoluteUrl } from '@/lib/site-url';
+import { hasTryOn, tryOnHref } from '@/lib/tryon';
 
 /**
  * schema.org availability from the API's stock hint (`available_stock`, the sum
@@ -352,6 +353,34 @@ export default async function Page(props) {
               >
                 {product.description}
               </p>
+            )}
+
+            {hasTryOn(product) && (
+              // A plain <a>, not <Link>: the camera permission policy belongs to
+              // the document, and only a full load of /try-on gets camera=(self).
+              <a
+                href={tryOnHref(product.slug)}
+                className="border-brand-blue text-brand-blue hover:bg-brand-blue mb-[24px] inline-flex h-[48px] w-fit items-center gap-[10px] rounded-full border-[1.6px] bg-white px-[22px] text-[16px] font-semibold transition-colors hover:text-white"
+                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                aria-label={`Try on ${product.name} with your camera`}
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="6.5" cy="13" r="3.5" />
+                  <circle cx="17.5" cy="13" r="3.5" />
+                  <path d="M10 13h4M3 13V9l2-3M21 13V9l-2-3" />
+                </svg>
+                Try on
+              </a>
             )}
 
             <ProductPurchasePanel product={product} mainImage={mainImage} />

@@ -228,6 +228,9 @@ export class PrescriptionsService {
       .from('prescriptions')
       .select(PRESCRIPTION_COLUMNS)
       .eq('customer_id', customerId)
+      // Uploads only. Optometrist-issued e-prescriptions (0066) share the
+      // table but have no file; they are served by `/prescriptions/issued`.
+      .eq('source', 'upload')
       .order('created_at', { ascending: false })
       // F-14: was unbounded. Prescriptions accumulate one per customer visit
       // and never expire, so this grows forever; the admin filters instead.
@@ -296,7 +299,9 @@ export class PrescriptionsService {
     >(
       b: T,
     ): T => {
-      let out = b;
+      // The upload review queue: issued e-prescriptions (0066) are born
+      // processed and have nothing to download, so they do not belong here.
+      let out = b.eq('source', 'upload');
       if (query.customerId) out = out.eq('customer_id', query.customerId);
       if (customerIds) out = out.in('customer_id', customerIds);
       return out;

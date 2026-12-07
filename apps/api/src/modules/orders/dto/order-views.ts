@@ -1,3 +1,5 @@
+import type { LensSelectionView } from '../../lenses/lens-pricing';
+
 /**
  * Response shapes returned by the orders module. These are plain interfaces
  * (mirroring the cart module's `CartView` convention) rather than class-based
@@ -10,9 +12,15 @@ export interface OrderItemView {
   id: string;
   productId: string;
   quantity: number;
+  /** Unit price paid: frame + lens (since 0059). */
   unitPriceKes: number;
   lineTotalKes: number;
+  /** Free-form configuration (the reserved `lens` key removed). */
   lensOption: unknown | null;
+  /** Priced lens snapshot frozen at checkout; null for a frame as sold. */
+  lens: LensSelectionView | null;
+  /** Lens part of `unitPriceKes` (frame = unitPriceKes − lensPriceKes). */
+  lensPriceKes: number;
   product: {
     id: string;
     slug: string;

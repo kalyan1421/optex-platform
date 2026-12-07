@@ -9,6 +9,7 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/cart.dart';
 import '../state/cart_providers.dart';
 import '../state/checkout_providers.dart';
+import 'widgets/delivery_quote_card.dart';
 import 'widgets/cart_line_tile.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/promo_field.dart';
@@ -141,6 +142,10 @@ class _CartBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (cart.delivery != null) ...<Widget>[
+          DeliveryQuoteCard(quote: cart.delivery!),
+          const SizedBox(height: AppSpacing.md),
+        ],
         MoneySummary(
           rows: cart.summaryRows,
           footnote:

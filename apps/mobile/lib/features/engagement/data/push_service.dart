@@ -5,6 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../../core/router/routes.dart';
+
 import '../domain/notification_category.dart';
 import '../domain/push_payload.dart';
 import 'firebase_bootstrap.dart';
@@ -305,8 +307,8 @@ class PushService {
     // implementations miss: `onMessageOpenedApp` never fires for it.
     final RemoteMessage? initial = await messaging.getInitialMessage();
     if (initial != null) {
-      _pendingRoute = PushPayload.fromData(initial.data).route;
-      if (_pendingRoute != null) _onDeepLink(_pendingRoute!);
+      _pendingRoute = tapRouteFor(PushPayload.fromData(initial.data));
+      _onDeepLink(_pendingRoute!);
       return;
     }
 
@@ -315,13 +317,11 @@ class PushService {
     final NotificationAppLaunchDetails? launch = await _local
         .getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) {
-      final String? route = PushPayload.decode(
-        launch?.notificationResponse?.payload,
-      )?.route;
-      if (route != null) {
-        _pendingRoute = route;
-        _onDeepLink(route);
-      }
+      final String route = tapRouteFor(
+        PushPayload.decode(launch?.notificationResponse?.payload),
+      );
+      _pendingRoute = route;
+      _onDeepLink(route);
     }
   }
 
@@ -371,15 +371,17 @@ class PushService {
     }
   }
 
-  void _onMessageOpened(RemoteMessage message) {
-    final String? route = PushPayload.fromData(message.data).route;
-    if (route != null) _onDeepLink(route);
-  }
+  void _onMessageOpened(RemoteMessage message) =>
+      _onDeepLink(tapRouteFor(PushPayload.fromData(message.data)));
 
-  void _onLocalNotificationTapped(NotificationResponse response) {
-    final String? route = PushPayload.decode(response.payload)?.route;
-    if (route != null) _onDeepLink(route);
-  }
+  void _onLocalNotificationTapped(NotificationResponse response) =>
+      _onDeepLink(tapRouteFor(PushPayload.decode(response.payload)));
+
+  /// Where a tap lands: the payload's own route, or the notification centre
+  /// when it names nowhere the app knows — a tap must always open something.
+  @visibleForTesting
+  static String tapRouteFor(PushPayload? payload) =>
+      payload?.route ?? Routes.notifications;
 
   Future<void> _onTokenRefresh(String token) async {
     _token = token;

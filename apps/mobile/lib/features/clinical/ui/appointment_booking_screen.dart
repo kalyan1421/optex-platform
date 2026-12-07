@@ -11,6 +11,7 @@ import '../domain/clinic_branch.dart';
 import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
+import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/slot_pickers.dart';
 import '../../engagement/ui/push_prompt.dart';
@@ -22,7 +23,11 @@ import '../../engagement/ui/push_prompt.dart';
 /// one of them becoming unusable, and cramming them together is how customers
 /// end up tapping a date and not noticing the times below changed.
 class AppointmentBookingScreen extends ConsumerStatefulWidget {
-  const AppointmentBookingScreen({super.key});
+  const AppointmentBookingScreen({super.key, this.initialBranchId});
+
+  /// Branch to preselect (the locator's "Book eye test here"). Ignored when
+  /// it is not in the bookable list.
+  final String? initialBranchId;
 
   @override
   ConsumerState<AppointmentBookingScreen> createState() =>
@@ -41,6 +46,7 @@ class _AppointmentBookingScreenState
       if (ref.read(bookingControllerProvider).booked != null) {
         ref.read(bookingControllerProvider.notifier).reset();
       }
+      _preselectBranch();
     });
 
     // Pre-fill contact details from the profile.
@@ -73,6 +79,25 @@ class _AppointmentBookingScreenState
         });
       }
     });
+  }
+
+  Future<void> _preselectBranch() async {
+    final String? wanted = widget.initialBranchId;
+    if (wanted == null || wanted.isEmpty) return;
+    try {
+      final List<ClinicBranch> branches = await ref.read(
+        clinicBranchesProvider.future,
+      );
+      if (!mounted) return;
+      for (final ClinicBranch b in branches) {
+        if (b.id == wanted) {
+          ref.read(bookingControllerProvider.notifier).selectBranch(b);
+          return;
+        }
+      }
+    } catch (_) {
+      // The branch step shows its own error and retry; nothing to add here.
+    }
   }
 
   void _close() {
@@ -642,12 +667,9 @@ class _BookedScreen extends StatelessWidget {
               ),
             ),
 
-            // TODO(core): an "Add to calendar" button belongs here. It needs a
-            // calendar plugin (`add_2_calendar` or `device_calendar`), and this
-            // slice may not add a dependency — so the button is omitted rather
-            // than shipped inert. `appointment.scheduledAt` is the exact UTC
-            // instant it would need.
             const SizedBox(height: AppSpacing.lg),
+            AddToCalendarButton(appointment: appointment, branch: branch),
+            const SizedBox(height: AppSpacing.sm),
             FilledButton(onPressed: onDone, child: const Text('Done')),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(

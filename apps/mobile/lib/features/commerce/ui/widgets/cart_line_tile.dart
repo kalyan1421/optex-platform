@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/cart.dart';
+import '../../domain/lens_summary.dart';
 import 'line_option_chips.dart';
 import 'product_thumbnail.dart';
 import 'quantity_stepper.dart';
@@ -52,6 +53,7 @@ class CartLineTile extends StatelessWidget {
                     ),
                   ),
                 Text(line.product.name, style: theme.textTheme.titleSmall),
+                if (line.lens != null) _LensLines(lens: line.lens!),
                 LineOptionChips(option: line.option),
                 if (unit != null)
                   Padding(
@@ -89,6 +91,36 @@ class CartLineTile extends StatelessWidget {
             tooltip: 'Remove ${line.product.name}',
             color: theme.colorScheme.outline,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The lens choice on a line: what was picked, its price, prescription status.
+class _LensLines extends StatelessWidget {
+  const _LensLines({required this.lens});
+
+  final LensSummary lens;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final TextStyle? small = theme.textTheme.bodySmall;
+    final String? rx = lens.prescriptionNote;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Lenses: ${lens.title}', style: small),
+          if (rx != null)
+            Text(rx, style: small?.copyWith(color: theme.colorScheme.outline)),
+          if (lens.unavailable)
+            Text(
+              'No longer available — please remove and choose again',
+              style: small?.copyWith(color: theme.colorScheme.error),
+            ),
         ],
       ),
     );

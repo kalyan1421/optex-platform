@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { resolveImageUrl } from '@/lib/product-image';
+import { describeLens } from '@/lib/lenses';
 
 const CartContext = createContext();
 
@@ -50,7 +51,9 @@ function apiItemToCartItem(item) {
     id: item.id,
     productId: item.productId,
     title: item.product.name,
-    price: String(item.product.priceKes),
+    // Frame + lenses per unit (the API's `unitPriceKes`); older API builds
+    // without lenses only send the frame price.
+    price: String(item.unitPriceKes ?? item.product.priceKes),
     // The cart API returns the RAW stored path (product.images[0] server-side),
     // not a displayable URL — seed products are `/seed/<name>.png`, which is
     // meaningless outside the resolution table `resolveImageUrl` applies. Every
@@ -59,7 +62,10 @@ function apiItemToCartItem(item) {
     image: resolveImageUrl(item.product.image),
     quantity: item.quantity,
     brand: item.product.brand ?? '',
-    variant: formatLensOption(item.lensOption),
+    variant: [describeLens(item.lens), formatLensOption(item.lensOption)]
+      .filter(Boolean)
+      .join(' · '),
+    lens: item.lens ?? null,
   };
 }
 
@@ -94,6 +100,18 @@ function writeGuestCart(items) {
   } catch {
     // Storage full or blocked. The in-memory cart still works for this page.
   }
+}
+
+/** One-line toast text for reorder lines that could not be fully restored. */
+function summariseUnavailable(unavailable = []) {
+  if (!unavailable.length) return '';
+  const parts = unavailable.map((u) => {
+    if (u.reason === 'limited_stock')
+      return `${u.name} (only ${u.added} of ${u.requested} in stock)`;
+    if (u.reason === 'out_of_stock') return `${u.name} (out of stock)`;
+    return `${u.name} (no longer available)`;
+  });
+  return `Not added: ${parts.join(', ')}.`;
 }
 
 export const CartProvider = ({ children }) => {
@@ -236,6 +254,8 @@ export const CartProvider = ({ children }) => {
               // both lines merged into one on sign-in — the API keys a line on
               // (product, lens_option), so dropping it here collapses them.
               lensOption: line.lensOption,
+              // The lens configurator choice (ids only — the server prices it).
+              lens: line.lensSelection,
             });
           } catch (err) {
             console.error('Cart merge: could not carry over a line:', err);
@@ -283,6 +303,7 @@ export const CartProvider = ({ children }) => {
           productId: product.id,
           quantity: product.quantity ?? 1,
           lensOption: product.lensOption,
+          lens: product.lensSelection,
         });
         applyCart(cart);
         setError('');
@@ -326,6 +347,10 @@ export const CartProvider = ({ children }) => {
             // `productId` to the API.
             productId: product.id,
             lensOption: product.lensOption,
+            // Lens choice: ids for the sign-in merge, priced copy for display
+            // (the PDP already folded the lens price into `price`).
+            lensSelection: product.lensSelection,
+            lens: product.lens ?? null,
             // Same ceiling the API enforces, so a guest cannot build a line
             // locally that the server will refuse to take at sign-in.
             quantity: Math.min(100, product.quantity ?? 1),
@@ -413,6 +438,28 @@ export const CartProvider = ({ children }) => {
     return cart;
   };
 
+  /**
+   * "Buy again" (SPEC-06 R10): copies an order's still-available lines into
+   * the signed-in customer's cart via `POST /orders/:id/reorder`, then reports
+   * through the same toasts every other cart mutation uses — the success toast
+   * for what went in, the error toast (which stays until dismissed) for what
+   * could not. Returns the API result so the caller can navigate on success.
+   */
+  const reorder = async (orderId) => {
+    if (!user) throw new Error('Sign in to reorder.');
+    const result = await api.orders.reorder(orderId);
+    applyCart(result.cart);
+    setError(summariseUnavailable(result.unavailable));
+    if (result.added > 0) {
+      setAddedNotice(
+        `${result.added} item${result.added === 1 ? '' : 's'} from your order added to your cart.`,
+      );
+    } else {
+      setAddedNotice('');
+    }
+    return result;
+  };
+
   const cartCount = items.reduce((count, item) => count + item.quantity, 0);
 
   return (
@@ -424,6 +471,7 @@ export const CartProvider = ({ children }) => {
         removeItem,
         applyPromo,
         clearPromo,
+        reorder,
         cartCount,
         cartId,
         cartView,

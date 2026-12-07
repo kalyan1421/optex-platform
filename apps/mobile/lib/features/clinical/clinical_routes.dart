@@ -4,6 +4,8 @@ import '../../core/router/routes.dart';
 import 'ui/appointment_booking_screen.dart';
 import 'ui/appointments_screen.dart';
 import 'ui/eye_care_screen.dart';
+import 'ui/issued_prescription_detail_screen.dart';
+import 'ui/issued_prescriptions_screen.dart';
 import 'ui/prescription_upload_screen.dart';
 import 'ui/prescriptions_screen.dart';
 
@@ -37,12 +39,25 @@ List<RouteBase> clinicalRoutes() => <RouteBase>[
     builder: (_, _) => const PrescriptionUploadScreen(),
   ),
   GoRoute(
+    path: Routes.issuedPrescriptions,
+    builder: (_, _) => const IssuedPrescriptionsScreen(),
+  ),
+  GoRoute(
+    path: Routes.issuedPrescription,
+    builder: (_, GoRouterState state) =>
+        IssuedPrescriptionDetailScreen(id: state.pathParameters['id'] ?? ''),
+  ),
+  GoRoute(
     path: Routes.appointments,
     builder: (_, _) => const AppointmentsScreen(),
   ),
   GoRoute(
     path: Routes.appointmentBooking,
-    builder: (_, _) => const AppointmentBookingScreen(),
+    // `?branch=<id>` (from the branch locator's "Book eye test here")
+    // preselects that branch.
+    builder: (_, GoRouterState state) => AppointmentBookingScreen(
+      initialBranchId: state.uri.queryParameters['branch'],
+    ),
   ),
   GoRoute(path: Routes.eyeCare, builder: (_, _) => const EyeCareScreen()),
 ];

@@ -14,10 +14,13 @@
 export const ROUTE_PERMISSIONS: Record<string, string> = {
   dashboard: 'dashboard.read',
   analytics: 'analytics.read',
+  reports: 'reports.read',
   products: 'products.read',
   inventory: 'inventory.read',
   orders: 'orders.read',
   appointments: 'appointments.read',
+  // CR-01 R5. Before eye-records so an optometrist (who holds both) lands here.
+  clinic: 'consultations.read',
   customers: 'customers.read',
   prescriptions: 'prescriptions.read',
   'eye-records': 'eye_records.read',
@@ -28,6 +31,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   payments: 'payments.read',
   staff: 'staff.manage',
   'audit-log': 'audit_log.read',
+  // Wave 3: lens options + delivery fee editor (migration 0058).
+  'lenses-delivery': 'settings.write',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

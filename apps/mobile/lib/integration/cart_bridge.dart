@@ -74,6 +74,7 @@ Future<void> _add(CartController cart, AddToCartIntent intent) async {
   final CartActionResult result = await cart.addItem(
     productId: intent.productId,
     quantity: intent.quantity,
+    lens: intent.lens,
   );
 
   if (!result.succeeded) {

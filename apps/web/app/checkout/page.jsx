@@ -12,10 +12,10 @@ import { formatKesNumber } from '@optex/ui/lib/format';
 import { kes } from '@/lib/money';
 import { KENYA_COUNTIES } from '@/lib/kenya-counties';
 import { splitFullName } from '@/lib/full-name';
-// Flat delivery fee mirrors the server (`place_order` RPC: 300 KES for delivery,
-// 0 for branch pickup). Shared with the cart page rather than declared twice —
-// the second copy is what the two pages disagreed over. See `lib/pricing.js`.
-import { DELIVERY_FEE_KES, shippingFeeKes } from '@/lib/pricing';
+// Delivery fee is admin-configurable (migration 0058) and mirrors the server's
+// `delivery_fee_kes`: flat fee, free over a threshold, 0 for branch pickup.
+// Shared with the cart page. See `lib/delivery.js`.
+import { deliveryFeeKes, useDeliverySettings } from '@/lib/delivery';
 import { normalizeKenyanPhone, KENYAN_PHONE_HINT } from '@/lib/phone';
 import { paymentErrorMessage, usePaymentsConfig } from '@/lib/payments';
 import TestModeBanner from '@/components/payments/TestModeBanner';
@@ -316,7 +316,9 @@ export default function Page() {
   const subtotal = cartView ? Number(cartView.subtotalKes) : localSubtotal;
   const promoCode = cartView?.promo?.code ?? null;
   const promoDiscount = cartView ? Number(cartView.discountKes) : 0;
-  const shippingKes = shippingFeeKes(deliveryOption);
+  const deliverySettings = useDeliverySettings();
+  const homeDeliveryFeeKes = deliveryFeeKes(deliverySettings, subtotal, 'delivery');
+  const shippingKes = deliveryFeeKes(deliverySettings, subtotal, deliveryOption);
   const vat = cartView
     ? Number(cartView.vatKes)
     : +(Math.max(0, localSubtotal - promoDiscount) * 0.16).toFixed(2);
@@ -655,7 +657,7 @@ export default function Page() {
                             there is nothing to collect from, and the page then
                             behaves exactly as it did before this option
                             existed. */}
-                        {branches.length > 0 && (
+                        {branches.length > 0 && deliverySettings.pickupInStore && (
                           <fieldset className="flex flex-col gap-[12px]">
                             <legend
                               className="mb-[12px] text-[18px] text-[#141776]"
@@ -671,7 +673,11 @@ export default function Page() {
                                 {
                                   value: 'delivery',
                                   title: 'Deliver to me',
-                                  detail: `${kes(DELIVERY_FEE_KES)} · 1–4 business days`,
+                                  detail: `${
+                                    homeDeliveryFeeKes === 0 ? 'Free' : kes(homeDeliveryFeeKes)
+                                  } · 1–4 business days${
+                                    deliverySettings.nairobiSameDay ? ' (same day in Nairobi)' : ''
+                                  }`,
                                 },
                                 {
                                   value: 'pickup',
@@ -1124,7 +1130,9 @@ export default function Page() {
                             >
                               {isPickup
                                 ? `Branch Collection — free${pickupBranch ? ` at ${pickupBranch.name}` : ''}`
-                                : `Standard Delivery — KES ${formatKesNumber(DELIVERY_FEE_KES)}`}
+                                : homeDeliveryFeeKes === 0
+                                  ? 'Standard Delivery — free'
+                                  : `Standard Delivery — KES ${formatKesNumber(homeDeliveryFeeKes)}`}
                             </p>
                             <p
                               className="mt-0.5 text-[14px] text-[#6B7280]"

@@ -126,7 +126,8 @@ describe('orderExpiresAt (C5)', () => {
 
 describe('sanitizeSearchTerm (C6)', () => {
   it('strips PostgREST filter grammar so a search cannot add a clause', () => {
-    expect(sanitizeSearchTerm('a,status.eq.paid),(x')).toBe('a status eq paid x');
+    // `.` stays (emails); without `,` `(` `)` it cannot start another filter.
+    expect(sanitizeSearchTerm('a,status.eq.paid),(x')).toBe('a status.eq.paid x');
     expect(sanitizeSearchTerm('50%*')).toBe('50');
     expect(sanitizeSearchTerm('  OPX-2026-000123 ')).toBe('OPX-2026-000123');
     expect(sanitizeSearchTerm(undefined)).toBe('');
@@ -215,10 +216,20 @@ describe('env validation (security)', () => {
     CORS_ORIGINS: 'https://shop.example',
     WEB_APP_URL: 'https://shop.example',
     PAYMENTS_MODE: 'mock',
+    ALLOW_MOCK_PAYMENTS_IN_PRODUCTION: 'true',
   };
 
   it('boots a mock-payments production deployment without provider credentials', () => {
     expect(() => validate(production)).not.toThrow();
+  });
+
+  it('refuses mock payments in production without the explicit opt-in', () => {
+    const { ALLOW_MOCK_PAYMENTS_IN_PRODUCTION: _omit, ...noOptIn } = production;
+    expect(() => validate(noOptIn)).toThrow(/ALLOW_MOCK_PAYMENTS_IN_PRODUCTION=true/);
+    expect(() => validate({ ...production, ALLOW_MOCK_PAYMENTS_IN_PRODUCTION: 'yes' })).toThrow(
+      /PAYMENTS_MODE/,
+    );
+    expect(() => validate({ ...noOptIn, NODE_ENV: 'development' })).not.toThrow();
   });
 
   it('refuses MFA_ENFORCEMENT_ENABLED=false in production', () => {
@@ -407,7 +418,7 @@ describe('OrderExpiryJob.expireDue (C5)', () => {
   /** A PostgREST-ish builder: every filter returns itself; awaiting yields `result`. */
   function builder(result: unknown, filters: [string, unknown[]][]) {
     const b: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'neq', 'lt', 'order', 'limit']) {
+    for (const m of ['select', 'eq', 'neq', 'or', 'lt', 'order', 'limit']) {
       b[m] = (...args: unknown[]) => {
         filters.push([m, args]);
         return b;
@@ -446,7 +457,8 @@ describe('OrderExpiryJob.expireDue (C5)', () => {
     const now = Date.parse('2026-12-07T12:00:00.000Z');
     await job.expireDue(now);
     expect(filters).toContainEqual(['eq', ['status', 'pending_payment']]);
-    expect(filters).toContainEqual(['neq', ['payment_method', 'cod']]);
+    // NULL payment_method expires too (review fix #7); COD never does.
+    expect(filters).toContainEqual(['or', ['payment_method.is.null,payment_method.neq.cod']]);
     expect(filters).toContainEqual(['lt', ['created_at', '2026-12-07T11:00:00.000Z']]);
   });
 
@@ -457,6 +469,7 @@ describe('OrderExpiryJob.expireDue (C5)', () => {
     expect(rpc).toHaveBeenCalledWith('expire_unpaid_order', {
       p_order_id: 'o1',
       p_ttl_minutes: 60,
+      p_pesapal_grace_minutes: 15,
     });
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(

@@ -196,6 +196,14 @@ class _SourceStep extends ConsumerWidget {
           enabled: !busy && !galleryBlocked,
           onTap: controller.pickFromGallery,
         ),
+        const SizedBox(height: AppSpacing.sm),
+        _SourceTile(
+          icon: Icons.picture_as_pdf_outlined,
+          title: 'Upload a PDF or file',
+          subtitle: 'From Files, Drive or Downloads (PDF, JPG or PNG)',
+          enabled: !busy,
+          onTap: controller.pickFromFiles,
+        ),
 
         if (busy) ...<Widget>[
           const SizedBox(height: AppSpacing.lg),
@@ -390,11 +398,27 @@ class _ConfirmStep extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               _ScanPreview(scan: scan),
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                '${scan.mime.extension.toUpperCase()} · ${scan.readableSize}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '${scan.mime.extension.toUpperCase()} · '
+                      '${scan.readableSize}'
+                      '${scan.edited ? ' · edited' : ''}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                  // Crop away the table it was photographed on, or turn a
+                  // sideways shot upright, before it goes to the optician.
+                  if (scan.mime.isImage)
+                    TextButton.icon(
+                      onPressed: uploading ? null : controller.crop,
+                      icon: const Icon(Icons.crop_rotate_rounded, size: 18),
+                      label: const Text('Crop / rotate'),
+                    ),
+                ],
               ),
               const SizedBox(height: AppSpacing.md),
               if (state.error != null) ...<Widget>[
@@ -414,7 +438,7 @@ class _ConfirmStep extends ConsumerWidget {
         ),
         _ConfirmBar(
           state: state,
-          onRetake: uploading ? null : controller.discard,
+          onRetake: uploading ? null : () => unawaited(controller.retake()),
           // No navigation on success: the controller moves the phase to `done`
           // and this screen swaps to the confirmation. "It worked" should be
           // seen, not inferred from a screen vanishing.
@@ -519,6 +543,8 @@ class _ConfirmBar extends StatelessWidget {
                     icon: Icon(
                       state.scan?.fromCamera ?? false
                           ? Icons.replay_rounded
+                          : state.scan?.fromFiles ?? false
+                          ? Icons.folder_open_rounded
                           : Icons.photo_library_outlined,
                       size: 18,
                     ),

@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -11,6 +12,15 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import type { AuthUser } from '../../auth/auth-user';
 import type { MeProfileDto } from './dto/me-profile.dto';
 import type { UpdateMeDto } from './dto/update-me.dto';
+
+/**
+ * True for any staff role (`app_metadata.role`, server-set). Customers carry
+ * no role or `customer`.
+ */
+export function isStaffRole(role: string | undefined | null): boolean {
+  const r = role?.trim();
+  return !!r && r !== 'customer';
+}
 
 /** Columns selected from `customers` for the `me` endpoints. */
 const PROFILE_COLUMNS = 'id, auth_user_id, full_name, email, phone, created_at';
@@ -66,6 +76,17 @@ export class AccountService {
    * fulfilled: the customer must stay reachable until it is settled.
    */
   async deleteAccount(user: AuthUser): Promise<void> {
+    // Review fix (b7debde #9): self-service deletion is for customers. A staff
+    // sign-in is managed through the staff directory (deactivation keeps the
+    // audit trail attributable); deleting it here would orphan audit_log
+    // actors and could remove the last Super Admin.
+    if (isStaffRole(user.role)) {
+      throw new ForbiddenException({
+        code: 'STAFF_ACCOUNT',
+        message:
+          'Staff accounts cannot be deleted here. Ask a Super Admin to deactivate it from Staff.',
+      });
+    }
     const { data: customer, error: readError } = await this.supabase.client
       .from('customers')
       .select('id')

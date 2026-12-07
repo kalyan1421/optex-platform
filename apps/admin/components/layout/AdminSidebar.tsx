@@ -19,6 +19,10 @@ import {
   Ban,
   UserCog,
   ScrollText,
+  Glasses,
+  PackageSearch,
+  Trophy,
+  Stethoscope,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -44,6 +48,13 @@ const navGroups = [
     ],
   },
   {
+    label: 'Reports',
+    items: [
+      { id: 'reports/products', label: 'Product Analysis', icon: PackageSearch },
+      { id: 'reports/branches', label: 'Branch Ranking', icon: Trophy },
+    ],
+  },
+  {
     label: 'Catalog',
     items: [
       { id: 'products', label: 'Products', icon: Package },
@@ -55,6 +66,7 @@ const navGroups = [
     items: [
       { id: 'orders', label: 'Orders', icon: ShoppingCart },
       { id: 'appointments', label: 'Appointments', icon: CalendarCheck },
+      { id: 'clinic', label: 'Clinic', icon: Stethoscope },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'prescriptions', label: 'Prescriptions', icon: FileText },
       { id: 'eye-records', label: 'Eye Records', icon: ClipboardList },
@@ -75,6 +87,7 @@ const navGroups = [
       { id: 'payments', label: 'Payments', icon: CreditCard },
       { id: 'staff', label: 'Staff', icon: UserCog },
       { id: 'audit-log', label: 'Audit Log', icon: ScrollText },
+      { id: 'lenses-delivery', label: 'Lenses & Delivery', icon: Glasses },
     ],
   },
 ];
@@ -148,7 +161,8 @@ export default function AdminSidebar() {
           // "not held" — the sidebar starts empty and fills in once
           // `/auth/me` resolves, rather than flashing every item first.
           const visibleItems = group.items.filter((item) => {
-            const permission = ROUTE_PERMISSIONS[item.id];
+            // Nested items (`reports/products`) are gated by their top segment.
+            const permission = ROUTE_PERMISSIONS[item.id.split('/')[0]];
             return !permission || hasPermission(permission);
           });
           if (visibleItems.length === 0) return null;

@@ -117,3 +117,50 @@ String? _str(Object? raw) =>
 
 DateTime? _date(Object? raw) =>
     raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
+
+/// A reason a customer may give for cancelling (SPEC-06 R8).
+///
+/// The customer-audience half of the API's fixed list
+/// (`apps/api/src/modules/orders/cancellation-reasons.ts`, CHECK-constrained by
+/// migration 0074). Staff-only and system codes are deliberately absent — the
+/// API rejects them from a customer anyway.
+class CancellationReasonOption {
+  const CancellationReasonOption(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+const List<CancellationReasonOption> customerCancellationReasons =
+    <CancellationReasonOption>[
+      CancellationReasonOption('changed_mind', 'Changed my mind'),
+      CancellationReasonOption('ordered_by_mistake', 'Ordered by mistake'),
+      CancellationReasonOption(
+        'wrong_size_or_style',
+        'Wrong size, style or colour',
+      ),
+      CancellationReasonOption(
+        'found_better_price',
+        'Found a better price elsewhere',
+      ),
+      CancellationReasonOption('delivery_too_slow', 'Delivery takes too long'),
+      CancellationReasonOption('payment_issue', 'Problem with payment'),
+      CancellationReasonOption(
+        'prescription_issue',
+        'Prescription or lens problem',
+      ),
+      CancellationReasonOption('duplicate_order', 'Duplicate order'),
+      CancellationReasonOption('other', 'Other'),
+    ];
+
+/// The JSON body for `POST /orders/:id/cancellation`.
+Map<String, dynamic> cancellationRequestBody({
+  String? reason,
+  String? reasonCode,
+}) {
+  final String? trimmed = reason?.trim();
+  return <String, dynamic>{
+    if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+    if (reasonCode != null && reasonCode.isNotEmpty) 'reasonCode': reasonCode,
+  };
+}

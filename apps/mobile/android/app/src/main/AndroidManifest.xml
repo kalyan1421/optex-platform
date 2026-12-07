@@ -18,6 +18,12 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!-- "Add to calendar" (add_2_calendar) hands the event to the
+             calendar app with an INSERT intent; no calendar permission. -->
+        <intent>
+            <action android:name="android.intent.action.INSERT"/>
+            <data android:mimeType="vnd.android.cursor.item/event"/>
+        </intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -64,7 +70,32 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="optex"/>
             </intent-filter>
+            <!-- App Links: storefront URLs open the app when it is installed.
+                 autoVerify makes Android fetch
+                 https://${optexWebHost}/.well-known/assetlinks.json and, if
+                 it lists this package and signing key, skip the chooser.
+                 The host comes from OPTEX_WEB_URL (see build.gradle.kts).
+                 Only pages the app has screens for are claimed; checkout and
+                 payment return URLs stay in the browser on purpose. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="${optexWebHost}"/>
+                <data android:pathPrefix="/product/"/>
+                <data android:pathPrefix="/orders"/>
+                <data android:pathPrefix="/order-confirmation/"/>
+                <data android:pathPrefix="/appointments"/>
+                <data android:pathPrefix="/account"/>
+                <data android:pathPrefix="/profile"/>
+            </intent-filter>
         </activity>
+        <!-- Crop / rotate for prescription photos (image_cropper / uCrop). -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
         <!-- FCM defaults for notifications the system draws itself (app in the
              background). The small icon must be a white-on-transparent glyph:
              Android 5+ renders it as a silhouette, so a full-colour launcher

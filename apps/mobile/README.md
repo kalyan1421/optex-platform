@@ -135,21 +135,54 @@ in `android/app/proguard-rules.pro`.
 
 ### iOS entitlements
 
-`ios/Runner/Runner.entitlements` holds `aps-environment` (push) and
-`com.apple.developer.applesignin`. It is in the project but **not wired into
-the build**, because signing fails until the Apple Developer team has those
-capabilities on the `ke.co.optex.mobile` App ID. To enable it, add this one line
-to the Runner target's build settings (all three configurations) — in Xcode,
-Runner target > Build Settings > Code Signing Entitlements, or in
-`ios/Runner.xcodeproj/project.pbxproj`:
-
-```
-CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
-```
+`ios/Runner/Runner.entitlements` holds `aps-environment` (push),
+`com.apple.developer.applesignin` and `com.apple.developer.associated-domains`
+(Universal Links). It **is wired into the build**: `CODE_SIGN_ENTITLEMENTS =
+Runner/Runner.entitlements` is set on the Runner target in all three
+configurations. Simulator builds are unaffected; device and archive builds need
+the Apple Developer team to have Push Notifications, Sign in with Apple and
+Associated Domains enabled on the `ke.co.optex.mobile` App ID (automatic
+signing adds them when the team allows it). If a device build has to be made
+before that, delete the line from the three Runner configurations in
+`ios/Runner.xcodeproj/project.pbxproj` (Xcode: Runner target > Build Settings >
+Code Signing Entitlements).
 
 Then build with `--dart-define=APPLE_SIGN_IN_ENABLED=true` to show the Apple
 button, upload the APNs auth key to Firebase (Project settings > Cloud
-Messaging), and set `DEVELOPMENT_TEAM`.
+Messaging), and confirm `DEVELOPMENT_TEAM`.
+
+### App Links / Universal Links
+
+Storefront URLs open the app when it is installed. Claimed paths:
+`/product/<slug>`, `/orders`, `/orders/<id>[/tracking|/receipt]`,
+`/order-confirmation/<id>`, `/appointments`, `/account`, `/profile`. Checkout and
+payment-return URLs are deliberately not claimed. Web paths are translated to
+app routes in `lib/core/router/web_links.dart` (`/profile` -> `/account`,
+`/order-confirmation/<id>` -> `/orders/<id>`, ...).
+
+The host is the host of `--dart-define=OPTEX_WEB_URL` (default
+`https://optex-staging.vercel.app`). To change it:
+
+1. Build with `--dart-define=OPTEX_WEB_URL=https://<host>`. Android picks the
+   host up from that define automatically (`android/app/build.gradle.kts`
+   decodes Flutter's dart-defines into the `optexWebHost` manifest placeholder;
+   `-PoptexWebHost=<host>` overrides it).
+2. iOS: set `OPTEX_WEB_HOST = <host>` in `ios/Flutter/Debug.xcconfig` and
+   `ios/Flutter/Release.xcconfig` (the entitlement reads
+   `applinks:$(OPTEX_WEB_HOST)`; xcconfig cannot decode dart-defines).
+3. Serve `apps/web/public/.well-known/assetlinks.json` (fill in the SHA-256
+   signing fingerprints) and `apple-app-site-association` (fill in the Team ID)
+   from that host — see `apps/web/public/.well-known/README.md`. Vercel
+   Deployment Protection must not cover `/.well-known/*`.
+
+Test: `adb shell am start -a android.intent.action.VIEW -d
+"https://<host>/product/<slug>"`, or `xcrun simctl openurl booted
+"https://<host>/orders/<id>"`. The `optex://` scheme still works as before.
+
+Push taps use the same routes: the FCM `data` block may carry `route` (an
+in-app path), `link`, or `type` + `id` (`order`, `appointment`, `product` with
+the slug as id, `prescription`, `offer`); anything unresolvable opens the
+notification centre. See `lib/features/engagement/domain/push_payload.dart`.
 
 The app-level privacy manifest is `ios/Runner/PrivacyInfo.xcprivacy`. Keep it in
 step with the App Store "App Privacy" answers.
@@ -209,8 +242,11 @@ yet:
   and Google Cloud (Google sign-in in release builds).
 - Google OAuth consent screen and client IDs (`GOOGLE_SERVER_CLIENT_ID`,
   `GOOGLE_IOS_CLIENT_ID`), plus the Supabase Google provider.
-- Apple team: signing, `CODE_SIGN_ENTITLEMENTS` (above), APNs key in Firebase,
-  Sign in with Apple service + Supabase Apple provider.
+- Apple team: signing (capabilities for the entitlements above), APNs key in
+  Firebase, Sign in with Apple service + Supabase Apple provider, and the Team ID
+  in `apple-app-site-association`.
+- Android App Links: the Play App Signing / upload key SHA-256 in
+  `apps/web/public/.well-known/assetlinks.json`.
 - Store listings, screenshots and review submission (`store/`, `fastlane/`).
 
 ## Where things live (for store review notes)

@@ -1,3 +1,5 @@
+import '../../../core/models/money.dart';
+import 'lens_summary.dart';
 import 'line_option.dart';
 import 'money_row.dart';
 
@@ -48,6 +50,7 @@ class CartLine {
     required this.lineTotalKes,
     this.unitPriceKes,
     this.option,
+    this.lens,
   });
 
   final String id;
@@ -58,7 +61,11 @@ class CartLine {
   final num? unitPriceKes;
   final LineOption? option;
 
-  bool get isConfigured => option != null;
+  /// The lens configurator choice, priced by the server; null for a frame as
+  /// sold. [unitPriceKes] already includes it.
+  final LensSummary? lens;
+
+  bool get isConfigured => option != null || lens != null;
 
   factory CartLine.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> product =
@@ -73,6 +80,7 @@ class CartLine {
       // app picks it up the moment the API starts sending it.
       unitPriceKes: json['unitPriceKes'] as num? ?? product['priceKes'] as num?,
       option: LineOption.fromJson(json['lensOption']),
+      lens: LensSummary.fromJson(json['lens']),
     );
   }
 }
@@ -120,6 +128,8 @@ class Cart {
     required this.vatKes,
     required this.totalKes,
     this.promo,
+    this.lensesKes = 0,
+    this.delivery,
   });
 
   final String cartId;
@@ -131,6 +141,13 @@ class Cart {
   final num totalKes;
   final AppliedPromo? promo;
 
+  /// The lens part of [subtotalKes].
+  final num lensesKes;
+
+  /// The server's delivery quote at this subtotal. [totalKes] excludes it —
+  /// the fee depends on the delivery/pickup choice made at checkout.
+  final DeliveryQuote? delivery;
+
   bool get isEmpty => lines.isEmpty;
 
   /// The money breakdown, in render order.
@@ -141,7 +158,11 @@ class Cart {
   /// the customer will pay — the checkout screen shows the order's own totals
   /// once the order exists.
   List<MoneyRow> get summaryRows => <MoneyRow>[
-    MoneyRow(label: 'Subtotal', amountKes: subtotalKes),
+    MoneyRow(
+      label: 'Subtotal',
+      amountKes: subtotalKes,
+      note: lensesKes > 0 ? 'incl. ${formatKes(lensesKes)} lenses' : null,
+    ),
     if (discountKes > 0)
       MoneyRow(
         label: 'Discount',
@@ -171,5 +192,7 @@ class Cart {
     promo: json['promo'] == null
         ? null
         : AppliedPromo.fromJson(json['promo'] as Map<String, dynamic>),
+    lensesKes: json['lensesKes'] as num? ?? 0,
+    delivery: DeliveryQuote.fromJson(json['delivery']),
   );
 }
