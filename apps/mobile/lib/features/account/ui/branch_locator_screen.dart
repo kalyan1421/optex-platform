@@ -3,12 +3,15 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../domain/branch.dart';
 import '../state/branch_providers.dart';
+import 'widgets/branch_map.dart';
 
 /// Branch locator (P0-7).
 ///
@@ -50,6 +53,14 @@ class BranchLocatorScreen extends ConsumerWidget {
             );
           }
 
+          final List<Branch> mapped = <Branch>[
+            for (final BranchDistance e in state.branches)
+              if (e.branch.hasCoordinates) e.branch,
+          ];
+          // Leading rows: the location banner, then the map when at least one
+          // branch can be plotted. Unplotted branches are list-only.
+          final int lead = mapped.isEmpty ? 1 : 2;
+
           return RefreshIndicator(
             onRefresh: () => ref.read(branchLocatorProvider.notifier).refresh(),
             child: ListView.separated(
@@ -59,11 +70,22 @@ class BranchLocatorScreen extends ConsumerWidget {
                 AppSpacing.md,
                 AppSpacing.xl,
               ),
-              itemCount: state.branches.length + 1,
+              itemCount: state.branches.length + lead,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
               itemBuilder: (BuildContext context, int index) {
                 if (index == 0) return _LocationBanner(state: state);
-                return _BranchCard(entry: state.branches[index - 1]);
+                if (index == 1 && lead == 2) {
+                  return BranchMap(
+                    branches: mapped,
+                    onTap: (Branch b) => _showBranchSheet(
+                      context,
+                      state.branches.firstWhere(
+                        (BranchDistance e) => e.branch.id == b.id,
+                      ),
+                    ),
+                  );
+                }
+                return _BranchCard(entry: state.branches[index - lead]);
               },
             ),
           );
@@ -71,6 +93,27 @@ class BranchLocatorScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A tapped map pin opens that branch's card, with the same call, directions
+/// and booking actions as the list.
+void _showBranchSheet(BuildContext context, BranchDistance entry) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (BuildContext sheetContext) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: _BranchCard(entry: entry),
+      ),
+    ),
+  );
 }
 
 /// Explains the current sort order and offers the one action that can change
@@ -251,6 +294,10 @@ class _BranchCardState extends State<_BranchCard> {
           Uri.parse(
             'geo:${_branch.lat},${_branch.lng}?q=${_branch.lat},${_branch.lng}($encoded)',
           ),
+      // The client-supplied share link already points at the right pin, which
+      // beats a text search on an address like "Ground floor".
+      if (!_branch.hasCoordinates && (_branch.mapsUrl?.isNotEmpty ?? false))
+        Uri.parse(_branch.mapsUrl!),
       Uri.parse(
         _branch.hasCoordinates
             ? 'https://www.google.com/maps/search/?api=1&query=${_branch.lat},${_branch.lng}'
@@ -294,6 +341,16 @@ class _BranchCardState extends State<_BranchCard> {
                 if (openNow != null) _OpenChip(open: openNow),
               ],
             ),
+            if (branch.town?.trim().isNotEmpty ?? false) ...<Widget>[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                branch.town!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.outline,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             if (distance != null) ...<Widget>[
               const SizedBox(height: AppSpacing.xs),
               Row(
@@ -405,6 +462,25 @@ class _BranchCardState extends State<_BranchCard> {
                 onToggle: () =>
                     setState(() => _hoursExpanded = !_hoursExpanded),
               ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: () => context.push(
+                    '${Routes.appointmentBooking}?branch=${Uri.encodeQueryComponent(branch.id)}',
+                  ),
+                  icon: const Icon(Icons.event_available_rounded),
+                  label: const Text('Book eye test here'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openMap,
+                  icon: const Icon(Icons.directions_rounded),
+                  label: const Text('Get directions'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

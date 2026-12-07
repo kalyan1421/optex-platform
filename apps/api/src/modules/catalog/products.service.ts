@@ -43,6 +43,12 @@ export interface Paginated<T> {
 }
 
 /** Loosely-typed UUID v4 / v1 matcher used to distinguish id from slug. */
+/**
+ * Product ids per inventory lookup in `withAvailability`. 40 keeps the
+ * echoed `Content-Location` header (~45 bytes per encoded UUID) under 2 KB.
+ */
+const AVAILABILITY_ID_CHUNK = 40;
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -292,14 +298,26 @@ export class ProductsService {
   private async withAvailability(products: ProductRow[]): Promise<ProductRow[]> {
     if (products.length === 0) return products;
     const ids = products.map((product) => product.id);
-    const { data, error } = await this.supabase.client
-      .from('inventory')
-      .select('product_id, stock')
-      .in('product_id', ids);
-    if (error) throw toHttpException(error);
+
+    // Chunked, not one `in.(…)` over every id. PostgREST echoes the whole
+    // query string back in its `Content-Location` response header, so 100
+    // UUIDs (the admin list's page size) make a ~4.5 KB header — larger than
+    // the gateway's response-header buffer. Kong then answers 502 "invalid
+    // response from the upstream server", which surfaced as a 503 on
+    // `GET /products/admin/all` and an unusable admin Products page as soon
+    // as the catalogue passed ~85 rows.
+    const rows: { product_id: string; stock: number }[] = [];
+    for (let i = 0; i < ids.length; i += AVAILABILITY_ID_CHUNK) {
+      const { data, error } = await this.supabase.client
+        .from('inventory')
+        .select('product_id, stock')
+        .in('product_id', ids.slice(i, i + AVAILABILITY_ID_CHUNK));
+      if (error) throw toHttpException(error);
+      rows.push(...((data ?? []) as { product_id: string; stock: number }[]));
+    }
 
     const totals = new Map<string, number>();
-    for (const row of data ?? []) {
+    for (const row of rows) {
       const productId = String((row as { product_id: string }).product_id);
       totals.set(
         productId,

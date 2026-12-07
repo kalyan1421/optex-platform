@@ -16,6 +16,12 @@
  * (Next.js 14 / Node 18+ / modern browsers) — no runtime dependencies.
  */
 
+import {
+  createClinicApi,
+  createIssuedPrescriptionsApi,
+  type ClinicApi,
+  type IssuedPrescriptionsApi,
+} from './clinic';
 import type {
   MarkCodCollectedInput,
   MockCompletePaymentInput,
@@ -80,6 +86,7 @@ import type {
   ApplyPromoInput,
   Branch,
   Cart,
+  ReorderResult,
   Category,
   CheckoutInput,
   CheckoutResult,
@@ -164,6 +171,12 @@ import {
   type AdminLensOptionsApi,
   type LensesApi,
 } from './lenses';
+import type {
+  BranchReportQuery,
+  BranchReportResponse,
+  ProductReportQuery,
+  ProductReportResponse,
+} from './reports-types';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -329,6 +342,10 @@ export interface ApiClient {
   admin: AdminApi;
   /** Lens configurator options + delivery settings (public). */
   lenses: LensesApi;
+  /** CR-01 R5: optometrist clinic (staff). */
+  clinic: ClinicApi;
+  /** CR-01 R5: the customer's issued e-prescriptions. */
+  issuedPrescriptions: IssuedPrescriptionsApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -514,6 +531,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         `/orders/${encodeURIComponent(id)}/cancellation`,
         { method: 'POST', body: { reason } },
       ),
+    reorder: (id) =>
+      request<ReorderResult>(`/orders/${encodeURIComponent(id)}/reorder`, { method: 'POST' }),
   };
 
   // ── payments ───────────────────────────────────────────────────────────────
@@ -979,6 +998,26 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       request<AnalyticsResponse>('/admin/analytics', {
         query: query as QueryParams | undefined,
       }),
+    reports: {
+      products: (query) =>
+        request<ProductReportResponse>('/admin/reports/products', {
+          query: query as QueryParams | undefined,
+        }),
+      productsCsv: (query) =>
+        request<string>('/admin/reports/products/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
+      branches: (query) =>
+        request<BranchReportResponse>('/admin/reports/branches', {
+          query: query as QueryParams | undefined,
+        }),
+      branchesCsv: (query) =>
+        request<string>('/admin/reports/branches/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
+    },
   };
 
   return {
@@ -1001,6 +1040,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     contact,
     admin,
     lenses: createLensesApi(request),
+    clinic: createClinicApi(request),
+    issuedPrescriptions: createIssuedPrescriptionsApi(request),
   };
 }
 
@@ -1083,6 +1124,11 @@ export interface OrdersApi {
     id: string,
     reason?: string,
   ) => Promise<{ id: string; status: string; createdAt: string; message: string }>;
+  /**
+   * `POST /orders/:id/reorder` — "Buy again" (SPEC-06 R10). Adds the order's
+   * still-available lines (same lens option) to the cart; reports the rest.
+   */
+  reorder: (id: string) => Promise<ReorderResult>;
 }
 
 /** Authenticated payment rails (`/payments/...`). */
@@ -1434,4 +1480,15 @@ export interface AdminApi {
   dashboard: (query?: DashboardQuery) => Promise<DashboardResponse>;
   /** `GET /admin/analytics` */
   analytics: (query?: AnalyticsQuery) => Promise<AnalyticsResponse>;
+  /** CR-01 R3/R4 reports — permission `reports.read`. */
+  reports: {
+    /** `GET /admin/reports/products` */
+    products: (query?: ProductReportQuery) => Promise<ProductReportResponse>;
+    /** `GET /admin/reports/products/export` → CSV text (all rows). */
+    productsCsv: (query?: ProductReportQuery) => Promise<string>;
+    /** `GET /admin/reports/branches` */
+    branches: (query?: BranchReportQuery) => Promise<BranchReportResponse>;
+    /** `GET /admin/reports/branches/export` → CSV text. */
+    branchesCsv: (query?: BranchReportQuery) => Promise<string>;
+  };
 }

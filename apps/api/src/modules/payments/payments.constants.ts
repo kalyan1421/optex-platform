@@ -207,3 +207,12 @@ export const PROVIDER_SUBMIT_TIMEOUT_MS = 25_000;
  */
 export const ATTEMPT_WAIT_MS = 8_000;
 export const ATTEMPT_POLL_MS = 600;
+
+/**
+ * Review fix (b7debde #8): how long a pending Pesapal attempt spares its order
+ * from the unpaid-order expiry sweep (migration 0057's
+ * `p_pesapal_grace_minutes`). The customer is on Pesapal's hosted card page,
+ * possibly through 3-D Secure — far slower than answering an STK prompt, which
+ * keeps the SQL's fixed two minutes.
+ */
+export const PESAPAL_ATTEMPT_GRACE_MINUTES = 15;

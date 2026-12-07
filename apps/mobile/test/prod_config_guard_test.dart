@@ -81,6 +81,28 @@ void main() {
       );
     });
 
+    test('a prod build without an explicit OPTEX_WEB_URL is rejected', () {
+      expect(
+        prodConfigProblems(
+          flavor: 'prod',
+          apiBaseUrl: api,
+          supabaseUrl: supa,
+          webBaseUrl: web,
+          webBaseUrlDefined: false,
+        ).single,
+        contains('OPTEX_WEB_URL is not set'),
+      );
+      expect(
+        prodConfigProblems(
+          flavor: 'dev',
+          apiBaseUrl: api,
+          supabaseUrl: supa,
+          webBaseUrlDefined: false,
+        ),
+        isEmpty,
+      );
+    });
+
     test('this test build (dev flavour) passes the startup assert', () {
       expect(AppEnv.assertReleaseConfig, returnsNormally);
     });

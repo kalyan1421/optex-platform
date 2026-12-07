@@ -16,3 +16,5 @@
 export * from './client';
 export * from './types';
 export * from './lenses';
+export * from './reports-types';
+export * from './clinic';

@@ -8,6 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUrl,
   Length,
   Matches,
   Min,
@@ -51,6 +52,27 @@ export class CreateBranchDto {
   @IsString()
   @Length(1, 240)
   address?: string;
+
+  @ApiPropertyOptional({
+    description: 'Town or city the branch is in.',
+    example: 'Nairobi',
+    maxLength: 80,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  town?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Map share link (https) used for "Get directions" when the branch has no coordinates.',
+    example: 'https://maps.app.goo.gl/abc123',
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Length(1, 500)
+  maps_url?: string;
 
   @ApiPropertyOptional({
     description:

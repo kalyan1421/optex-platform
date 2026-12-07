@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.ke.co.optex.mobile"],
+        "components": [
+          { "/": "/product/*", "comment": "Product pages" },
+          { "/": "/orders", "comment": "Order history" },
+          { "/": "/orders/*", "comment": "An order, its tracking and receipt" },
+          { "/": "/order-confirmation/*", "comment": "Post-checkout page" },
+          { "/": "/appointments", "comment": "Appointments" },
+          { "/": "/appointments/*" },
+          { "/": "/account", "comment": "Account" },
+          { "/": "/account/*" },
+          { "/": "/profile", "comment": "The storefront's account page" },
+          { "/": "/profile/*" }
+        ]
+      }
+    ]
+  }
+}

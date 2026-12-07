@@ -31,6 +31,16 @@ export class BranchDto {
   })
   address!: string | null;
 
+  @ApiProperty({ description: 'Town or city.', nullable: true, example: 'Nairobi' })
+  town!: string | null;
+
+  @ApiProperty({
+    description: 'Map share link for directions when coordinates are unknown.',
+    nullable: true,
+    example: 'https://maps.app.goo.gl/abc123',
+  })
+  maps_url!: string | null;
+
   @ApiProperty({
     description: 'Contact phone.',
     nullable: true,

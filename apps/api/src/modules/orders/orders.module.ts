@@ -5,6 +5,8 @@ import { OrdersAdminController } from './orders-admin.controller';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { CancellationService } from './cancellation.service';
+import { ReorderController } from './reorder.controller';
+import { ReorderService } from './reorder.service';
 
 /**
  * ORDERS module — checkout + order history + admin order management.
@@ -28,8 +30,8 @@ import { CancellationService } from './cancellation.service';
  */
 @Module({
   imports: [CartModule, LensesModule],
-  controllers: [OrdersController, OrdersAdminController],
-  providers: [OrdersService, CancellationService],
+  controllers: [OrdersController, OrdersAdminController, ReorderController],
+  providers: [OrdersService, CancellationService, ReorderService],
   exports: [OrdersService, CancellationService],
 })
 export class OrdersModule {}

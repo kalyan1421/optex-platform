@@ -5,7 +5,7 @@ import type { Env } from '../../config/env';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { ReconcileProvider } from '../payments/dto/reconcile-payment.dto';
-import { TX_STATUS } from '../payments/payments.constants';
+import { PESAPAL_ATTEMPT_GRACE_MINUTES, TX_STATUS } from '../payments/payments.constants';
 import { PaymentsService } from '../payments/payments.service';
 import { CronLeaseService } from './cron-lease.service';
 
@@ -64,7 +64,9 @@ export class OrderExpiryJob {
       .from('orders')
       .select('id, order_number, customer_id')
       .eq('status', 'pending_payment')
-      .neq('payment_method', 'cod')
+      // `neq` alone drops NULL payment_method rows (NULL <> 'cod' is NULL), so
+      // they would hold stock forever. COD is still never expired.
+      .or('payment_method.is.null,payment_method.neq.cod')
       .lt('created_at', cutoff)
       .order('created_at', { ascending: true })
       .limit(BATCH);
@@ -82,10 +84,19 @@ export class OrderExpiryJob {
       try {
         await this.reconcilePending(order.id);
 
-        const { data: done, error: rpcError } = await this.db.rpc('expire_unpaid_order', {
+        let { data: done, error: rpcError } = await this.db.rpc('expire_unpaid_order', {
           p_order_id: order.id,
           p_ttl_minutes: ttl,
+          p_pesapal_grace_minutes: PESAPAL_ATTEMPT_GRACE_MINUTES,
         });
+        if (rpcError?.code === 'PGRST202') {
+          // Migration 0057 not applied yet: the two-argument form (2-minute grace).
+          this.logger.warn('expire_unpaid_order has no Pesapal grace argument (apply 0057).');
+          ({ data: done, error: rpcError } = await this.db.rpc('expire_unpaid_order', {
+            p_order_id: order.id,
+            p_ttl_minutes: ttl,
+          }));
+        }
         if (rpcError) {
           this.logger.error(`Could not expire order ${order.id}: ${rpcError.message}`);
           continue;

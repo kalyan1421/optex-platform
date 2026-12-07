@@ -26,6 +26,7 @@ import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CartModule } from './modules/cart/cart.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { ClinicModule } from './modules/clinic/clinic.module';
 import { CronModule } from './modules/cron/cron.module';
 import { CustomerNotificationsModule } from './modules/customer-notifications/customer-notifications.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -38,6 +39,7 @@ import { EyeRecordsModule } from './modules/eye-records/eye-records.module';
 import { PrescriptionsModule } from './modules/prescriptions/prescriptions.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { LensesModule } from './modules/lenses/lenses.module';
@@ -147,6 +149,10 @@ import { SupabaseService } from './supabase/supabase.service';
     CustomerNotificationsModule,
     // Wave 3: lens configurator + delivery settings
     LensesModule,
+    // CR-01 Phase 1B, R3 + R4 (reports)
+    ReportsModule,
+    // CR-01 R5 (optometrist consultations + e-prescriptions)
+    ClinicModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

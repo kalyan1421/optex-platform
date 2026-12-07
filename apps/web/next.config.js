@@ -93,6 +93,12 @@ const nextConfig = {
   // to send.
   async headers() {
     return [
+      // iOS Universal Links: the AASA file has no extension, so without this
+      // it is served as application/octet-stream and Apple ignores it.
+      {
+        source: '/.well-known/apple-app-site-association',
+        headers: [{ key: 'Content-Type', value: 'application/json' }],
+      },
       {
         source: '/:path*',
         headers: [
@@ -163,6 +169,20 @@ const nextConfig = {
               // does its real job.
               ...(isProd ? ['upgrade-insecure-requests'] : []),
             ].join('; '),
+          },
+        ],
+      },
+      // Virtual try-on is the one page that needs the camera. Later entries win
+      // for the same header key, so this relaxes `camera` for /try-on only.
+      // The policy belongs to the document, so links into /try-on are plain
+      // <a> (a full load), and the page itself reloads once if it finds it was
+      // reached by a client-side navigation from a camera=() document.
+      {
+        source: '/try-on',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(), geolocation=(self), payment=()',
           },
         ],
       },

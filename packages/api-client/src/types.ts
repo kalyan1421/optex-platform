@@ -1236,16 +1236,43 @@ export interface BranchHours {
   sun?: BranchDayHours;
 }
 
+/** Why an order line could not be put back in the cart by a reorder. */
+export type ReorderUnavailableReason = 'discontinued' | 'out_of_stock' | 'limited_stock';
+
+/** One order line a reorder could not fully restore (`POST /orders/:id/reorder`). */
+export interface ReorderUnavailableItem {
+  productId: string;
+  name: string;
+  reason: ReorderUnavailableReason;
+  /** Quantity on the original order line. */
+  requested: number;
+  /** Quantity actually added (non-zero only for `limited_stock`). */
+  added: number;
+}
+
+/** Result of `POST /orders/:id/reorder`. */
+export interface ReorderResult {
+  /** Number of order lines added to the cart (fully or partly). */
+  added: number;
+  unavailable: ReorderUnavailableItem[];
+  /** The caller's cart after the reorder. */
+  cart: Cart;
+}
+
 /** A `branches` row (`BranchDto` / `BranchRow`). */
 export interface Branch {
   id: string;
   slug: string;
   name: string;
   address: string | null;
+  /** Town or city (migration 0076). */
+  town: string | null;
   phone: string | null;
   lat: number | null;
   lng: number | null;
   hours: Record<string, unknown> | null;
+  /** Client-supplied map share link, for directions when lat/lng are unknown. */
+  maps_url: string | null;
   is_active: boolean;
   /** Max concurrent non-cancelled bookings per slot at this branch (SPEC-04 R6). */
   capacity: number;
@@ -1257,6 +1284,9 @@ export interface CreateBranchInput {
   slug: string;
   name: string;
   address?: string;
+  town?: string;
+  /** https only. */
+  maps_url?: string;
   phone?: string;
   lat?: number;
   lng?: number;

@@ -17,7 +17,7 @@ import { CartService } from '../cart/cart.service';
 import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
 import { LensesService } from '../lenses/lenses.service';
 import type { ClientChannel } from '../../common/client-info';
-import { toHttpException } from '../../common/supabase-error';
+import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -138,6 +138,20 @@ function withoutLensKey(lensOption: unknown): unknown | null {
   delete rest.lens;
   return Object.keys(rest).length > 0 ? rest : null;
 }
+
+/** Review fix (b7debde #6): stable `code` for the open-COD-orders ceiling. */
+export const TOO_MANY_OPEN_COD_ORDERS = 'TOO_MANY_OPEN_COD_ORDERS';
+
+/**
+ * How many open cash-on-delivery orders (in fulfilment, cash not yet
+ * collected) one customer may hold. A COD order reserves stock immediately and
+ * never expires, so without a ceiling one account could take products off sale
+ * at no cost. Read per call so the e2e suite can raise it.
+ */
+export const maxOpenCodOrders = (): number => positiveIntEnv('MAX_OPEN_COD_ORDERS', 3);
+
+/** Statuses in which a COD order is still "open" for {@link maxOpenCodOrders}. */
+export const OPEN_COD_STATUSES = ['received', 'processing', 'dispatched'] as const;
 
 /** C6: admin CSV export ceiling. */
 const ORDER_EXPORT_MAX_ROWS = 10_000;
@@ -274,6 +288,7 @@ export class OrdersService {
     // The unpaid-order ceiling is about stock held by orders that may never
     // be paid; a COD order is a firm order in fulfilment, so it does not count.
     if (!isCod) await this.assertPendingOrderCapacity(customer.id);
+    else await this.assertOpenCodOrderCapacity(customer.id);
 
     const deliveryOption = dto.deliveryOption ?? CheckoutDeliveryOption.DELIVERY;
     // Refuse pickup up-front with a stable code when the store has switched it
@@ -382,6 +397,31 @@ export class OrdersService {
         message:
           `You already have ${count} unpaid orders. Please pay for one of them (or let it expire) ` +
           'before placing another.',
+      });
+    }
+  }
+
+  /**
+   * Review fix (b7debde #6): refuses a COD checkout while the customer already
+   * holds {@link maxOpenCodOrders} COD orders in fulfilment whose cash has not
+   * been collected.
+   */
+  private async assertOpenCodOrderCapacity(customerId: string): Promise<void> {
+    const { count, error } = await this.supabase.client
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('customer_id', customerId)
+      .eq('payment_method', 'cod')
+      .eq('payment_status', 'pending')
+      .in('status', [...OPEN_COD_STATUSES]);
+    if (error) throw toHttpException(error);
+    const limit = maxOpenCodOrders();
+    if ((count ?? 0) >= limit) {
+      throw new ConflictException({
+        code: TOO_MANY_OPEN_COD_ORDERS,
+        message:
+          `You already have ${count} cash-on-delivery orders awaiting delivery. Please wait for ` +
+          'one to be delivered, or pay with M-Pesa or card.',
       });
     }
   }
@@ -787,11 +827,22 @@ export class OrdersService {
       ? [existingNotes, dto.note].filter(Boolean).join('\n')
       : existingNotes;
 
-    const { error: updateError } = await this.supabase.client
+    // Conditional on the status we validated the transition against: the
+    // expiry cron (or a concurrent cancel) may have moved the order since the
+    // read above, and an unconditional write would resurrect it.
+    const { data: updatedRows, error: updateError } = await this.supabase.client
       .from('orders')
       .update({ status: nextStatus, notes: mergedNotes })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('status', currentStatus)
+      .select('id');
     if (updateError) throw toHttpException(updateError);
+    if (!updatedRows || updatedRows.length === 0) {
+      throw new ConflictException({
+        code: 'ORDER_STATE_CHANGED',
+        message: 'This order changed while you were editing it. Reload and try again.',
+      });
+    }
 
     // Re-read the full detail via the admin path (no ownership requirement).
     // H-2 FIX: use the variant that returns contact details explicitly rather
@@ -876,22 +927,32 @@ export class OrdersService {
 
     const receipt = `COD-${row.order_number}`;
     const line = `Cash collected (${receipt})${note?.trim() ? `: ${note.trim()}` : ''}`;
-    const { data: updated, error: updateError } = await this.supabase.client
-      .from('orders')
-      .update({
-        payment_status: 'paid',
-        payment_reference: receipt,
-        notes: [row.notes, line].filter(Boolean).join('\n'),
-      })
-      .eq('id', orderId)
-      .eq('payment_method', 'cod')
-      .neq('payment_status', 'paid')
-      .select('id');
+    const collect = (patch: Record<string, unknown>) =>
+      this.supabase.client
+        .from('orders')
+        .update(patch)
+        .eq('id', orderId)
+        .eq('payment_method', 'cod')
+        .neq('status', OrderStatus.CANCELLED) // never mark a cancelled order paid
+        .neq('payment_status', 'paid')
+        .select('id');
+    const patch: Record<string, unknown> = {
+      payment_status: 'paid',
+      payment_reference: receipt,
+      notes: [row.notes, line].filter(Boolean).join('\n'),
+    };
+    let { data: updated, error: updateError } = await collect(patch);
+    if (updateError && isUnknownColumnError(updateError)) {
+      // API deployed before migration 0051: the receipt is still in the notes.
+      this.logger.warn('orders.payment_reference is missing (migration 0051 not applied?).');
+      delete patch.payment_reference;
+      ({ data: updated, error: updateError } = await collect(patch));
+    }
     if (updateError) throw toHttpException(updateError);
     if (!updated || updated.length === 0) {
       throw new ConflictException({
         code: 'ALREADY_PAID',
-        message: 'Cash for this order has already been recorded.',
+        message: 'Cash for this order has already been recorded (or the order was cancelled).',
       });
     }
 

@@ -1,10 +1,9 @@
 -- 0059 · place_order prices lenses and the configurable delivery fee.
 --
--- MERGE NOTE FOR THE LEAD
---   The body below is 0039's place_order verbatim EXCEPT the blocks marked
---   `-- [0059]`. If another branch (e.g. 0056's deleted_at check) also
---   redefines place_order, apply BOTH sets of marked changes to whichever
---   definition runs last; nothing else differs.
+-- MERGE NOTE
+--   The body below is 0056's place_order (= 0039 + the deleted-customer
+--   FOR SHARE check, marked `-- 0056:`) verbatim EXCEPT the blocks marked
+--   `-- [0059]`. Any later redefinition of place_order must keep both.
 --
 -- WHAT CHANGES
 --   [0059-a] Each cart line's lens price is looked up server-side from
@@ -172,7 +171,19 @@ DECLARE
   v_short        record;
   v_line         record;
   v_branch_id    uuid;
+  v_deleted_at   timestamptz;
 BEGIN
+  -- 0056: serialise with delete_customer_account (0046), which locks the same
+  -- row FOR UPDATE. Whichever commits first wins: a deletion that got there
+  -- first is seen here as deleted_at; a checkout that got there first leaves
+  -- an open order, which the deletion then refuses on ('open_orders').
+  SELECT cu.deleted_at INTO v_deleted_at
+  FROM customers cu WHERE cu.id = p_customer_id
+  FOR SHARE;
+  IF NOT FOUND OR v_deleted_at IS NOT NULL THEN
+    RAISE EXCEPTION 'This account has been deleted.';
+  END IF;
+
   SELECT c.id, cu.auth_user_id INTO v_cart_id, v_auth_user_id
   FROM carts c
   JOIN customers cu ON cu.id = p_customer_id

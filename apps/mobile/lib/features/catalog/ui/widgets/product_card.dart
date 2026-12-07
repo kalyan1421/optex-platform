@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../compare/ui/widgets/compare_toggle.dart';
 import '../../domain/product.dart';
 import 'add_to_cart_button.dart';
 import 'product_image.dart';
@@ -15,8 +16,8 @@ import 'wishlist_button.dart';
 ///
 /// Mirrors the storefront card's information architecture — photo, frame
 /// shape, name, brand, rating, price, add-to-cart — minus the desktop
-/// chrome. The wishlist heart sits top-left on the photo; compare is absent on
-/// purpose (it has no mobile story at all).
+/// chrome. The wishlist heart sits top-left on the photo and the compare toggle
+/// bottom-right.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -58,6 +59,11 @@ class ProductCard extends StatelessWidget {
                       right: AppSpacing.sm,
                       child: _ShapePill(label: product.frameShape!),
                     ),
+                  Positioned(
+                    right: AppSpacing.xs,
+                    bottom: AppSpacing.xs,
+                    child: CompareToggle(product: product, compact: true),
+                  ),
                   if (unavailable)
                     const Positioned(
                       left: AppSpacing.sm,
