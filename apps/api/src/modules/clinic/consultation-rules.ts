@@ -78,6 +78,8 @@ export interface ConsultationRow extends ConsultationClinical {
   optometrist_id: string;
   optometrist_name: string;
   eye_record_id: string | null;
+  /** Consultation type copied from the appointment (0082); absent before it. */
+  consultation_type_id?: string | null;
   version: number;
   supersedes_id: string | null;
   amendment_reason: string | null;
@@ -162,6 +164,9 @@ export function buildAmendment(
     customer_id: previous.customer_id,
     branch_id: previous.branch_id,
     eye_record_id: previous.eye_record_id,
+    ...(previous.consultation_type_id
+      ? { consultation_type_id: previous.consultation_type_id }
+      : {}),
     optometrist_id: author.id,
     optometrist_name: author.name,
     version: previous.version + 1,
@@ -228,7 +233,7 @@ export function assertIssuable(row: ConsultationRow, alreadyIssued: boolean): vo
 /** The `prescriptions` insert for an issued e-prescription (0066). */
 export function buildIssuedPrescription(
   row: ConsultationRow,
-  issuer: { id: string; name: string },
+  issuer: { id: string; name: string; registration?: string | null },
   opts: { number: string; signedAt: Date; validUntil: string; recommendations?: string | null },
 ): Record<string, unknown> {
   return {
@@ -257,6 +262,8 @@ export function buildIssuedPrescription(
     prescription_number: opts.number,
     issued_by: issuer.id,
     issued_by_name: issuer.name,
+    // 0082: snapshot of the optometrist's registration number at signing.
+    ...(issuer.registration ? { issued_by_registration: issuer.registration } : {}),
     signed_at: opts.signedAt.toISOString(),
     valid_until: opts.validUntil,
   };

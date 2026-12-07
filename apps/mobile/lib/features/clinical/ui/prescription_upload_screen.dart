@@ -13,6 +13,7 @@ import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
 import '../state/prescriptions_providers.dart';
 import 'widgets/clinical_chrome.dart';
+import 'widgets/health_consent_gate.dart';
 
 /// Capture or choose a prescription, confirm it, then upload it.
 ///
@@ -442,7 +443,13 @@ class _ConfirmStep extends ConsumerWidget {
           // No navigation on success: the controller moves the phase to `done`
           // and this screen swaps to the confirmation. "It worked" should be
           // seen, not inferred from a screen vanishing.
-          onSend: uploading ? null : () => unawaited(controller.upload()),
+          onSend: uploading
+              ? null
+              : () => unawaited(() async {
+                  // Health-data consent, once per consent version.
+                  if (!await ensureHealthConsent(context, ref)) return;
+                  await controller.upload();
+                }()),
         ),
       ],
     );

@@ -69,6 +69,19 @@ export class AppointmentDto {
 
   @ApiProperty({ description: 'Row creation instant (UTC ISO-8601).' })
   created_at!: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true, description: 'Consultation type (0082).' })
+  consultation_type_id!: string | null;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: 'Optometrist the customer asked for, or null = any available (0082).',
+  })
+  optometrist_id!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'When reception checked the patient in (0082).' })
+  checked_in_at!: string | null;
 }
 
 /**

@@ -206,10 +206,14 @@ class SlotGrid extends ConsumerWidget {
     required this.selected,
     required this.onSelected,
     this.excludeTime,
+    this.optometristId,
   });
 
   final String branchId;
   final String date;
+
+  /// Narrows the grid to one optometrist's free times; null means any.
+  final String? optometristId;
   final String? selected;
   final ValueChanged<String> onSelected;
 
@@ -221,7 +225,11 @@ class SlotGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final SlotQuery query = (branchId: branchId, date: date);
+    final SlotQuery query = (
+      branchId: branchId,
+      date: date,
+      optometristId: optometristId,
+    );
     final AsyncValue<SlotAvailability> async = ref.watch(slotsProvider(query));
 
     return async.when(

@@ -19,6 +19,7 @@ export const SCHEMA_PROBES: { migration: string; table: string; column: string }
   { migration: '0046', table: 'customers', column: 'deleted_at' },
   { migration: '0091', table: 'orders', column: 'refunded_kes' },
   { migration: '0093', table: 'goods_received_notes', column: 'purchase_order_id' },
+  { migration: '0082', table: 'appointments', column: 'checked_in_at' },
 ];
 
 interface ReadyResponse {

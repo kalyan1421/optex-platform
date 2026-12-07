@@ -816,6 +816,12 @@ export interface Appointment {
   contact_phone: string | null;
   notes: string | null;
   created_at: string;
+  /** Consultation type (0082); absent on APIs older than it. */
+  consultation_type_id?: string | null;
+  /** Optometrist the customer asked for; null = any available (0082). */
+  optometrist_id?: string | null;
+  /** When reception checked the patient in (0082). */
+  checked_in_at?: string | null;
 }
 
 /** Query for `GET /appointments/slots` (`SlotsQueryDto`). */
@@ -823,6 +829,8 @@ export interface SlotsQuery {
   branchId: string;
   /** YYYY-MM-DD (Africa/Nairobi). */
   date: string;
+  /** Only slots this optometrist can take (auth user id). Omit = any available. */
+  optometristId?: string;
 }
 
 /** Response of `GET /appointments/slots` (`SlotsResponseDto`). */
@@ -851,6 +859,10 @@ export interface CreateAppointmentInput {
   time: string;
   type?: AppointmentType;
   notes?: string;
+  /** Consultation type id (`GET /appointments/consultation-types`). */
+  consultationTypeId?: string;
+  /** Preferred optometrist (`GET /appointments/optometrists`); omit for any available. */
+  optometristId?: string;
 }
 
 /**
@@ -1931,6 +1943,8 @@ export interface AdminStaff {
   /** When an admin deactivated this account, or null if active. */
   deactivated_at: string | null;
   created_at: string;
+  /** Optometrist registration number (doctor role only, 0082). */
+  registration_number?: string | null;
 }
 
 /** Body for `POST /admin/staff` (`CreateStaffDto`). */
@@ -1949,6 +1963,8 @@ export interface UpdateStaffInput {
   /** `null` clears the assignment; `undefined` leaves it unchanged. */
   branchId?: string | null;
   fullName?: string;
+  /** Doctor role only; `null` or `''` clears it (400 REGISTRATION_DOCTOR_ONLY otherwise). */
+  registrationNumber?: string | null;
 }
 
 /** Body for `PATCH /admin/staff/:id/status` (`SetStaffStatusDto`). */

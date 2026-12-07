@@ -13,6 +13,7 @@ import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
 import '../state/eye_care_providers.dart';
 import 'widgets/clinical_chrome.dart';
+import 'widgets/health_consent_gate.dart';
 import 'widgets/eye_care_steps.dart';
 import 'widgets/measurement_table.dart';
 
@@ -332,6 +333,10 @@ class _IntakeForm extends ConsumerWidget {
                             }
                             final ScaffoldMessengerState messenger =
                                 ScaffoldMessenger.of(context);
+                            // Health-data consent, once per consent version.
+                            if (!await ensureHealthConsent(context, ref)) {
+                              return;
+                            }
                             final bool ok = await controller.submit();
                             if (!ok) {
                               final String? error = ref

@@ -111,7 +111,7 @@ export function buildPrescriptionHtml(rx, patientName) {
   </table>
   ${rx.pd ? `<div>Binocular PD: <strong>${formatPlain(rx.pd, 1)} mm</strong></div>` : ''}
   ${rx.recommendations ? `<h3 style="font-size:11px;text-transform:uppercase;color:#6b7280">Recommendations</h3><div class="notes">${esc(rx.recommendations)}</div>` : ''}
-  <div class="sign"><strong>${esc(rx.issued_by_name)}</strong><br /><span class="muted">Optometrist · e-signed</span></div>
+  <div class="sign"><strong>${esc(rx.issued_by_name)}</strong><br /><span class="muted">Optometrist · Registration No. ${esc(rx.issued_by_registration || 'not recorded')} · e-signed</span></div>
   <p class="foot">Issued electronically by Optex Opticians; valid without a handwritten signature. Quote the prescription number at any Optex branch to verify it.</p>
 </body></html>`;
 }

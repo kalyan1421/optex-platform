@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { api } from '@/lib/api';
 import {
   formatDioptre,
   formatPlain,
@@ -86,6 +88,24 @@ export function RxTable({ rx }) {
 /** Actions shared by the list and detail views. */
 export function RxActions({ rx, patientName, onPrintBlocked, showDetailLink = false }) {
   const usable = !rx.superseded_at && !isExpired(rx);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+
+  // The PDF is rendered server-side (pdf-lib) and served through a 60 s
+  // signed URL; open it straight away so the URL is used before it expires.
+  async function downloadPdf() {
+    setPdfBusy(true);
+    setPdfError('');
+    try {
+      const { url } = await api.issuedPrescriptions.pdf(rx.id);
+      window.location.assign(url);
+    } catch (err) {
+      setPdfError(err?.message || 'Could not prepare the PDF. Please try again.');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap gap-2">
       {showDetailLink && (
@@ -105,6 +125,14 @@ export function RxActions({ rx, patientName, onPrintBlocked, showDetailLink = fa
       >
         Print
       </button>
+      <button
+        type="button"
+        onClick={downloadPdf}
+        disabled={pdfBusy}
+        className="rounded-full border border-gray-200 px-4 py-2 text-[13px] font-bold text-[#1a1a1a] hover:bg-gray-50 disabled:opacity-60"
+      >
+        {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+      </button>
       {usable && (
         <Link
           href={`/category/eyeglasses?rx=${encodeURIComponent(rx.id)}`}
@@ -114,6 +142,11 @@ export function RxActions({ rx, patientName, onPrintBlocked, showDetailLink = fa
           Use this prescription
         </Link>
       )}
+      {pdfError && (
+        <p role="alert" className="w-full text-[12px] text-[#E53935]">
+          {pdfError}
+        </p>
+      )}
     </div>
   );
 }
@@ -122,6 +155,7 @@ export function RxMeta({ rx }) {
   return (
     <p className="text-[13px] text-gray-500">
       Issued {formatRxDate(rx.signed_at)} by {rx.issued_by_name}
+      {` (Reg. No. ${rx.issued_by_registration || 'not recorded'})`}
       {rx.branch?.name ? ` · ${rx.branch.name}` : ''} · valid until {formatRxDate(rx.valid_until)}
     </p>
   );

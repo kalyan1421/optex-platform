@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { useHealthConsent } from '@/components/consent/useHealthConsent';
 
 /**
  * The eye-record intake form.
@@ -158,6 +159,7 @@ function buildEyeRecord(
 export default function EyeCareForm() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { ensureConsent, consentDialog } = useHealthConsent();
 
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
@@ -311,6 +313,12 @@ export default function EyeCareForm() {
       return;
     }
 
+    // Health-data consent, once per consent version (0084).
+    if (!(await ensureConsent())) {
+      setSubmitError('Please accept the health-data consent to book an eye examination.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       // Book the visit first: it owns the slot, and the eye record links to it.
@@ -414,6 +422,7 @@ export default function EyeCareForm() {
       noValidate
       className="relative flex w-full min-w-0 flex-col rounded-[32px] border-t-[0.8px] border-[#F3F4F6] bg-white p-6 shadow-[0px_25px_56px_-12px_rgba(0,0,0,0.25)] lg:p-10 xl:w-[786px]"
     >
+      {consentDialog}
       {/* ── 01 Personal details ─────────────────────────────────────────── */}
       <StepHeader number="01" title="Personal details" subtitle="Who we're seeing today" />
 

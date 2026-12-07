@@ -29,6 +29,7 @@ import { BranchesModule } from './modules/branches/branches.module';
 import { CartModule } from './modules/cart/cart.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
+import { ConsentsModule } from './modules/consents/consents.module';
 import { CronModule } from './modules/cron/cron.module';
 import { CustomerNotificationsModule } from './modules/customer-notifications/customer-notifications.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -162,6 +163,7 @@ import { SupabaseService } from './supabase/supabase.service';
     OpsModule,
     // Wave 4: editable policy text (content_blocks, 0088)
     ContentModule,
+    ConsentsModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

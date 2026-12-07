@@ -110,6 +110,20 @@ function defaultResponse(method: string, path: string, session: TestSession) {
       phone: null,
     };
   }
+  // R5 follow-ups: the mocked customer has already accepted the health-data
+  // consent, so the consent dialog never interrupts unrelated specs.
+  if (method === 'GET' && path === '/consents/health-data') {
+    return {
+      type: 'health_data',
+      version: 'e2e',
+      title: 'Your eye-health information',
+      body: [],
+      acceptLabel: 'I agree',
+      accepted: true,
+      acceptedAt: '2026-12-07T00:00:00.000Z',
+    };
+  }
+  if (method === 'GET' && ['/appointments/consultation-types'].includes(path)) return [];
   if (method === 'GET' && path === '/orders')
     return { data: [], page: 1, pageSize: 20, total: 0, totalPages: 0 };
   if (
