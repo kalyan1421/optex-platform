@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 import { IsCalendarDate } from './is-calendar-date';
 
 /** ISO calendar date `YYYY-MM-DD`. */
@@ -20,4 +20,12 @@ export class SlotsQueryDto {
   @IsString()
   @IsCalendarDate()
   date!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only slots this optometrist can take (auth user id). Omit for any available.',
+  })
+  @IsOptional()
+  @IsUUID()
+  optometristId?: string;
 }

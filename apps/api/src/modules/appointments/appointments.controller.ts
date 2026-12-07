@@ -37,7 +37,7 @@ export class AppointmentsController {
   @ApiOkResponse({ type: SlotsResponseDto, description: 'Free slot start times' })
   @ApiNotFoundResponse({ description: 'Branch not found' })
   slots(@Query() query: SlotsQueryDto): Promise<SlotsResponseDto> {
-    return this.appointments.getAvailableSlots(query.branchId, query.date);
+    return this.appointments.getAvailableSlots(query.branchId, query.date, query.optometristId);
   }
 
   @Post()

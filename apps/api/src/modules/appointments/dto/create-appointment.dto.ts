@@ -36,6 +36,22 @@ export class CreateAppointmentDto {
   @IsIn(APPOINTMENT_TYPES)
   type?: AppointmentType;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Consultation type (0082); must be active. Omit when only one type exists.',
+  })
+  @IsOptional()
+  @IsUUID()
+  consultationTypeId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Preferred optometrist (auth user id, 0082). Omit for any available.',
+  })
+  @IsOptional()
+  @IsUUID()
+  optometristId?: string;
+
   @ApiPropertyOptional({ description: 'Optional customer note.' })
   @IsOptional()
   @IsString()

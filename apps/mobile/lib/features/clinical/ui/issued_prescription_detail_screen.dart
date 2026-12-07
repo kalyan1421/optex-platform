@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -70,6 +72,10 @@ class _Detail extends StatelessWidget {
                 'Issued ${formatLongDate(rx.signedAt)} by ${rx.issuedByName}',
                 style: muted,
               ),
+              Text(
+                'Reg. No. ${rx.issuedByRegistration ?? 'not recorded'}',
+                style: muted,
+              ),
               if (rx.branch != null) Text(rx.branch!.name, style: muted),
               Text('Valid until ${rx.validUntil}', style: muted),
               const SizedBox(height: AppSpacing.md),
@@ -113,12 +119,65 @@ class _Detail extends StatelessWidget {
             label: const Text('Use this prescription'),
           ),
         const SizedBox(height: AppSpacing.sm),
+        _PdfButton(id: rx.id),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           'Show this screen or quote ${rx.number} at any Optex branch.',
           style: muted,
           textAlign: TextAlign.center,
         ),
       ],
+    );
+  }
+}
+
+/// Opens the server-rendered PDF in the system viewer, from where the customer
+/// can save or share it. The signed URL lives about a minute, so it is fetched
+/// on tap and opened straight away.
+class _PdfButton extends ConsumerStatefulWidget {
+  const _PdfButton({required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<_PdfButton> createState() => _PdfButtonState();
+}
+
+class _PdfButtonState extends ConsumerState<_PdfButton> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String? error;
+    try {
+      final String? url = await ref
+          .read(issuedPrescriptionsRepositoryProvider)
+          .pdfUrl(widget.id);
+      final Uri? uri = url == null ? null : Uri.tryParse(url);
+      if (uri == null) {
+        error = 'Could not prepare the PDF. Please try again.';
+      } else if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        error = 'No app on this phone can open the PDF.';
+      }
+    } on ApiException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Could not open the PDF. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _open,
+      icon: const Icon(Icons.picture_as_pdf_outlined),
+      label: Text(_busy ? 'Preparing PDF…' : 'Download / share PDF'),
     );
   }
 }

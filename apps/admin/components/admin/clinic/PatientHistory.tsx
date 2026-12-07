@@ -6,9 +6,11 @@ import { ArrowLeft, ClipboardList, FileText, Stethoscope } from 'lucide-react';
 import type { PatientHistory as History } from '@optex/api-client';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { Skeleton } from '../../ui/skeleton';
+import { Button } from '../../ui/button';
 import { api } from '@/lib/api';
 import { LoadError, errorMessage } from '@/lib/feedback';
 import { fmtDiopter } from './prescription-print';
+import { openSignedFile } from './clinic-files';
 
 type Entry =
   | { kind: 'consultation'; at: string; item: History['consultations'][number] }
@@ -153,6 +155,35 @@ export function PatientHistory({ customerId }: { customerId: string }) {
                         </div>
                       )}
                       <div className="font-mono text-xs text-gray-600">{rx(e.item)}</div>
+                      {e.item.source === 'consultation' ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2"
+                          onClick={() =>
+                            void openSignedFile(
+                              () => api.clinic.prescriptionPdf(e.item.id),
+                              'Could not open the prescription PDF',
+                            )
+                          }
+                        >
+                          Download PDF
+                        </Button>
+                      ) : e.item.has_file ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2"
+                          onClick={() =>
+                            void openSignedFile(
+                              () => api.clinic.patientScan(customerId, e.item.id),
+                              'Could not open the scan',
+                            )
+                          }
+                        >
+                          View scan
+                        </Button>
+                      ) : null}
                     </div>
                   )}
                   {e.kind === 'intake' && (

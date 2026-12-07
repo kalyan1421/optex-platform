@@ -40,6 +40,12 @@ export class AdminStaffDto {
 
   @ApiProperty({ description: 'When this staff account was created (ISO 8601).' })
   created_at!: string;
+
+  @ApiProperty({
+    description: 'Optometrist registration number (doctor role, 0082).',
+    nullable: true,
+  })
+  registration_number!: string | null;
 }
 
 /**

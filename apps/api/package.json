@@ -2,7 +2,7 @@
   "name": "@optex/api",
   "version": "0.1.0",
   "private": true,
-  "description": "OPTEX backend API (NestJS) \u2014 Optex Opticians Kenya",
+  "description": "OPTEX backend API (NestJS) — Optex Opticians Kenya",
   "license": "UNLICENSED",
   "scripts": {
     "dev": "nest start --watch",
@@ -30,6 +30,7 @@
     "class-validator": "^0.14.1",
     "helmet": "^8.0.0",
     "nestjs-pino": "^4.1.0",
+    "pdf-lib": "^1.17.1",
     "pino": "^9.4.0",
     "pino-http": "^10.3.0",
     "reflect-metadata": "^0.2.2",

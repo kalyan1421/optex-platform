@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Stethoscope, CalendarDays } from 'lucide-react';
+import { Stethoscope, CalendarDays, ListOrdered, Settings2 } from 'lucide-react';
 import type { ClinicAppointment } from '@optex/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
@@ -101,14 +101,30 @@ export function ClinicSchedule() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-brand-dark flex items-center gap-2 text-2xl font-bold">
-          <Stethoscope className="text-brand-blue h-6 w-6" aria-hidden /> Clinic
-        </h1>
-        <p className="text-sm text-gray-500">
-          Your branch&apos;s appointments. Open a visit to record the consultation and issue a
-          prescription.
-        </p>
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h1 className="text-brand-dark flex items-center gap-2 text-2xl font-bold">
+            <Stethoscope className="text-brand-blue h-6 w-6" aria-hidden /> Clinic
+          </h1>
+          <p className="text-sm text-gray-500">
+            Your branch&apos;s appointments. Open a visit to record the consultation and issue a
+            prescription.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/clinic/queue">
+              <ListOrdered className="mr-1 h-4 w-4" aria-hidden /> Today&apos;s queue
+            </Link>
+          </Button>
+          {hasPermission('clinic.manage') && (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/clinic/settings">
+                <Settings2 className="mr-1 h-4 w-4" aria-hidden /> Clinic settings
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -199,7 +215,9 @@ export function ClinicSchedule() {
                               {row.customer?.phone ?? row.contact_phone ?? ''}
                             </div>
                           </td>
-                          <td className="px-3 py-3">{TYPE_LABEL[row.type] ?? row.type}</td>
+                          <td className="px-3 py-3">
+                            {row.consultation_type?.name ?? TYPE_LABEL[row.type] ?? row.type}
+                          </td>
                           <td className="px-3 py-3 capitalize">{row.status.replace(/_/g, ' ')}</td>
                           <td className="px-3 py-3">
                             <ConsultationBadge c={row.consultation} />

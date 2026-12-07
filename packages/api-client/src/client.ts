@@ -17,9 +17,15 @@
  */
 
 import {
+  createBookingOptionsApi,
   createClinicApi,
+  createClinicSettingsApi,
+  createConsentsApi,
   createIssuedPrescriptionsApi,
+  type BookingOptionsApi,
   type ClinicApi,
+  type ClinicSettingsApi,
+  type ConsentsApi,
   type IssuedPrescriptionsApi,
 } from './clinic';
 import type {
@@ -376,6 +382,12 @@ export interface ApiClient {
   issuedPrescriptions: IssuedPrescriptionsApi;
   /** Wave 4: editable policy text (public read). */
   content: ContentApi;
+  /** R5 follow-ups: consultation types, optometrist patterns and leave (`clinic.manage`). */
+  clinicSettings: ClinicSettingsApi;
+  /** R5 follow-ups: public booking options (consultation types, optometrists). */
+  bookingOptions: BookingOptionsApi;
+  /** R5 follow-ups: the customer's health-data consent. */
+  consents: ConsentsApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -1119,6 +1131,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
     content: createContentApi(request),
+    clinicSettings: createClinicSettingsApi(request),
+    bookingOptions: createBookingOptionsApi(request),
+    consents: createConsentsApi(request),
   };
 }
 

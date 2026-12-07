@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../data/contact_profile_repository.dart';
 import '../domain/appointment.dart';
+import '../domain/booking_options.dart';
 import '../domain/clinic_branch.dart';
 import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
+import '../state/booking_options_providers.dart';
 import '../state/clinical_providers.dart';
 import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
+import 'widgets/health_consent_gate.dart';
 import 'widgets/slot_pickers.dart';
 import '../../engagement/ui/push_prompt.dart';
 
@@ -268,7 +272,117 @@ class _ServiceStep extends ConsumerWidget {
               onTap: () => controller.selectType(type),
             ),
           ),
+        _ConsultationTypePicker(draft: draft),
+        _OptometristPicker(draft: draft),
       ],
+    );
+  }
+}
+
+/// Shown only when the owner has more than one active consultation type; with
+/// one (or none, on an older API) there is nothing to choose.
+class _ConsultationTypePicker extends ConsumerWidget {
+  const _ConsultationTypePicker({required this.draft});
+
+  final BookingDraft draft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<ConsultationTypeOption> types =
+        ref.watch(consultationTypesProvider).value ??
+        const <ConsultationTypeOption>[];
+    if (types.length < 2) return const SizedBox.shrink();
+    final BookingController controller = ref.read(
+      bookingControllerProvider.notifier,
+    );
+    final String selectedId = draft.consultationTypeId ?? types.first.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const _PickerHeading('Consultation type'),
+        for (final ConsultationTypeOption type in types)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _SelectableTile(
+              selected: selectedId == type.id,
+              icon: Icons.schedule_outlined,
+              title: type.name,
+              subtitle: <String>[
+                if (type.durationMinutes > 0) '${type.durationMinutes} min',
+                if (type.showFee) formatKes(type.feeKes),
+              ].join(' · '),
+              onTap: () => controller.selectConsultationType(type.id),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Optional: ask for a particular optometrist at the chosen branch. Hidden
+/// when the branch lists none.
+class _OptometristPicker extends ConsumerWidget {
+  const _OptometristPicker({required this.draft});
+
+  final BookingDraft draft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String? branchId = draft.branch?.id;
+    if (branchId == null) return const SizedBox.shrink();
+    final List<OptometristOption> optometrists =
+        ref.watch(branchOptometristsProvider(branchId)).value ??
+        const <OptometristOption>[];
+    if (optometrists.isEmpty) return const SizedBox.shrink();
+    final BookingController controller = ref.read(
+      bookingControllerProvider.notifier,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const _PickerHeading('Optometrist (optional)'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: _SelectableTile(
+            selected: draft.optometristId == null,
+            icon: Icons.groups_outlined,
+            title: 'Any available',
+            subtitle: 'Shows every free time at this branch',
+            onTap: () => controller.selectOptometrist(null),
+          ),
+        ),
+        for (final OptometristOption o in optometrists)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _SelectableTile(
+              selected: draft.optometristId == o.id,
+              icon: Icons.person_outline,
+              title: o.name,
+              subtitle: 'Only their free times are shown',
+              onTap: () => controller.selectOptometrist(o.id),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PickerHeading extends StatelessWidget {
+  const _PickerHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -346,6 +460,7 @@ class _SlotStep extends ConsumerWidget {
           date: date,
           selected: draft.time,
           onSelected: controller.selectTime,
+          optometristId: draft.optometristId,
         ),
         const SizedBox(height: AppSpacing.md),
         const LiveAvailabilityNote(),
@@ -355,6 +470,45 @@ class _SlotStep extends ConsumerWidget {
 }
 
 // ─── Step 5: confirm ─────────────────────────────────────────────────────────
+
+/// Consultation type and optometrist rows for the confirm summary, shown only
+/// when there was a real choice to make.
+List<Widget> _optionRows(WidgetRef ref, BookingDraft draft) {
+  final List<ConsultationTypeOption> types =
+      ref.watch(consultationTypesProvider).value ??
+      const <ConsultationTypeOption>[];
+  final String? branchId = draft.branch?.id;
+  final List<OptometristOption> optometrists = branchId == null
+      ? const <OptometristOption>[]
+      : (ref.watch(branchOptometristsProvider(branchId)).value ??
+            const <OptometristOption>[]);
+  final ConsultationTypeOption? type = types.isEmpty
+      ? null
+      : types.firstWhere(
+          (ConsultationTypeOption t) => t.id == draft.consultationTypeId,
+          orElse: () => types.first,
+        );
+  String optometristName = 'Any available';
+  for (final OptometristOption o in optometrists) {
+    if (o.id == draft.optometristId) optometristName = o.name;
+  }
+  return <Widget>[
+    if (types.length > 1 && type != null)
+      DetailRow(
+        label: 'Consultation',
+        value: type.showFee
+            ? '${type.name} · ${formatKes(type.feeKes)}'
+            : type.name,
+        icon: Icons.schedule_outlined,
+      ),
+    if (optometrists.isNotEmpty)
+      DetailRow(
+        label: 'Optometrist',
+        value: optometristName,
+        icon: Icons.person_outline,
+      ),
+  ];
+}
 
 class _ConfirmStep extends ConsumerStatefulWidget {
   const _ConfirmStep({required this.draft});
@@ -417,6 +571,7 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
                 value: draft.type.label,
                 icon: Icons.medical_services_outlined,
               ),
+              ..._optionRows(ref, draft),
               DetailRow(
                 label: 'When',
                 value: instant == null
@@ -562,6 +717,8 @@ class _BookingBar extends ConsumerWidget {
                   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
                     context,
                   );
+                  // Health-data consent, once per consent version.
+                  if (!await ensureHealthConsent(context, ref)) return;
                   final bool ok = await controller.submit();
                   if (!ok && context.mounted) {
                     // The controller has already put the reason on screen

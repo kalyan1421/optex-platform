@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
 import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
@@ -12,6 +14,7 @@ import { sanitizeSearchTerm } from '../../common/search-term';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { ConsentsService } from '../consents/consents.service';
 import { PrescriptionQueryDto } from './dto/prescription-query.dto';
 import { UploadPrescriptionDto } from './dto/upload-prescription.dto';
 import type { PrescriptionStatus } from './dto/update-prescription-status.dto';
@@ -77,6 +80,25 @@ const PRESCRIPTION_COLUMNS =
   'id, customer_id, order_id, file_url, sphere_od, sphere_os, cyl_od, cyl_os, axis_od, axis_os, pd, status, processed_at, created_at';
 
 /**
+ * A signed, optometrist-issued prescription (0066) is immutable: a database
+ * trigger refuses any change to it. Checked here first so the admin's status
+ * PATCH answers a clean 409 `PRESCRIPTION_LOCKED` instead of the trigger
+ * surfacing as a 500.
+ */
+export function assertPrescriptionMutable(row: {
+  source?: string | null;
+  signed_at?: string | null;
+}): void {
+  if (row.source === 'consultation' && row.signed_at) {
+    throw new ConflictException({
+      code: 'PRESCRIPTION_LOCKED',
+      message:
+        'This prescription was issued and signed by an optometrist and cannot be changed. Amend the consultation to issue a new one.',
+    });
+  }
+}
+
+/**
  * Shape of an uploaded multipart file (subset of Express.Multer.File). Declared
  * locally so this module does not depend on global Multer types.
  */
@@ -131,6 +153,7 @@ export class PrescriptionsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly auditLog: AuditLogService,
+    @Optional() private readonly consents?: ConsentsService,
   ) {}
 
   // ── Customer-facing ───────────────────────────────────────────────────────
@@ -173,6 +196,9 @@ export class PrescriptionsService {
         `File contents do not match the declared type (${file.mimetype}). Please re-upload the original file.`,
       );
     }
+
+    // Health-data consent (R5 follow-ups); a no-op unless HEALTH_CONSENT_REQUIRED=true.
+    await this.consents?.assertHealthConsent(user);
 
     const customerId = await this.resolveOrCreateCustomerId(user);
 
@@ -383,6 +409,15 @@ export class PrescriptionsService {
     if (!existing) {
       throw new NotFoundException('Prescription not found');
     }
+    // Before the no-op shortcut too: a signed prescription answers the same
+    // way whatever status is asked for.
+    const { data: lock, error: lockError } = await this.supabase.client
+      .from('prescriptions')
+      .select('source, signed_at')
+      .eq('id', id)
+      .maybeSingle<{ source: string | null; signed_at: string | null }>();
+    if (lockError) throw toHttpException(lockError);
+    assertPrescriptionMutable(lock ?? {});
     if (existing.status === status) {
       return existing;
     }
@@ -398,6 +433,10 @@ export class PrescriptionsService {
       .maybeSingle<PrescriptionRow>();
 
     if (error) {
+      // Lost a race with an issue/sign: the 0066 trigger is the backstop.
+      if (error.message?.includes('prescription_signed')) {
+        assertPrescriptionMutable({ source: 'consultation', signed_at: 'now' });
+      }
       this.logger.error(`Failed to update prescription ${id}: ${error.message}`);
       throw new InternalServerErrorException('Failed to update prescription');
     }
