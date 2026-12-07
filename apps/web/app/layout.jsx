@@ -1,48 +1,85 @@
 import './globals.css';
+import { Montserrat, Poppins } from 'next/font/google';
+import Script from 'next/script';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { CompareProvider } from '@/context/CompareContext';
 import { WishlistProvider } from '@/context/WishlistContext';
-import AosInit from '@/components/AosInit';
 import MainLayout from '@/components/layout/MainLayout';
 import CompareTray from '@/components/compare/CompareTray';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { siteUrl } from '@/lib/site-url';
+import { BUSINESS } from '@/lib/business';
+
+// Two self-hosted families (no render-blocking Google Fonts stylesheet, no
+// third-party request). globals.css maps every legacy family name onto these.
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--nf-montserrat',
+});
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--nf-poppins',
+});
+
+const DESCRIPTION =
+  'Eyewear in Kenya from Optex Opticians — prescription glasses, sunglasses, eye tests and eye care, with M-Pesa checkout.';
 
 export const metadata = {
   // Without metadataBase, per-page `alternates.canonical` and OpenGraph URLs
-  // render relative ("/shop"), which search engines cannot resolve — a
-  // relative canonical is treated as no canonical at all. Resolved through
-  // `siteUrl()` so this, robots.txt and the sitemap cannot disagree about the
-  // origin; it reads NEXT_PUBLIC_SITE_URL so preview deployments point at
-  // themselves rather than at production.
+  // render relative ("/shop"), which search engines cannot resolve. Resolved
+  // through `siteUrl()` so this, robots.txt and the sitemap cannot disagree.
   metadataBase: new URL(siteUrl()),
-  title: 'Optex Opticians',
-  description: 'Premium eyewear in Kenya — frames, lenses, sunglasses, and eye care.',
+  title: {
+    default: 'Optex Opticians — Eyewear & Eye Care in Kenya',
+    template: '%s',
+  },
+  description: DESCRIPTION,
+  applicationName: 'Optex Opticians',
+  openGraph: {
+    type: 'website',
+    siteName: 'Optex Opticians',
+    locale: 'en_KE',
+    title: 'Optex Opticians — Eyewear & Eye Care in Kenya',
+    description: DESCRIPTION,
+    url: '/',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Optex Opticians — Eyewear & Eye Care in Kenya',
+    description: DESCRIPTION,
+  },
+  manifest: '/manifest.webmanifest',
 };
 
+export const viewport = {
+  themeColor: '#2E3192',
+};
+
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
+
 export default function RootLayout({ children }) {
+  const origin = siteUrl();
   return (
-    <html lang="en">
+    <html lang="en" className={`${montserrat.variable} ${poppins.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;600&family=Poppins:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&family=Arimo:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: serializeJsonLd({
               '@context': 'https://schema.org',
               '@type': ['LocalBusiness', 'MedicalOrganization'],
-              name: 'Optex Opticians',
+              name: BUSINESS.name,
               description:
-                "Kenya's premium eyewear retailer. Prescription glasses, sunglasses, contact lenses & eye care services.",
-              url: 'https://optexopticians.co.ke',
-              telephone: '+254 700 897 007',
-              email: 'optexopticals@gmail.com',
+                'Eyewear retailer in Nairobi, Kenya. Prescription glasses, sunglasses and eye care services.',
+              url: origin,
+              logo: `${origin}/icon-512.png`,
+              image: `${origin}/icon-512.png`,
+              telephone: BUSINESS.phone,
+              email: BUSINESS.email,
               address: {
                 '@type': 'PostalAddress',
                 streetAddress: "Krishna Park, next to Doctor's Park, 3rd Parklands",
@@ -64,17 +101,13 @@ export default function RootLayout({ children }) {
                   closes: '17:00',
                 },
               ],
-              priceRange: 'KES 1,500 – KES 25,000',
               currenciesAccepted: 'KES',
-              paymentAccepted: 'M-Pesa, Visa, Mastercard, Cash',
-              image: 'https://optexopticians.co.ke/images/og-image.png',
-              sameAs: [],
+              paymentAccepted: 'M-Pesa, Visa, Mastercard',
             }),
           }}
         />
       </head>
       <body>
-        <AosInit />
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>
@@ -85,6 +118,18 @@ export default function RootLayout({ children }) {
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
+        {/* GA4 — only when NEXT_PUBLIC_GA_ID is configured; nothing loads otherwise. */}
+        {GA_ID ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`}
+              strategy="afterInteractive"
+            />
+            <Script id="ga4-init" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)},{anonymize_ip:true});`}
+            </Script>
+          </>
+        ) : null}
       </body>
     </html>
   );

@@ -33,6 +33,7 @@ export default function robots() {
           '/wishlist',
           '/compare',
           '/notifications',
+          '/payment/',
           '/login',
           '/signup',
           '/forgot-password',

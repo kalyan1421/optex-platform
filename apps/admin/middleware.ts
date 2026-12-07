@@ -15,7 +15,33 @@ const MFA_ROUTES = ['/mfa-setup', '/mfa-challenge'];
  * "requires step-up authentication" on every privileged call. Read at request
  * time, deliberately not a `NEXT_PUBLIC_*` var: it is not for the browser.
  */
-const MFA_ENFORCEMENT_ENABLED = process.env.MFA_ENFORCEMENT_ENABLED !== 'false';
+const MFA_OVERRIDE_REQUESTED = process.env.MFA_ENFORCEMENT_ENABLED === 'false';
+
+/**
+ * Production guard, mirroring `apps/api/src/config/env.ts` (which refuses to
+ * boot with the override set in production). A production build that is the
+ * real production deployment — `VERCEL_ENV=production`, or `VERCEL_ENV`
+ * unset (not on Vercel, e.g. Docker/standalone) — ignores the override and
+ * keeps the step-up. Dev, test, Vercel preview, and the CI admin-e2e run
+ * (which never sets the override) keep the existing behaviour.
+ *
+ * Note: a local `next build && next start` is also NODE_ENV=production with
+ * no VERCEL_ENV, so the override is ignored there too — use `next dev` if a
+ * password-only super_admin session is needed locally.
+ */
+const IS_PRODUCTION_DEPLOYMENT =
+  process.env.NODE_ENV === 'production' &&
+  (process.env.VERCEL_ENV === undefined || process.env.VERCEL_ENV === 'production');
+
+const MFA_ENFORCEMENT_ENABLED = !MFA_OVERRIDE_REQUESTED || IS_PRODUCTION_DEPLOYMENT;
+
+// Module scope: evaluated once per cold start, so the warning is logged once.
+if (MFA_OVERRIDE_REQUESTED && IS_PRODUCTION_DEPLOYMENT) {
+  console.warn(
+    '[admin middleware] MFA_ENFORCEMENT_ENABLED=false is ignored in production — ' +
+      'Super Admin 2FA step-up stays enforced. Unset the variable.',
+  );
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request: { headers: request.headers } });

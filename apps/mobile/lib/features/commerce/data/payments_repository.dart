@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/payment_attempt.dart';
+import '../domain/payments_config.dart';
 
 /// The `/payments` endpoints for the two live rails.
 ///
@@ -10,6 +11,30 @@ class PaymentsRepository {
   PaymentsRepository(this._api);
 
   final ApiClient _api;
+
+  /// `GET /payments/config` — public, so it works before sign-in.
+  Future<PaymentsConfig> config() async {
+    final Map<String, dynamic> json = await _api.get<Map<String, dynamic>>(
+      '/payments/config',
+      auth: false,
+    );
+    return PaymentsConfig.fromJson(json);
+  }
+
+  /// `POST /payments/mock/complete` (contract C9). Only exists when the server
+  /// runs with `PAYMENTS_MODE=mock`; it 404s otherwise. [reference] is the
+  /// STK `CheckoutRequestID` (`ws_MOCK_…`) or Pesapal tracking id (`MOCK-…`).
+  /// The verdict still comes from the normal status query afterwards.
+  Future<void> mockComplete({
+    required String reference,
+    required bool success,
+  }) => _api.post<dynamic>(
+    '/payments/mock/complete',
+    body: <String, dynamic>{
+      'reference': reference,
+      'outcome': success ? 'success' : 'failure',
+    },
+  );
 
   /// Sends the STK prompt to [phone].
   ///

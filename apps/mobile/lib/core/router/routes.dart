@@ -42,6 +42,8 @@ class Routes {
   static const String addresses = '/account/addresses';
   static const String wishlist = '/account/wishlist';
   static const String branches = '/branches';
+  static const String deleteAccount = '/account/delete';
+  static const String contact = '/contact';
 
   // Clinical
   static const String prescriptions = '/prescriptions';

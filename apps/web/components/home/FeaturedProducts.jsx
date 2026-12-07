@@ -20,15 +20,12 @@ export default async function FeaturedProducts() {
     <section className="flex w-full flex-col items-center bg-[#FFFFFF] px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
       <div className="flex flex-col lg:w-[1240px] lg:gap-[51px]">
         {/* Header Row */}
-        <div
-          data-aos="fade-up"
-          className="flex flex-col justify-between lg:h-[92px] lg:w-[1240px] lg:flex-row lg:items-end"
-        >
+        <div className="flex flex-col justify-between lg:h-[92px] lg:w-[1240px] lg:flex-row lg:items-end">
           <div className="flex flex-col lg:h-[92px] lg:w-[426.5px] lg:gap-[8px]">
             <h2
               className="capitalize text-[#000000]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 600,
                 fontSize: 'clamp(26px, 5vw, 40px)',
                 lineHeight: 1.5,
@@ -40,7 +37,7 @@ export default async function FeaturedProducts() {
             <p
               className="text-[#717182] lg:whitespace-nowrap"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: '16px',
                 lineHeight: '24px',
@@ -57,7 +54,7 @@ export default async function FeaturedProducts() {
               <span
                 className="text-brand-blue text-center capitalize underline"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 600,
                   fontSize: '16px',
                   lineHeight: '24px',

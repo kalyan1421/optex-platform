@@ -12,7 +12,6 @@ import SearchAutocomplete from '@/components/search/SearchAutocomplete';
 const CATEGORIES = [
   { name: 'Eyeglasses', slug: 'eyeglasses' },
   { name: 'Sunglasses', slug: 'sunglasses' },
-  { name: 'Contact Lenses', slug: 'contact-lenses' },
   { name: 'Kids Eyewear', slug: 'kids' },
   { name: 'Computer Glasses', slug: 'computer-glasses' },
   { name: 'Reading Glasses', slug: 'reading-glasses' },
@@ -182,8 +181,11 @@ export default function Navbar() {
             <Image
               src="/images/Logo.png"
               alt="Optex"
-              width={448}
-              height={372}
+              // Intrinsic size of the rendered logo (72px tall, the bar's max),
+              // not of the 448×372 source file — next/image builds its 1x/2x
+              // srcset from these, so the source size made it ship ~1080px.
+              width={87}
+              height={72}
               priority
               className="h-full w-auto object-contain transition-all duration-500 ease-in-out"
               style={{ maxHeight: '72px' }}

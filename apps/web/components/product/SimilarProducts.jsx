@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
 
 /**
@@ -37,7 +37,7 @@ export default function SimilarProducts({ products }) {
                 <span
                   className="text-brand-blue capitalize"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '12px',
                     lineHeight: '18px',
                     fontWeight: 400,
@@ -54,7 +54,7 @@ export default function SimilarProducts({ products }) {
                 <h3
                   className="max-w-[135px] truncate text-[#000000]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontSize: '18px',
                     lineHeight: '27px',
                     fontWeight: 600,
@@ -67,7 +67,7 @@ export default function SimilarProducts({ products }) {
               <span
                 className="text-brand-blue uppercase"
                 style={{
-                  fontFamily: 'Arimo, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '14px',
                   lineHeight: '21px',
                   fontWeight: 400,
@@ -79,7 +79,7 @@ export default function SimilarProducts({ products }) {
             <p
               className="line-clamp-2 h-[42px] text-[#717182]"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '14px',
                 lineHeight: '21px',
                 fontWeight: 400,
@@ -92,17 +92,17 @@ export default function SimilarProducts({ products }) {
               <p className="text-brand-blue flex items-baseline gap-[4px]">
                 <span
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontSize: '12px',
                     lineHeight: '33px',
                     fontWeight: 700,
                   }}
                 >
-                  KSH.
+                  KES
                 </span>
                 <span
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontSize: '22px',
                     lineHeight: '33px',
                     fontWeight: 700,
@@ -124,7 +124,7 @@ export default function SimilarProducts({ products }) {
                 }
                 className="flex h-[41px] w-[121.375px] items-center justify-center rounded-[24px] bg-[#E53935] text-white transition-colors hover:bg-red-700"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: '14px',
                   lineHeight: '21px',
                   fontWeight: 600,

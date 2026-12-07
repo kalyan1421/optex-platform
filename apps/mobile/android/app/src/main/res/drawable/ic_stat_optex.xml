@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome notification glyph: a pair of spectacles. Android tints it; only
+     the alpha channel matters, so it is drawn in plain white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Left lens ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M6.5,8.5a4.5,4.5 0,1 1,0 9a4.5,4.5 0,1 1,0 -9zM6.5,10.3a2.7,2.7 0,1 0,0 5.4a2.7,2.7 0,1 0,0 -5.4z" />
+    <!-- Right lens ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M17.5,8.5a4.5,4.5 0,1 1,0 9a4.5,4.5 0,1 1,0 -9zM17.5,10.3a2.7,2.7 0,1 0,0 5.4a2.7,2.7 0,1 0,0 -5.4z" />
+    <!-- Bridge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.6,11.2h2.8v1.6h-2.8z" />
+    <!-- Pupils -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.5,11.8a1.2,1.2 0,1 1,0 2.4a1.2,1.2 0,1 1,0 -2.4zM17.5,11.8a1.2,1.2 0,1 1,0 2.4a1.2,1.2 0,1 1,0 -2.4z" />
+    <!-- Temples -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M1.2,9.5l1.6,-1.2l0.9,1.2l-1.6,1.2zM22.8,9.5l-1.6,-1.2l-0.9,1.2l1.6,1.2z" />
+</vector>

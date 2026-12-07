@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../catalog/domain/catalog_image.dart';
+
 /// Square product image with a neutral placeholder.
 ///
 /// A missing image is the normal case for a freshly-added SKU, so it renders
@@ -25,12 +27,15 @@ class ProductThumbnail extends StatelessWidget {
       ),
     );
 
+    final String? resolved = resolveProductImageUrl(imageUrl);
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
-      child: (imageUrl == null || imageUrl!.isEmpty)
+      child: resolved == null
           ? placeholder
           : CachedNetworkImage(
-              imageUrl: imageUrl!,
+              imageUrl: resolved,
+              memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                  .ceil(),
               height: size,
               width: size,
               fit: BoxFit.cover,

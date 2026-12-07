@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/money.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/order.dart';
 import 'order_chrome.dart';
+import 'pending_payment_card.dart';
 
 /// One row of order history.
 ///
@@ -92,6 +94,16 @@ class OrderCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (order.canPayNow() &&
+                            order.expiresAt != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            payByLabel(order.expiresAt!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CartModule } from '../cart/cart.module';
 import { OrdersAdminController } from './orders-admin.controller';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
@@ -25,6 +26,7 @@ import { CancellationService } from './cancellation.service';
  * (e.g. a future Payments module) can confirm orders.
  */
 @Module({
+  imports: [CartModule],
   controllers: [OrdersController, OrdersAdminController],
   providers: [OrdersService, CancellationService],
   exports: [OrdersService, CancellationService],

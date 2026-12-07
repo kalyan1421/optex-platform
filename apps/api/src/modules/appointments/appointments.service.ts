@@ -60,6 +60,10 @@ const APPOINTMENT_STATUS_NOTIFICATION_COPY: Partial<
     title: 'Appointment cancelled',
     body: 'Your appointment has been cancelled by the branch.',
   },
+  no_show: {
+    title: 'We missed you',
+    body: 'You were marked as not attending your appointment. Book a new time whenever suits you.',
+  },
   completed: {
     title: 'Appointment completed',
     body: 'Your appointment has been marked complete. Thanks for visiting Optex.',
@@ -235,8 +239,10 @@ export class AppointmentsService {
     if (existing.status === 'cancelled') {
       throw new ConflictException('Appointment is already cancelled');
     }
-    if (existing.status === 'completed') {
-      throw new ConflictException('A completed appointment cannot be cancelled');
+    if (existing.status === 'completed' || existing.status === 'no_show') {
+      throw new ConflictException(
+        `A ${existing.status === 'no_show' ? 'missed' : 'completed'} appointment cannot be cancelled`,
+      );
     }
 
     const updated = await this.applyUpdate(id, { status: 'cancelled' });
@@ -262,7 +268,11 @@ export class AppointmentsService {
     const customerId = await this.resolveCustomerId(user);
     const existing = await this.findOwned(id, customerId);
 
-    if (existing.status === 'cancelled' || existing.status === 'completed') {
+    if (
+      existing.status === 'cancelled' ||
+      existing.status === 'completed' ||
+      existing.status === 'no_show'
+    ) {
       throw new ConflictException(`A ${existing.status} appointment cannot be rescheduled`);
     }
 
@@ -364,6 +374,13 @@ export class AppointmentsService {
     }
 
     const existing = await this.findById(id);
+
+    // C6: "did not attend" only makes sense once the slot has started.
+    if (dto.status === 'no_show' && Date.parse(existing.scheduled_at) > Date.now()) {
+      throw new BadRequestException(
+        'An appointment can only be marked no-show once its time has passed.',
+      );
+    }
 
     const patch: AppointmentUpdate = {};
 

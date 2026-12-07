@@ -8,11 +8,14 @@ import { ShippingAddressDto } from './shipping-address.dto';
  *
  * The Postgres `payment_method` enum is still `mpesa | pesapal | cod` and
  * historical COD orders remain readable — the admin COD ledger depends on that.
- * But cash on delivery is no longer *offered*: the client withdrew it
- * (CLIENT-ANSWERS E6), so it is absent here and `@IsEnum` rejects it at the
- * edge. `OrdersService.checkout` repeats the check as a backstop.
+ * Cash on delivery was withdrawn (CLIENT-ANSWERS E6) and re-enabled by the
+ * owner on 2026-12-07 (sprint contract C8). It is accepted here; whether it is
+ * currently OFFERED is `COD_ENABLED` (default on), checked in
+ * `OrdersService.checkout`, which also applies the optional `COD_MAX_KES`.
  */
 export enum CheckoutPaymentMethod {
+  /** C8: re-enabled by the owner (2026-12-07); gated by `COD_ENABLED` in the service. */
+  COD = 'cod',
   MPESA = 'mpesa',
   PESAPAL = 'pesapal',
 }

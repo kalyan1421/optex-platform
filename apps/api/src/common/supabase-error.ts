@@ -108,18 +108,39 @@ export function isUpstreamUnavailable(error: SupabaseErrorLike): boolean {
 }
 
 /**
- * The exception a service should throw for a supabase-js error: `503` when the
- * database is unavailable, otherwise the `400` the services have always
- * returned.
+ * Client-facing text for a database verdict, by error class. The database's own
+ * message names tables, columns, constraints and types — a free schema map for
+ * anyone probing the API — so it is logged (as the exception's `cause`, which
+ * `AllExceptionsFilter` writes out) and never returned.
  *
- * The 503 message is fixed — a fetch failure's text is harmless, but a gateway
- * error page is not something to echo to clients — and the original error rides
- * along as `cause`, which `AllExceptionsFilter` logs. The 400 still echoes
- * `error.message`, unchanged: clients and e2e specs read it.
+ * Two kinds of message are passed through because they were written for
+ * customers: `P0001` (a plpgsql `RAISE EXCEPTION` in our own functions, e.g.
+ * `place_order`'s "This promo code has expired.") and the storage API's
+ * (`The object exceeded the maximum allowed size`).
+ */
+export function clientMessageFor(error: SupabaseErrorLike): string {
+  const code = error.code ?? '';
+  if (code === 'P0001') return error.message;
+  if (error.statusCode !== undefined || error.name === 'StorageApiError') return error.message;
+  if (code === '23505') return 'That record already exists.';
+  if (code === '23503') return 'The request refers to a record that does not exist.';
+  if (code.startsWith('23')) return 'The request conflicts with the data rules for this record.';
+  if (code.startsWith('22')) return 'The request contains an invalid value.';
+  if (code === 'PGRST116') return 'The requested record was not found or was not unique.';
+  return 'The request could not be processed.';
+}
+
+/**
+ * The exception a service should throw for a supabase-js error: `503` when the
+ * database is unavailable, otherwise a `400` with a generic, class-appropriate
+ * message ({@link clientMessageFor}).
+ *
+ * Either way the original error rides along as `cause`, which
+ * `AllExceptionsFilter` logs with the request — that is where to look.
  */
 export function toHttpException(error: SupabaseErrorLike): HttpException {
   if (isUpstreamUnavailable(error)) {
     return new ServiceUnavailableException(UNAVAILABLE_MESSAGE, { cause: error });
   }
-  return new BadRequestException(error.message);
+  return new BadRequestException(clientMessageFor(error), { cause: error });
 }

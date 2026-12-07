@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
 import StarRating from '@/components/ui/StarRating';
 import CompareToggle from '@/components/compare/CompareToggle';
@@ -14,12 +14,15 @@ import {
   ProductFilterSidebar,
   SortSelect,
   Pagination,
-  useResetPageOnFilterChange,
   sortProducts,
 } from '@/components/shop/ProductFilters';
 
 /** 12 = 4 rows of the 3-up grid the Shop design specifies (918px / 290px cards). */
 const PAGE_SIZE = 12;
+
+/** Facets mirrored into the query string, e.g. `/shop?brand=Ray-Ban&sort=price-asc&page=2`. */
+const FACET_KEYS = ['category', 'brand', 'shape', 'gender', 'material', 'price'];
+const SORT_VALUES = ['featured', 'price-asc', 'price-desc', 'name-asc'];
 
 /**
  * The interactive half of /shop: facets, sort, pagination and add-to-cart.
@@ -37,14 +40,62 @@ export default function ShopBrowser({ products, categories }) {
   const [page, setPage] = useState(1);
   const { addToCart, items: cartItems } = useCart();
 
-  const { filtered, activeFilters, clearFilters, selection, sidebarProps } = useProductFacets(
-    products,
-    categories,
-  );
+  const { filtered, activeFilters, clearFilters, selection, applySelection, sidebarProps } =
+    useProductFacets(products, categories);
+
+  // ── URL sync ──────────────────────────────────────────────────────────────
+  // Filters, sort and page live in the query string so a filtered view can be
+  // shared, bookmarked, and survives Back from a product page. Read once after
+  // mount rather than through `useSearchParams`: that hook would force a
+  // Suspense bail-out and drop the server-rendered grid from this static page.
+  const [urlReady, setUrlReady] = useState(false);
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const fromUrl = {};
+    for (const key of FACET_KEYS) {
+      const value = sp.get(key);
+      if (value) fromUrl[key] = value;
+    }
+    applySelection(fromUrl);
+    const sort = sp.get('sort');
+    if (sort && SORT_VALUES.includes(sort)) setSortBy(sort);
+    const urlPage = Number.parseInt(sp.get('page') ?? '', 10);
+    if (Number.isFinite(urlPage) && urlPage > 1) setPage(urlPage);
+    setUrlReady(true);
+    // Mount-only by design: afterwards the state is the source of truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Any filter change invalidates the current page — page 4 of an unfiltered
-  // catalogue is usually past the end of a filtered one.
-  useResetPageOnFilterChange(selection, setPage);
+  // catalogue is usually past the end of a filtered one. Skips the change the
+  // URL itself just applied, so `?page=3` survives a reload.
+  const selectionKey = FACET_KEYS.map((k) => selection[k]).join('|');
+  const lastSelectionRef = useRef(null);
+  useEffect(() => {
+    if (!urlReady) return;
+    if (lastSelectionRef.current !== null && lastSelectionRef.current !== selectionKey) setPage(1);
+    lastSelectionRef.current = selectionKey;
+  }, [selectionKey, urlReady]);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const sp = new URLSearchParams(window.location.search);
+    for (const key of FACET_KEYS) {
+      if (selection[key] && selection[key] !== 'All') sp.set(key, selection[key]);
+      else sp.delete(key);
+    }
+    if (sortBy !== 'featured') sp.set('sort', sortBy);
+    else sp.delete('sort');
+    if (page > 1) sp.set('page', String(page));
+    else sp.delete('page');
+    const qs = sp.toString();
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+    // `selection` is represented by `selectionKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, sortBy, page, urlReady]);
 
   const visible = sortProducts(filtered, sortBy);
 
@@ -65,7 +116,11 @@ export default function ShopBrowser({ products, categories }) {
           <div className="flex items-center justify-between lg:h-[36px] lg:w-[918px]">
             <span
               className="flex items-center whitespace-nowrap text-[#717182] lg:h-[24px]"
-              style={{ fontFamily: 'Arimo, sans-serif', fontSize: '16px', lineHeight: '24px' }}
+              style={{
+                fontFamily: 'var(--font-montserrat), sans-serif',
+                fontSize: '16px',
+                lineHeight: '24px',
+              }}
             >
               {visible.length === 0
                 ? 'No products'
@@ -192,7 +247,7 @@ export default function ShopBrowser({ products, categories }) {
                       <span
                         className="text-brand-blue shrink-0 truncate text-right uppercase lg:h-[21px] lg:w-[57px]"
                         style={{
-                          fontFamily: 'Arimo, sans-serif',
+                          fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '14px',
                           lineHeight: '21px',
                         }}
@@ -227,13 +282,19 @@ export default function ShopBrowser({ products, categories }) {
                       <div className="text-brand-blue flex items-baseline gap-[4px] lg:mt-[0.8px] lg:h-[33px] lg:w-[101px]">
                         <span
                           className="text-[12px] font-bold uppercase"
-                          style={{ fontFamily: 'Poppins, sans-serif', lineHeight: '33px' }}
+                          style={{
+                            fontFamily: 'var(--font-poppins), sans-serif',
+                            lineHeight: '33px',
+                          }}
                         >
-                          KSH.
+                          KES
                         </span>
                         <span
                           className="text-[22px] font-bold"
-                          style={{ fontFamily: 'Poppins, sans-serif', lineHeight: '33px' }}
+                          style={{
+                            fontFamily: 'var(--font-poppins), sans-serif',
+                            lineHeight: '33px',
+                          }}
                         >
                           {formatKesNumber(product.price_kes, { precise: false })}
                         </span>
@@ -280,7 +341,10 @@ export default function ShopBrowser({ products, categories }) {
                         >
                           <span
                             className="flex items-center justify-center whitespace-nowrap text-center text-[14px] font-semibold lg:h-[21px] lg:w-[82px]"
-                            style={{ fontFamily: 'Poppins, sans-serif', lineHeight: '21px' }}
+                            style={{
+                              fontFamily: 'var(--font-poppins), sans-serif',
+                              lineHeight: '21px',
+                            }}
                           >
                             {product.available_stock !== null &&
                             Number(product.available_stock) <= 0

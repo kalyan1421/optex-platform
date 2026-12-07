@@ -15,15 +15,11 @@ const Testimonials = ({ testimonials = [] }) => {
     <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
       <div className="flex w-full flex-col lg:w-[1240px]" style={{ gap: '60px' }}>
         {/* Header */}
-        <div
-          data-aos="fade-up"
-          className="flex flex-col items-center lg:w-[1240px]"
-          style={{ gap: '12px' }}
-        >
+        <div className="flex flex-col items-center lg:w-[1240px]" style={{ gap: '12px' }}>
           <span
             className="text-center uppercase text-[#E53935]"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 600,
               fontSize: '16px',
               lineHeight: '24px',
@@ -35,7 +31,7 @@ const Testimonials = ({ testimonials = [] }) => {
           <h2
             className="text-center text-[#000000]"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: 'clamp(28px, 6vw, 48px)',
               lineHeight: 1.2,
@@ -52,8 +48,6 @@ const Testimonials = ({ testimonials = [] }) => {
           {testimonials.map((item, index) => (
             <div
               key={item.id}
-              data-aos="fade-up"
-              data-aos-delay={index * 100}
               className="flex w-full cursor-pointer flex-col bg-[#FFFFFF] transition-transform duration-500 hover:-translate-y-1 lg:h-[332.97px] lg:w-[397.33px] lg:px-[33px] lg:pb-[9px] lg:pt-[33px]"
               style={{
                 gap: '20px',
@@ -85,7 +79,7 @@ const Testimonials = ({ testimonials = [] }) => {
               <p
                 className="min-h-0 flex-1 overflow-y-auto text-[#1A1A1A] [-ms-overflow-style:none] [scrollbar-width:none] lg:w-[331.33px] [&::-webkit-scrollbar]:hidden"
                 style={{
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 400,
                   fontSize: '16px',
                   lineHeight: '25.6px',
@@ -113,7 +107,7 @@ const Testimonials = ({ testimonials = [] }) => {
                   <h4
                     className="whitespace-nowrap text-[#000000]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '16px',
                       lineHeight: '24px',
@@ -126,7 +120,7 @@ const Testimonials = ({ testimonials = [] }) => {
                   <p
                     className="whitespace-nowrap text-[#717182]"
                     style={{
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',

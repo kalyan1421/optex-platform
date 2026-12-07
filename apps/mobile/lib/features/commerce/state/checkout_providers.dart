@@ -172,10 +172,13 @@ class CheckoutController extends Notifier<CheckoutState> {
     } on ApiException catch (e) {
       // 409 is the stock guard (0020) or a race in `deduct_stock_fifo`. Its
       // message names the item and the shortfall; it is shown verbatim.
-      final bool isStock = e.statusCode == 409;
+      // TOO_MANY_PENDING_ORDERS and COD_LIMIT carry stable codes (C5/C8)
+      // and get our own copy; any other 409 is the stock guard.
+      final String? coded = paymentErrorCopy(e);
+      final bool isStock = coded == null && e.statusCode == 409;
       state = state.copyWith(
         placing: false,
-        error: isStock ? null : e.message,
+        error: isStock ? null : (coded ?? e.message),
         stockRejection: isStock ? e.message : null,
       );
       return null;
@@ -212,6 +215,27 @@ class CheckoutController extends Notifier<CheckoutState> {
       // problem, not evidence that the order changed.
       return current;
     }
+  }
+
+  /// Adopts an existing unpaid order (from My orders → "Pay now") as the one
+  /// checkout pays for. Returns false when it is not payable any more.
+  ///
+  /// Any attempt belonging to a different order is dropped first, for the
+  /// reason spelled out on [_clear].
+  Future<bool> resumeOrder(String orderId) async {
+    if (state.order?.id == orderId) {
+      await refreshOrder();
+      return state.hasPayableOrder;
+    }
+    final Order fresh = await _repo.fetchOrder(orderId);
+    if (!fresh.awaitsPayment) return false;
+    ref.read(paymentControllerProvider.notifier).reset();
+    final PaymentMethodOption method = PaymentMethodOption.online.firstWhere(
+      (PaymentMethodOption o) => o.wire == fresh.paymentMethod,
+      orElse: () => PaymentMethodOption.mpesa,
+    );
+    state = CheckoutState(method: method, order: fresh);
+    return true;
   }
 
   /// Forgets the current order so the next checkout creates a new one.

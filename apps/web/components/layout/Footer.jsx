@@ -2,6 +2,56 @@ import Image from 'next/image';
 import Link from 'next/link';
 import React from 'react';
 
+/** Footer columns — every entry is a real page. */
+const COLUMNS = [
+  {
+    title: 'Shop',
+    links: [
+      { label: 'Eyeglasses', href: '/category/eyeglasses' },
+      { label: 'Sunglasses', href: '/category/sunglasses' },
+      { label: 'Computer Glasses', href: '/category/computer-glasses' },
+      { label: 'Kids Eyewear', href: '/category/kids' },
+      { label: 'Wishlist', href: '/wishlist' },
+    ],
+  },
+  {
+    title: 'Services',
+    links: [
+      { label: 'Eye Examination', href: '/eye-care' },
+      { label: 'Book Appointment', href: '/appointments' },
+      { label: 'Branch Locator', href: '/branch-locator' },
+      { label: 'Explore Frames', href: '/shop' },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { label: 'About Us', href: '/about' },
+      { label: 'Contact Us', href: '/contact' },
+      { label: 'Delivery', href: '/delivery' },
+      { label: 'Warranty', href: '/warranty' },
+    ],
+  },
+  {
+    title: 'Support',
+    links: [
+      { label: 'FAQs', href: '/faq' },
+      { label: 'Returns', href: '/returns' },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
+      { label: 'Delete Account', href: '/account-deletion' },
+    ],
+  },
+];
+
+const LINK_LIST_STYLE = {
+  gap: '16px',
+  fontFamily: 'var(--font-montserrat), sans-serif',
+  fontWeight: 400,
+  fontSize: '14px',
+  lineHeight: '21px',
+};
+
 const Footer = () => {
   return (
     <footer className="flex w-full flex-col items-center bg-[#1A1A1A] px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
@@ -14,10 +64,11 @@ const Footer = () => {
             style={{ width: '279.03px', height: '259.2px', borderRadius: '32px' }}
           >
             <Image
-              src="/images/footer-img.png"
+              src="/images/footer-img.webp"
               alt="Optex Opticians"
               width={279}
               height={259}
+              sizes="279px"
               className="h-full w-full rounded-[32px] object-cover"
             />
           </div>
@@ -30,7 +81,7 @@ const Footer = () => {
             <p
               className="text-white/80"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: '14px',
                 lineHeight: '22.4px',
@@ -39,8 +90,8 @@ const Footer = () => {
                 paddingBottom: '24.69px',
               }}
             >
-              Precision eyewear designed for clarity, comfort, and confidence. Your trusted partner
-              for all things vision since 2009.
+              Precision eyewear designed for clarity, comfort, and confidence. Your partner for eye
+              tests, frames and lenses in Kenya.
             </p>
 
             <div className="flex flex-col gap-4">
@@ -66,7 +117,7 @@ const Footer = () => {
                 <span
                   className="text-white/90"
                   style={{
-                    fontFamily: 'Inter, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
                     fontSize: '14px',
                     lineHeight: '21px',
@@ -105,7 +156,7 @@ const Footer = () => {
                 <span
                   className="text-white/90"
                   style={{
-                    fontFamily: 'Inter, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
                     fontSize: '14px',
                     lineHeight: '21px',
@@ -156,7 +207,7 @@ const Footer = () => {
                 <span
                   className="text-white/90"
                   style={{
-                    fontFamily: 'Inter, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
                     fontSize: '14px',
                     lineHeight: '21px',
@@ -169,152 +220,36 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* 3. Shop */}
-          <div
-            className="flex flex-shrink-0 flex-col"
-            style={{ width: '123.2px', height: '259.2px', gap: '24px' }}
-          >
-            <h4
-              style={{
-                fontFamily: 'Poppins, sans-serif',
-                fontWeight: 600,
-                fontSize: '16px',
-                color: '#FFFFFF',
-                margin: 0,
-              }}
+          {/* 3–6. Link columns */}
+          {COLUMNS.map((col) => (
+            <nav
+              key={col.title}
+              aria-label={col.title}
+              className="flex flex-shrink-0 flex-col"
+              style={{ width: '123.2px', minHeight: '259.2px', gap: '24px' }}
             >
-              Shop
-            </h4>
-            <ul
-              className="flex flex-col text-white/60"
-              style={{
-                gap: '16px',
-                fontFamily: 'Inter, sans-serif',
-                fontWeight: 400,
-                fontSize: '14px',
-                lineHeight: '21px',
-              }}
-            >
-              <li className="cursor-pointer transition-colors hover:text-white">Eyeglasses</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Sunglasses</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Contact Lenses</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Accessories</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Brands</li>
-            </ul>
-          </div>
-
-          {/* 4. Services */}
-          <div
-            className="flex flex-shrink-0 flex-col"
-            style={{ width: '123.2px', height: '259.2px', gap: '24px' }}
-          >
-            <h4
-              style={{
-                fontFamily: 'Poppins, sans-serif',
-                fontWeight: 600,
-                fontSize: '16px',
-                color: '#FFFFFF',
-                margin: 0,
-              }}
-            >
-              Services
-            </h4>
-            <ul
-              className="flex flex-col text-white/60"
-              style={{
-                gap: '16px',
-                fontFamily: 'Inter, sans-serif',
-                fontWeight: 400,
-                fontSize: '14px',
-                lineHeight: '21px',
-              }}
-            >
-              <li className="cursor-pointer transition-colors hover:text-white">Eye Examination</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Frame Fitting</li>
-              <li className="cursor-pointer transition-colors hover:text-white">
-                Lens Replacement
-              </li>
-              <li className="cursor-pointer transition-colors hover:text-white">Repairs</li>
-              <li>
-                <Link href="/shop" className="transition-colors hover:text-white">
-                  Explore Frames
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* 5. Company */}
-          <div
-            className="flex flex-shrink-0 flex-col"
-            style={{ width: '123.2px', height: '259.2px', gap: '24px' }}
-          >
-            <h4
-              style={{
-                fontFamily: 'Poppins, sans-serif',
-                fontWeight: 600,
-                fontSize: '16px',
-                color: '#FFFFFF',
-                margin: 0,
-              }}
-            >
-              Company
-            </h4>
-            <ul
-              className="flex flex-col text-white/60"
-              style={{
-                gap: '16px',
-                fontFamily: 'Inter, sans-serif',
-                fontWeight: 400,
-                fontSize: '14px',
-                lineHeight: '21px',
-              }}
-            >
-              <li className="cursor-pointer transition-colors hover:text-white">About Us</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Our Story</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Careers</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Blog</li>
-              <li className="cursor-pointer transition-colors hover:text-white">Press</li>
-            </ul>
-          </div>
-
-          {/* 6. Support */}
-          <div
-            className="flex flex-shrink-0 flex-col"
-            style={{ width: '123.2px', height: '259.2px', gap: '24px' }}
-          >
-            <h4
-              style={{
-                fontFamily: 'Poppins, sans-serif',
-                fontWeight: 600,
-                fontSize: '16px',
-                color: '#FFFFFF',
-                margin: 0,
-              }}
-            >
-              Support
-            </h4>
-            <ul
-              className="flex flex-col text-white/60"
-              style={{
-                gap: '16px',
-                fontFamily: 'Inter, sans-serif',
-                fontWeight: 400,
-                fontSize: '14px',
-                lineHeight: '21px',
-              }}
-            >
-              <li className="cursor-pointer transition-colors hover:text-white">Contact Us</li>
-              <li className="cursor-pointer transition-colors hover:text-white">FAQs</li>
-              <li className="cursor-pointer transition-colors hover:text-white">
-                Shipping &<br />
-                Returns
-              </li>
-              <li className="cursor-pointer transition-colors hover:text-white">Privacy Policy</li>
-              <li className="cursor-pointer transition-colors hover:text-white">
-                Terms of Service
-              </li>
-            </ul>
-          </div>
+              <h4
+                style={{
+                  fontFamily: 'var(--font-poppins), sans-serif',
+                  fontWeight: 600,
+                  fontSize: '16px',
+                  color: '#FFFFFF',
+                  margin: 0,
+                }}
+              >
+                {col.title}
+              </h4>
+              <ul className="flex flex-col text-white/60" style={LINK_LIST_STYLE}>
+                {col.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="transition-colors hover:text-white">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
 
         {/* ROW 2: Newsletter Container */}
@@ -323,7 +258,7 @@ const Footer = () => {
           <div className="mb-6 flex flex-col gap-2 lg:mb-0 lg:w-[442.59px]">
             <h4
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 600,
                 fontSize: '20px',
                 lineHeight: '30px',
@@ -332,54 +267,46 @@ const Footer = () => {
                 margin: 0,
               }}
             >
-              Subscribe to Our Newsletter
+              Newsletter
             </h4>
             <p
               className="text-white/60"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: '14px',
                 lineHeight: '21px',
                 margin: 0,
               }}
             >
-              Get exclusive offers, eye care tips, and latest collections delivered to your inbox
+              Offers, eye-care tips and new collections by email — launching soon. In the meantime,
+              get in touch with any question.
             </p>
           </div>
 
-          {/* Newsletter Input */}
-          <div className="flex w-full flex-col items-center gap-3 sm:flex-row lg:w-[447.01px]">
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="h-[46.6px] w-full flex-1 appearance-none rounded-[32px] border-t border-white/20 bg-white/10 px-[20px] text-[#FFFFFF] outline-none placeholder:text-white/40 lg:w-[300px]"
-              style={{
-                fontFamily: 'Inter, sans-serif',
-                fontSize: '14px',
-              }}
-            />
-            <button
-              className="flex w-full items-center justify-center bg-[#E53935] transition-transform hover:scale-105 active:scale-95 sm:w-auto"
+          {/* No newsletter service exists yet, so nothing here submits or
+              pretends to subscribe anyone. */}
+          <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-end lg:w-[447.01px]">
+            <span
+              className="rounded-[32px] border border-white/20 px-[20px] py-[12px] text-white/70"
+              style={{ fontFamily: 'var(--font-montserrat), sans-serif', fontSize: '14px' }}
+            >
+              Newsletter coming soon
+            </span>
+            <Link
+              href="/contact"
+              className="flex items-center justify-center bg-[#E53935] text-white transition-transform hover:scale-105 active:scale-95"
               style={{
                 width: '135.01px',
                 height: '46.6px',
                 borderRadius: '32px',
-                boxShadow: '0px 4px 6px -4px rgba(0,0,0,0.1), 0px 10px 15px -3px rgba(0,0,0,0.1)',
+                fontFamily: 'var(--font-poppins), sans-serif',
+                fontWeight: 600,
+                fontSize: '14px',
               }}
             >
-              <span
-                style={{
-                  fontFamily: 'Poppins, sans-serif',
-                  fontWeight: 600,
-                  fontSize: '14px',
-                  color: '#FFFFFF',
-                  margin: 0,
-                }}
-              >
-                Subscribe
-              </span>
-            </button>
+              Contact Us
+            </Link>
           </div>
         </div>
 
@@ -388,35 +315,31 @@ const Footer = () => {
           <p
             className="text-white/40"
             style={{
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: '14px',
               margin: 0,
             }}
           >
-            © 2026 Optex Opticians. All rights reserved.
+            © {new Date().getFullYear()} Optex Opticians. All rights reserved.
           </p>
 
-          <div className="flex flex-row items-center gap-[12px]">
-            {['FB', 'IG', 'TW', 'LN'].map((social) => (
-              <div
-                key={social}
-                className="flex cursor-pointer items-center justify-center bg-white/10 transition-colors hover:bg-white/20"
-                style={{ width: '40px', height: '40px', borderRadius: '50%' }}
-              >
-                <span
-                  style={{
-                    fontFamily: 'Poppins, sans-serif',
-                    fontWeight: 600,
-                    fontSize: '12px',
-                    color: '#FFFFFF',
-                  }}
-                >
-                  {social}
-                </span>
-              </div>
-            ))}
-          </div>
+          <p
+            className="text-white/40"
+            style={{
+              fontFamily: 'var(--font-montserrat), sans-serif',
+              fontSize: '14px',
+              margin: 0,
+            }}
+          >
+            <Link href="/privacy" className="hover:text-white">
+              Privacy
+            </Link>
+            {' · '}
+            <Link href="/terms" className="hover:text-white">
+              Terms
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

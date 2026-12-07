@@ -1,0 +1,189 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { api } from '@/lib/api';
+import { kes } from '@/lib/money';
+import { useAuth } from '@/context/AuthContext';
+import { BUSINESS } from '@/lib/business';
+import { paymentState } from '@/lib/payments';
+
+const METHOD = { mpesa: 'M-Pesa', pesapal: 'Pesapal (card/mobile)', cod: 'Cash on delivery' };
+const STATE_LABEL = {
+  paid: 'Paid',
+  cod: 'To be paid on delivery',
+  pending: 'Awaiting payment',
+  failed: 'Payment failed',
+  expired: 'Payment window expired',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+
+function formatDateTime(iso) {
+  return new Date(iso).toLocaleString('en-KE', {
+    timeZone: 'Africa/Nairobi',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * Printable order receipt. Plain HTML + print CSS (the site chrome is hidden
+ * by the `@media print` rules in globals.css), so "Print → Save as PDF" gives
+ * the customer a clean copy. Figures come straight from the order; VAT is the
+ * 16% line the cart and `place_order` add on top of the discounted subtotal.
+ */
+export default function ReceiptPage() {
+  const { id } = useParams();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id ?? null;
+  const [order, setOrder] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (authLoading || !userId) return;
+    api.orders
+      .get(id)
+      .then(setOrder)
+      .catch((err) =>
+        setError(
+          err?.status === 404 ? 'Order not found.' : err?.message || 'Could not load this order.',
+        ),
+      );
+  }, [authLoading, userId, id]);
+
+  if (error) {
+    return <p className="mx-auto max-w-2xl px-4 pt-32 text-center text-red-600">{error}</p>;
+  }
+  if (!order) {
+    return (
+      <p className="mx-auto max-w-2xl px-4 pt-32 text-center text-gray-500">Loading receipt…</p>
+    );
+  }
+
+  const state = paymentState(order);
+  const shipping = order.shipping ?? {};
+  const reference = order.paymentReference ?? order.mpesaReceipt ?? null;
+  const money = (n) => kes(Number(n ?? 0), { precise: true });
+
+  return (
+    <div className="bg-[#f4f6f8] px-4 pb-16 pt-28 print:bg-white print:p-0">
+      <div className="mx-auto mb-4 flex max-w-2xl justify-between print:hidden">
+        <Link
+          href={`/order-confirmation/${order.id}`}
+          className="text-brand-blue text-sm font-bold underline"
+        >
+          ← Back to order
+        </Link>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="bg-brand-blue rounded-full px-5 py-2 text-sm font-bold text-white"
+        >
+          Print / Save as PDF
+        </button>
+      </div>
+
+      <article
+        className="mx-auto max-w-2xl rounded-[16px] border border-gray-200 bg-white p-8 text-[13px] text-gray-800 print:max-w-none print:rounded-none print:border-0 print:p-0"
+        data-testid="order-receipt"
+      >
+        <header className="mb-6 flex items-start justify-between border-b border-gray-200 pb-4">
+          <div>
+            <p className="text-brand-blue text-[20px] font-black">{BUSINESS.name}</p>
+            <p>{BUSINESS.address}</p>
+            <p>
+              {BUSINESS.phone} · {BUSINESS.email}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-[16px] font-black uppercase tracking-wide">Receipt</p>
+            <p>Order {order.orderNumber}</p>
+            <p>{formatDateTime(order.createdAt)}</p>
+          </div>
+        </header>
+
+        <section className="mb-6 grid grid-cols-2 gap-6">
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-500">
+              Customer
+            </p>
+            {shipping.name ? <p className="font-semibold">{shipping.name}</p> : null}
+            {shipping.phone ? <p>{shipping.phone}</p> : null}
+            {shipping.address ? <p>{shipping.address}</p> : null}
+            {shipping.city || shipping.county ? (
+              <p>{[shipping.city, shipping.county].filter(Boolean).join(', ')}</p>
+            ) : null}
+          </div>
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-500">
+              Payment
+            </p>
+            <p>{METHOD[order.paymentMethod] ?? order.paymentMethod ?? '—'}</p>
+            <p className="font-semibold">{STATE_LABEL[state] ?? state}</p>
+            {reference ? <p>Ref: {reference}</p> : null}
+          </div>
+        </section>
+
+        <table className="mb-6 w-full border-collapse">
+          <thead>
+            <tr className="border-b border-gray-300 text-left text-[11px] uppercase tracking-wider text-gray-500">
+              <th className="py-2">Item</th>
+              <th className="py-2 text-right">Qty</th>
+              <th className="py-2 text-right">Unit price</th>
+              <th className="py-2 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(order.items ?? []).map((item) => (
+              <tr key={item.id} className="border-b border-gray-100">
+                <td className="py-2">{item.product?.name ?? 'Item'}</td>
+                <td className="py-2 text-right">{item.quantity}</td>
+                <td className="py-2 text-right">{money(item.unitPriceKes)}</td>
+                <td className="py-2 text-right">
+                  {money(Number(item.unitPriceKes) * item.quantity)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <dl className="ml-auto w-full max-w-xs space-y-1">
+          <Row label="Subtotal" value={money(order.subtotalKes)} />
+          {Number(order.discountKes) > 0 ? (
+            <Row
+              label={`Discount${order.promoCode ? ` (${order.promoCode})` : ''}`}
+              value={`- ${money(order.discountKes)}`}
+            />
+          ) : null}
+          <Row label="VAT (16%)" value={money(order.vatKes)} />
+          <Row
+            label="Delivery"
+            value={Number(order.shippingKes) > 0 ? money(order.shippingKes) : 'Free'}
+          />
+          <div className="flex justify-between border-t border-gray-300 pt-2 text-[15px] font-black">
+            <dt>Total (KES)</dt>
+            <dd>{money(order.totalKes)}</dd>
+          </div>
+        </dl>
+
+        <p className="mt-8 text-[11px] text-gray-500">
+          All amounts in Kenyan Shillings (KES). Thank you for shopping with {BUSINESS.name}.
+        </p>
+      </article>
+    </div>
+  );
+}
+
+function Row({ label, value }) {
+  return (
+    <div className="flex justify-between">
+      <dt className="text-gray-600">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}

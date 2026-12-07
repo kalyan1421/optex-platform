@@ -101,7 +101,9 @@ test.describe('Storefront purchase path', () => {
 
     // The price is the one number a customer acts on, so its absence is a
     // failure, not a nitpick.
-    await expect(page.getByText(/KSH\.\s*[\d,]+/i).first()).toBeVisible();
+    // One label across the storefront since the launch sprint: "KES 1,234"
+    // (lib/money.js) — previously "KSH.", "Ksh" and "KES" all appeared.
+    await expect(page.getByText(/KES\s+[1-9][\d,]*/).first()).toBeVisible();
   });
 
   test('adding to cart lands on the cart with the item and a total', async ({ page }) => {
@@ -120,10 +122,11 @@ test.describe('Storefront purchase path', () => {
     await expect(page.getByText(/you have [1-9]\d* items? in your bag/i)).toBeVisible();
 
     // Order summary must carry a grouped, non-zero total — this is the
-    // regression that shipped once already, as "KSH. 32000.00".
-    const total = page.getByText(/KSH\.\s*[\d,]+\.\d{2}/).first();
+    // regression that shipped once already, as "KSH. 32000.00". The label is
+    // "KES" since the launch sprint unified the currency text (lib/money.js).
+    const total = page.getByText(/KES\s+[\d,]+\.\d{2}/).first();
     await expect(total).toBeVisible();
-    await expect(total).not.toHaveText(/KSH\.\s*0\.00/);
+    await expect(total).not.toHaveText(/KES\s+0\.00/);
   });
 
   test('checkout sends a signed-out shopper to login', async ({ page }) => {

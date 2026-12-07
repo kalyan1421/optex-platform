@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
-import { formatKes } from '@optex/ui';
+import { kes } from '@/lib/money';
 import { getProductImageUrl } from '@/lib/product-image';
 import StarRating from '@/components/ui/StarRating';
 import WishlistToggle from '@/components/wishlist/WishlistToggle';
@@ -73,7 +73,7 @@ function ProductCard({ product }) {
         </p>
         <div className="flex items-center justify-between gap-3 border-t border-[#ddd] pt-2">
           <p className="text-brand-blue text-[18px] font-black tracking-tight">
-            {formatKes(Number(product.price_kes))}
+            {kes(Number(product.price_kes))}
           </p>
           <button
             type="button"

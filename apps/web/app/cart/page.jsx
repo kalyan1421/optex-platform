@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import EmptyCartState from '@/components/ui/EmptyCartState';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import { DELIVERY_FEE_KES } from '@/lib/pricing';
 import { PRODUCT_PLACEHOLDER } from '@/lib/product-image';
 
@@ -184,7 +184,7 @@ const Cart = () => {
               <h1
                 className="m-0 text-[#141776]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: '36px',
                   lineHeight: '46.8px',
                   fontWeight: 700,
@@ -195,7 +195,7 @@ const Cart = () => {
               <p
                 className="m-0 text-[#464652]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '27px',
                   fontWeight: 400,
@@ -240,7 +240,7 @@ const Cart = () => {
                             <p
                               className="mb-[4px] uppercase text-[#B51A13]"
                               style={{
-                                fontFamily: 'Manrope, sans-serif',
+                                fontFamily: 'var(--font-montserrat), sans-serif',
                                 fontSize: '15.75px',
                                 lineHeight: '18.9px',
                                 fontWeight: 700,
@@ -253,7 +253,7 @@ const Cart = () => {
                           <h3
                             className="m-0 text-[#141776]"
                             style={{
-                              fontFamily: 'Manrope, sans-serif',
+                              fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: '27px',
                               lineHeight: '37.8px',
                               fontWeight: 700,
@@ -266,18 +266,18 @@ const Cart = () => {
                           <span
                             className="mb-[3px] text-[#141776]"
                             style={{
-                              fontFamily: 'Manrope, sans-serif',
+                              fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: '12px',
                               lineHeight: '37.8px',
                               fontWeight: 700,
                             }}
                           >
-                            KSH.
+                            KES
                           </span>
                           <span
                             className="text-[#141776]"
                             style={{
-                              fontFamily: 'Manrope, sans-serif',
+                              fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: '27px',
                               lineHeight: '37.8px',
                               fontWeight: 700,
@@ -291,7 +291,7 @@ const Cart = () => {
                         <p
                           className="mb-0 mt-[4px] text-[#464652]"
                           style={{
-                            fontFamily: 'Manrope, sans-serif',
+                            fontFamily: 'var(--font-montserrat), sans-serif',
                             fontSize: '18px',
                             lineHeight: '27px',
                             fontWeight: 400,
@@ -323,7 +323,7 @@ const Cart = () => {
                         <span
                           className="text-center text-[#141776]"
                           style={{
-                            fontFamily: 'Manrope, sans-serif',
+                            fontFamily: 'var(--font-montserrat), sans-serif',
                             fontSize: '18px',
                             lineHeight: '27px',
                             fontWeight: 400,
@@ -361,7 +361,7 @@ const Cart = () => {
                         <TrashIcon />
                         <span
                           style={{
-                            fontFamily: 'Manrope, sans-serif',
+                            fontFamily: 'var(--font-montserrat), sans-serif',
                             fontSize: '18px',
                             lineHeight: '27px',
                             fontWeight: 400,
@@ -381,7 +381,7 @@ const Cart = () => {
               <span
                 className="text-[#141776]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '15.75px',
                   lineHeight: '18.9px',
                   fontWeight: 700,
@@ -415,7 +415,7 @@ const Cart = () => {
                         placeholder="Enter code"
                         className="w-full bg-transparent text-[#6B7280] outline-none"
                         style={{
-                          fontFamily: 'Manrope, sans-serif',
+                          fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
                           lineHeight: '100%',
                           fontWeight: 400,
@@ -427,7 +427,7 @@ const Cart = () => {
                       disabled={promoLoading}
                       className="hover:bg-brand-blue box-border flex h-[56.25px] w-full shrink-0 items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:opacity-60 sm:w-[122.56px]"
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '18px',
                         lineHeight: '27px',
                         fontWeight: 400,
@@ -450,7 +450,7 @@ const Cart = () => {
               <h2
                 className="m-0 text-[#141776]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '27px',
                   lineHeight: '37.8px',
                   fontWeight: 700,
@@ -464,7 +464,7 @@ const Cart = () => {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
@@ -475,20 +475,20 @@ const Cart = () => {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
                     }}
                   >
-                    KSH. {formatCurrency(subtotal)}
+                    KES {formatCurrency(subtotal)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
@@ -499,20 +499,20 @@ const Cart = () => {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
                     }}
                   >
-                    KSH. {formatCurrency(shippingKes)}
+                    KES {formatCurrency(shippingKes)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
@@ -523,13 +523,13 @@ const Cart = () => {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '27px',
                       fontWeight: 400,
                     }}
                   >
-                    KSH. {formatCurrency(estimatedTax)}
+                    KES {formatCurrency(estimatedTax)}
                   </span>
                 </div>
                 {promoDiscount > 0 && (
@@ -537,7 +537,7 @@ const Cart = () => {
                     <span
                       className="font-medium text-green-600"
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '18px',
                         lineHeight: '27px',
                         fontWeight: 400,
@@ -548,13 +548,13 @@ const Cart = () => {
                     <span
                       className="font-medium text-green-600"
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '18px',
                         lineHeight: '27px',
                         fontWeight: 400,
                       }}
                     >
-                      - KSH. {formatCurrency(promoDiscount)}
+                      - KES {formatCurrency(promoDiscount)}
                     </span>
                   </div>
                 )}
@@ -564,7 +564,7 @@ const Cart = () => {
                 <span
                   className="text-[#141776]"
                   style={{
-                    fontFamily: 'Manrope, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '27px',
                     lineHeight: '37.8px',
                     fontWeight: 700,
@@ -576,18 +576,18 @@ const Cart = () => {
                   <span
                     className="mb-[4px] text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
                       lineHeight: '37.8px',
                       fontWeight: 700,
                     }}
                   >
-                    KSH.
+                    KES
                   </span>
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '27px',
                       lineHeight: '37.8px',
                       fontWeight: 700,
@@ -604,7 +604,7 @@ const Cart = () => {
               >
                 <span
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontSize: '20.25px',
                     lineHeight: '30.38px',
                     fontWeight: 700,
@@ -631,7 +631,7 @@ const Cart = () => {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '13.5px',
                       lineHeight: '16.2px',
                       fontWeight: 500,
@@ -657,13 +657,13 @@ const Cart = () => {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '13.5px',
                       lineHeight: '16.2px',
                       fontWeight: 500,
                     }}
                   >
-                    Standard delivery countrywide, KSH. {formatCurrency(DELIVERY_FEE_KES)}
+                    Standard delivery countrywide, KES {formatCurrency(DELIVERY_FEE_KES)}
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">
@@ -673,13 +673,13 @@ const Cart = () => {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '13.5px',
                       lineHeight: '16.2px',
                       fontWeight: 500,
                     }}
                   >
-                    30-day hassle-free return policy
+                    Damaged or incorrect items put right
                   </span>
                 </div>
               </div>

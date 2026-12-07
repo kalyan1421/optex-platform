@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCompare } from '@/context/CompareContext';
 import { useCart } from '@/context/CartContext';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 
 /** Row definitions for the comparison table, in display order. */
 const SPEC_ROWS = [
@@ -18,7 +18,7 @@ const SPEC_ROWS = [
 
 function cellValue(item, row) {
   const raw = item[row.key];
-  if (row.isPrice) return `KSH. ${formatKesNumber(raw)}`;
+  if (row.isPrice) return `KES ${formatKesNumber(raw)}`;
   return raw || '—';
 }
 

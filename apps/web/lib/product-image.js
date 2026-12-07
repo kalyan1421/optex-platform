@@ -1,7 +1,5 @@
 const SEED_MAP = {
-  'executive_pro.png': '/images/executive_pro.png',
-  'classic_aviator.png': '/images/classic_aviator.png',
-  'retro_round.png': '/images/retro_round.png',
+  'classic_aviator.png': '/images/classic_aviator.webp',
 };
 
 /**
@@ -9,6 +7,18 @@ const SEED_MAP = {
  * real product photo: the fallback used to be Executive Pro's photo, so every
  * imageless product was displayed as Executive Pro.
  */
+/**
+ * Remote hosts `next.config.js` lets next/image load. Anything else (e.g. the
+ * retired lens2cart.com reference photos still on old order lines) would make
+ * next/image throw, so it is swapped for the placeholder instead.
+ */
+const ALLOWED_REMOTE =
+  /^https?:\/\/([^/]+\.supabase\.(co|in)|images\.unsplash\.com|(127\.0\.0\.1|localhost):54321)(\/|$)/;
+
+function isAllowedRemoteImage(url) {
+  return ALLOWED_REMOTE.test(url);
+}
+
 export const PRODUCT_PLACEHOLDER = '/images/product-placeholder.svg';
 
 /**
@@ -27,7 +37,11 @@ export const PRODUCT_PLACEHOLDER = '/images/product-placeholder.svg';
  */
 export function resolveImageUrl(img, fallback = PRODUCT_PLACEHOLDER) {
   if (!img) return fallback;
-  if (img.startsWith('http')) return img;
+  if (img.startsWith('http')) return isAllowedRemoteImage(img) ? img : fallback;
+  // Photos shipped with the storefront itself (contract C10): served from
+  // apps/web/public, same origin, so next/image can optimise them as-is.
+  // Anything that needs an absolute URL (JSON-LD, emails) prefixes siteUrl().
+  if (img.startsWith('/products/') || img.startsWith('/images/')) return img;
   if (img.startsWith('/seed/')) {
     const name = img.replace('/seed/', '');
     return SEED_MAP[name] ?? fallback;

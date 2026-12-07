@@ -6,16 +6,39 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env';
+import { csvDocument } from '../../common/csv';
+import { maskPhone } from '../../common/redact';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
 import { EmailService } from '../notifications/email.service';
 import { SmsService } from '../notifications/sms.service';
-import { MpesaPushOutcomeUnknownException, MpesaService } from './mpesa.service';
-import { PesapalService } from './pesapal.service';
+import {
+  MpesaPushOutcomeUnknownException,
+  MpesaService,
+  type StkPushResponse,
+  type StkQueryResponse,
+} from './mpesa.service';
+import {
+  PesapalService,
+  type PesapalSubmitResponse,
+  type PesapalTransactionStatus,
+} from './pesapal.service';
+import {
+  isMockMpesaId,
+  isMockPesapalId,
+  mockPesapalStatus,
+  mockPesapalSubmit,
+  mockReceipt,
+  mockStkPushResponse,
+  mockStkQuery,
+} from './mock-payments';
 import {
   ATTEMPT_POLL_MS,
   ATTEMPT_WAIT_MS,
@@ -23,7 +46,9 @@ import {
   MAX_STK_DESTINATIONS_PER_ORDER,
   PAYMENT_ATTEMPT_WINDOW_SECONDS,
   TX_STATUS,
+  type PaymentsMode,
   normalizeKenyanMsisdn,
+  resolvePaymentsMode,
 } from './payments.constants';
 import {
   type AttemptClaim,
@@ -37,6 +62,7 @@ import {
   PaymentProviderFilter,
 } from './dto/admin-list-payments-query.dto';
 import { ReconcileProvider } from './dto/reconcile-payment.dto';
+import type { ResolveAttentionDto } from './dto/resolve-attention.dto';
 import {
   AdminPaymentView,
   MpesaStatusView,
@@ -45,7 +71,22 @@ import {
   PesapalInitiateResult,
   PesapalStatusView,
   ReconcileResult,
+  type MockCompleteResult,
+  type PaymentsConfigView,
+  type PaymentsNeedingAttentionView,
+  type ResolveAttentionResult,
 } from './dto/payment-views';
+
+/** C5/C7: stable code clients branch on when an order can no longer be paid. */
+export const ORDER_NOT_PAYABLE = 'ORDER_NOT_PAYABLE';
+
+/** C6: hard ceiling on CSV export rows. */
+export const EXPORT_MAX_ROWS = 10_000;
+
+/** C6: a bare `YYYY-MM-DD` upper bound includes that whole day. */
+export function inclusiveUpperBound(to: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(to) ? `${to}T23:59:59.999Z` : to;
+}
 
 /**
  * Daraja CheckoutRequestIDs look like `ws_CO_04112024103045123456789` — letters,
@@ -134,7 +175,7 @@ interface StkCallback {
  * and (b) the order isn't already `paid` before applying.
  */
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements OnModuleInit {
   private readonly logger = new Logger(PaymentsService.name);
 
   constructor(
@@ -144,10 +185,193 @@ export class PaymentsService {
     private readonly email: EmailService,
     private readonly sms: SmsService,
     private readonly auditLog: AuditLogService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   private get db() {
     return this.supabase.client;
+  }
+
+  onModuleInit(): void {
+    if (this.isMockMode()) {
+      // Deliberately loud and allowed in any NODE_ENV (owner decision, C3):
+      // the demo deployment runs this way until live credentials exist.
+      this.logger.warn(
+        '*** PAYMENTS_MODE=mock — M-Pesa and Pesapal are SIMULATED. No provider is contacted, ' +
+          'no money moves, and orders are marked paid by the simulator. Never run a real shop like this. ***',
+      );
+    }
+  }
+
+  /** True when `PAYMENTS_MODE=mock` (C3). */
+  isMockMode(): boolean {
+    return this.config.get('PAYMENTS_MODE', { infer: true }) === 'mock';
+  }
+
+  /** C2: `GET /payments/config` — which mode the storefront banner reflects. */
+  paymentsConfig(): PaymentsConfigView {
+    const mode: PaymentsMode = resolvePaymentsMode({
+      NODE_ENV: this.config.get('NODE_ENV', { infer: true }),
+      PAYMENTS_MODE: this.config.get('PAYMENTS_MODE', { infer: true }),
+      MPESA_ENV: this.config.get('MPESA_ENV', { infer: true }),
+      PESAPAL_ENV: this.config.get('PESAPAL_ENV', { infer: true }),
+    });
+    const methods: ('cod' | 'mpesa' | 'pesapal')[] = [];
+    // C8: cash on delivery first when offered (COD_ENABLED, default on).
+    if (this.config.get('COD_ENABLED', { infer: true })?.trim().toLowerCase() !== 'false') {
+      methods.push('cod');
+    }
+    if (mode === 'mock' || this.mpesa.isConfigured()) methods.push('mpesa');
+    if (mode === 'mock' || this.pesapal.isConfigured()) methods.push('pesapal');
+    return { mode, methods };
+  }
+
+  /**
+   * C9: the storefront/app TEST payment screen settles a mock transaction.
+   *
+   * 404 unless `PAYMENTS_MODE=mock` — outside mock mode this endpoint does not
+   * exist as far as a caller can tell. Only `ws_MOCK_` / `MOCK-` references are
+   * accepted, so a real Daraja/Pesapal transaction can never be settled here,
+   * and the caller must own the order. Success goes through the SAME
+   * `applyMpesaSuccess` / `creditOrder` path as a real confirmation (including
+   * C5's refusal to revive an expired order); failure marks the transaction
+   * failed. Idempotent: a settled transaction just reports its state.
+   */
+  async mockComplete(
+    authUserId: string,
+    reference: string,
+    outcome: 'success' | 'failure',
+  ): Promise<MockCompleteResult> {
+    const notFound = () => new NotFoundException('No test payment with that reference.');
+    if (!this.isMockMode()) throw notFound();
+
+    if (isMockMpesaId(reference)) {
+      const tx = await this.findMpesaTxByCheckout(reference);
+      if (!tx?.order_id) throw notFound();
+      const { order } = await this.resolveOwnedOrder(authUserId, tx.order_id);
+      if (!FINAL_TX_STATUSES.includes(tx.status)) {
+        if (outcome === 'success') {
+          await this.applyMpesaSuccess(tx, {
+            ResultCode: 0,
+            ResultDesc: '[TEST MODE] Simulated success',
+            receiptNumber: mockReceipt(),
+            source: 'mock_screen',
+            providerConfirmed: true,
+          });
+        } else {
+          await this.markMpesaFailed(tx, 1032, '[TEST MODE] Request cancelled by user', {
+            source: 'mock_screen',
+          });
+        }
+      }
+      const fresh = (await this.findMpesaTxByCheckout(reference)) ?? tx;
+      return {
+        reference,
+        provider: 'mpesa',
+        orderId: order.id,
+        orderNumber: order.order_number,
+        status: fresh.status,
+        paid: fresh.status === TX_STATUS.MATCHED,
+      };
+    }
+
+    if (isMockPesapalId(reference)) {
+      const tx = await this.findPesapalTx(reference);
+      if (!tx?.order_id) throw notFound();
+      const { order } = await this.resolveOwnedOrder(authUserId, tx.order_id);
+      let status = tx.status ?? TX_STATUS.PENDING;
+      if (!FINAL_TX_STATUSES.includes(status)) {
+        if (outcome === 'success') {
+          status = (await this.reconcilePesapal(tx, mockPesapalStatus(tx))).status;
+        } else {
+          const { error } = await this.db
+            .from('pesapal_transactions')
+            .update({
+              status: TX_STATUS.FAILED,
+              raw: { ...(tx.raw ?? {}), stage: 'status', source: 'mock_screen', status_code: 2 },
+            })
+            .eq('id', tx.id)
+            .neq('status', TX_STATUS.MATCHED);
+          if (error) throw toHttpException(error);
+          status = TX_STATUS.FAILED;
+        }
+      }
+      return {
+        reference,
+        provider: 'pesapal',
+        orderId: order.id,
+        orderNumber: order.order_number,
+        status,
+        paid: status === TX_STATUS.MATCHED,
+      };
+    }
+
+    throw notFound();
+  }
+
+  // ── Provider seams: the only places mock mode differs from the real flow ──
+
+  private async pushStk(order: OrderRow, phone: string): Promise<StkPushResponse> {
+    if (this.isMockMode()) return mockStkPushResponse();
+    return this.mpesa.stkPush({
+      amount: order.total_kes,
+      phone,
+      accountReference: order.order_number,
+      transactionDesc: `Order ${order.order_number}`.slice(0, 13),
+    });
+  }
+
+  /**
+   * STK status for a recorded transaction. A mock id is answered by the
+   * simulator while mock mode is on and reported as still pending otherwise —
+   * it is never sent to Daraja and can never credit an order outside mock mode.
+   */
+  private async queryStk(tx: MpesaTxRow, checkoutRequestId: string): Promise<StkQueryResponse> {
+    if (isMockMpesaId(checkoutRequestId)) {
+      if (this.isMockMode()) return mockStkQuery(tx);
+      return {
+        CheckoutRequestID: checkoutRequestId,
+        ResultDesc: 'Simulated payment (mock mode is off)',
+      };
+    }
+    return this.mpesa.stkQuery(checkoutRequestId);
+  }
+
+  private async submitPesapal(
+    order: OrderRow,
+    customer: CustomerContact | null,
+  ): Promise<PesapalSubmitResponse> {
+    if (this.isMockMode()) {
+      const web = this.config.get('WEB_APP_URL', { infer: true }) || 'http://localhost:1112';
+      return mockPesapalSubmit(web, order);
+    }
+    const [firstName, ...rest] = (customer?.full_name ?? '').trim().split(' ');
+    return this.pesapal.submitOrder({
+      merchantReference: order.order_number,
+      amount: order.total_kes,
+      description: `Optex order ${order.order_number}`,
+      billing: {
+        email_address: customer?.email ?? undefined,
+        phone_number: customer?.phone ?? undefined,
+        first_name: firstName || undefined,
+        last_name: rest.join(' ') || undefined,
+      },
+    });
+  }
+
+  private async pesapalStatus(tx: PesapalTxRow): Promise<PesapalTransactionStatus> {
+    if (isMockPesapalId(tx.pesapal_order_id)) {
+      // C9: a mock card payment is settled only by the test screen's explicit
+      // choice (`mockComplete`), so "Cancel" really leaves it unpaid. Until
+      // then — and always outside mock mode — it reads as pending.
+      return {
+        status_code: 0,
+        payment_status_description: this.isMockMode()
+          ? 'Pending (test payment — use the test payment screen)'
+          : 'Simulated payment (mock mode is off)',
+      };
+    }
+    return this.pesapal.getTransactionStatus(tx.pesapal_order_id);
   }
 
   // ───────────────────────── M-Pesa ──────────────────────────────────────
@@ -199,14 +423,9 @@ export class PaymentsService {
       return outcome.result;
     }
 
-    let push: Awaited<ReturnType<MpesaService['stkPush']>>;
+    let push: StkPushResponse;
     try {
-      push = await this.mpesa.stkPush({
-        amount: order.total_kes,
-        phone,
-        accountReference: order.order_number,
-        transactionDesc: `Order ${order.order_number}`.slice(0, 13),
-      });
+      push = await this.pushStk(order, phone);
     } catch (err) {
       // Anything but "outcome unknown" happened before the push left, or after
       // Daraja said no — nothing is on a handset, so free the order for an
@@ -278,7 +497,7 @@ export class PaymentsService {
     // Confirm the caller owns the order behind this transaction.
     await this.resolveOwnedOrder(authUserId, tx.order_id);
 
-    const result = await this.mpesa.stkQuery(checkoutRequestId);
+    const result = await this.queryStk(tx, checkoutRequestId);
     const resultCode = result.ResultCode !== undefined ? Number(result.ResultCode) : null;
 
     // Reconcile from the query result if it resolved and the tx is still open.
@@ -287,6 +506,7 @@ export class PaymentsService {
         await this.applyMpesaSuccess(tx, {
           ResultCode: 0,
           ResultDesc: result.ResultDesc,
+          receiptNumber: isMockMpesaId(checkoutRequestId) ? mockReceipt() : undefined,
           source: 'query',
           providerConfirmed: true,
         });
@@ -336,9 +556,9 @@ export class PaymentsService {
     // Daraja STK callbacks are unauthenticated and their ResultCode and
     // CallbackMetadata can be forged. Treat this request only as a trigger;
     // the provider's authenticated STK query is the source of truth.
-    let query: Awaited<ReturnType<MpesaService['stkQuery']>>;
+    let query: StkQueryResponse;
     try {
-      query = await this.mpesa.stkQuery(stk.CheckoutRequestID);
+      query = await this.queryStk(tx, stk.CheckoutRequestID);
     } catch (error) {
       this.logger.error(
         `M-Pesa callback re-query failed for ${stk.CheckoutRequestID}: ${(error as Error).message}`,
@@ -547,18 +767,7 @@ export class PaymentsService {
     }
 
     try {
-      const [firstName, ...rest] = (customer?.full_name ?? '').trim().split(' ');
-      const submitted = await this.pesapal.submitOrder({
-        merchantReference: order.order_number,
-        amount: order.total_kes,
-        description: `Optex order ${order.order_number}`,
-        billing: {
-          email_address: customer?.email ?? undefined,
-          phone_number: customer?.phone ?? undefined,
-          first_name: firstName || undefined,
-          last_name: rest.join(' ') || undefined,
-        },
-      });
+      const submitted = await this.submitPesapal(order, customer);
 
       const { error } = await this.db.from('pesapal_transactions').insert({
         pesapal_order_id: submitted.order_tracking_id,
@@ -637,8 +846,11 @@ export class PaymentsService {
    * Re-query Pesapal for the authoritative status and apply it idempotently.
    * Returns the resolved status view.
    */
-  private async reconcilePesapal(tx: PesapalTxRow): Promise<PesapalStatusView> {
-    const remote = await this.pesapal.getTransactionStatus(tx.pesapal_order_id);
+  private async reconcilePesapal(
+    tx: PesapalTxRow,
+    knownStatus?: PesapalTransactionStatus,
+  ): Promise<PesapalStatusView> {
+    const remote = knownStatus ?? (await this.pesapalStatus(tx));
     const code = remote.status_code ?? null;
     const desc = remote.payment_status_description ?? null;
 
@@ -723,8 +935,58 @@ export class PaymentsService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
 
+    const collected = await this.collectPayments(query, 500);
+
+    const total = collected.length;
+    const start = (page - 1) * pageSize;
+    const items = collected.slice(start, start + pageSize);
+
+    return { items, page, pageSize, total };
+  }
+
+  /**
+   * C6: `GET /admin/payments/export` — the list's filters, as CSV, newest
+   * first, capped at {@link EXPORT_MAX_ROWS}. Payer phones are included: the
+   * route carries the same `payments.read` permission as the list that already
+   * shows them.
+   */
+  async adminExportPaymentsCsv(query: AdminListPaymentsQueryDto): Promise<string> {
+    const rows = (await this.collectPayments(query, EXPORT_MAX_ROWS)).slice(0, EXPORT_MAX_ROWS);
+    return csvDocument(
+      [
+        'id',
+        'provider',
+        'reference',
+        'amount_kes',
+        'status',
+        'order_id',
+        'order_number',
+        'customer_phone',
+        'method',
+        'received_at',
+      ],
+      rows.map((r) => [
+        r.id,
+        r.provider,
+        r.reference,
+        r.amountKes,
+        r.status,
+        r.orderId,
+        r.orderNumber,
+        r.customerPhone,
+        r.method,
+        r.receivedAt,
+      ]),
+    );
+  }
+
+  private async collectPayments(
+    query: AdminListPaymentsQueryDto,
+    limitPerProvider: number,
+  ): Promise<AdminPaymentView[]> {
     const wantMpesa = !query.provider || query.provider === PaymentProviderFilter.MPESA;
     const wantPesapal = !query.provider || query.provider === PaymentProviderFilter.PESAPAL;
+    const to = query.to ? inclusiveUpperBound(query.to) : undefined;
 
     const collected: AdminPaymentView[] = [];
 
@@ -736,7 +998,11 @@ export class PaymentsService {
         );
       if (query.status) q = q.eq('status', query.status);
       if (query.orderId) q = q.eq('order_id', query.orderId);
-      const { data, error } = await q.order('received_at', { ascending: false }).limit(500);
+      if (query.from) q = q.gte('received_at', query.from);
+      if (to) q = q.lte('received_at', to);
+      const { data, error } = await q
+        .order('received_at', { ascending: false })
+        .limit(limitPerProvider);
       if (error) throw toHttpException(error);
       for (const r of (data ?? []) as unknown as (MpesaTxRow & {
         order: { order_number: string } | null;
@@ -764,7 +1030,11 @@ export class PaymentsService {
         );
       if (query.status) q = q.eq('status', query.status);
       if (query.orderId) q = q.eq('order_id', query.orderId);
-      const { data, error } = await q.order('received_at', { ascending: false }).limit(500);
+      if (query.from) q = q.gte('received_at', query.from);
+      if (to) q = q.lte('received_at', to);
+      const { data, error } = await q
+        .order('received_at', { ascending: false })
+        .limit(limitPerProvider);
       if (error) throw toHttpException(error);
       for (const r of (data ?? []) as unknown as (PesapalTxRow & {
         order: { order_number: string } | null;
@@ -785,12 +1055,7 @@ export class PaymentsService {
     }
 
     collected.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
-
-    const total = collected.length;
-    const start = (page - 1) * pageSize;
-    const items = collected.slice(start, start + pageSize);
-
-    return { items, page, pageSize, total };
+    return collected;
   }
 
   /**
@@ -851,7 +1116,7 @@ export class PaymentsService {
         };
       }
 
-      const result = await this.mpesa.stkQuery(checkoutId);
+      const result = await this.queryStk(tx, checkoutId);
       const resultCode = result.ResultCode !== undefined ? Number(result.ResultCode) : null;
 
       if (resultCode === null) {
@@ -871,6 +1136,7 @@ export class PaymentsService {
         await this.applyMpesaSuccess(tx, {
           ResultCode: 0,
           ResultDesc: result.ResultDesc,
+          receiptNumber: isMockMpesaId(checkoutId) ? mockReceipt() : undefined,
           source: 'reconcile',
           providerConfirmed: true,
         });
@@ -1219,7 +1485,7 @@ export class PaymentsService {
       // This is a customer action worth being able to correlate, not a
       // privileged one.
       this.logger.warn(
-        `STK push for order ${order.id} targets a number other than the customer's own ` +
+        `STK push for order ${order.id} targets ${maskPhone(phone)}, not the customer's own number ` +
           `(${used.size + (used.has(phone) ? 0 : 1)}/${MAX_STK_DESTINATIONS_PER_ORDER} destinations used)`,
       );
     }
@@ -1264,11 +1530,23 @@ export class PaymentsService {
 
   /** Reject orders that are already paid or not in a payable state. */
   private assertPayable(order: OrderRow): void {
+    // C5/C7: one stable `code` for "this order can no longer take a payment",
+    // so clients can send the customer back to their orders (or a fresh
+    // checkout) without parsing the message.
     if (order.payment_status === 'paid') {
-      throw new ConflictException('This order has already been paid.');
+      throw new ConflictException({
+        code: ORDER_NOT_PAYABLE,
+        message: 'This order has already been paid.',
+      });
     }
     if (order.status !== 'pending_payment') {
-      throw new ConflictException(`Order is not awaiting payment (status: ${order.status}).`);
+      throw new ConflictException({
+        code: ORDER_NOT_PAYABLE,
+        message:
+          order.status === 'cancelled'
+            ? 'This order was cancelled (unpaid orders expire). Please place a new order.'
+            : `Order is not awaiting payment (status: ${order.status}).`,
+      });
     }
     if (!(order.total_kes > 0)) {
       throw new BadRequestException('Order total must be greater than zero.');
@@ -1280,6 +1558,17 @@ export class PaymentsService {
    * `processing`, stamp the provider reference. IDEMPOTENT — a guarded update
    * (`.neq('payment_status','paid')`) ensures we never double-apply, and the
    * confirmation only fires when this call actually transitioned the row.
+   *
+   * C5: the update is ALSO guarded on `status = 'pending_payment'`. A payment
+   * that lands after the order expired (or was cancelled) must never revive
+   * it — its stock has already been returned and may since have been sold.
+   * The transaction stays `matched` (the money is real) and the order shows
+   * up in the admin "needs attention" list as a late payment
+   * ({@link adminPaymentsNeedingAttention}). `expire_unpaid_order` (0045)
+   * locks the row for the same reason, so the two cannot interleave.
+   *
+   * The customer confirmation is fire-and-forget: this runs inside the
+   * provider webhooks, which must acknowledge promptly whatever SMS/email do.
    */
   private async creditOrder(
     orderId: string,
@@ -1293,11 +1582,15 @@ export class PaymentsService {
     };
     if (provider === 'mpesa') patch.mpesa_ref = reference;
     else patch.pesapal_id = reference;
+    // The customer-facing proof of payment (migration 0051): the M-Pesa receipt
+    // or Pesapal confirmation code (`MOCK…` in mock mode).
+    patch.payment_reference = reference;
 
     const { data, error } = await this.db
       .from('orders')
       .update(patch)
       .eq('id', orderId)
+      .eq('status', 'pending_payment') // C5: never revive an expired/cancelled order
       .neq('payment_status', 'paid') // idempotency guard: only transition once
       .select('id, order_number, customer_id, total_kes, status, payment_status');
     if (error) {
@@ -1305,8 +1598,22 @@ export class PaymentsService {
       return;
     }
     if (!data || data.length === 0) {
-      // Already paid by a prior callback — nothing more to do (no double SMS).
-      this.logger.log(`Order ${orderId} already paid; skipping re-credit.`);
+      const { data: current } = await this.db
+        .from('orders')
+        .select('status, payment_status')
+        .eq('id', orderId)
+        .maybeSingle();
+      const row = current as { status: string; payment_status: string } | null;
+      if (row?.payment_status === 'paid') {
+        // Already paid by a prior callback — nothing more to do (no double SMS).
+        this.logger.log(`Order ${orderId} already paid; skipping re-credit.`);
+      } else {
+        // Late payment: recorded on the transaction, surfaced to admins, never applied.
+        this.logger.error(
+          `LATE PAYMENT: ${provider} ${reference} landed on order ${orderId} in status ` +
+            `${row?.status ?? 'unknown'} — not applied; listed under payments needing attention.`,
+        );
+      }
       return;
     }
 
@@ -1316,7 +1623,7 @@ export class PaymentsService {
       customer_id: string | null;
       total_kes: number;
     };
-    await this.sendPaymentConfirmation(order, provider, reference);
+    void this.sendPaymentConfirmation(order, provider, reference);
   }
 
   /** Best-effort SMS + email payment confirmation. Never throws. */
@@ -1450,9 +1757,9 @@ export class PaymentsService {
     };
   }
   /**
-   * Money that needs a human — SPEC-06 R5 and R7.
+   * Money that needs a human — SPEC-06 R5 and R7, plus C5's late payments.
    *
-   * Two situations the system deliberately does not act on, and so would
+   * Three situations the system deliberately does not act on, and so would
    * otherwise sit invisible:
    *
    *   paidAndCancelled  the customer paid and the order was then cancelled.
@@ -1461,32 +1768,21 @@ export class PaymentsService {
    *                     somebody has to decide what happens to that money, and
    *                     they can only decide if they can see it (R5).
    *
+   *   latePayments      a provider confirmed a payment for an order that was
+   *                     no longer awaiting one — usually it expired (C5).
+   *                     `creditOrder` refuses to revive it, so the money is
+   *                     recorded (`matched`) against an order that stays
+   *                     cancelled and unpaid.
+   *
    *   reversed          the provider reversed a transaction. The system already
    *                     records the status and then does nothing with it (H5:
    *                     the admin handles reversals manually), which means
    *                     today it is recorded and forgotten (R7).
    *
-   * Read-only by design. Surfacing is the whole feature; no automated action is
-   * taken on either group.
+   * Read-only. An item leaves the list once an admin records a decision with
+   * {@link adminResolveAttention} (C6) — nothing here acts on money itself.
    */
-  async adminPaymentsNeedingAttention(): Promise<{
-    paidAndCancelled: {
-      orderId: string;
-      orderNumber: string;
-      totalKes: number;
-      paymentMethod: string | null;
-      updatedAt: string | null;
-    }[];
-    reversed: {
-      id: string;
-      provider: 'mpesa' | 'pesapal';
-      reference: string | null;
-      amountKes: number | null;
-      orderId: string | null;
-      orderNumber: string | null;
-      receivedAt: string;
-    }[];
-  }> {
+  async adminPaymentsNeedingAttention(): Promise<PaymentsNeedingAttentionView> {
     const unwrap = <T>(embed: T | T[] | null): T | null =>
       Array.isArray(embed) ? (embed[0] ?? null) : embed;
 
@@ -1502,7 +1798,10 @@ export class PaymentsService {
       throw new InternalServerErrorException('Could not load payments needing attention.');
     }
 
-    const [mpesa, pesapal] = await Promise.all([
+    const lateColumns = (ref: string) =>
+      `id, ${ref}, amount_kes, order_id, received_at, order:orders!order_id!inner(order_number, status, payment_status)`;
+
+    const [mpesa, pesapal, mpesaLate, pesapalLate, resolutions] = await Promise.all([
       this.db
         .from('mpesa_transactions')
         .select(
@@ -1519,38 +1818,220 @@ export class PaymentsService {
         .eq('status', TX_STATUS.REVERSED)
         .order('received_at', { ascending: false })
         .limit(200),
+      this.db
+        .from('mpesa_transactions')
+        .select(lateColumns('mpesa_ref'))
+        .eq('status', TX_STATUS.MATCHED)
+        .eq('order.status', 'cancelled')
+        .neq('order.payment_status', 'paid')
+        .order('received_at', { ascending: false })
+        .limit(200),
+      this.db
+        .from('pesapal_transactions')
+        .select(lateColumns('pesapal_order_id'))
+        .eq('status', TX_STATUS.MATCHED)
+        .eq('order.status', 'cancelled')
+        .neq('order.payment_status', 'paid')
+        .order('received_at', { ascending: false })
+        .limit(200),
+      this.db
+        .from('payment_attention_resolutions')
+        .select('order_id, transaction_id')
+        .order('resolved_at', { ascending: false })
+        .limit(2000),
     ]);
 
+    for (const r of [mpesa, pesapal, mpesaLate, pesapalLate]) {
+      if (r.error) {
+        this.logger.error(`Could not load payments needing attention: ${r.error.message}`);
+        throw new InternalServerErrorException('Could not load payments needing attention.');
+      }
+    }
+    // The resolutions table arrives with migration 0048; before it, nothing
+    // can have been resolved, so an error here only means "show everything".
+    if (resolutions.error) {
+      this.logger.warn(`Could not load attention resolutions: ${resolutions.error.message}`);
+    }
+    const resolvedOrders = new Set<string>();
+    const resolvedTx = new Set<string>();
+    for (const r of (resolutions.data ?? []) as {
+      order_id: string | null;
+      transaction_id: string | null;
+    }[]) {
+      if (r.transaction_id) resolvedTx.add(r.transaction_id);
+      else if (r.order_id) resolvedOrders.add(r.order_id);
+    }
+
+    const toTx =
+      (provider: 'mpesa' | 'pesapal', refKey: string) => (r: Record<string, unknown>) => ({
+        id: r.id as string,
+        provider,
+        reference: (r[refKey] as string) ?? null,
+        amountKes: (r.amount_kes as number) ?? null,
+        orderId: (r.order_id as string) ?? null,
+        orderNumber: unwrap(r.order as { order_number: string } | null)?.order_number ?? null,
+        receivedAt: r.received_at as string,
+      });
+    const byNewest = (a: { receivedAt: string }, b: { receivedAt: string }) =>
+      a.receivedAt < b.receivedAt ? 1 : -1;
+    const rows = (res: { data: unknown }) => (res.data ?? []) as Record<string, unknown>[];
+
     const reversed = [
-      ...((mpesa.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
-        id: r.id as string,
-        provider: 'mpesa' as const,
-        reference: (r.mpesa_ref as string) ?? null,
-        amountKes: (r.amount_kes as number) ?? null,
-        orderId: (r.order_id as string) ?? null,
-        orderNumber: unwrap(r.order as { order_number: string } | null)?.order_number ?? null,
-        receivedAt: r.received_at as string,
-      })),
-      ...((pesapal.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
-        id: r.id as string,
-        provider: 'pesapal' as const,
-        reference: (r.pesapal_order_id as string) ?? null,
-        amountKes: (r.amount_kes as number) ?? null,
-        orderId: (r.order_id as string) ?? null,
-        orderNumber: unwrap(r.order as { order_number: string } | null)?.order_number ?? null,
-        receivedAt: r.received_at as string,
-      })),
-    ].sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
+      ...rows(mpesa).map(toTx('mpesa', 'mpesa_ref')),
+      ...rows(pesapal).map(toTx('pesapal', 'pesapal_order_id')),
+    ]
+      .filter((t) => !resolvedTx.has(t.id))
+      .sort(byNewest);
+
+    const withOrderStatus =
+      (provider: 'mpesa' | 'pesapal', refKey: string) => (r: Record<string, unknown>) => ({
+        ...toTx(provider, refKey)(r),
+        orderStatus: unwrap(r.order as { status: string } | null)?.status ?? null,
+      });
+    const latePayments = [
+      ...rows(mpesaLate).map(withOrderStatus('mpesa', 'mpesa_ref')),
+      ...rows(pesapalLate).map(withOrderStatus('pesapal', 'pesapal_order_id')),
+    ]
+      .filter((t) => !resolvedTx.has(t.id))
+      .sort(byNewest);
 
     return {
-      paidAndCancelled: (cancelledPaid ?? []).map((o) => ({
-        orderId: o.id as string,
-        orderNumber: o.order_number as string,
-        totalKes: o.total_kes as number,
-        paymentMethod: (o.payment_method as string) ?? null,
-        updatedAt: (o.updated_at as string) ?? null,
-      })),
+      paidAndCancelled: (cancelledPaid ?? [])
+        .filter((o) => !resolvedOrders.has(o.id as string))
+        .map((o) => ({
+          orderId: o.id as string,
+          orderNumber: o.order_number as string,
+          totalKes: o.total_kes as number,
+          paymentMethod: (o.payment_method as string) ?? null,
+          updatedAt: (o.updated_at as string) ?? null,
+        })),
+      latePayments,
       reversed,
+    };
+  }
+
+  /**
+   * C6: record a human decision on an attention item, which removes it from
+   * {@link adminPaymentsNeedingAttention}.
+   *
+   *   refunded_manually  the money was returned outside the system (M-Pesa
+   *                      reversal, bank transfer…). The order's
+   *                      `payment_status` becomes `refunded` so reports stop
+   *                      counting it as revenue.
+   *   no_action          deliberately kept (client "no refunds" policy, or a
+   *                      reversal already settled with the provider).
+   *
+   * Nothing here moves money. Exactly one resolution per item (unique indexes
+   * in 0048), so a double submit answers 409 instead of writing twice.
+   */
+  async adminResolveAttention(
+    dto: ResolveAttentionDto,
+    actor: AuthUser,
+  ): Promise<ResolveAttentionResult> {
+    if (!dto.orderId && !dto.transactionId) {
+      throw new BadRequestException('Provide orderId or transactionId.');
+    }
+
+    let orderId = dto.orderId ?? null;
+    let provider: 'mpesa' | 'pesapal' | null = null;
+
+    if (dto.transactionId) {
+      const [m, p] = await Promise.all([
+        this.db
+          .from('mpesa_transactions')
+          .select('id, order_id')
+          .eq('id', dto.transactionId)
+          .maybeSingle(),
+        this.db
+          .from('pesapal_transactions')
+          .select('id, order_id')
+          .eq('id', dto.transactionId)
+          .maybeSingle(),
+      ]);
+      if (m.error) throw toHttpException(m.error);
+      if (p.error) throw toHttpException(p.error);
+      const tx = (m.data ?? p.data) as { id: string; order_id: string | null } | null;
+      if (!tx) throw new NotFoundException('Transaction not found.');
+      provider = m.data ? 'mpesa' : 'pesapal';
+      if (orderId && tx.order_id && tx.order_id !== orderId) {
+        throw new BadRequestException('That transaction belongs to a different order.');
+      }
+      orderId = tx.order_id ?? orderId;
+    }
+
+    let before: Record<string, unknown> | null = null;
+    if (orderId) {
+      const { data, error } = await this.db
+        .from('orders')
+        .select('id, status, payment_status')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (error) throw toHttpException(error);
+      if (!data) throw new NotFoundException('Order not found.');
+      before = data as Record<string, unknown>;
+    }
+
+    const { data: inserted, error: insertError } = await this.db
+      .from('payment_attention_resolutions')
+      .insert({
+        order_id: orderId,
+        transaction_id: dto.transactionId ?? null,
+        provider,
+        outcome: dto.outcome,
+        note: dto.note.trim(),
+        resolved_by: actor.id,
+      })
+      .select('id, order_id, transaction_id, outcome, resolved_at')
+      .single();
+    if (insertError) {
+      if (insertError.code === '23505') {
+        throw new ConflictException({
+          code: 'ALREADY_RESOLVED',
+          message: 'This item has already been resolved.',
+        });
+      }
+      throw toHttpException(insertError);
+    }
+
+    if (dto.outcome === 'refunded_manually' && orderId) {
+      const { error } = await this.db
+        .from('orders')
+        .update({ payment_status: 'refunded' })
+        .eq('id', orderId);
+      if (error) throw toHttpException(error);
+    }
+
+    const row = inserted as {
+      id: string;
+      order_id: string | null;
+      transaction_id: string | null;
+      outcome: 'refunded_manually' | 'no_action';
+      resolved_at: string;
+    };
+
+    await this.auditLog.record({
+      actor,
+      action: 'payments.attention_resolve',
+      resourceType: dto.transactionId
+        ? provider === 'mpesa'
+          ? 'mpesa_transactions'
+          : 'pesapal_transactions'
+        : 'orders',
+      resourceId: dto.transactionId ?? orderId ?? row.id,
+      before,
+      after: {
+        outcome: dto.outcome,
+        ...(dto.outcome === 'refunded_manually' && orderId ? { payment_status: 'refunded' } : {}),
+      },
+      metadata: { note: dto.note.trim(), resolutionId: row.id },
+    });
+
+    return {
+      id: row.id,
+      orderId: row.order_id,
+      transactionId: row.transaction_id,
+      outcome: row.outcome,
+      resolvedAt: row.resolved_at,
     };
   }
 }

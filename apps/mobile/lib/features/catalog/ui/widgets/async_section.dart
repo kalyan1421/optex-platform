@@ -24,7 +24,12 @@ class AsyncSection<T> extends StatelessWidget {
     required this.empty,
     required this.onRetry,
     this.stateHeight,
+    this.loading,
   });
+
+  /// Shown while loading instead of a spinner — normally a skeleton the
+  /// shape of the content, sized by itself.
+  final Widget? loading;
 
   final AsyncValue<T> value;
 
@@ -51,7 +56,8 @@ class AsyncSection<T> extends StatelessWidget {
     final double tall = stateHeight ?? height;
 
     return value.when(
-      loading: () => SizedBox(height: tall, child: const AppLoading()),
+      loading: () =>
+          loading ?? SizedBox(height: tall, child: const AppLoading()),
       error: (Object error, StackTrace _) => SizedBox(
         height: tall,
         child: AppErrorView(error: error, onRetry: onRetry),

@@ -57,14 +57,14 @@ export default async function Hero() {
         <div className="flex flex-col gap-6">
           <h1
             className="w-full text-[36px] font-bold uppercase text-white drop-shadow-md"
-            style={{ fontFamily: 'Poppins, sans-serif' }}
+            style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
           >
             <span className="block">See Better.</span>
             <span className="block">Look Better.</span>
           </h1>
           <p
             className="text-center font-normal text-white"
-            style={{ fontFamily: 'Inter, sans-serif' }}
+            style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
           >
             Precision eyewear designed for clarity, comfort, and confidence.
           </p>
@@ -76,7 +76,7 @@ export default async function Hero() {
           >
             <span
               className="font-bold capitalize text-white"
-              style={{ fontFamily: 'Poppins, sans-serif' }}
+              style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
             >
               Shop Now
             </span>
@@ -87,7 +87,7 @@ export default async function Hero() {
           >
             <span
               className="font-bold capitalize text-[#E53935] transition-colors group-hover:text-white"
-              style={{ fontFamily: 'Poppins, sans-serif' }}
+              style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
             >
               Explore Collection
             </span>
@@ -101,14 +101,14 @@ export default async function Hero() {
           <div className="flex w-[523px] flex-col gap-[20px]">
             <h1
               className="w-full text-left text-[76.67px] font-bold uppercase leading-[0.97] tracking-[-0.01em]"
-              style={{ fontFamily: 'Poppins, sans-serif' }}
+              style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
             >
               <span className="block whitespace-nowrap text-[#E53935]">See Better.</span>
               <span className="block whitespace-nowrap text-[#1A1A2E]">Look Better.</span>
             </h1>
             <p
               className="w-[523px] text-left text-[20px] leading-[1.2] tracking-[-0.01em] text-[#1A1A2E]"
-              style={{ fontFamily: 'Inter, sans-serif' }}
+              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
             >
               Precision eyewear designed for clarity, comfort, and confidence.
             </p>
@@ -120,7 +120,7 @@ export default async function Hero() {
             >
               <span
                 className="whitespace-nowrap text-[18.97px] font-bold capitalize leading-[1.2] tracking-[-0.01em] text-[#FFFFFF]"
-                style={{ fontFamily: 'Poppins, sans-serif' }}
+                style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
               >
                 Shop Now
               </span>
@@ -131,7 +131,7 @@ export default async function Hero() {
             >
               <span
                 className="whitespace-nowrap text-[18.97px] font-bold capitalize leading-[1.2] tracking-[-0.01em] text-[#E53935] transition-colors group-hover:text-white"
-                style={{ fontFamily: 'Poppins, sans-serif' }}
+                style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
               >
                 Explore Collection
               </span>

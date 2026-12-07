@@ -42,9 +42,28 @@ const STATIC_ROUTES = [
   { path: '/delivery', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/returns', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/warranty', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/faq', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/privacy', changeFrequency: 'yearly', priority: 0.2 },
   { path: '/terms', changeFrequency: 'yearly', priority: 0.2 },
+  { path: '/account-deletion', changeFrequency: 'yearly', priority: 0.2 },
 ];
+
+/** The API caps `limit` at 100, so the catalogue is read page by page. */
+const PAGE_LIMIT = 100;
+/** Hard stop so a misbehaving `total` cannot loop forever (5,000 products). */
+const MAX_PAGES = 50;
+
+async function listAllProducts(api) {
+  const all = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res = await api.catalog.listProducts({ limit: PAGE_LIMIT, page });
+    const items = res?.items ?? [];
+    all.push(...items);
+    const total = Number(res?.total ?? 0);
+    if (items.length < PAGE_LIMIT || (total > 0 && all.length >= total)) break;
+  }
+  return all;
+}
 
 export default async function sitemap() {
   const base = siteUrl();
@@ -61,7 +80,7 @@ export default async function sitemap() {
   try {
     const api = publicApi({ revalidate: 3600, tags: ['catalogue'] });
     const [products, categories] = await Promise.all([
-      api.catalog.listProducts({ limit: 100 }),
+      listAllProducts(api),
       api.catalog.listCategories(),
     ]);
 
@@ -72,7 +91,7 @@ export default async function sitemap() {
         changeFrequency: 'weekly',
         priority: 0.8,
       })),
-      ...(products?.items ?? []).map((product) => ({
+      ...products.map((product) => ({
         url: `${base}/product/${product.slug}`,
         // `updated_at` is what actually changed, so a crawler that has already
         // seen a frame can skip it; `now` would claim every product changed on

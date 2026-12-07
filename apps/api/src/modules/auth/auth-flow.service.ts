@@ -1,4 +1,18 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+
+/**
+ * Ceiling on one GoTrue call. `fetch` has no default timeout, so a hung auth
+ * service used to hold the request (and a socket) until the client gave up.
+ */
+export const GOTRUE_TIMEOUT_MS = 10_000;
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env';
 import type { AuthResult, AuthUserView } from './dto/auth-views';
@@ -141,10 +155,15 @@ export class AuthFlowService {
           ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(GOTRUE_TIMEOUT_MS),
       });
     } catch (e) {
+      // Unreachable or timed out: an outage, so a 503 clients retry — and the
+      // underlying error stays in our logs, not in the response.
       this.logger.error(`GoTrue request failed: ${(e as Error).message}`);
-      throw new BadRequestException(`Auth service fetch failed: ${(e as Error).message}`);
+      throw new ServiceUnavailableException(
+        'The sign-in service is temporarily unavailable. Please try again shortly.',
+      );
     }
 
     // H-1 FIX: Parse response JSON inside its own try-catch. A non-JSON body
@@ -166,6 +185,28 @@ export class AuthFlowService {
         'Authentication failed';
       if (res.status === 400 || res.status === 401 || res.status === 403) {
         throw new UnauthorizedException(msg);
+      }
+      // GoTrue's own rate limits (sign-up / recovery emails, token refresh)
+      // were reported as 400, so clients treated them as bad input. Pass the
+      // 429 through, with GoTrue's Retry-After when it sends one.
+      if (res.status === HttpStatus.TOO_MANY_REQUESTS) {
+        const retryAfter = Number(res.headers.get('retry-after'));
+        throw new HttpException(
+          {
+            code: 'AUTH_RATE_LIMITED',
+            message: 'Too many attempts. Please wait a moment and try again.',
+            ...(Number.isFinite(retryAfter) && retryAfter > 0
+              ? { retryAfterSeconds: retryAfter }
+              : {}),
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      if (res.status >= 500) {
+        this.logger.error(`GoTrue ${method} ${path} answered ${res.status}: ${msg}`);
+        throw new ServiceUnavailableException(
+          'The sign-in service is temporarily unavailable. Please try again shortly.',
+        );
       }
       throw new BadRequestException(msg);
     }

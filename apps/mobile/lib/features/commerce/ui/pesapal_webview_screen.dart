@@ -3,6 +3,36 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/theme/app_spacing.dart';
 
+/// Whether [url] is the payment provider handing the customer back to us —
+/// the signal to close the webview and ask the server for the verdict.
+///
+/// The finish line is any URL containing `/payment/pesapal/return` (contract
+/// C4; the storefront's return route, which the mock test screen also lands
+/// on, C9). Also accepted, for older callback URLs: a merchant page carrying
+/// Pesapal's `OrderTrackingId` parameter, and any non-web scheme
+/// (`optex://…`), which a webview cannot load anyway. Pesapal's own pages and
+/// a bank's 3-D Secure page are never a return, so the window is not closed
+/// mid-payment.
+///
+/// What the URL says about the outcome is ignored: the caller re-queries
+/// `GET /payments/pesapal/status`.
+bool isPesapalReturnUrl(String url) {
+  final Uri? uri = Uri.tryParse(url);
+  if (uri == null) return false;
+  if (uri.scheme.isEmpty) return false;
+  if (uri.scheme != 'http' && uri.scheme != 'https') {
+    return uri.scheme != 'about' &&
+        uri.scheme != 'data' &&
+        uri.scheme != 'javascript' &&
+        uri.scheme != 'blob';
+  }
+  if (uri.path.contains('/payment/pesapal/return')) return true;
+  if (uri.host.contains('pesapal.com')) return false;
+  return uri.queryParameters.keys.any(
+    (String key) => key.toLowerCase() == 'ordertrackingid',
+  );
+}
+
 /// Pesapal's hosted payment page, in an in-app webview.
 ///
 /// This screen collects a payment; it does not decide anything about one.
@@ -35,7 +65,13 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageStarted: (_) {
+          onPageStarted: (String url) {
+            // Some platforms do not route the first load or a server-side
+            // redirect through onNavigationRequest, so check here too.
+            if (isPesapalReturnUrl(url)) {
+              _close();
+              return;
+            }
             if (mounted) setState(() => _loading = true);
           },
           onPageFinished: (_) {
@@ -55,7 +91,7 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
             }
           },
           onNavigationRequest: (NavigationRequest request) {
-            if (_isReturnToUs(request.url)) {
+            if (isPesapalReturnUrl(request.url)) {
               _close();
               return NavigationDecision.prevent;
             }
@@ -66,25 +102,11 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
       ..loadRequest(Uri.parse(widget.redirectUrl));
   }
 
-  /// Whether this navigation is Pesapal handing the customer back to us.
-  ///
-  /// Matched on the `OrderTrackingId` parameter Pesapal appends to the
-  /// merchant callback, *not* on "the host changed" — 3-D Secure sends the
-  /// customer to their bank's domain mid-payment, and closing the window there
-  /// would strand them. A custom scheme (`optex://…`) is also a return, since
-  /// a webview cannot load one anyway.
-  static bool _isReturnToUs(String url) {
-    final Uri? uri = Uri.tryParse(url);
-    if (uri == null) return false;
-    if (uri.scheme != 'http' && uri.scheme != 'https') return true;
-    if (uri.host.contains('pesapal.com')) return false;
-    return uri.queryParameters.keys.any(
-      (String key) => key.toLowerCase() == 'ordertrackingid',
-    );
-  }
+  bool _closed = false;
 
   void _close() {
-    if (!mounted) return;
+    if (!mounted || _closed) return;
+    _closed = true;
     Navigator.of(context).pop();
   }
 

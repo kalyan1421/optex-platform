@@ -13,6 +13,7 @@ import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/slot_pickers.dart';
+import '../../engagement/ui/push_prompt.dart';
 
 /// The booking wizard: branch → service → day → time → confirm.
 ///
@@ -58,6 +59,20 @@ class _AppointmentBookingScreenState
           .read(bookingControllerProvider.notifier)
           .prefill(name: profile.fullName, phone: profile.phone);
     }, fireImmediately: true);
+
+    // In-context push ask, the moment a booking succeeds (once per install).
+    ref.listenManual<BookingDraft>(bookingControllerProvider, (
+      BookingDraft? previous,
+      BookingDraft next,
+    ) {
+      if (previous?.booked == null && next.booked != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            maybeAskForPush(context, ref, PushPromptReason.appointment);
+          }
+        });
+      }
+    });
   }
 
   void _close() {

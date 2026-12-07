@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { getProductImageUrl } from '@/lib/product-image';
 import WishlistToggle from '@/components/wishlist/WishlistToggle';
+import { formatKesNumber } from '@optex/ui/lib/format';
 
 /**
  * The Add to Cart / wishlist half of the Featured Products grid. Split out
@@ -19,8 +20,6 @@ export default function FeaturedProductsGrid({ products }) {
       {products.map((product, index) => (
         <div
           key={product.id}
-          data-aos="fade-up"
-          data-aos-delay={index * 50}
           className="group flex w-full cursor-pointer flex-col items-center bg-[#FFFFFF] p-[1px] transition-transform duration-500 hover:-translate-y-1 lg:w-[291px] lg:gap-[10px]"
           style={{
             borderRadius: '32px',
@@ -57,7 +56,7 @@ export default function FeaturedProductsGrid({ products }) {
                 <h3
                   className="group-hover:text-brand-blue truncate text-[#000000] transition-colors lg:h-[30px] lg:w-[265px]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
                     fontSize: '20px',
                     lineHeight: '30px',
@@ -70,7 +69,7 @@ export default function FeaturedProductsGrid({ products }) {
               <p
                 className="line-clamp-2 text-[#717182] lg:h-[42px] lg:w-[265px]"
                 style={{
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 400,
                   fontSize: '14px',
                   lineHeight: '21px',
@@ -85,17 +84,14 @@ export default function FeaturedProductsGrid({ products }) {
               <span
                 className="text-brand-blue whitespace-nowrap"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '18px',
                   lineHeight: '27px',
                   letterSpacing: '-0.18px',
                 }}
               >
-                KSH.{' '}
-                {Number(product.price_kes).toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                })}
+                KES {formatKesNumber(product.price_kes)}
               </span>
               <button
                 onClick={(e) => {
@@ -114,7 +110,7 @@ export default function FeaturedProductsGrid({ products }) {
                 <span
                   className="text-center text-[#FFFFFF]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
                     fontSize: '14px',
                     lineHeight: '21px',

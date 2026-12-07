@@ -24,10 +24,13 @@ export const useWishlist = () => useContext(WishlistContext);
 export const WishlistProvider = ({ children }) => {
   const [savedIds, setSavedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  // Keyed on the id: Supabase issues a new user object on every token refresh.
+  const userId = user?.id ?? null;
 
   useEffect(() => {
-    if (!user) {
+    if (authLoading) return;
+    if (!userId) {
       setSavedIds(new Set());
       setLoading(false);
       return;
@@ -47,7 +50,7 @@ export const WishlistProvider = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [userId, authLoading]);
 
   const isSaved = (productId) => savedIds.has(productId);
 

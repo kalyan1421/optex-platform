@@ -42,6 +42,31 @@ export function providerEnvironment(
   return override ?? (isProd(nodeEnv) ? 'production' : 'sandbox');
 }
 
+/**
+ * C2: the payment mode the storefront shows a "test payments" banner for.
+ *
+ *   mock     `PAYMENTS_MODE=mock` — no provider is contacted at all;
+ *   sandbox  either rail resolves to its sandbox host (MPESA_ENV / PESAPAL_ENV,
+ *            or simply not running with NODE_ENV=production);
+ *   live     both rails talk to production hosts.
+ *
+ * "Either rail" on purpose: one sandboxed rail is enough for an order to be
+ * confirmed without real money, which is exactly what the banner warns about.
+ */
+export type PaymentsMode = 'mock' | 'sandbox' | 'live';
+
+export function resolvePaymentsMode(env: {
+  NODE_ENV?: string;
+  PAYMENTS_MODE?: string;
+  MPESA_ENV?: ProviderEnvironment;
+  PESAPAL_ENV?: ProviderEnvironment;
+}): PaymentsMode {
+  if (env.PAYMENTS_MODE === 'mock') return 'mock';
+  const mpesa = providerEnvironment(env.NODE_ENV, env.MPESA_ENV);
+  const pesapal = providerEnvironment(env.NODE_ENV, env.PESAPAL_ENV);
+  return mpesa === 'sandbox' || pesapal === 'sandbox' ? 'sandbox' : 'live';
+}
+
 /** Logged at start-up when a production deployment is pinned to a sandbox. */
 export function sandboxInProductionWarning(provider: 'M-Pesa' | 'Pesapal', envVar: string): string {
   return (
@@ -79,16 +104,29 @@ export const FINAL_TX_STATUSES: readonly string[] = [
   TX_STATUS.REVERSED,
 ];
 
-/** Daraja STK timestamp: `YYYYMMDDHHmmss` in the server's local time. */
+/** Africa/Nairobi is UTC+03:00 all year (no DST). */
+const NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Daraja STK timestamp: `YYYYMMDDHHmmss` in **Africa/Nairobi** time.
+ *
+ * Daraja validates the password (`base64(shortcode + passkey + timestamp)`)
+ * against the timestamp it is sent, and its docs specify East Africa Time. This
+ * used to format the SERVER's local time — UTC on Render — which happens to
+ * work in the sandbox but is three hours off what Safaricom expects. Computed
+ * from the UTC fields of a shifted instant so the host's timezone setting can
+ * never leak in.
+ */
 export function darajaTimestamp(d: Date = new Date()): string {
+  const eat = new Date(d.getTime() + NAIROBI_OFFSET_MS);
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
-    `${d.getFullYear()}` +
-    `${pad(d.getMonth() + 1)}` +
-    `${pad(d.getDate())}` +
-    `${pad(d.getHours())}` +
-    `${pad(d.getMinutes())}` +
-    `${pad(d.getSeconds())}`
+    `${eat.getUTCFullYear()}` +
+    `${pad(eat.getUTCMonth() + 1)}` +
+    `${pad(eat.getUTCDate())}` +
+    `${pad(eat.getUTCHours())}` +
+    `${pad(eat.getUTCMinutes())}` +
+    `${pad(eat.getUTCSeconds())}`
   );
 }
 

@@ -257,7 +257,7 @@ class PushService {
       // The launcher icon the manifest already declares. A dedicated
       // monochrome notification icon would be nicer on Android and is a design
       // task, not a code one.
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ic_stat_optex'),
       // All three false: permission is requested in context by
       // [requestPermission], not as a side effect of initialisation.
       iOS: DarwinInitializationSettings(

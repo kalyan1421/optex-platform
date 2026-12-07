@@ -1,0 +1,38 @@
+Thank you for reviewing the Optex Opticians app. Optex Opticians is an eyewear retailer in Kenya. The app sells physical goods (spectacle frames, sunglasses and lenses) and books in-person appointments at Optex branches. There are no digital goods, subscriptions or in-app purchases.
+
+SIGNING IN
+- Browsing the catalogue, product pages and the branch list works without an account.
+- Adding to cart, checkout, orders, appointments and prescriptions need an account.
+- A demo customer account is provided in the App Review "Sign-in information" fields. It already has a saved delivery address. Please use it rather than creating a new account, so the order history is populated.
+
+PAYMENTS ARE IN TEST MODE
+This build talks to a test payment backend. No real money is charged and no M-Pesa or Pesapal account is needed. A banner on checkout and on the order confirmation reads "Test payments — no real money is charged".
+
+M-Pesa (STK push): at checkout choose M-Pesa and enter any Kenyan mobile number. The outcome depends on the last three digits of the number:
+- ending in 000: the payment fails, as if the customer cancelled it on the phone
+- ending in 111: the payment never completes, which shows the app's timeout and retry screen
+- any other ending (for example 0712 345 678): the payment succeeds about 8 seconds later and the order moves to "Paid"
+No prompt appears on any real phone.
+
+Pesapal (card / mobile money): at checkout choose Pesapal. The app opens a test payment page that returns to the app automatically and marks the order as paid. Do not enter real card details.
+
+WHERE TO FIND THINGS
+- Shop: Home and Shop tabs, product page, Add to cart, Cart, Checkout
+- Orders and tracking: Account tab, My orders
+- Book an eye test: Care tab, Book an eye test
+- Upload a prescription: Care tab, Send a prescription (camera or photo library)
+- Branch locator: Account tab, Find a branch
+- Notification settings: Account tab, Settings
+- Delete account: Account tab, Profile, Delete account. This deletes the account and personal data. Order and payment records needed for tax purposes are kept without personal details. The same request can be made on the web at https://optex-staging.vercel.app/account-deletion
+
+PERMISSIONS
+Every permission is asked for at the moment it is needed, never at launch, and the feature still works if it is refused:
+- Camera / Photos: only when the customer chooses to photograph or pick a prescription
+- Location (approximate, while in use): only on the branch locator, to list the nearest branch first. The location stays on the device and is not sent to our servers
+- Notifications: for order, appointment and offer updates; each type can be turned off in Settings
+
+SIGN IN WITH APPLE
+Sign in with Apple is offered next to any third-party sign-in option, as Guideline 4.8 requires.
+
+CONTACT
+For questions during review, please use the contact details in the App Review information fields.

@@ -172,12 +172,31 @@ describe('toHttpException — the database rejected the request', () => {
     ['42703', 'column products.nope does not exist'],
     ['PGRST100', 'failed to parse filter'],
     ['PGRST116', 'JSON object requested, multiple (or no) rows returned'],
-  ])('keeps %s as 400 with the database message', async (code, message) => {
+  ])('maps %s to 400 without echoing the database message', async (code, message) => {
     const error = await selectError(json(400, postgrest(code, message)));
 
     const exception = toHttpException(error);
     expect(exception).toBeInstanceOf(BadRequestException);
-    expect(exception.message).toBe(message);
+    if (code === 'P0001') {
+      // Our own plpgsql RAISE messages are written for customers.
+      expect(exception.message).toBe(message);
+    } else {
+      expect(exception.message).not.toBe(message);
+      expect(exception.message).not.toMatch(/products|cart_items|orders_|column|constraint/);
+    }
+    // The original error is kept for the log.
+    expect(exception.cause).toBe(error);
+  });
+
+  it.each([
+    ['23505', 'That record already exists.'],
+    ['23503', 'The request refers to a record that does not exist.'],
+    ['23514', 'The request conflicts with the data rules for this record.'],
+    ['22P02', 'The request contains an invalid value.'],
+    ['42703', 'The request could not be processed.'],
+  ])('gives %s a generic, class-appropriate message', async (code, text) => {
+    const error = await selectError(json(400, postgrest(code)));
+    expect(toHttpException(error).message).toBe(text);
   });
 
   it("keeps postgrest-js's own maybeSingle() error as 400", async () => {

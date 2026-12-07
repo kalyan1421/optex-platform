@@ -45,6 +45,22 @@ export default async function globalTeardown(): Promise<void> {
     if (customersError) throw customersError;
     const customerIds = (staleCustomers ?? []).map((c) => c.id);
     if (customerIds.length) {
+      // Payment rows reference `orders` without a cascade. With
+      // PAYMENTS_MODE=mock an STK push or Pesapal initiate really records one
+      // (checkout-authenticated, day2-order-flows), so they go first.
+      const { data: staleOrders, error: staleOrdersError } = await db
+        .from('orders')
+        .select('id')
+        .in('customer_id', customerIds);
+      if (staleOrdersError) throw staleOrdersError;
+      const orderIds = (staleOrders ?? []).map((o) => o.id);
+      if (orderIds.length) {
+        for (const table of ['mpesa_transactions', 'pesapal_transactions']) {
+          const { error } = await db.from(table).delete().in('order_id', orderIds);
+          if (error) throw error;
+        }
+      }
+
       const { error: ordersError } = await db
         .from('orders')
         .delete()

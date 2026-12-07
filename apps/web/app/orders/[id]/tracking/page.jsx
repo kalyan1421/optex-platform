@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { formatKes, formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
+import { kes } from '@/lib/money';
 import { getProductImageUrl } from '@/lib/product-image';
 import CancelOrder from '@/components/orders/CancelOrder';
 import { api } from '@/lib/api';
@@ -134,6 +135,7 @@ const PAYMENT_STATUS_STYLES = {
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -144,6 +146,7 @@ function formatDate(iso) {
 
 function formatDateShort(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -157,16 +160,18 @@ export default function OrderTrackingPage() {
   const params = useParams();
   const orderId = params?.id;
   const { user, loading: authLoading } = useAuth();
+  // Keyed on the id: Supabase hands out a new user object on every token refresh.
+  const userId = user?.id ?? null;
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !userId) {
       router.push('/login');
       return;
     }
-    if (!user || !orderId) return;
+    if (!userId || !orderId) return;
 
     let cancelled = false;
     api.orders
@@ -204,7 +209,7 @@ export default function OrderTrackingPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, authLoading, orderId, router]);
+  }, [userId, authLoading, orderId, router]);
 
   if (authLoading || loading) {
     return (
@@ -272,6 +277,12 @@ export default function OrderTrackingPage() {
             <BackArrowIcon />
             Back to Profile
           </Link>
+          <Link
+            href={`/orders/${order.id}/receipt`}
+            className="text-brand-blue ml-6 inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-widest hover:underline"
+          >
+            View receipt
+          </Link>
         </div>
 
         {/* Header Card */}
@@ -324,7 +335,7 @@ export default function OrderTrackingPage() {
             )}
             <div className="ml-auto flex items-center gap-1">
               <span className="text-[11px] font-bold uppercase text-gray-400">Total:</span>
-              <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">KSH.</span>
+              <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">KES</span>
               <span className="text-brand-blue text-[20px] font-black">
                 {formatKesNumber(order.total_kes)}
               </span>
@@ -520,7 +531,7 @@ export default function OrderTrackingPage() {
                         </td>
                         <td className="px-6 py-5 text-right">
                           <span className="text-[15px] font-black text-[#1a1a1a]">
-                            {formatKes(Number(item.unit_price_kes) * item.quantity)}
+                            {kes(Number(item.unit_price_kes) * item.quantity, { precise: true })}
                           </span>
                         </td>
                       </tr>
@@ -536,7 +547,7 @@ export default function OrderTrackingPage() {
                       </td>
                       <td className="px-6 py-5 text-right">
                         <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">
-                          KSH.
+                          KES
                         </span>
                         <span className="text-brand-blue text-[20px] font-black">
                           {formatKesNumber(order.total_kes)}

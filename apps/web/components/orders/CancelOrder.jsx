@@ -142,13 +142,21 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
           <div className="w-full max-w-[480px] rounded-[24px] bg-white p-6 shadow-2xl">
             <h2
               className="m-0 mb-2 text-[#141776]"
-              style={{ fontFamily: 'Poppins, sans-serif', fontSize: '22px', fontWeight: 700 }}
+              style={{
+                fontFamily: 'var(--font-poppins), sans-serif',
+                fontSize: '22px',
+                fontWeight: 700,
+              }}
             >
               Request cancellation
             </h2>
             <p
               className="m-0 mb-4 text-[#464652]"
-              style={{ fontFamily: 'Manrope, sans-serif', fontSize: '15px', lineHeight: '23px' }}
+              style={{
+                fontFamily: 'var(--font-montserrat), sans-serif',
+                fontSize: '15px',
+                lineHeight: '23px',
+              }}
             >
               We will review your request and confirm by email and SMS. Your order is not cancelled
               until we do.

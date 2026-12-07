@@ -239,6 +239,14 @@ export class MpesaService implements OnModuleInit {
     }
 
     const { shortcode, passkey, callbackUrl } = this.requireCreds();
+    const transactionType =
+      this.config.get('MPESA_TRANSACTION_TYPE', { infer: true }) ?? 'CustomerPayBillOnline';
+    // PayBill: money lands on the shortcode itself. Buy Goods: `PartyB` is the
+    // Till number, which may differ from the store number used to sign.
+    const partyB =
+      (transactionType === 'CustomerBuyGoodsOnline'
+        ? this.config.get('MPESA_PARTY_B', { infer: true })
+        : undefined) || shortcode;
     if (!callbackUrl) {
       this.logger.error('MPESA_CALLBACK_URL is empty — STK callback cannot be delivered');
       throw new ServiceUnavailableException('M-Pesa callback URL not configured');
@@ -255,10 +263,10 @@ export class MpesaService implements OnModuleInit {
       BusinessShortCode: shortcode,
       Password: password,
       Timestamp: timestamp,
-      TransactionType: 'CustomerPayBillOnline',
+      TransactionType: transactionType,
       Amount: amount,
       PartyA: params.phone,
-      PartyB: shortcode,
+      PartyB: partyB,
       PhoneNumber: params.phone,
       CallBackURL: callbackUrl,
       AccountReference: params.accountReference.slice(0, 12),
@@ -337,6 +345,9 @@ export class MpesaService implements OnModuleInit {
           Timestamp: timestamp,
           CheckoutRequestID: checkoutRequestId,
         }),
+        // Not under a payment claim, but a hung query would still pin a cron
+        // run or a customer's status poll indefinitely.
+        signal: AbortSignal.timeout(PROVIDER_SUBMIT_TIMEOUT_MS),
       });
     } catch (e) {
       this.logger.error(`Daraja STK query threw: ${(e as Error).message}`);

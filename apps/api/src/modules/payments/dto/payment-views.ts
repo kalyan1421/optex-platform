@@ -74,3 +74,53 @@ export interface ReconcileResult {
   changed: boolean;
   detail: string;
 }
+
+/** C2: `GET /payments/config` (public). */
+export interface PaymentsConfigView {
+  mode: 'mock' | 'sandbox' | 'live';
+  methods: ('cod' | 'mpesa' | 'pesapal')[];
+}
+
+/** One provider transaction in the "needs attention" list. */
+export interface AttentionTransactionView {
+  id: string;
+  provider: 'mpesa' | 'pesapal';
+  reference: string | null;
+  amountKes: number | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  receivedAt: string;
+}
+
+/** `GET /admin/payments/attention`. */
+export interface PaymentsNeedingAttentionView {
+  paidAndCancelled: {
+    orderId: string;
+    orderNumber: string;
+    totalKes: number;
+    paymentMethod: string | null;
+    updatedAt: string | null;
+  }[];
+  /** C5: confirmed payments for orders that had already expired / been cancelled. */
+  latePayments: (AttentionTransactionView & { orderStatus: string | null })[];
+  reversed: AttentionTransactionView[];
+}
+
+/** C6: `POST /admin/payments/attention/resolve`. */
+export interface ResolveAttentionResult {
+  id: string;
+  orderId: string | null;
+  transactionId: string | null;
+  outcome: 'refunded_manually' | 'no_action';
+  resolvedAt: string;
+}
+
+/** C9: `POST /payments/mock/complete`. */
+export interface MockCompleteResult {
+  reference: string;
+  provider: 'mpesa' | 'pesapal';
+  orderId: string | null;
+  orderNumber: string | null;
+  status: string;
+  paid: boolean;
+}

@@ -1,13 +1,29 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing. `android/key.properties` (git-ignored, never committed)
+// holds storeFile / storePassword / keyAlias / keyPassword for the upload key.
+// Template and instructions: apps/mobile/README.md ("Android signing").
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "ke.co.optex.mobile"
-    compileSdk = flutter.compileSdkVersion
+    // Pinned explicitly rather than inherited from the Flutter SDK, so a
+    // Flutter upgrade cannot silently move the target API under Play's policy.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -28,7 +44,7 @@ android {
         // 83.8% of mobile traffic and Android 13-16 at 61.2%, so API 24 is
         // already the conservative floor — not a compromise for old devices.
         minSdk = 24
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -37,11 +53,39 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                // Lets `flutter run --release` work on a dev machine, but a
+                // debug-signed bundle is rejected by Play — so say so loudly.
+                logger.warn(
+                    "\n" +
+                        "WARNING: android/key.properties not found — the RELEASE build is " +
+                        "signed with the DEBUG key.\n" +
+                        "WARNING: Play Console will reject this bundle. See apps/mobile/README.md " +
+                        "(Android signing).\n",
+                )
+                signingConfig = signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

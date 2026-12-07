@@ -26,7 +26,7 @@ export default function TopBar() {
           <a
             href="mailto:optexopticals@gmail.com"
             style={{
-              fontFamily: 'Montserrat, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: '12px',
               lineHeight: '100%',
@@ -43,7 +43,7 @@ export default function TopBar() {
         <span
           className="min-w-0 flex-1 truncate text-center"
           style={{
-            fontFamily: 'Montserrat, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontWeight: 600,
             fontSize: '12px',
             lineHeight: '100%',
@@ -63,7 +63,7 @@ export default function TopBar() {
           <a
             href="tel:+254700897007"
             style={{
-              fontFamily: 'Montserrat, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: '14px',
               lineHeight: '100%',

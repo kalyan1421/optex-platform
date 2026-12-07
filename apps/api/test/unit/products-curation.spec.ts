@@ -150,6 +150,9 @@ describe('ProductsService.list homepage curation', () => {
       { data: null, error: { message: 'boom', code: '22P02' }, count: null },
     ]);
 
-    await expect(list(service, { featured: true })).rejects.toThrow('boom');
+    // The client sees a generic 400; the database's own text stays in the log.
+    await expect(list(service, { featured: true })).rejects.toThrow(
+      'The request contains an invalid value.',
+    );
   });
 });

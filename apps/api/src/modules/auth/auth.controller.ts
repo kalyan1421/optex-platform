@@ -1,3 +1,4 @@
+import { positiveIntEnv } from '../../common/env-int';
 import {
   Body,
   Controller,
@@ -36,7 +37,7 @@ import type { AuthResult, MeView } from './dto/auth-views';
  * runtime reconfiguration. `@Throttle` accepts `Resolvable<number>` precisely
  * for this.
  */
-const authRateLimit = (): number => Number(process.env.AUTH_RATE_LIMIT ?? 10);
+const authRateLimit = (): number => positiveIntEnv('AUTH_RATE_LIMIT', 10);
 
 /**
  * Auth proxy, mounted at `/api/auth`. Lets the frontends authenticate entirely

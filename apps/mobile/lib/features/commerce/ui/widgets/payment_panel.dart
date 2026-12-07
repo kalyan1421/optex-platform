@@ -26,7 +26,12 @@ class PaymentPanel extends StatelessWidget {
     required this.onStartMpesa,
     required this.onStartPesapal,
     required this.onRecheck,
+    this.onSimulate,
   });
+
+  /// Mock mode only (contract C9): ends the pending M-Pesa attempt as a
+  /// success or failure. Null hides the buttons.
+  final void Function(bool success)? onSimulate;
 
   final Order order;
   final PaymentAttempt attempt;
@@ -71,6 +76,9 @@ class PaymentPanel extends StatelessWidget {
             detail: attempt.message,
             attempt: attempt.attempt,
             onRecheck: attempt.busy ? null : onRecheck,
+            onSimulate: method == PaymentMethodOption.mpesa
+                ? onSimulate
+                : null,
           ),
           PaymentPhase.success => _Resolved(
             icon: Icons.check_circle_rounded,
@@ -196,7 +204,10 @@ class _MethodStep extends StatelessWidget {
       children: <Widget>[
         Text('How would you like to pay?', style: theme.textTheme.titleMedium),
         const SizedBox(height: AppSpacing.md),
-        PaymentMethodPicker(selected: method, onChanged: onMethodChanged),
+        PaymentMethodPicker(
+          selected: method.isOnline ? method : PaymentMethodOption.mpesa,
+          onChanged: onMethodChanged,
+        ),
         const SizedBox(height: AppSpacing.md),
         if (method == PaymentMethodOption.mpesa)
           MpesaPhoneField(initialPhone: defaultPhone, onSubmit: onStartMpesa)
@@ -296,7 +307,10 @@ class _Waiting extends StatelessWidget {
     this.detail,
     this.attempt,
     this.onRecheck,
+    this.onSimulate,
   });
+
+  final void Function(bool success)? onSimulate;
 
   final String title;
   final String? detail;
@@ -338,6 +352,33 @@ class _Waiting extends StatelessWidget {
         if (onRecheck != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
           TextButton(onPressed: onRecheck, child: const Text('Check now')),
+        ],
+        if (onSimulate != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'TEST MODE — no prompt is sent to a phone.',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.warning,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.sm,
+            alignment: WrapAlignment.center,
+            children: <Widget>[
+              FilledButton.tonal(
+                key: const Key('mock-simulate-success'),
+                onPressed: () => onSimulate!(true),
+                child: const Text('Simulate success'),
+              ),
+              OutlinedButton(
+                key: const Key('mock-simulate-failure'),
+                onPressed: () => onSimulate!(false),
+                child: const Text('Simulate failure'),
+              ),
+            ],
+          ),
         ],
         const SizedBox(height: AppSpacing.md),
         Text(

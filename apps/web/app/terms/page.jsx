@@ -1,6 +1,10 @@
 import Link from 'next/link';
 
-export const metadata = { title: 'Terms of Service | Optex Opticians' };
+export const metadata = {
+  title: 'Terms of Service | Optex Opticians',
+  description: 'The terms that apply when you shop with or use the services of Optex Opticians.',
+  alternates: { canonical: '/terms' },
+};
 
 export default function TermsPage() {
   return (
@@ -12,7 +16,9 @@ export default function TermsPage() {
             LEGAL
           </p>
           <h1 className="mb-3 text-4xl font-black">Terms of Service</h1>
-          <p className="text-white/70">Last updated: June 2026 · Effective date: 1 July 2026</p>
+          <p className="text-white/70">
+            Last updated: 7 December 2026 · Effective date: 1 July 2026
+          </p>
         </div>
       </div>
 
@@ -77,15 +83,19 @@ export default function TermsPage() {
         <section>
           <h2 className="text-brand-blue mb-4 text-[22px] font-black">Payment</h2>
           <p className="mb-4 text-[15px] leading-relaxed text-gray-700">
-            We accept payment via <strong>M-Pesa</strong> and{' '}
-            <strong>card/mobile payment through Pesapal</strong>. We do not currently offer cash on
-            delivery. Payment is processed by our licensed payment partners; we do not store your
-            full card number or M-Pesa PIN on our servers.
+            We accept <strong>cash on delivery</strong> (you pay the courier or the branch when your
+            order is handed over), <strong>M-Pesa</strong>, and{' '}
+            <strong>card/mobile payment through Pesapal</strong>. Online payments are processed by
+            our licensed payment partners; we do not store your full card number or M-Pesa PIN on
+            our servers.
           </p>
           <p className="text-[15px] leading-relaxed text-gray-700">
-            An order is fulfilled only once payment is confirmed. If a payment fails or is not
-            confirmed within a reasonable time, your order may be cancelled and any stock reserved
-            for it released.
+            An order paid online is fulfilled once payment is confirmed. If an online payment fails
+            or is not completed within the payment window shown at checkout, the order is cancelled
+            automatically and any stock reserved for it released. A cash-on-delivery order is
+            prepared straight away; please have the exact amount shown on your order ready when it
+            arrives. While we are testing our payment systems, the site may show a &ldquo;Test
+            payments&rdquo; notice — no real money is charged for online payments in that mode.
           </p>
         </section>
 
@@ -171,6 +181,22 @@ export default function TermsPage() {
         </section>
 
         <section>
+          <h2 className="text-brand-blue mb-4 text-[22px] font-black">Your Account and Data</h2>
+          <p className="text-[15px] leading-relaxed text-gray-700">
+            You can close your account at any time from your profile. What is deleted and what we
+            must keep for tax records is explained on{' '}
+            <Link href="/account-deletion" className="text-brand-blue font-bold hover:underline">
+              Deleting your account
+            </Link>
+            . How we handle personal data is set out in our{' '}
+            <Link href="/privacy" className="text-brand-blue font-bold hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        </section>
+
+        <section>
           <h2 className="text-brand-blue mb-4 text-[22px] font-black">Changes to These Terms</h2>
           <p className="text-[15px] leading-relaxed text-gray-700">
             We may update these Terms from time to time. We will notify you of significant changes
@@ -189,7 +215,7 @@ export default function TermsPage() {
               Email: <span className="text-brand-blue font-semibold">optexopticals@gmail.com</span>
             </p>
             <p>Phone: +254 700 897 007</p>
-            <p>Address: Nairobi CBD, Kenya</p>
+            <p>Address: Krishna Park, next to Doctor&apos;s Park, 3rd Parklands, Nairobi, Kenya</p>
           </div>
         </section>
 

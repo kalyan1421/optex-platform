@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Prepared but NOT wired into the build yet: CODE_SIGN_ENTITLEMENTS is
+  deliberately unset, because these capabilities need an Apple Developer team
+  with Push Notifications and Sign in with Apple enabled on the App ID — signing
+  fails without one. To enable, see apps/mobile/README.md ("iOS entitlements").
+  Xcode / App Store builds switch aps-environment to "production" automatically
+  at export time.
+-->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+</dict>
+</plist>

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../legal/legal_links.dart';
 import '../domain/profile.dart';
 import '../state/account_providers.dart';
 
@@ -97,6 +98,22 @@ class AccountHubScreen extends ConsumerWidget {
               title: 'Settings',
               onTap: () => context.push(Routes.settings),
             ),
+            const _SectionLabel('Help & legal'),
+            _HubTile(
+              icon: Icons.mail_outline_rounded,
+              title: 'Contact us',
+              subtitle: 'Questions about an order, lenses or a visit',
+              onTap: () => context.push(Routes.contact),
+            ),
+            for (final LegalPage page in LegalPage.values)
+              _HubTile(
+                icon: page == LegalPage.accountDeletion
+                    ? Icons.delete_outline_rounded
+                    : Icons.article_outlined,
+                title: page.label,
+                trailing: Icons.open_in_new_rounded,
+                onTap: () => openWebPage(page.uri),
+              ),
             const SizedBox(height: AppSpacing.lg),
             const _SignOutTile(),
           ],
@@ -203,8 +220,10 @@ class _HubTile extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.trailing = Icons.chevron_right_rounded,
   });
 
+  final IconData trailing;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -225,7 +244,7 @@ class _HubTile extends StatelessWidget {
                 color: theme.colorScheme.outline,
               ),
             ),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: Icon(trailing, size: 20),
       onTap: onTap,
     );
   }

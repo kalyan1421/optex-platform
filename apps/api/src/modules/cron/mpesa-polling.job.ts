@@ -1,4 +1,6 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env';
 import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -21,8 +23,15 @@ interface PendingMpesaTxRow {
 
 /** Skip transactions younger than this — give Daraja's own callback a chance first. */
 const MIN_AGE_MS = 60_000; // 1 minute
-/** Give up on transactions older than this — a callback/manual recon will own them. */
-const MAX_AGE_MS = 60 * 60_000; // 60 minutes
+/**
+ * How far back to keep polling: the unpaid-order TTL plus ten minutes. It used
+ * to be a fixed 60 minutes, which left a payment approved late in a longer TTL
+ * unresolved until its order expired; the margin covers a PIN approved right at
+ * the deadline (the late payment is then recorded for an admin, C5).
+ */
+export function pollingWindowMs(ttlMinutes: number): number {
+  return (Math.max(ttlMinutes, 60) + 10) * 60_000;
+}
 
 /**
  * CRON · M-PESA STATUS POLLING (fixes MISSING_FEATURES P-4).
@@ -59,6 +68,7 @@ export class MpesaPollingJob {
     private readonly payments: PaymentsService,
     private readonly mpesa: MpesaService,
     private readonly lease: CronLeaseService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   private get db() {
@@ -69,7 +79,7 @@ export class MpesaPollingJob {
   @Cron('0 */2 * * * *', { name: 'mpesa-status-polling' })
   async pollPendingTransactions(): Promise<void> {
     // Cheapest possible early-out: don't hit the DB if M-Pesa is unconfigured.
-    if (!this.mpesa.isConfigured()) {
+    if (!this.mpesa.isConfigured() && !this.payments.isMockMode()) {
       this.logger.debug('M-Pesa not configured — skipping STK polling run.');
       return;
     }
@@ -83,7 +93,8 @@ export class MpesaPollingJob {
 
     const now = Date.now();
     const newestEligible = new Date(now - MIN_AGE_MS).toISOString();
-    const oldestEligible = new Date(now - MAX_AGE_MS).toISOString();
+    const ttl = Number(this.config.get('ORDER_PAYMENT_TTL_MINUTES', { infer: true }) ?? 60);
+    const oldestEligible = new Date(now - pollingWindowMs(ttl)).toISOString();
 
     let rows: PendingMpesaTxRow[];
     try {

@@ -1,3 +1,4 @@
+import { positiveIntEnv } from '../../common/env-int';
 import { Body, Controller, Get, Logger, Post, Query } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -42,7 +43,7 @@ import { PaymentsService } from './payments.service';
  * Per-minute ceiling per caller on provider callbacks. Resolved per request so
  * it stays overridable — same idiom as `authRateLimit` in `auth.controller.ts`.
  */
-const webhookRateLimit = (): number => Number(process.env.WEBHOOK_RATE_LIMIT ?? 600);
+const webhookRateLimit = (): number => positiveIntEnv('WEBHOOK_RATE_LIMIT', 600);
 
 @ApiExcludeController()
 @Controller('webhooks')

@@ -8,13 +8,18 @@ import { useCart } from '@/context/CartContext';
 import EmptyCartState from '@/components/ui/EmptyCartState';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import { formatKes, formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
+import { kes } from '@/lib/money';
 import { KENYA_COUNTIES } from '@/lib/kenya-counties';
 import { splitFullName } from '@/lib/full-name';
 // Flat delivery fee mirrors the server (`place_order` RPC: 300 KES for delivery,
 // 0 for branch pickup). Shared with the cart page rather than declared twice —
 // the second copy is what the two pages disagreed over. See `lib/pricing.js`.
 import { DELIVERY_FEE_KES, shippingFeeKes } from '@/lib/pricing';
+import { normalizeKenyanPhone, KENYAN_PHONE_HINT } from '@/lib/phone';
+import { paymentErrorMessage, usePaymentsConfig } from '@/lib/payments';
+import TestModeBanner from '@/components/payments/TestModeBanner';
+import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
 
 const CaretUpIcon = () => (
   <svg
@@ -83,6 +88,14 @@ const PaymentIcon = () => (
 );
 
 const PAYMENT_METHODS = [
+  // Contract C8: cash on delivery is back, offered first whenever
+  // `GET /payments/config` lists it.
+  {
+    id: 'cod',
+    label: 'Cash on delivery — pay when your order arrives',
+    description: 'Pay the courier in cash, or pay at the branch when you collect',
+    value: 'cod',
+  },
   {
     id: 'mpesa',
     label: 'M-Pesa',
@@ -95,15 +108,28 @@ const PAYMENT_METHODS = [
     description: 'Pay via Pesapal (card, bank, mobile)',
     value: 'pesapal',
   },
-  // Cash on delivery was withdrawn by the client (CLIENT-ANSWERS E6) and is now
-  // rejected by the API, so offering it here would only produce a 400 at the
-  // end of a filled-in checkout form.
 ];
 
 export default function Page() {
   const router = useRouter();
-  const { items, cartView, loading: cartLoading } = useCart();
+  const { items, cartView, loading: cartLoading, refresh: refreshCart } = useCart();
   const { user, loading: authLoading } = useAuth();
+  // Effects below key on the id: Supabase issues a new user object on every
+  // token refresh, which used to re-run them (and re-prefill the form).
+  const userId = user?.id ?? null;
+  const paymentsConfig = usePaymentsConfig();
+  // Offered methods, in the API's order (COD first when enabled). Until the
+  // config arrives the long-standing online methods are shown.
+  const offeredMethods = PAYMENT_METHODS.filter((pm) =>
+    paymentsConfig.methods.includes(pm.value),
+  ).sort(
+    (a, b) => paymentsConfig.methods.indexOf(a.value) - paymentsConfig.methods.indexOf(b.value),
+  );
+  // Once an order exists, checkout turns into its payment screen: the cart is
+  // already emptied server-side, and a second "Place order" would create a
+  // duplicate. Payment errors stay on this screen instead of being navigated
+  // away from.
+  const [placed, setPlaced] = useState(null); // { order, reference, error }
 
   const [activeStep, setActiveStep] = useState(1);
   const [shipping, setShipping] = useState({
@@ -116,6 +142,14 @@ export default function Page() {
     postal: '',
   });
   const [paymentMethod, setPaymentMethod] = useState('mpesa');
+  const [methodTouched, setMethodTouched] = useState(false);
+  // Default to the first offered method (COD when enabled) until the customer
+  // picks one themselves.
+  useEffect(() => {
+    if (!paymentsConfig.loaded || methodTouched) return;
+    const first = offeredMethods[0]?.value;
+    if (first && first !== paymentMethod) setPaymentMethod(first);
+  }, [paymentsConfig.loaded, methodTouched, offeredMethods, paymentMethod]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -152,7 +186,7 @@ export default function Page() {
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let cancelled = false;
     api.addresses
       .listMine()
@@ -175,16 +209,17 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-    // Deliberately keyed on `user` alone — `selectSavedAddress` is re-created
-    // every render but only ever called with the freshly-fetched list here.
-  }, [user]);
+    // Deliberately keyed on the user id alone — `selectSavedAddress` is
+    // re-created every render but only ever called with the fetched list here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // The account's own name/phone from `customers` (`GET /me`), which can
   // differ from — and is more current than — `user.user_metadata`, a value
   // fixed at signup and never updated after. Used below to prefill a blank
   // shipping form.
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let cancelled = false;
     api.account
       .me()
@@ -195,7 +230,7 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [userId]);
 
   // Branch list for the pickup option. Failure is non-fatal: without branches
   // the pickup toggle is not rendered and delivery — the default — is
@@ -226,7 +261,9 @@ export default function Page() {
       lastName: s.lastName || lastName,
       phone: s.phone || phone,
     }));
-  }, [user, profile, addressesLoaded, selectedAddressId]);
+    // `user` is read for its signup metadata only; keyed on the id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, profile, addressesLoaded, selectedAddressId]);
 
   /** Populates the shipping form from a saved address and marks it selected. */
   function selectSavedAddress(addr) {
@@ -321,13 +358,29 @@ export default function Page() {
       return;
     }
 
+    // M-Pesa prompts, courier calls and collection SMS all need a reachable
+    // Kenyan mobile number, so it is checked (and normalised to 2547…/2541…)
+    // before an order exists rather than failing at the STK push afterwards.
+    const normalizedPhone = normalizeKenyanPhone(shipping.phone);
+    if (!normalizedPhone) {
+      setError(KENYAN_PHONE_HINT);
+      setActiveStep(1);
+      return;
+    }
+    if (!offeredMethods.some((pm) => pm.value === paymentMethod)) {
+      setError('Please choose a payment method.');
+      setActiveStep(3);
+      return;
+    }
+
     setLoading(true);
     setError('');
+    let order = null;
     try {
       // 1. Create the order through the API. The server reads the customer's
       //    cart from the DB, recomputes every amount, and (for COD) queues it
       //    immediately. No prices/totals are trusted from the client.
-      const { order, payment } = await api.orders.checkout({
+      const result = await api.orders.checkout({
         paymentMethod,
         deliveryOption,
         // Without this the applied code never reached `place_order` and the
@@ -343,7 +396,7 @@ export default function Page() {
         shippingAddress: isPickup
           ? {
               name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-              phone: shipping.phone,
+              phone: normalizedPhone,
               address: pickupBranch.address
                 ? `Collect at Optex ${pickupBranch.name} — ${pickupBranch.address}`
                 : `Collect at Optex ${pickupBranch.name}`,
@@ -352,13 +405,17 @@ export default function Page() {
             }
           : {
               name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-              phone: shipping.phone,
+              phone: normalizedPhone,
               address: shipping.address,
               city: shipping.city,
               county: shipping.county,
               postal: shipping.postal || undefined,
             },
       });
+      order = result.order;
+      // `place_order` empties the server cart; tell CartContext so the header
+      // badge and cart page stop showing the old lines.
+      void refreshCart?.();
 
       // 1b. Save the address for next time, if asked — after order creation
       // succeeds, never before: a failed save here must not block a checkout
@@ -384,67 +441,99 @@ export default function Page() {
         }
       }
 
-      // 2. Route by payment method. Every remaining method requires payment
-      // before fulfilment — the COD branch that skipped straight to the
-      // confirmation page went with the method itself (E6).
-      if (paymentMethod === 'mpesa') {
-        // Trigger the STK push to the customer's phone, then poll briefly for the
-        // result. Final confirmation also arrives via the Daraja webhook + cron.
-        const push = await api.payments.mpesaStkPush({
-          orderId: order.id,
-          phone: shipping.phone,
-        });
-        setError('');
-        const paid = await pollMpesa(push.checkoutRequestId);
-        if (!paid) {
-          // Not confirmed yet — still send them to confirmation; the webhook/cron
-          // will reconcile and the page reflects live payment status.
-          console.warn('M-Pesa not confirmed within polling window; reconciling async.');
-        }
+      // 2. Route by payment method.
+      if (paymentMethod === 'cod') {
         router.push(`/order-confirmation/${order.id}`);
+        return;
+      }
+
+      if (paymentMethod === 'mpesa') {
+        // Send the STK prompt, then stay here on the payment screen: it waits
+        // with a countdown, and on failure keeps the error next to a
+        // "Pay again" control instead of navigating away from it.
+        try {
+          const push = await api.payments.mpesaStkPush({
+            orderId: order.id,
+            phone: normalizedPhone,
+          });
+          setPlaced({ order, reference: push.checkoutRequestId, error: '' });
+        } catch (err) {
+          setPlaced({
+            order,
+            reference: null,
+            error: paymentErrorMessage(err, 'Could not send the M-Pesa prompt. Please try again.'),
+          });
+        }
         return;
       }
 
       if (paymentMethod === 'pesapal') {
-        // Redirect the customer to Pesapal's hosted payment page.
-        const init = await api.payments.pesapalInitiate({ orderId: order.id });
-        if (init.redirectUrl) {
-          window.location.href = init.redirectUrl;
-          return;
+        try {
+          const init = await api.payments.pesapalInitiate({ orderId: order.id });
+          if (init.redirectUrl) {
+            window.location.href = init.redirectUrl;
+            return;
+          }
+          setPlaced({ order, reference: null, error: 'Pesapal did not return a payment page.' });
+        } catch (err) {
+          setPlaced({
+            order,
+            reference: null,
+            error: paymentErrorMessage(err, 'Could not start the Pesapal payment.'),
+          });
         }
-        router.push(`/order-confirmation/${order.id}`);
         return;
       }
 
-      // Fallback (shouldn't happen): rely on the payment instruction.
       router.push(`/order-confirmation/${order.id}`);
     } catch (err) {
       console.error('checkout error:', err);
-      setError(err?.message || 'Failed to place order. Please try again.');
+      if (order) {
+        setPlaced({ order, reference: null, error: paymentErrorMessage(err) });
+      } else {
+        setError(paymentErrorMessage(err, 'Failed to place order. Please try again.'));
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  /**
-   * Poll the M-Pesa STK status a few times (~18s). Returns true once paid.
-   * The webhook + cron reconcile independently, so this is best-effort UX.
-   */
-  async function pollMpesa(checkoutRequestId) {
-    for (let i = 0; i < 6; i++) {
-      await new Promise((r) => setTimeout(r, 3000));
-      try {
-        const status = await api.payments.mpesaQuery({ checkoutRequestId });
-        if (status.paid) return true;
-        if (status.status === 'failed') {
-          setError('M-Pesa payment failed or was cancelled. You can retry from your order.');
-          return false;
-        }
-      } catch {
-        // transient — keep polling
-      }
-    }
-    return false;
+  if (placed) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] pb-16 pt-32 lg:pt-[50px]">
+        <div className="mx-auto max-w-2xl space-y-5 px-4">
+          <TestModeBanner />
+          <div className="rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:p-10">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+              Order {placed.order.orderNumber}
+            </p>
+            <h1 className="text-brand-blue mt-2 text-[26px] font-black leading-tight">
+              Complete your payment
+            </h1>
+            <p className="mb-6 mt-2 text-[14px] text-gray-500">
+              Your order has been placed and is waiting for payment of{' '}
+              <strong className="text-gray-800">
+                {kes(placed.order.totalKes, { precise: true })}
+              </strong>
+              .
+            </p>
+            <OrderPaymentPanel
+              order={placed.order}
+              initialReference={placed.reference}
+              initialError={placed.error}
+              onOrderChange={(detail) => setPlaced((p) => (p ? { ...p, order: detail } : p))}
+              onPaid={() => router.push(`/order-confirmation/${placed.order.id}`)}
+            />
+            <Link
+              href={`/order-confirmation/${placed.order.id}`}
+              className="text-brand-blue mt-6 inline-block text-[14px] font-bold underline"
+            >
+              View order
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // A customer can land here with nothing to check out — a stale tab, a
@@ -469,6 +558,7 @@ export default function Page() {
   return (
     <div className="min-h-screen bg-[#F8F9FA] pb-10 pt-32 lg:bg-white lg:pb-[50px] lg:pt-[50px]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px]">
+        <TestModeBanner className="mb-6" />
         {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown.
             Checkout is where this mattered most — a silent refusal here reads
             as a broken button. */}
@@ -489,7 +579,7 @@ export default function Page() {
               <h2
                 className="text-[#141776]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '32px',
                   lineHeight: '27px',
@@ -500,7 +590,7 @@ export default function Page() {
               <p
                 className="text-[#464652]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   fontWeight: 400,
                   lineHeight: '27px',
@@ -530,7 +620,7 @@ export default function Page() {
                     <div
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         backgroundColor: activeStep === 1 ? '#141776' : 'transparent',
                         color: activeStep === 1 ? '#FFFFFF' : '#767683',
                         border: activeStep === 1 ? 'none' : '2.25px solid #C7C5D4',
@@ -543,7 +633,7 @@ export default function Page() {
                       <h3
                         className={`${activeStep === 1 ? 'text-[#141776]' : 'text-[#141776]'}`}
                         style={{
-                          fontFamily: 'Manrope, sans-serif',
+                          fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
                           fontWeight: 400,
                           lineHeight: '27px',
@@ -569,7 +659,10 @@ export default function Page() {
                           <fieldset className="flex flex-col gap-[12px]">
                             <legend
                               className="mb-[12px] text-[18px] text-[#141776]"
-                              style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                              style={{
+                                fontFamily: 'var(--font-montserrat), sans-serif',
+                                lineHeight: '27px',
+                              }}
                             >
                               How would you like to receive your order?
                             </legend>
@@ -578,7 +671,7 @@ export default function Page() {
                                 {
                                   value: 'delivery',
                                   title: 'Deliver to me',
-                                  detail: `${formatKes(DELIVERY_FEE_KES)} · 1–4 business days`,
+                                  detail: `${kes(DELIVERY_FEE_KES)} · 1–4 business days`,
                                 },
                                 {
                                   value: 'pickup',
@@ -605,14 +698,14 @@ export default function Page() {
                                     />
                                     <span
                                       className="text-[16px] text-[#141776]"
-                                      style={{ fontFamily: 'Manrope, sans-serif' }}
+                                      style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                     >
                                       {option.title}
                                     </span>
                                   </span>
                                   <span
                                     className="pl-[28px] text-[14px] text-[#464652]"
-                                    style={{ fontFamily: 'Manrope, sans-serif' }}
+                                    style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                   >
                                     {option.detail}
                                   </span>
@@ -627,7 +720,10 @@ export default function Page() {
                             <label
                               htmlFor="pickup-branch"
                               className="text-[18px] text-[#141776]"
-                              style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                              style={{
+                                fontFamily: 'var(--font-montserrat), sans-serif',
+                                lineHeight: '27px',
+                              }}
                             >
                               Collect from
                             </label>
@@ -636,7 +732,7 @@ export default function Page() {
                               value={pickupBranchId}
                               onChange={(e) => setPickupBranchId(e.target.value)}
                               className="h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] text-[#141776] outline-none focus:border-[#141776]"
-                              style={{ fontFamily: 'Manrope, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <option value="">Select a branch</option>
                               {branches.map((b) => (
@@ -647,7 +743,7 @@ export default function Page() {
                             </select>
                             <p
                               className="text-[14px] text-[#464652]"
-                              style={{ fontFamily: 'Manrope, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               We&apos;ll call you on the number below once your order is ready to
                               collect.
@@ -679,7 +775,9 @@ export default function Page() {
                                       {addr.label && (
                                         <span
                                           className="text-[13px] font-semibold text-[#141776]"
-                                          style={{ fontFamily: 'Manrope, sans-serif' }}
+                                          style={{
+                                            fontFamily: 'var(--font-montserrat), sans-serif',
+                                          }}
                                         >
                                           {addr.label}
                                         </span>
@@ -687,7 +785,9 @@ export default function Page() {
                                       {addr.is_default && (
                                         <span
                                           className="rounded-full bg-[#E8E7F5] px-2 py-0.5 text-[11px] font-medium text-[#141776]"
-                                          style={{ fontFamily: 'Manrope, sans-serif' }}
+                                          style={{
+                                            fontFamily: 'var(--font-montserrat), sans-serif',
+                                          }}
                                         >
                                           Default
                                         </span>
@@ -713,13 +813,13 @@ export default function Page() {
                                   </div>
                                   <p
                                     className="mt-1 text-[15px] text-[#141776]"
-                                    style={{ fontFamily: 'Manrope, sans-serif' }}
+                                    style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                   >
                                     {addr.name} &middot; {addr.phone}
                                   </p>
                                   <p
                                     className="text-[14px] text-[#6B7280]"
-                                    style={{ fontFamily: 'Manrope, sans-serif' }}
+                                    style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                   >
                                     {addr.address}, {addr.city}, {addr.county}
                                   </p>
@@ -737,7 +837,7 @@ export default function Page() {
                             >
                               <span
                                 className="text-[16px] text-[#141776]"
-                                style={{ fontFamily: 'Manrope, sans-serif' }}
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 + Add a new address
                               </span>
@@ -756,7 +856,10 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   First Name
                                 </label>
@@ -768,13 +871,16 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, firstName: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   Last Name
                                 </label>
@@ -786,7 +892,7 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, lastName: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                             </div>
@@ -795,7 +901,10 @@ export default function Page() {
                             <div className={`flex flex-col gap-[9px] ${isPickup ? 'hidden' : ''}`}>
                               <label
                                 className="text-[18px] text-[#141776]"
-                                style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                style={{
+                                  fontFamily: 'var(--font-montserrat), sans-serif',
+                                  lineHeight: '27px',
+                                }}
                               >
                                 Address Line 1
                               </label>
@@ -807,7 +916,7 @@ export default function Page() {
                                   setShipping((s) => ({ ...s, address: e.target.value }))
                                 }
                                 className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                style={{ fontFamily: 'Manrope, sans-serif' }}
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               />
                             </div>
 
@@ -818,7 +927,10 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   City
                                 </label>
@@ -830,13 +942,16 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, city: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   Postcode
                                 </label>
@@ -848,7 +963,7 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, postal: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                             </div>
@@ -864,7 +979,10 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   Phone Number
                                 </label>
@@ -876,7 +994,7 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, phone: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                               <div
@@ -884,7 +1002,10 @@ export default function Page() {
                               >
                                 <label
                                   className="text-[18px] text-[#141776]"
-                                  style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                                  style={{
+                                    fontFamily: 'var(--font-montserrat), sans-serif',
+                                    lineHeight: '27px',
+                                  }}
                                 >
                                   County
                                 </label>
@@ -894,7 +1015,7 @@ export default function Page() {
                                     setShipping((s) => ({ ...s, county: e.target.value }))
                                   }
                                   className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors focus:border-[#141776] focus:bg-white"
-                                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 >
                                   <option value="">Select county</option>
                                   {KENYA_COUNTIES.map((c) => (
@@ -908,7 +1029,7 @@ export default function Page() {
 
                             <label
                               className={`flex items-center gap-[9px] text-[15px] text-[#141776] ${isPickup ? 'hidden' : ''}`}
-                              style={{ fontFamily: 'Manrope, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <input
                                 type="checkbox"
@@ -926,7 +1047,10 @@ export default function Page() {
                           <button
                             onClick={() => setActiveStep(2)}
                             className="h-[54px] rounded-full bg-[#141776] px-[36px] text-[18px] text-white transition-colors hover:bg-black"
-                            style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                            style={{
+                              fontFamily: 'var(--font-montserrat), sans-serif',
+                              lineHeight: '27px',
+                            }}
                           >
                             Continue to Delivery
                           </button>
@@ -955,7 +1079,7 @@ export default function Page() {
                     <div
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         backgroundColor: activeStep === 2 ? '#141776' : 'transparent',
                         color: activeStep === 2 ? '#FFFFFF' : '#767683',
                         border: activeStep === 2 ? 'none' : '2.25px solid #C7C5D4',
@@ -968,7 +1092,7 @@ export default function Page() {
                       <h3
                         className={`text-[#141776]`}
                         style={{
-                          fontFamily: 'Manrope, sans-serif',
+                          fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
                           fontWeight: 400,
                           lineHeight: '27px',
@@ -996,15 +1120,15 @@ export default function Page() {
                           <div>
                             <p
                               className="text-[18px] text-[#141776]"
-                              style={{ fontFamily: 'Manrope, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               {isPickup
                                 ? `Branch Collection — free${pickupBranch ? ` at ${pickupBranch.name}` : ''}`
-                                : `Standard Delivery — KSH. ${formatKesNumber(DELIVERY_FEE_KES)}`}
+                                : `Standard Delivery — KES ${formatKesNumber(DELIVERY_FEE_KES)}`}
                             </p>
                             <p
                               className="mt-0.5 text-[14px] text-[#6B7280]"
-                              style={{ fontFamily: 'Manrope, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               {isPickup
                                 ? 'We call you when your order is ready to collect'
@@ -1016,7 +1140,10 @@ export default function Page() {
                           <button
                             onClick={() => setActiveStep(3)}
                             className="h-[54px] rounded-full bg-[#141776] px-[36px] text-[18px] text-white transition-colors hover:bg-black"
-                            style={{ fontFamily: 'Manrope, sans-serif', lineHeight: '27px' }}
+                            style={{
+                              fontFamily: 'var(--font-montserrat), sans-serif',
+                              lineHeight: '27px',
+                            }}
                           >
                             Continue to Payment
                           </button>
@@ -1045,7 +1172,7 @@ export default function Page() {
                     <div
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         backgroundColor: activeStep === 3 ? '#141776' : 'transparent',
                         color: activeStep === 3 ? '#FFFFFF' : '#767683',
                         border: activeStep === 3 ? 'none' : '2.25px solid #C7C5D4',
@@ -1058,7 +1185,7 @@ export default function Page() {
                       <h3
                         className={`text-[#141776]`}
                         style={{
-                          fontFamily: 'Manrope, sans-serif',
+                          fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
                           fontWeight: 400,
                           lineHeight: '27px',
@@ -1075,7 +1202,7 @@ export default function Page() {
                   <div className="px-5 pb-6 lg:px-[36px] lg:pb-[36px]">
                     <div className="border-t border-[#F8FAFC] pt-[27px]">
                       <div className="flex flex-col gap-[18px]">
-                        {PAYMENT_METHODS.map((pm) => (
+                        {offeredMethods.map((pm) => (
                           <label
                             key={pm.id}
                             className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${paymentMethod === pm.value ? 'border-[#141776] bg-white' : 'border-[#C7C5D4] bg-[#F3F3F6] hover:border-[#141776]'}`}
@@ -1085,19 +1212,22 @@ export default function Page() {
                               name="payment"
                               value={pm.value}
                               checked={paymentMethod === pm.value}
-                              onChange={() => setPaymentMethod(pm.value)}
+                              onChange={() => {
+                                setPaymentMethod(pm.value);
+                                setMethodTouched(true);
+                              }}
                               className="mt-1 accent-[#141776]"
                             />
                             <div>
                               <p
                                 className="text-[18px] text-[#141776]"
-                                style={{ fontFamily: 'Manrope, sans-serif' }}
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 {pm.label}
                               </p>
                               <p
                                 className="mt-0.5 text-[14px] text-[#6B7280]"
-                                style={{ fontFamily: 'Manrope, sans-serif' }}
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 {pm.description}
                               </p>
@@ -1126,7 +1256,7 @@ export default function Page() {
               <h2
                 className="text-[#141776]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '32px',
                   lineHeight: '27px',
@@ -1153,7 +1283,7 @@ export default function Page() {
                         />
                         <span
                           className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-[26843500px] bg-[#E53935] text-[12px] font-bold text-white shadow-sm"
-                          style={{ fontFamily: 'Poppins, sans-serif' }}
+                          style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
                         >
                           {item.quantity}
                         </span>
@@ -1165,7 +1295,7 @@ export default function Page() {
                               <p
                                 className="uppercase text-[#E53935]"
                                 style={{
-                                  fontFamily: 'Arimo, sans-serif',
+                                  fontFamily: 'var(--font-montserrat), sans-serif',
                                   fontWeight: 400,
                                   fontSize: '11px',
                                   letterSpacing: '1px',
@@ -1177,7 +1307,7 @@ export default function Page() {
                             <h4
                               className="mt-1 line-clamp-2 text-[#000000]"
                               style={{
-                                fontFamily: 'Poppins, sans-serif',
+                                fontFamily: 'var(--font-poppins), sans-serif',
                                 fontWeight: 600,
                                 fontSize: '16px',
                                 lineHeight: '22px',
@@ -1189,7 +1319,7 @@ export default function Page() {
                               <p
                                 className="mt-1.5 text-[#717182]"
                                 style={{
-                                  fontFamily: 'Inter, sans-serif',
+                                  fontFamily: 'var(--font-montserrat), sans-serif',
                                   fontWeight: 400,
                                   fontSize: '12px',
                                 }}
@@ -1201,12 +1331,12 @@ export default function Page() {
                           <p
                             className="text-brand-blue whitespace-nowrap"
                             style={{
-                              fontFamily: 'Poppins, sans-serif',
+                              fontFamily: 'var(--font-poppins), sans-serif',
                               fontWeight: 700,
                               fontSize: '16px',
                             }}
                           >
-                            KSH. {formatKesNumber(Number(item.price) * item.quantity)}
+                            KES {formatKesNumber(Number(item.price) * item.quantity)}
                           </p>
                         </div>
                       </div>
@@ -1220,7 +1350,7 @@ export default function Page() {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
@@ -1231,13 +1361,13 @@ export default function Page() {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
                     }}
                   >
-                    KSH. {formatKesNumber(subtotal)}
+                    KES {formatKesNumber(subtotal)}
                   </span>
                 </div>
                 {promoDiscount > 0 && (
@@ -1245,7 +1375,7 @@ export default function Page() {
                     <span
                       className="text-green-600"
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontWeight: 400,
                         fontSize: '18px',
                         lineHeight: '27px',
@@ -1256,13 +1386,13 @@ export default function Page() {
                     <span
                       className="text-green-600"
                       style={{
-                        fontFamily: 'Manrope, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontWeight: 400,
                         fontSize: '18px',
                         lineHeight: '27px',
                       }}
                     >
-                      - KSH. {formatKesNumber(promoDiscount)}
+                      - KES {formatKesNumber(promoDiscount)}
                     </span>
                   </div>
                 )}
@@ -1270,7 +1400,7 @@ export default function Page() {
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
@@ -1281,20 +1411,20 @@ export default function Page() {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
                     }}
                   >
-                    {shippingKes === 0 ? 'FREE' : `KSH. ${formatKesNumber(shippingKes)}`}
+                    {shippingKes === 0 ? 'FREE' : `KES ${formatKesNumber(shippingKes)}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[#464652]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
@@ -1305,13 +1435,13 @@ export default function Page() {
                   <span
                     className="text-[#141776]"
                     style={{
-                      fontFamily: 'Manrope, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '18px',
                       lineHeight: '27px',
                     }}
                   >
-                    KSH. {formatKesNumber(vat)}
+                    KES {formatKesNumber(vat)}
                   </span>
                 </div>
               </div>
@@ -1320,7 +1450,7 @@ export default function Page() {
                 <span
                   className="text-[#141776]"
                   style={{
-                    fontFamily: 'Manrope, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 700,
                     fontSize: '27px',
                     lineHeight: '37.8px',
@@ -1330,10 +1460,10 @@ export default function Page() {
                 </span>
                 <div
                   className="flex items-baseline gap-[6px] text-[#141776]"
-                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                 >
                   <span style={{ fontWeight: 700, fontSize: '18px', lineHeight: '37.8px' }}>
-                    KSH.
+                    KES
                   </span>
                   <span style={{ fontWeight: 700, fontSize: '27px', lineHeight: '37.8px' }}>
                     {formatKesNumber(total)}
@@ -1346,7 +1476,7 @@ export default function Page() {
                 disabled={loading || items.length === 0}
                 className="flex h-[78px] w-full items-center justify-center gap-[9px] rounded-[11248px] bg-[#B51A13] text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 400,
                   fontSize: '20.25px',
                   lineHeight: '31.5px',
@@ -1369,7 +1499,7 @@ export default function Page() {
               <p
                 className="px-4 text-center text-[#464652]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 500,
                   fontSize: '13.5px',
                   lineHeight: '16.2px',

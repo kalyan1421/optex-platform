@@ -32,6 +32,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../ui/textarea';
 import { Switch } from '../ui/switch';
 import { api } from '../../lib/api';
+import { useCurrentUser } from '@/lib/user-context';
+import { resolveProductImage } from '@/lib/product-image';
+import { LoadError, errorMessage } from '@/lib/feedback';
 import type {
   Product as AdminProduct,
   Category as DbCategory,
@@ -106,7 +109,7 @@ function ProductImageStrip({ images }: { images: string[] }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={`${src}-${i}`}
-            src={src}
+            src={resolveProductImage(src)}
             alt=""
             title={src}
             onError={() => setBroken((b) => ({ ...b, [src]: true }))}
@@ -171,7 +174,7 @@ function ProductGalleryEditor({
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={src}
+                src={resolveProductImage(src)}
                 alt=""
                 title={src}
                 onError={() => setBroken((b) => ({ ...b, [src]: true }))}
@@ -229,10 +232,7 @@ function ProductGalleryEditor({
 }
 
 function productImage(p: AdminProduct) {
-  const src = p.images?.[0];
-  if (!src) return '';
-  if (src.startsWith('http')) return src;
-  return '';
+  return resolveProductImage(p.images?.[0]);
 }
 
 /**
@@ -250,7 +250,8 @@ function ProductViewDialog({
   product?: AdminProduct;
   categoryName: (id: string | null) => string;
   onOpenChange: (v: boolean) => void;
-  onEdit: (p: AdminProduct) => void;
+  /** Omitted for roles without products.write — the view is then read-only. */
+  onEdit?: (p: AdminProduct) => void;
 }) {
   return (
     <Dialog open={!!product} onOpenChange={onOpenChange}>
@@ -300,16 +301,18 @@ function ProductViewDialog({
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  onEdit(product);
-                  onOpenChange(false);
-                }}
-              >
-                <Edit className="mr-1 h-4 w-4" />
-                Edit
-              </Button>
+              {onEdit && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    onEdit(product);
+                    onOpenChange(false);
+                  }}
+                >
+                  <Edit className="mr-1 h-4 w-4" />
+                  Edit
+                </Button>
+              )}
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
@@ -653,6 +656,10 @@ function ProductFormDialog({
 }
 
 export function Products() {
+  const { hasPermission } = useCurrentUser();
+  const canWrite = hasPermission('products.write');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -674,14 +681,16 @@ export function Products() {
   const [deactivating, setDeactivating] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
     Promise.all([fetchAllProducts(), api.catalog.listCategories()])
       .then(([prods, cats]) => {
         setProducts(prods);
         setCategories(cats);
       })
-      .catch(console.error)
+      .catch((e) => setLoadError(errorMessage(e, 'Could not load products')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadKey]);
 
   /**
    * Map the dialog's form state onto the API's product DTO.
@@ -749,7 +758,6 @@ export function Products() {
       setFormError('');
       await refreshProducts();
     } catch (err) {
-      console.error('create product failed:', err);
       setFormError((err as Error)?.message ?? 'Could not create the product.');
     }
   }
@@ -762,7 +770,6 @@ export function Products() {
       setFormError('');
       await refreshProducts();
     } catch (err) {
-      console.error('update product failed:', err);
       setFormError((err as Error)?.message ?? 'Could not save the product.');
     }
   }
@@ -777,7 +784,6 @@ export function Products() {
       setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, is_active: true } : p)));
       setFormError('');
     } catch (err) {
-      console.error('reactivate product failed:', err);
       setFormError((err as Error)?.message ?? 'Could not reactivate the product.');
     }
   }
@@ -792,7 +798,6 @@ export function Products() {
       setFormError('');
       setDeactivateTarget(undefined);
     } catch (err) {
-      console.error('deactivate product failed:', err);
       setFormError((err as Error)?.message ?? 'Could not deactivate the product.');
       setDeactivateTarget(undefined);
     } finally {
@@ -827,11 +832,15 @@ export function Products() {
           <h2 className="text-2xl font-bold text-gray-900">Products</h2>
           <p className="mt-1 text-gray-500">Manage your product catalog</p>
         </div>
-        <Button onClick={() => setAddOpen(true)} className="bg-[#141776] hover:bg-[#0f1258]">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Product
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setAddOpen(true)} className="bg-[#141776] hover:bg-[#0f1258]">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Product
+          </Button>
+        )}
       </div>
+
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       <ProductFormDialog
         open={addOpen}
@@ -862,7 +871,7 @@ export function Products() {
         onOpenChange={(v) => {
           if (!v) setViewProduct(undefined);
         }}
-        onEdit={setEditProduct}
+        onEdit={canWrite ? setEditProduct : undefined}
       />
 
       <AlertDialog
@@ -1000,20 +1009,24 @@ export function Products() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              onClick={() => setEditProduct(product)}
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </Button>
+                            {canWrite && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                title="Edit product"
+                                aria-label={`Edit ${product.name}`}
+                                onClick={() => setEditProduct(product)}
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                             {/* Soft delete: the API deactivates rather than
                                 removing, because orders reference products.
                                 The row stays put with an Inactive badge, so
                                 without this affordance the click looked like
                                 it had done nothing. */}
-                            {product.is_active ? (
+                            {!canWrite ? null : product.is_active ? (
                               <Button
                                 variant="ghost"
                                 size="icon"

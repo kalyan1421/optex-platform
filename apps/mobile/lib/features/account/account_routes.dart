@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/routes.dart';
 import 'ui/account_hub_screen.dart';
 import 'ui/addresses_screen.dart';
+import '../legal/contact_screen.dart';
 import 'ui/branch_locator_screen.dart';
+import 'ui/delete_account_screen.dart';
 import 'ui/forgot_password_screen.dart';
 import 'ui/login_screen.dart';
 import 'ui/profile_screen.dart';
@@ -43,6 +45,12 @@ List<RouteBase> accountRoutes() => <RouteBase>[
   GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
   GoRoute(path: Routes.addresses, builder: (_, _) => const AddressesScreen()),
   GoRoute(path: Routes.wishlist, builder: (_, _) => const WishlistScreen()),
+  GoRoute(
+    path: Routes.deleteAccount,
+    builder: (_, _) => const DeleteAccountScreen(),
+  ),
+  // Public: someone who cannot sign in still needs a way to reach us.
+  GoRoute(path: Routes.contact, builder: (_, _) => const ContactScreen()),
   GoRoute(
     path: Routes.branches,
     builder: (_, _) => const BranchLocatorScreen(),

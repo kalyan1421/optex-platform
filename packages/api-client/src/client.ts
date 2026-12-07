@@ -17,6 +17,14 @@
  */
 
 import type {
+  MarkCodCollectedInput,
+  MockCompletePaymentInput,
+  MockCompletePaymentResult,
+  AdminOrdersExportQuery,
+  AdminPaymentsExportQuery,
+  PaymentsConfig,
+  ResolvePaymentAttentionInput,
+  ResolvePaymentAttentionResult,
   AdminEyeRecord,
   UpdateEyeRecordStatusInput,
   EyeRecordQuery,
@@ -112,6 +120,7 @@ import type {
   ProductDeactivationResult,
   ProductImageUploadResult,
   ProductQuery,
+  AdminProductQuery,
   ProductReviews,
   ProductSearchQuery,
   PromoBanner,
@@ -238,6 +247,8 @@ interface RequestOptions {
   query?: QueryParams;
   /** Per-request fetch options passthrough (e.g. `signal`, Next `cache`). */
   init?: RequestInit;
+  /** `text` returns the raw body (e.g. CSV exports) instead of parsing JSON. */
+  responseType?: 'json' | 'text';
 }
 
 /** Serialize a query object into a `?a=1&b=2` string (empty when no params). */
@@ -339,13 +350,16 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   const REQUEST_TIMEOUT_MS = 20_000;
 
   async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-    const { method = 'GET', body, form, query, init } = opts;
+    const { method = 'GET', body, form, query, init, responseType = 'json' } = opts;
 
     const headers = new Headers(defaultHeaders);
     if (init?.headers) {
       new Headers(init.headers).forEach((v, k) => headers.set(k, v));
     }
-    headers.set('Accept', 'application/json');
+    headers.set(
+      'Accept',
+      responseType === 'text' ? 'text/csv, text/plain, */*' : 'application/json',
+    );
 
     // Attach the bearer token when one is available. Tracked separately so a
     // 401 can be told apart from a public call and from a failed login (no
@@ -420,6 +434,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     }
 
     const text = await response.text();
+    if (responseType === 'text') return text as T;
     if (!text) return undefined as T;
     return JSON.parse(text) as T;
   }
@@ -493,6 +508,12 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
 
   // ── payments ───────────────────────────────────────────────────────────────
   const payments: PaymentsApi = {
+    config: () => request<PaymentsConfig>('/payments/config'),
+    mockComplete: (input) =>
+      request<MockCompletePaymentResult>('/payments/mock/complete', {
+        method: 'POST',
+        body: input,
+      }),
     mpesaStkPush: (input) =>
       request<MpesaStkPushResult>('/payments/mpesa/stk-push', {
         method: 'POST',
@@ -630,6 +651,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   const account: AccountApi = {
     me: () => request<MeProfile>('/me'),
     updateMe: (input) => request<MeProfile>('/me', { method: 'PATCH', body: input }),
+    deleteMe: () => request<void>('/me/delete', { method: 'POST', body: { confirm: true } }),
   };
 
   // ── contact ──────────────────────────────────────────────────────────────
@@ -645,6 +667,16 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
           query: query as QueryParams,
         }),
       get: (id) => request<AdminOrderDetail>(`/admin/orders/${encodeURIComponent(id)}`),
+      markCodCollected: (id, input) =>
+        request<OrderDetail>(`/admin/orders/${encodeURIComponent(id)}/cod-collected`, {
+          method: 'POST',
+          body: input ?? {},
+        }),
+      exportCsv: (query) =>
+        request<string>('/admin/orders/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
       updateStatus: (id, input) =>
         request<OrderDetail>(`/admin/orders/${encodeURIComponent(id)}/status`, {
           method: 'PATCH',
@@ -675,6 +707,16 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     },
     payments: {
       needingAttention: () => request<PaymentsNeedingAttention>('/admin/payments/attention'),
+      resolveAttention: (input) =>
+        request<ResolvePaymentAttentionResult>('/admin/payments/attention/resolve', {
+          method: 'POST',
+          body: input,
+        }),
+      exportCsv: (query) =>
+        request<string>('/admin/payments/export', {
+          query: query as QueryParams | undefined,
+          responseType: 'text',
+        }),
       list: (query) =>
         request<PaginatedPayments<AdminPayment>>('/admin/payments', {
           query: query as QueryParams,
@@ -1032,6 +1074,10 @@ export interface OrdersApi {
 
 /** Authenticated payment rails (`/payments/...`). */
 export interface PaymentsApi {
+  /** `GET /payments/config` (public) — C2 payment mode for the test-payments banner. */
+  config: () => Promise<PaymentsConfig>;
+  /** `POST /payments/mock/complete` — C9 test payment screen; 404 unless PAYMENTS_MODE=mock. */
+  mockComplete: (input: MockCompletePaymentInput) => Promise<MockCompletePaymentResult>;
   /** `POST /payments/mpesa/stk-push` */
   mpesaStkPush: (input: MpesaStkPushInput) => Promise<MpesaStkPushResult>;
   /** `POST /payments/mpesa/query` */
@@ -1143,6 +1189,11 @@ export interface AccountApi {
   me: () => Promise<MeProfile>;
   /** `PATCH /me` */
   updateMe: (input: UpdateMeInput) => Promise<MeProfile>;
+  /**
+   * `POST /me/delete` (body `{ confirm: true }`) — C1. Anonymises the account
+   * and deletes the sign-in. 409 `code: 'OPEN_ORDERS'` while an order is open.
+   */
+  deleteMe: () => Promise<void>;
 }
 
 /** Public contact form (`/contact`). */
@@ -1158,6 +1209,13 @@ export interface AdminApi {
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;
     /** `GET /admin/orders/:id` */
     get: (id: string) => Promise<AdminOrderDetail>;
+    /** `GET /admin/orders/export` — CSV (max 10k rows), same filters as `list`. */
+    exportCsv: (query?: AdminOrdersExportQuery) => Promise<string>;
+    /**
+     * `POST /admin/orders/:id/cod-collected` — C8: cash received for a
+     * cash-on-delivery order (payment_status → paid). Permission `orders.write`.
+     */
+    markCodCollected: (id: string, input?: MarkCodCollectedInput) => Promise<OrderDetail>;
     /** `PATCH /admin/orders/:id/status` */
     updateStatus: (id: string, input: AdminOrderStatusInput) => Promise<OrderDetail>;
     /**
@@ -1185,6 +1243,12 @@ export interface AdminApi {
   payments: {
     /** `GET /admin/payments/attention` — paid-and-cancelled orders, and reversals. */
     needingAttention: () => Promise<PaymentsNeedingAttention>;
+    /** `POST /admin/payments/attention/resolve` — C6, permission `payments.reconcile`. */
+    resolveAttention: (
+      input: ResolvePaymentAttentionInput,
+    ) => Promise<ResolvePaymentAttentionResult>;
+    /** `GET /admin/payments/export` — CSV (max 10k rows), same filters as `list`. */
+    exportCsv: (query?: AdminPaymentsExportQuery) => Promise<string>;
     /** `GET /admin/payments` */
     list: (query?: AdminListPaymentsQuery) => Promise<PaginatedPayments<AdminPayment>>;
     /** `POST /admin/payments/:id/reconcile` */
@@ -1193,8 +1257,8 @@ export interface AdminApi {
     link: (id: string, input: LinkPaymentInput) => Promise<ReconcileResult>;
   };
   products: {
-    /** `GET /products/admin/all` — includes inactive products (gap G-2) */
-    listAll: (query?: ProductQuery) => Promise<Paginated<Product>>;
+    /** `GET /products/admin/all` — includes inactive products (gap G-2); `search` matches name, SKU or brand */
+    listAll: (query?: AdminProductQuery) => Promise<Paginated<Product>>;
     /** `POST /products` */
     create: (input: CreateProductInput) => Promise<Product>;
     /** `PATCH /products/:id` */

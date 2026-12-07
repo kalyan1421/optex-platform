@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env';
+import { maskPhone, redactPhones } from '../../common/redact';
 import { NotificationLogService } from './notification-log.service';
+
+/** Ceiling on one Africa's Talking call (fetch has no default timeout). */
+export const SMS_TIMEOUT_MS = 10_000;
 
 /** Result of an SMS dispatch attempt. */
 export interface SmsResult {
@@ -77,7 +81,9 @@ export class SmsService {
     // `record` returns null when an identical message is already queued. Sending
     // anyway would defeat the dedupe key.
     if (!opts.logId && logId === null && opts.dedupeKey) {
-      this.logger.debug(`SMS to ${to} already queued (${opts.dedupeKey}) — not sending again.`);
+      this.logger.debug(
+        `SMS to ${maskPhone(to)} already queued (${opts.dedupeKey}) — not sending again.`,
+      );
       return { ok: false };
     }
 
@@ -95,16 +101,19 @@ export class SmsService {
           Accept: 'application/json',
         },
         body: body.toString(),
+        signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
       });
 
       if (!response.ok) {
         const detail = await response.text().catch(() => '');
-        this.logger.error(`Africa's Talking SMS send failed (${response.status}): ${detail}`);
-        await this.log.markFailed(logId, `HTTP ${response.status}: ${detail}`);
+        this.logger.error(
+          `Africa's Talking SMS send failed (${response.status}): ${redactPhones(detail)}`,
+        );
+        await this.log.markFailed(logId, `HTTP ${response.status}: ${redactPhones(detail)}`);
         return { ok: false };
       }
 
-      this.logger.log(`SMS dispatched to ${to}`);
+      this.logger.log(`SMS dispatched to ${maskPhone(to)}`);
       await this.log.markSent(logId);
       return { ok: true };
     } catch (error) {

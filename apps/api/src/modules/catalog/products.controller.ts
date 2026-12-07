@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { IMAGE_UPLOAD_MULTER_OPTIONS } from '../../common/image-upload';
 import {
   ApiBearerAuth,
   ApiConsumes,
@@ -24,7 +25,7 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Public, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { CreateProductDto } from './dto/create-product.dto';
-import { ProductQueryDto } from './dto/product-query.dto';
+import { AdminProductQueryDto, ProductQueryDto } from './dto/product-query.dto';
 import { SearchQueryDto } from './dto/search-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Paginated, ProductRow, ProductsService, UploadedImage } from './products.service';
@@ -89,7 +90,7 @@ export class ProductsController {
   @Get('admin/all')
   @ApiOperation({ summary: 'List all products including inactive (admin)' })
   @ApiOkResponse({ description: 'Paginated products, active and inactive' })
-  listAllForAdmin(@Query() query: ProductQueryDto): Promise<Paginated<ProductRow>> {
+  listAllForAdmin(@Query() query: AdminProductQueryDto): Promise<Paginated<ProductRow>> {
     return this.products.listForAdmin(query);
   }
 
@@ -156,7 +157,7 @@ export class ProductsController {
   @ApiOperation({ summary: 'Upload a product image (admin)' })
   @ApiConsumes('multipart/form-data')
   @ApiCreatedResponse({ description: 'Public URL + updated product' })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_MULTER_OPTIONS))
   addImage(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UploadedFile() file: UploadedImage,

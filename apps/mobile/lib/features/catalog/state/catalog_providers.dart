@@ -2,15 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/paginated.dart';
 import '../../../core/providers.dart';
+import '../../engagement/state/engagement_providers.dart';
 import '../data/catalog_repository.dart';
 import '../domain/category.dart';
 import '../domain/product.dart';
 import '../domain/promo_banner.dart';
+import '../domain/review.dart';
 
 /// The catalog slice's single dependency on core: the shared `ApiClient`.
 final Provider<CatalogRepository> catalogRepositoryProvider =
     Provider<CatalogRepository>(
-      (Ref ref) => CatalogRepository(ref.watch(apiClientProvider)),
+      (Ref ref) => CatalogRepository(
+        ref.watch(apiClientProvider),
+        cache: ref.watch(offlineCacheProvider),
+      ),
     );
 
 /// `GET /categories`. Cached for the session — categories change about as
@@ -62,6 +67,13 @@ final productBySlugProvider = FutureProvider.family<Product, String>(
 final relatedProductsProvider = FutureProvider.family<List<Product>, String>(
   (Ref ref, String productId) =>
       ref.watch(catalogRepositoryProvider).relatedProducts(productId),
+  isAutoDispose: true,
+);
+
+/// `GET /products/:productId/reviews`. Keyed by product **id** (UUID route).
+final productReviewsProvider = FutureProvider.family<ProductReviews, String>(
+  (Ref ref, String productId) =>
+      ref.watch(catalogRepositoryProvider).productReviews(productId),
   isAutoDispose: true,
 );
 

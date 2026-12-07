@@ -18,6 +18,27 @@ import {
 } from 'recharts';
 import { formatKes } from '@optex/ui';
 import { api } from '../../lib/api';
+import { LoadError, errorMessage } from '@/lib/feedback';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+
+type RangePreset = '7d' | '30d' | '90d' | 'custom';
+const PRESET_DAYS: Record<Exclude<RangePreset, 'custom'>, number> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
+
+function isoDay(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function daysAgo(n: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return isoDay(d);
+}
 import type { CategoryRevenue, TopProduct } from '@optex/api-client';
 
 /** Chart-friendly revenue point. */
@@ -54,17 +75,39 @@ export function Analytics() {
   const [paymentBreakdown, setPaymentBreakdown] = useState<PaymentSlice[]>([]);
   const [categories, setCategories] = useState<CategoryRevenue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  // `GET /admin/analytics` takes inclusive `from`/`to` (max 366 days);
+  // `GET /admin/dashboard` (payment-method split) only takes 7d/30d/90d, so a
+  // custom range uses the 90-day split and says so.
+  const [preset, setPreset] = useState<RangePreset>('30d');
+  const [customFrom, setCustomFrom] = useState(daysAgo(30));
+  const [customTo, setCustomTo] = useState(isoDay(new Date()));
+  const [rangeLabel, setRangeLabel] = useState('');
+
+  const from = preset === 'custom' ? customFrom : daysAgo(PRESET_DAYS[preset]);
+  const to = preset === 'custom' ? customTo : isoDay(new Date());
+  const dashRange: '7d' | '30d' | '90d' = preset === 'custom' ? '90d' : preset;
+  const customInvalid = preset === 'custom' && (!customFrom || !customTo || customFrom > customTo);
 
   useEffect(() => {
+    if (customInvalid) return;
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
 
     // The dashboard endpoint carries the calendar KPIs and the payment
     // breakdown; the analytics endpoint carries the 90-day series, the top
     // products and revenue-by-category (with a growth-vs-prior-window
     // comparison).
-    Promise.all([api.admin.dashboard({ range: '90d' }), api.admin.analytics()])
+    Promise.all([api.admin.dashboard({ range: dashRange }), api.admin.analytics({ from, to })])
       .then(([dash, an]) => {
         if (cancelled) return;
+        setRangeLabel(
+          `${new Date(an.from).toLocaleDateString('en-KE', { dateStyle: 'medium' })} – ${new Date(
+            an.to,
+          ).toLocaleDateString('en-KE', { dateStyle: 'medium' })}`,
+        );
         setRevenueMonthKes(dash.snapshot.revenueMonthKes);
         setOrdersToday(dash.snapshot.ordersToday);
         setTotalCustomers(dash.kpis.customerCount);
@@ -85,7 +128,9 @@ export function Analytics() {
           })),
         );
       })
-      .catch(console.error)
+      .catch((e) => {
+        if (!cancelled) setLoadError(errorMessage(e, 'Could not load analytics'));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -93,7 +138,7 @@ export function Analytics() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [from, to, dashRange, customInvalid, reloadKey]);
 
   const ytdKPIs = [
     {
@@ -126,7 +171,7 @@ export function Analytics() {
     {
       title: 'Avg Order Value',
       value: avgOrderValue != null ? formatKes(avgOrderValue) : '—',
-      sub: 'Paid orders, last 30 days',
+      sub: 'Paid orders, selected range',
       icon: BarChart2,
       up: true,
       bg: 'bg-orange-100',
@@ -136,10 +181,55 @@ export function Analytics() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Analytics</h2>
-        <p className="mt-1 text-gray-500">Year-to-date performance insights</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Analytics</h2>
+          <p className="mt-1 text-gray-500">
+            Performance insights{rangeLabel ? ` · ${rangeLabel}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex gap-1" role="group" aria-label="Date range">
+            {(['7d', '30d', '90d', 'custom'] as const).map((p) => (
+              <Button
+                key={p}
+                size="sm"
+                variant={preset === p ? 'default' : 'outline'}
+                aria-pressed={preset === p}
+                onClick={() => setPreset(p)}
+                className={preset === p ? 'bg-[#141776] hover:bg-[#0f1258]' : ''}
+              >
+                {p === 'custom' ? 'Custom' : p.toUpperCase()}
+              </Button>
+            ))}
+          </div>
+          {preset === 'custom' && (
+            <>
+              <Input
+                type="date"
+                aria-label="From date"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="h-8 w-40"
+              />
+              <Input
+                type="date"
+                aria-label="To date"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="h-8 w-40"
+              />
+            </>
+          )}
+        </div>
       </div>
+
+      {customInvalid && (
+        <p className="text-sm text-amber-700">Pick a start date on or before the end date.</p>
+      )}
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       {/* YTD KPI Cards */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -180,7 +270,7 @@ export function Analytics() {
       {/* Monthly revenue line chart (90-day bucketed) */}
       <Card>
         <CardHeader>
-          <CardTitle>Revenue Trend (90 Days)</CardTitle>
+          <CardTitle>Revenue Trend</CardTitle>
           <CardDescription>Revenue (KES) and order volume — bucketed by month</CardDescription>
         </CardHeader>
         <CardContent>
@@ -340,7 +430,7 @@ export function Analytics() {
         <Card>
           <CardHeader>
             <CardTitle>Category Growth Rates</CardTitle>
-            <CardDescription>Revenue vs the preceding 30 days</CardDescription>
+            <CardDescription>Revenue vs the preceding period of the same length</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">

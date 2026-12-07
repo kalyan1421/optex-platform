@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardCheck, Play, ScanLine, Check, X } from 'lucide-react';
-import type { Product, StockCount } from '@optex/api-client';
+import type { StockCount } from '@optex/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Label } from '../../ui/label';
@@ -28,6 +28,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { TableSkeleton } from '../../ui/table-skeleton';
 import { api } from '@/lib/api';
+import { ProductPicker } from './ProductPicker';
 import { useCurrentUser } from '@/lib/user-context';
 import {
   ErrorBanner,
@@ -44,7 +45,6 @@ export function StockCounts() {
   const { branches } = useBranches(user?.branchId ?? null);
 
   const [counts, setCounts] = useState<StockCount[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -72,13 +72,9 @@ export function StockCounts() {
 
   useEffect(() => {
     void (async () => {
-      const [cRes, pRes] = await Promise.allSettled([
-        api.admin.stockCounts.list(),
-        api.admin.products.listAll({ page: 1, limit: 100 }),
-      ]);
+      const [cRes] = await Promise.allSettled([api.admin.stockCounts.list()]);
       if (cRes.status === 'fulfilled') setCounts(cRes.value);
       else setError(errorMessage(cRes.reason, 'Could not load stock counts.'));
-      if (pRes.status === 'fulfilled') setProducts(pRes.value.items);
       setLoading(false);
     })();
   }, []);
@@ -350,22 +346,12 @@ export function StockCounts() {
                   </div>
                   <div className="space-y-1.5">
                     <Label>Product for unrecognised serials (optional)</Label>
-                    <Select
-                      value={unknownProductId || 'none'}
-                      onValueChange={(v) => setUnknownProductId(v === 'none' ? '' : v)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Known serials only</SelectItem>
-                        {products.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.name} · {p.sku}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <ProductPicker
+                      value={unknownProductId}
+                      onChange={setUnknownProductId}
+                      allowNone
+                      noneLabel="Known serials only"
+                    />
                     <p className="text-xs text-gray-500">
                       Only needed when a scanned serial is not in the system yet.
                     </p>

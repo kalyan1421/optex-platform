@@ -2,6 +2,7 @@ import {
   FINAL_TX_STATUSES,
   TX_STATUS,
   darajaTimestamp,
+  resolvePaymentsMode,
   isProd,
   normalizeKenyanMsisdn,
   providerEnvironment,
@@ -70,17 +71,46 @@ describe('darajaTimestamp', () => {
   it('formats as YYYYMMDDHHmmss with zero padding', () => {
     // Single-digit months, days, hours and minutes are exactly where an
     // unpadded implementation produces a 13-character string Daraja rejects.
-    expect(darajaTimestamp(new Date(2026, 0, 5, 9, 7, 3))).toBe('20260105090703');
+    // 06:07:03Z is 09:07:03 in Nairobi.
+    expect(darajaTimestamp(new Date(Date.UTC(2026, 0, 5, 6, 7, 3)))).toBe('20260105090703');
   });
 
   it('handles a two-digit date without padding it further', () => {
-    expect(darajaTimestamp(new Date(2026, 11, 25, 23, 59, 59))).toBe('20261225235959');
+    expect(darajaTimestamp(new Date(Date.UTC(2026, 11, 25, 20, 59, 59)))).toBe('20261225235959');
+  });
+
+  it('is Africa/Nairobi (UTC+3) whatever the host timezone, rolling the date over', () => {
+    // 22:30Z on 31 Dec is already 01:30 on 1 Jan in Nairobi.
+    expect(darajaTimestamp(new Date(Date.UTC(2026, 11, 31, 22, 30, 0)))).toBe('20270101013000');
   });
 
   it('is always exactly 14 characters', () => {
     for (const d of [new Date(2026, 0, 1, 0, 0, 0), new Date(2026, 11, 31, 23, 59, 59)]) {
       expect(darajaTimestamp(d)).toHaveLength(14);
     }
+  });
+});
+
+describe('resolvePaymentsMode (C2)', () => {
+  it('is mock whenever PAYMENTS_MODE=mock, even in production', () => {
+    expect(resolvePaymentsMode({ NODE_ENV: 'production', PAYMENTS_MODE: 'mock' })).toBe('mock');
+  });
+
+  it('is sandbox outside production, and when either rail is pinned to sandbox', () => {
+    expect(resolvePaymentsMode({ NODE_ENV: 'development' })).toBe('sandbox');
+    expect(resolvePaymentsMode({ NODE_ENV: 'production', MPESA_ENV: 'sandbox' })).toBe('sandbox');
+    expect(resolvePaymentsMode({ NODE_ENV: 'production', PESAPAL_ENV: 'sandbox' })).toBe('sandbox');
+  });
+
+  it('is live only when both rails resolve to production', () => {
+    expect(resolvePaymentsMode({ NODE_ENV: 'production' })).toBe('live');
+    expect(
+      resolvePaymentsMode({
+        NODE_ENV: 'development',
+        MPESA_ENV: 'production',
+        PESAPAL_ENV: 'production',
+      }),
+    ).toBe('live');
   });
 });
 

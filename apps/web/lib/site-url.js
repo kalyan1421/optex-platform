@@ -1,17 +1,33 @@
 /**
  * The storefront's own public origin, with no trailing slash.
  *
- * Extracted from `app/layout.jsx`'s `metadataBase`, which had the same literal
- * inline, once robots.txt and the sitemap needed it too — three copies of a
- * fallback origin is how one of them ends up pointing at the wrong host after a
- * domain change.
+ * Used by `metadataBase`, robots.txt, the sitemap and every JSON-LD block, so
+ * they cannot disagree about the origin.
  *
- * `NEXT_PUBLIC_SITE_URL` lets a preview deployment describe itself rather than
- * claiming to be production; without it, a preview's sitemap would advertise
- * production URLs and its canonicals would point away from the pages being
- * reviewed.
+ * Resolution order:
+ *   1. `NEXT_PUBLIC_SITE_URL` — set this in Vercel (Production) to the live
+ *      storefront URL. A preview deployment can set its own so its canonicals
+ *      and sitemap point at itself rather than claiming to be production.
+ *   2. Vercel's system variables (`VERCEL_PROJECT_PRODUCTION_URL`, exposed by
+ *      Vercel at build and run time) — the project's production `*.vercel.app`
+ *      or custom domain, so a deploy without (1) still points at a host that
+ *      actually resolves.
+ *   3. `https://optexopticians.co.ke` — the intended custom domain. It does NOT
+ *      resolve today (see CLAUDE.md "Deployment"); it is only the last-resort
+ *      fallback for builds outside Vercel with nothing configured.
  */
+const FALLBACK_ORIGIN = 'https://optexopticians.co.ke';
+
 export function siteUrl() {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || 'https://optexopticians.co.ke';
+  const vercelHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL;
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : FALLBACK_ORIGIN);
   return raw.replace(/\/+$/, '');
+}
+
+/** Absolute URL for a site path, e.g. `absoluteUrl('/shop')`. */
+export function absoluteUrl(path = '/') {
+  return `${siteUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 }

@@ -10,11 +10,21 @@ final Provider<WishlistRepository> wishlistRepositoryProvider =
     );
 
 /// The signed-in customer's saved products, most recently saved first.
+///
+/// Rebuilds when the sign-in state changes, so a customer who signs out and
+/// another who signs in on the same handset never see each other's list. While
+/// signed out it is simply empty — the endpoint requires a session.
 class WishlistController extends AsyncNotifier<List<WishlistItem>> {
   WishlistRepository get _repo => ref.read(wishlistRepositoryProvider);
 
   @override
-  Future<List<WishlistItem>> build() => _repo.list();
+  Future<List<WishlistItem>> build() async {
+    final bool signedIn = ref.watch(
+      authControllerProvider.select((AuthState s) => s.isAuthenticated),
+    );
+    if (!signedIn) return const <WishlistItem>[];
+    return _repo.list();
+  }
 
   Future<void> refresh() async {
     state = const AsyncValue<List<WishlistItem>>.loading();
@@ -48,6 +58,58 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
     await _repo.add(productId);
     state = AsyncValue<List<WishlistItem>>.data(await _repo.list());
   }
+
+  /// Saves or un-saves [productId], optimistically.
+  ///
+  /// State flips before the request so the heart responds instantly; on any
+  /// failure the previous list is restored and the error rethrown for the
+  /// caller to report. [preview] fills the optimistic row so the wishlist
+  /// screen can render it before the server's copy arrives. Returns whether
+  /// the product is saved afterwards.
+  Future<bool> toggle(String productId, {WishlistProduct? preview}) async {
+    final List<WishlistItem> previous =
+        state.value ?? const <WishlistItem>[];
+    final bool saved = previous.any(
+      (WishlistItem i) => i.productId == productId,
+    );
+
+    if (saved) {
+      state = AsyncValue<List<WishlistItem>>.data(
+        previous.where((WishlistItem i) => i.productId != productId).toList(),
+      );
+    } else {
+      state = AsyncValue<List<WishlistItem>>.data(<WishlistItem>[
+        WishlistItem(
+          productId: productId,
+          addedAt: DateTime.now(),
+          product:
+              preview ??
+              WishlistProduct(
+                id: productId,
+                slug: '',
+                name: 'Product',
+                priceKes: 0,
+                isActive: true,
+              ),
+        ),
+        ...previous,
+      ]);
+    }
+
+    try {
+      if (saved) {
+        await _repo.remove(productId);
+      } else {
+        await _repo.add(productId);
+      }
+    } catch (_) {
+      if (ref.mounted) {
+        state = AsyncValue<List<WishlistItem>>.data(previous);
+      }
+      rethrow;
+    }
+    return !saved;
+  }
 }
 
 final AsyncNotifierProvider<WishlistController, List<WishlistItem>>
@@ -55,3 +117,19 @@ wishlistProvider =
     AsyncNotifierProvider<WishlistController, List<WishlistItem>>(
       WishlistController.new,
     );
+
+/// Product ids on the wishlist, for the hearts on cards and the product page.
+///
+/// One set shared by every heart, so a grid of twenty cards costs one
+/// `GET /wishlist`, not twenty lookups. Empty while signed out — and in that
+/// case the wishlist endpoint is never called at all.
+final Provider<Set<String>> wishlistIdsProvider = Provider<Set<String>>((
+  Ref ref,
+) {
+  if (!ref.watch(authControllerProvider).isAuthenticated) {
+    return const <String>{};
+  }
+  final List<WishlistItem> items =
+      ref.watch(wishlistProvider).value ?? const <WishlistItem>[];
+  return <String>{for (final WishlistItem i in items) i.productId};
+});

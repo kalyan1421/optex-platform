@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { IMAGE_UPLOAD_MULTER_OPTIONS } from '../../common/image-upload';
 import {
   ApiConsumes,
   ApiCreatedResponse,
@@ -102,7 +103,7 @@ export class PromotionsAdminController {
   @ApiOperation({ summary: 'Upload a promo banner image' })
   @ApiConsumes('multipart/form-data')
   @ApiCreatedResponse({ description: 'Public URL of the uploaded image' })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_MULTER_OPTIONS))
   uploadBannerImage(@UploadedFile() file: UploadedImage): Promise<{ url: string }> {
     return this.promotions.uploadBannerImage(file);
   }

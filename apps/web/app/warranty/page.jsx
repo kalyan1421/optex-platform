@@ -1,6 +1,10 @@
 import Link from 'next/link';
 
-export const metadata = { title: 'Warranty Policy | Optex Opticians' };
+export const metadata = {
+  title: 'Warranty Policy | Optex Opticians',
+  description: 'Optex Opticians warranty on frames, prescription lenses and sunglasses.',
+  alternates: { canonical: '/warranty' },
+};
 
 export default function WarrantyPage() {
   return (
@@ -140,13 +144,13 @@ export default function WarrantyPage() {
 
         <section className="border-t border-gray-100 pt-8">
           <p className="text-[14px] text-gray-500">
-            Have questions?{' '}
+            Have questions? Email optexopticals@gmail.com, call +254 700 897 007,{' '}
             <Link href="/contact" className="text-brand-blue font-bold hover:underline">
-              Contact our support team
+              use our contact form
             </Link>{' '}
             or visit us at any of our{' '}
             <Link href="/branch-locator" className="text-brand-blue font-bold hover:underline">
-              Nairobi branches
+              branches
             </Link>
             .
           </p>

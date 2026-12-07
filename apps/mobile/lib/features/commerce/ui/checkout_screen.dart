@@ -19,6 +19,8 @@ import 'widgets/money_summary.dart';
 import 'widgets/payment_method_picker.dart';
 import 'widgets/payment_panel.dart';
 import 'widgets/shipping_address_form.dart';
+import 'widgets/test_mode_banner.dart';
+import '../domain/payments_config.dart';
 
 /// Checkout, in two stages: fill the form, then pay for the order it created.
 ///
@@ -47,7 +49,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     // back to the cart, or the app was killed and relaunched. Ask the server
     // what state it is in before offering to pay for it again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(checkoutControllerProvider.notifier).refreshOrder();
+      if (!mounted) return;
+      ref.read(checkoutControllerProvider.notifier).refreshOrder();
+      // Re-read the payment mode: the methods on offer and the test banner
+      // must reflect the server now, not the last time checkout was open.
+      final AsyncValue<PaymentsConfig> config = ref.read(
+        paymentsConfigProvider,
+      );
+      if (config.hasValue && !config.isLoading) {
+        ref.invalidate(paymentsConfigProvider);
+      }
     });
   }
 
@@ -80,7 +91,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       }
       return;
     }
-    await ref.read(checkoutControllerProvider.notifier).placeOrder(address);
+    final Order? order = await ref
+        .read(checkoutControllerProvider.notifier)
+        .placeOrder(address);
+    if (order == null || !mounted) return;
+    // Cash on delivery has no payment step: the order is already `received`.
+    if (order.isCashOnDelivery ||
+        ref.read(checkoutControllerProvider).method ==
+            PaymentMethodOption.cod) {
+      ref.read(checkoutControllerProvider.notifier).completed();
+      ref.read(cartControllerProvider.notifier).refresh();
+      context.go(Routes.orderConfirmationOf(order.id));
+    }
   }
 
   Future<void> _startMpesa(String phone) async {
@@ -105,6 +127,46 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     );
     final String? url = await payments.startPesapal(orderId);
     if (!mounted || url == null) return;
+
+    // Mock mode (C9): the storefront's /payment/test page calls an
+    // authenticated endpoint, and the webview carries no web session, so the
+    // app offers the same three choices natively. The verdict still comes
+    // from confirmPesapal below, through the normal status path.
+    if (ref.read(paymentsConfigProvider).value?.isMock ?? false) {
+      final bool? success = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          title: const Text('Test payment — no real money'),
+          content: Text(
+            'Order ${ref.read(checkoutControllerProvider).order?.orderNumber ?? ''}. '
+            'Choose how this simulated card payment ends.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const Key('mock-pesapal-failure'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Simulate failure'),
+            ),
+            FilledButton(
+              key: const Key('mock-pesapal-success'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Simulate success'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (success == null) {
+        await payments.confirmPesapal();
+        return;
+      }
+      await payments.simulateMock(success: success);
+      return;
+    }
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -237,55 +299,74 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Checkout')),
-        body: checkout.order != null
-            ? _PaymentStage(
-                order: checkout.order!,
-                checkout: checkout,
-                attempt: attempt,
-                defaultPhone:
-                    _formKey.currentState?.phone ??
-                    checkout.order!.shipping?.phone ??
-                    '',
-                onMethodChanged: (PaymentMethodOption method) {
-                  ref
-                      .read(checkoutControllerProvider.notifier)
-                      .selectMethod(method);
-                  ref.read(paymentControllerProvider.notifier).reselect();
-                },
-                onStartMpesa: _startMpesa,
-                onStartPesapal: _startPesapal,
-                onRecheck: () =>
-                    ref.read(paymentControllerProvider.notifier).recheck(),
-                onStartOver: () => _confirmStartOver(checkout.order!),
-              )
-            : cartAsync.when(
-                loading: () => const AppLoading(label: 'Loading your cart…'),
-                error: (Object error, StackTrace stack) => AppErrorView(
-                  error: error,
-                  onRetry: () =>
-                      ref.read(cartControllerProvider.notifier).refresh(),
-                ),
-                data: (Cart cart) => cart.isEmpty
-                    ? AppEmptyState(
-                        title: 'Nothing to check out',
-                        message:
-                            'Your cart is empty. Add something from the '
-                            'shop and come back.',
-                        icon: Icons.shopping_bag_outlined,
-                        action: FilledButton(
-                          onPressed: () => context.go(Routes.shop),
-                          child: const Text('Start shopping'),
-                        ),
-                      )
-                    : _FormStage(
-                        formKey: _formKey,
-                        cart: cart,
-                        checkout: checkout,
-                        onPlaceOrder: _placeOrder,
-                      ),
-              ),
+        body: Column(
+          children: <Widget>[
+            const TestModeBanner(),
+            Expanded(child: _body(checkout, attempt, cartAsync)),
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _body(
+    CheckoutState checkout,
+    PaymentAttempt attempt,
+    AsyncValue<Cart> cartAsync,
+  ) {
+    return checkout.order != null
+        ? _PaymentStage(
+            order: checkout.order!,
+            checkout: checkout,
+            attempt: attempt,
+            defaultPhone:
+                _formKey.currentState?.phone ??
+                checkout.order!.shipping?.phone ??
+                '',
+            onMethodChanged: (PaymentMethodOption method) {
+              ref
+                  .read(checkoutControllerProvider.notifier)
+                  .selectMethod(method);
+              ref.read(paymentControllerProvider.notifier).reselect();
+            },
+            onStartMpesa: _startMpesa,
+            onStartPesapal: _startPesapal,
+            onRecheck: () =>
+                ref.read(paymentControllerProvider.notifier).recheck(),
+            onStartOver: () => _confirmStartOver(checkout.order!),
+            onSimulate:
+                (ref.watch(paymentsConfigProvider).value?.isMock ?? false)
+                ? (bool success) => ref
+                      .read(paymentControllerProvider.notifier)
+                      .simulateMock(success: success)
+                : null,
+          )
+        : cartAsync.when(
+            loading: () => const AppLoading(label: 'Loading your cart…'),
+            error: (Object error, StackTrace stack) => AppErrorView(
+              error: error,
+              onRetry: () =>
+                  ref.read(cartControllerProvider.notifier).refresh(),
+            ),
+            data: (Cart cart) => cart.isEmpty
+                ? AppEmptyState(
+                    title: 'Nothing to check out',
+                    message:
+                        'Your cart is empty. Add something from the '
+                        'shop and come back.',
+                    icon: Icons.shopping_bag_outlined,
+                    action: FilledButton(
+                      onPressed: () => context.go(Routes.shop),
+                      child: const Text('Start shopping'),
+                    ),
+                  )
+                : _FormStage(
+                    formKey: _formKey,
+                    cart: cart,
+                    checkout: checkout,
+                    onPlaceOrder: _placeOrder,
+                  ),
+          );
   }
 }
 
@@ -313,6 +394,18 @@ class _FormStage extends ConsumerWidget {
         .watch(authControllerProvider)
         .user
         ?.fullName;
+    final PaymentsConfig config =
+        ref.watch(paymentsConfigProvider).value ?? PaymentsConfig.fallback;
+    // COD first when the server offers it (contract C8).
+    final List<PaymentMethodOption> options =
+        PaymentMethodOption.forWireMethods(config.methods);
+    if (!options.contains(checkout.method)) {
+      // The selected rail is not on offer (e.g. COD was switched off since):
+      // move to the first one that is, after this frame.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => controller.selectMethod(options.first),
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -367,6 +460,7 @@ class _FormStage extends ConsumerWidget {
         PaymentMethodPicker(
           selected: checkout.method,
           onChanged: controller.selectMethod,
+          options: options,
         ),
         const SizedBox(height: AppSpacing.lg),
         MoneySummary(
@@ -386,12 +480,19 @@ class _FormStage extends ConsumerWidget {
                   width: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Place order'),
+              : Text(
+                  checkout.method == PaymentMethodOption.cod
+                      ? 'Place order — pay on delivery'
+                      : 'Place order',
+                ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Placing the order does not charge you. You choose how to pay on the '
-          'next step.',
+          checkout.method == PaymentMethodOption.cod
+              ? 'You pay the rider (or at the branch) when you receive your '
+                    'order. Nothing is charged now.'
+              : 'Placing the order does not charge you. You pay on the next '
+                    'step.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.outline,
@@ -414,8 +515,10 @@ class _PaymentStage extends StatelessWidget {
     required this.onStartPesapal,
     required this.onRecheck,
     required this.onStartOver,
+    this.onSimulate,
   });
 
+  final void Function(bool success)? onSimulate;
   final Order order;
   final CheckoutState checkout;
   final PaymentAttempt attempt;
@@ -474,6 +577,7 @@ class _PaymentStage extends StatelessWidget {
           onStartMpesa: onStartMpesa,
           onStartPesapal: onStartPesapal,
           onRecheck: onRecheck,
+          onSimulate: onSimulate,
         ),
         if (attempt.isRecoverable ||
             attempt.phase == PaymentPhase.idle) ...<Widget>[

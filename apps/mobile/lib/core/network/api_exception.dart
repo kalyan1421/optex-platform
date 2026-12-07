@@ -53,9 +53,23 @@ class ApiException implements Exception {
           _extractMessage(res?.data) ??
           'Something went wrong. Please try again.',
       statusCode: res?.statusCode,
-      code: res?.data is Map ? (res!.data as Map)['error'] as String? : null,
+      code: _extractCode(res?.data),
     );
   }
+
+  /// The stable machine-readable code (C7), e.g. `OPEN_ORDERS`,
+  /// `ORDER_NOT_PAYABLE`. Clients branch on this, never on message text.
+  /// Older envelopes only carried `error`, so that is the fallback.
+  static String? _extractCode(dynamic data) {
+    if (data is! Map) return null;
+    final dynamic code = data['code'] ?? data['error'];
+    return code is String && code.isNotEmpty ? code : null;
+  }
+
+  /// Stable error codes this app branches on (API contract C7).
+  static const String openOrders = 'OPEN_ORDERS';
+  static const String orderNotPayable = 'ORDER_NOT_PAYABLE';
+  static const String tooManyPendingOrders = 'TOO_MANY_PENDING_ORDERS';
 
   /// NestJS sends `message` as a string for thrown exceptions and as a string
   /// array for `ValidationPipe` failures. Both reach the user as one line.

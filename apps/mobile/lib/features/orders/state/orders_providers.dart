@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/paginated.dart';
 import '../../../core/providers.dart';
+import '../../engagement/state/engagement_providers.dart';
 import '../data/orders_repository.dart';
 import '../domain/cancellation.dart';
 import '../domain/order.dart';
@@ -21,7 +22,10 @@ Duration? _noRetry(int retryCount, Object error) => null;
 
 final Provider<OrdersRepository> ordersRepositoryProvider =
     Provider<OrdersRepository>(
-      (Ref ref) => OrdersRepository(ref.watch(apiClientProvider)),
+      (Ref ref) => OrdersRepository(
+        ref.watch(apiClientProvider),
+        cache: ref.watch(offlineCacheProvider),
+      ),
     );
 
 /// The accumulated order history: every page fetched so far, plus the paging

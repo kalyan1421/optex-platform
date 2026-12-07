@@ -58,6 +58,7 @@ dependencies:
   sqflite: ^2.4.4
   crypto: ^3.0.7
   lottie: ^3.6.1
+  firebase_crashlytics: ^5.4.1
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +71,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -130,3 +132,21 @@ flutter_launcher_icons:
   adaptive_icon_foreground: assets/branding/icon_foreground.png
   # The App Store rejects icons with an alpha channel.
   remove_alpha_ios: true
+
+# Native launch screen, shown by the OS before Flutter's first frame.
+# Brand blue with the logo on a white disc (the navy wordmark would vanish
+# straight on #2E3192). Sources live in assets/branding/splash/, outside the
+# bundled assets/branding/ folder, so they do not ship twice.
+# Run after changing anything here:
+#   dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#2E3192"
+  image: assets/branding/splash/splash_logo.png
+  android_12:
+    color: "#2E3192"
+    image: assets/branding/splash/splash_android12.png
+    icon_background_color: "#2E3192"
+  android: true
+  ios: true
+  web: false
+  fullscreen: false

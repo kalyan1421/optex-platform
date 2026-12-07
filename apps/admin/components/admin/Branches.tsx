@@ -1,13 +1,26 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { MapPin, Phone, Clock, Edit, Check, Users } from 'lucide-react';
+import { MapPin, Phone, Clock, Edit, Check, Users, Plus, Power } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Skeleton } from '../ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../ui/alert-dialog';
 import { api } from '../../lib/api';
+import { useCurrentUser } from '@/lib/user-context';
+import { LoadError, errorMessage, toastError } from '@/lib/feedback';
 
 interface Branch {
   id: string;
@@ -22,6 +35,43 @@ interface Branch {
   mapEmbedUrl: string;
   /** Max concurrent non-cancelled bookings per slot at this branch (SPEC-04 R6). */
   capacity: number;
+  isActive: boolean;
+  /** Only used when creating — the URL key, e.g. `westlands`. */
+  slug?: string;
+}
+
+const EMPTY_BRANCH: Branch = {
+  id: '',
+  name: '',
+  address: '',
+  phone: '',
+  hoursWeekday: '09:00 - 18:00',
+  hoursSaturday: '09:00 - 16:00',
+  hoursSunday: 'Closed',
+  lat: '',
+  lng: '',
+  mapEmbedUrl: '',
+  capacity: 1,
+  isActive: true,
+  slug: '',
+};
+
+function slugify(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+/** The `hours` jsonb from the three text fields (Mon–Fri share one range). */
+function buildHours(b: Branch): Record<string, [string, string] | null> {
+  const weekday = textToRange(b.hoursWeekday);
+  const hours: Record<string, [string, string] | null> = {
+    sat: textToRange(b.hoursSaturday),
+    sun: textToRange(b.hoursSunday),
+  };
+  for (const day of WEEKDAY_KEYS) hours[day] = weekday;
+  return hours;
 }
 
 /** Weekday keys of `branches.hours`, in the order the slot engine expects. */
@@ -74,6 +124,7 @@ function mapDbRowToBranch(branch: Record<string, unknown>): Branch {
     lng,
     mapEmbedUrl,
     capacity: Number(branch.capacity) || 1,
+    isActive: branch.is_active !== false,
   };
 }
 
@@ -82,29 +133,59 @@ function EditBranchDialog({
   open,
   onOpenChange,
   onSave,
+  mode = 'edit',
 }: {
   branch: Branch;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onSave: (updated: Branch) => void;
+  mode?: 'edit' | 'create';
 }) {
   const [draft, setDraft] = useState({ ...branch });
+  const creating = mode === 'create';
+  const canSave = draft.name.trim() !== '' && (!creating || (draft.slug ?? '').trim() !== '');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Branch — {branch.name}</DialogTitle>
-          <DialogDescription>Update address, phone, hours, and coordinates</DialogDescription>
+          <DialogTitle>{creating ? 'New Branch' : `Edit Branch — ${branch.name}`}</DialogTitle>
+          <DialogDescription>
+            {creating
+              ? 'Add a store location. Hours look like "09:00 - 18:00", or "Closed".'
+              : 'Update address, phone, hours, and coordinates'}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Branch Name</Label>
+            <Label htmlFor="branch-name">Branch Name</Label>
             <Input
+              id="branch-name"
               value={draft.name}
-              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              onChange={(e) =>
+                setDraft((d) => ({
+                  ...d,
+                  name: e.target.value,
+                  // Suggest a slug from the name until the user edits it.
+                  ...(creating && (d.slug === '' || d.slug === slugify(d.name))
+                    ? { slug: slugify(e.target.value) }
+                    : {}),
+                }))
+              }
             />
           </div>
+          {creating && (
+            <div className="space-y-1.5">
+              <Label htmlFor="branch-slug">Slug</Label>
+              <Input
+                id="branch-slug"
+                value={draft.slug ?? ''}
+                onChange={(e) => setDraft((d) => ({ ...d, slug: slugify(e.target.value) }))}
+                placeholder="e.g. westlands"
+              />
+              <p className="text-xs text-gray-500">Used in links. Cannot be changed later here.</p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Address</Label>
             <Input
@@ -186,6 +267,7 @@ function EditBranchDialog({
               Cancel
             </Button>
             <Button
+              disabled={!canSave}
               onClick={() => {
                 onSave(draft);
                 onOpenChange(false);
@@ -193,7 +275,7 @@ function EditBranchDialog({
               className="bg-[#141776] hover:bg-[#0f1258]"
             >
               <Check className="mr-2 h-4 w-4" />
-              Save Changes
+              {creating ? 'Create Branch' : 'Save Changes'}
             </Button>
           </div>
         </div>
@@ -225,22 +307,84 @@ function BranchCardSkeleton() {
 }
 
 export function Branches() {
+  const { hasPermission } = useCurrentUser();
+  const canWrite = hasPermission('branches.write');
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [editTarget, setEditTarget] = useState<Branch | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [toggleTarget, setToggleTarget] = useState<Branch | null>(null);
+  const [toggling, setToggling] = useState(false);
   /** Validation message from the API when a branch update is rejected. */
   const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
     // `/branches/admin/all` includes inactive branches; the public list does not.
     api.admin.branches
       .listAll()
       .then((rows) =>
         setBranches(rows.map((r) => mapDbRowToBranch(r as unknown as Record<string, unknown>))),
       )
-      .catch(console.error)
+      .catch((e) => setLoadError(errorMessage(e, 'Could not load branches')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadKey]);
+
+  function createBranch(draft: Branch) {
+    void (async () => {
+      try {
+        const lat = parseFloat(draft.lat);
+        const lng = parseFloat(draft.lng);
+        const created = await api.admin.branches.create({
+          slug: (draft.slug ?? '').trim() || slugify(draft.name),
+          name: draft.name.trim(),
+          ...(draft.address.trim() ? { address: draft.address.trim() } : {}),
+          ...(draft.phone.trim() ? { phone: draft.phone.trim() } : {}),
+          ...(Number.isFinite(lat) ? { lat } : {}),
+          ...(Number.isFinite(lng) ? { lng } : {}),
+          hours: buildHours(draft),
+          capacity: draft.capacity,
+          is_active: true,
+        });
+        setBranches((prev) => [
+          ...prev,
+          mapDbRowToBranch(created as unknown as Record<string, unknown>),
+        ]);
+        setSaveError('');
+        toast.success(`Branch ${created.name} created`);
+      } catch (e) {
+        setSaveError(errorMessage(e, 'Could not create the branch.'));
+      }
+    })();
+  }
+
+  /**
+   * Deactivate / reactivate via PATCH `is_active`. Deliberately NOT the
+   * `DELETE /branches/:id` route: that is a hard delete of a row that orders,
+   * inventory, appointments and staff all reference, so it would either fail
+   * on a foreign key or take history with it. Inactive branches drop out of
+   * the storefront and booking (the public list filters `is_active`).
+   */
+  async function confirmToggle() {
+    if (!toggleTarget) return;
+    const target = toggleTarget;
+    setToggling(true);
+    try {
+      await api.admin.branches.update(target.id, { is_active: !target.isActive });
+      setBranches((prev) =>
+        prev.map((b) => (b.id === target.id ? { ...b, isActive: !target.isActive } : b)),
+      );
+      toast.success(`${target.name} ${target.isActive ? 'deactivated' : 'reactivated'}`);
+      setToggleTarget(null);
+    } catch (e) {
+      toastError(e, 'Could not change the branch status');
+    } finally {
+      setToggling(false);
+    }
+  }
 
   function saveBranch(updated: Branch) {
     const previous = branches;
@@ -249,17 +393,11 @@ export function Branches() {
 
     void (async () => {
       try {
-        const weekday = textToRange(updated.hoursWeekday);
         const lat = parseFloat(updated.lat);
         const lng = parseFloat(updated.lng);
-
         // Mon–Fri share one range (the client confirmed all 27 branches follow
         // the same pattern); Saturday and Sunday are set independently.
-        const hours: Record<string, [string, string] | null> = {
-          sat: textToRange(updated.hoursSaturday),
-          sun: textToRange(updated.hoursSunday),
-        };
-        for (const day of WEEKDAY_KEYS) hours[day] = weekday;
+        const hours = buildHours(updated);
 
         await api.admin.branches.update(updated.id, {
           name: updated.name,
@@ -272,7 +410,6 @@ export function Branches() {
         });
         setSaveError('');
       } catch (e) {
-        console.error('branch update failed:', e);
         setBranches(previous);
         setSaveError(
           (e as Error)?.message ??
@@ -284,10 +421,22 @@ export function Branches() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Branch Management</h2>
-        <p className="mt-1 text-gray-500">Manage store locations, hours, and contact information</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Branch Management</h2>
+          <p className="mt-1 text-gray-500">
+            Manage store locations, hours, and contact information
+          </p>
+        </div>
+        {canWrite && (
+          <Button onClick={() => setCreating(true)} className="bg-[#141776] hover:bg-[#0f1258]">
+            <Plus className="mr-2 h-4 w-4" />
+            New Branch
+          </Button>
+        )}
       </div>
+
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       {saveError && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{saveError}</p>
@@ -318,19 +467,39 @@ export function Branches() {
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-bold text-gray-900">{branch.name}</h3>
-                      <span className="mt-1 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                        Open
-                      </span>
+                      {branch.isActive ? (
+                        <span className="mt-1 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                          Inactive
+                        </span>
+                      )}
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setEditTarget(branch)}
-                      className="h-8 px-3"
-                    >
-                      <Edit className="mr-1.5 h-3.5 w-3.5" />
-                      Edit
-                    </Button>
+                    {canWrite && (
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditTarget(branch)}
+                          className="h-8 px-3"
+                        >
+                          <Edit className="mr-1.5 h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setToggleTarget(branch)}
+                          className={`h-8 px-2 ${branch.isActive ? 'text-red-600 hover:text-red-700' : 'text-green-700'}`}
+                          title={branch.isActive ? 'Deactivate branch' : 'Reactivate branch'}
+                          aria-label={`${branch.isActive ? 'Deactivate' : 'Reactivate'} ${branch.name}`}
+                        >
+                          <Power className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2.5 text-sm">
@@ -369,6 +538,10 @@ export function Branches() {
             ))}
       </div>
 
+      {!loading && !loadError && branches.length === 0 && (
+        <p className="py-8 text-center text-sm text-gray-400">No branches yet.</p>
+      )}
+
       {editTarget && (
         <EditBranchDialog
           branch={editTarget}
@@ -377,6 +550,44 @@ export function Branches() {
           onSave={saveBranch}
         />
       )}
+
+      {creating && (
+        <EditBranchDialog
+          mode="create"
+          branch={EMPTY_BRANCH}
+          open={creating}
+          onOpenChange={(v) => !v && setCreating(false)}
+          onSave={createBranch}
+        />
+      )}
+
+      <AlertDialog open={!!toggleTarget} onOpenChange={(v) => !v && setToggleTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {toggleTarget?.isActive ? 'Deactivate' : 'Reactivate'} {toggleTarget?.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {toggleTarget?.isActive
+                ? 'The branch disappears from the storefront branch list and can no longer take new appointments. Its orders, stock and history are kept, and you can reactivate it at any time.'
+                : 'The branch shows on the storefront again and can take appointments.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={toggling}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={toggling}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmToggle();
+              }}
+              className={toggleTarget?.isActive ? 'bg-red-600 hover:bg-red-700' : ''}
+            >
+              {toggleTarget?.isActive ? 'Deactivate' : 'Reactivate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

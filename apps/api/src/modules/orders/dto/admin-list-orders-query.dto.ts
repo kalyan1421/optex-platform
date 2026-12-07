@@ -1,6 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsISO8601,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /**
  * All values of the `order_status` Postgres enum
@@ -58,6 +67,28 @@ export class AdminListOrdersQueryDto {
   @IsEnum(PaymentMethod)
   @IsOptional()
   paymentMethod?: PaymentMethod;
+
+  @ApiPropertyOptional({
+    description: 'C6: order number, customer name, email or phone (case-insensitive)',
+    maxLength: 100,
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'C6: created on/after (ISO date or date-time)' })
+  @IsISO8601()
+  @IsOptional()
+  from?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'C6: created on/before (ISO date or date-time; a bare date includes the whole day)',
+  })
+  @IsISO8601()
+  @IsOptional()
+  to?: string;
 
   @ApiPropertyOptional({
     description: 'Page number (1-based)',

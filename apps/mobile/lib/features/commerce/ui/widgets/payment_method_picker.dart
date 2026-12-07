@@ -5,16 +5,18 @@ import '../../domain/checkout_draft.dart';
 
 /// Choose a payment rail.
 ///
-/// Only the two the API accepts are listed. Cash on delivery was withdrawn by
-/// the client and is rejected by `CheckoutDto`, so offering it would mean a
-/// filled-in checkout failing at the last step — see [PaymentMethodOption].
+/// [options] is what the server accepts right now (see
+/// [PaymentMethodOption.forWireMethods]); defaults to the online rails.
 class PaymentMethodPicker extends StatelessWidget {
   const PaymentMethodPicker({
     super.key,
     required this.selected,
     required this.onChanged,
     this.enabled = true,
+    this.options = PaymentMethodOption.online,
   });
+
+  final List<PaymentMethodOption> options;
 
   final PaymentMethodOption selected;
   final ValueChanged<PaymentMethodOption> onChanged;
@@ -26,7 +28,7 @@ class PaymentMethodPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final PaymentMethodOption option in PaymentMethodOption.values)
+        for (final PaymentMethodOption option in options)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: InkWell(

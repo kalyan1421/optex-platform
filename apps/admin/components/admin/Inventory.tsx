@@ -4,6 +4,7 @@ import { Download, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
+import { LoadError, errorMessage } from '@/lib/feedback';
 import { api } from '@/lib/api';
 import { InventoryNav } from './inventory/InventoryNav';
 
@@ -78,6 +79,7 @@ export function Inventory() {
   const [items, setItems] = useState<PivotedItem[]>([]);
   const [branches, setBranches] = useState<BranchMeta[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -136,7 +138,7 @@ export function Inventory() {
 
         setItems(pivoted);
       } catch (e) {
-        console.error(e);
+        setLoadError(errorMessage(e, 'Could not load stock levels'));
       } finally {
         setLoading(false);
       }
@@ -168,6 +170,8 @@ export function Inventory() {
       </div>
 
       <InventoryNav />
+
+      <LoadError message={loadError} onRetry={() => window.location.reload()} />
 
       {/* Low stock alert */}
       {!loading && lowStockItems.length > 0 && (

@@ -98,6 +98,11 @@ export interface Category {
 }
 
 /** Query for `GET /products` — every filter is optional. */
+/** `GET /products/admin/all`: the public filters plus `search` over name, SKU and brand. */
+export interface AdminProductQuery extends ProductQuery {
+  search?: string;
+}
+
 export interface ProductQuery {
   page?: number;
   limit?: number;
@@ -362,6 +367,11 @@ export interface OrderSummary {
   discountKes: number;
   itemCount: number;
   createdAt: string;
+  /**
+   * C5: when an unpaid order will be cancelled automatically (ISO-8601).
+   * Set only while `status === 'pending_payment'`; `null` otherwise.
+   */
+  expiresAt: string | null;
 }
 
 /** Full order detail (`OrderDetailView`). */
@@ -372,6 +382,12 @@ export interface OrderDetail extends OrderSummary {
   promoCode: string | null;
   shipping: unknown | null;
   notes: string | null;
+  /**
+   * Proof of payment once paid, else null: M-Pesa receipt, Pesapal
+   * confirmation code, `COD-<order_number>` once cash is collected, or
+   * `MOCK…` in test mode.
+   */
+  paymentReference: string | null;
   items: OrderItem[];
 }
 
@@ -404,6 +420,20 @@ export interface AdminOrderDetail extends OrderDetail {
   branch: { id: string; name: string } | null;
   mpesaTransaction: OrderPaymentTransaction | null;
   pesapalTransaction: OrderPaymentTransaction | null;
+  /** The prescription uploaded for this order (most recent), or null. */
+  prescription: AdminOrderPrescription | null;
+}
+
+/**
+ * Prescription linked to an order (admin order detail). `fileName` is the
+ * stored file's name; `notes` is null until the schema has a notes column.
+ */
+export interface AdminOrderPrescription {
+  id: string;
+  status: PrescriptionStatus;
+  createdAt: string;
+  fileName: string | null;
+  notes: string | null;
 }
 
 /**
@@ -465,9 +495,18 @@ export interface AdminListOrdersQuery {
   paymentStatus?: PaymentStatus;
   /** Filter by payment method, e.g. `cod` for the cash-on-delivery ledger. */
   paymentMethod?: CheckoutPaymentMethod;
+  /** C6: matches order number, customer name, phone or email (case-insensitive). */
+  search?: string;
+  /** C6: created on/after this ISO date or date-time. */
+  from?: string;
+  /** C6: created on/before this ISO date or date-time (a bare date includes the whole day). */
+  to?: string;
   page?: number;
   pageSize?: number;
 }
+
+/** Filters for `GET /admin/orders/export` — the list filters without paging. */
+export type AdminOrdersExportQuery = Omit<AdminListOrdersQuery, 'page' | 'pageSize'>;
 
 /** Body for `PATCH /admin/orders/:id/status` (`AdminOrderStatusDto`). */
 export interface AdminOrderStatusInput {
@@ -559,8 +598,66 @@ export interface AdminListPaymentsQuery {
   /** pending | matched | failed | reversed */
   status?: string;
   orderId?: string;
+  /** C6: received on/after this ISO date or date-time. */
+  from?: string;
+  /** C6: received on/before this ISO date or date-time. */
+  to?: string;
   page?: number;
   pageSize?: number;
+}
+
+/** Filters for `GET /admin/payments/export` — the list filters without paging. */
+export type AdminPaymentsExportQuery = Omit<AdminListPaymentsQuery, 'page' | 'pageSize'>;
+
+/** C2: `GET /payments/config` (public). */
+export type PaymentsMode = 'mock' | 'sandbox' | 'live';
+export interface PaymentsConfig {
+  /** `mock` = no provider is contacted; `sandbox` = provider test environment; `live` = real money. */
+  mode: PaymentsMode;
+  /** C8: `cod` first when cash on delivery is enabled. */
+  methods: ('cod' | PaymentProvider)[];
+}
+
+/** C9: body for `POST /payments/mock/complete` (mock mode only). */
+export interface MockCompletePaymentInput {
+  /** The mock reference: an M-Pesa `ws_MOCK_…` CheckoutRequestID or a Pesapal `MOCK-…` tracking id. */
+  reference: string;
+  outcome: 'success' | 'failure';
+}
+
+export interface MockCompletePaymentResult {
+  reference: string;
+  provider: PaymentProvider;
+  orderId: string | null;
+  orderNumber: string | null;
+  status: string;
+  paid: boolean;
+}
+
+/** C8: body for `POST /admin/orders/:id/cod-collected`. */
+export interface MarkCodCollectedInput {
+  note?: string;
+}
+
+/** C6: body for `POST /admin/payments/attention/resolve`. Supply `orderId` or `transactionId`. */
+export interface ResolvePaymentAttentionInput {
+  orderId?: string;
+  transactionId?: string;
+  outcome: 'refunded_manually' | 'no_action';
+  note: string;
+}
+
+export interface ResolvePaymentAttentionResult {
+  id: string;
+  orderId: string | null;
+  transactionId: string | null;
+  outcome: 'refunded_manually' | 'no_action';
+  resolvedAt: string;
+}
+
+/** C1: body for `POST /me/delete`. */
+export interface DeleteAccountInput {
+  confirm: true;
 }
 
 /** A unified payment-transaction row for the admin list (`AdminPaymentView`). */
@@ -617,7 +714,14 @@ export interface ReconcileResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** `appt_status` enum. */
-export type AppointmentStatus = 'pending' | 'confirmed' | 'rescheduled' | 'cancelled' | 'completed';
+export type AppointmentStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'rescheduled'
+  | 'cancelled'
+  | 'completed'
+  /** Customer did not attend (migration 0047). Admin-set only. */
+  | 'no_show';
 
 /** Recognized appointment kinds (`appointments.type` free-text column). */
 export type AppointmentType = 'eye_test' | 'frame_fitting' | 'consultation';
@@ -1636,6 +1740,20 @@ export interface PaymentsNeedingAttention {
     totalKes: number;
     paymentMethod: string | null;
     updatedAt: string | null;
+  }[];
+  /**
+   * C5: a payment that landed on an order that was no longer awaiting payment
+   * (expired or cancelled). Recorded, never revives the order.
+   */
+  latePayments?: {
+    id: string;
+    provider: 'mpesa' | 'pesapal';
+    reference: string | null;
+    amountKes: number | null;
+    orderId: string | null;
+    orderNumber: string | null;
+    orderStatus: string | null;
+    receivedAt: string;
   }[];
   /** Provider-reversed transactions. Recorded, never acted on automatically. */
   reversed: {

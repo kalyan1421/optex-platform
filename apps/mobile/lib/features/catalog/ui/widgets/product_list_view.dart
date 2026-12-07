@@ -10,6 +10,7 @@ import '../../domain/product_filters.dart';
 import '../../state/product_list_controller.dart';
 import 'filter_sheet.dart';
 import 'product_card.dart';
+import 'skeleton.dart';
 
 /// A paginated product grid with filters, sort and every async state.
 ///
@@ -160,9 +161,7 @@ class _ProductListViewState extends ConsumerState<ProductListView> {
 
   List<Widget> _body(ProductListState state) {
     if (state.isLoadingFirstPage) {
-      return const <Widget>[
-        SliverFillRemaining(hasScrollBody: false, child: AppLoading()),
-      ];
+      return const <Widget>[ProductGridSkeleton(gridDelegate: _gridDelegate)];
     }
 
     if (state.error != null) {
@@ -211,12 +210,7 @@ class _ProductListViewState extends ConsumerState<ProductListView> {
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 240,
-            mainAxisSpacing: AppSpacing.sm + AppSpacing.xs,
-            crossAxisSpacing: AppSpacing.sm + AppSpacing.xs,
-            childAspectRatio: 0.58,
-          ),
+          gridDelegate: _gridDelegate,
           delegate: SliverChildBuilderDelegate(
             (BuildContext context, int index) =>
                 ProductCard(product: state.items[index]),
@@ -234,6 +228,16 @@ class _ProductListViewState extends ConsumerState<ProductListView> {
     ];
   }
 }
+
+/// Shared by the grid and its skeleton, so the placeholder occupies exactly
+/// the cells the products will.
+const SliverGridDelegate _gridDelegate =
+    SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 240,
+      mainAxisSpacing: AppSpacing.sm + AppSpacing.xs,
+      crossAxisSpacing: AppSpacing.sm + AppSpacing.xs,
+      childAspectRatio: 0.58,
+    );
 
 class _Toolbar extends StatelessWidget {
   const _Toolbar({

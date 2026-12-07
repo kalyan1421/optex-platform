@@ -15,6 +15,15 @@
 process.env.AUTH_RATE_LIMIT = process.env.AUTH_RATE_LIMIT ?? '10000';
 
 /**
+ * C5: checkout is throttled to 5/min per caller and a customer may hold at most
+ * 3 unpaid orders. Several specs (stock, branch-scoping) check out far more
+ * than that with one fixture customer to exercise stock, not these limits.
+ * `unpaid-orders.e2e-spec.ts` sets its own values to prove the limits.
+ */
+process.env.CHECKOUT_RATE_LIMIT = process.env.CHECKOUT_RATE_LIMIT ?? '10000';
+process.env.MAX_PENDING_ORDERS = process.env.MAX_PENDING_ORDERS ?? '10000';
+
+/**
  * R1 1e: `PermissionsGuard` step-up-authenticates `super_admin` (requires
  * `aal2`) once `MFA_ENFORCEMENT_ENABLED` isn't explicitly `'false'`. The vast
  * majority of this suite signs a super_admin fixture straight in with

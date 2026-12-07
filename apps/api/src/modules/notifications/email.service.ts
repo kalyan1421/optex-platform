@@ -70,7 +70,7 @@ export class EmailService {
       }));
 
     if (!input.logId && logId === null && input.dedupeKey) {
-      this.logger.debug(`Email to ${recipient} already queued (${input.dedupeKey}) — skipping.`);
+      this.logger.debug(`Email already queued (${input.dedupeKey}) — skipping.`);
       return { ok: false };
     }
 
@@ -89,6 +89,9 @@ export class EmailService {
           html: input.html,
           text: input.text,
         }),
+        // fetch has no default timeout; a hung Resend call would otherwise
+        // pin the caller (and, before C5, a webhook's acknowledgement).
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (!response.ok) {

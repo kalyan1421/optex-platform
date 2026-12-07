@@ -192,7 +192,7 @@ const Signup = () => {
         <p
           className="text-[#464652]"
           style={{
-            fontFamily: 'Manrope, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '18px',
             lineHeight: '28.8px',
             fontWeight: 400,
@@ -214,7 +214,7 @@ const Signup = () => {
           <h1
             className="m-0 text-[#141776]"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '36px',
               lineHeight: '46.8px',
               fontWeight: 700,
@@ -225,7 +225,7 @@ const Signup = () => {
           <p
             className="text-[#464652]"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '18px',
               lineHeight: '28.8px',
               fontWeight: 400,
@@ -259,7 +259,7 @@ const Signup = () => {
               htmlFor="signup-name"
               className="text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '18.9px',
                 fontWeight: 700,
@@ -281,7 +281,7 @@ const Signup = () => {
                 required
                 className="focus:border-brand-blue h-full w-full rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] pl-[54px] pr-[18px] text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -295,7 +295,7 @@ const Signup = () => {
               htmlFor="signup-email"
               className="text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '18.9px',
                 fontWeight: 700,
@@ -317,7 +317,7 @@ const Signup = () => {
                 required
                 className="focus:border-brand-blue h-full w-full rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] pl-[54px] pr-[18px] text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -331,7 +331,7 @@ const Signup = () => {
               htmlFor="signup-password"
               className="text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '18.9px',
                 fontWeight: 700,
@@ -354,7 +354,7 @@ const Signup = () => {
                 minLength={6}
                 className="focus:border-brand-blue h-full w-full rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] pl-[54px] pr-[54px] tracking-widest text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -376,7 +376,7 @@ const Signup = () => {
               htmlFor="signup-confirm-password"
               className="text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '18.9px',
                 fontWeight: 700,
@@ -398,7 +398,7 @@ const Signup = () => {
                 required
                 className="focus:border-brand-blue h-full w-full rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] pl-[54px] pr-[54px] tracking-widest text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -425,7 +425,7 @@ const Signup = () => {
             <p
               className="pt-[2.25px] text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '22.5px',
                 fontWeight: 400,
@@ -458,7 +458,7 @@ const Signup = () => {
             disabled={loading || !!success}
             className="hover:bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '15.75px',
               lineHeight: '18.9px',
               fontWeight: 700,
@@ -473,7 +473,7 @@ const Signup = () => {
           <p
             className="text-[#464652]"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '18px',
               lineHeight: '28.8px',
               fontWeight: 400,
@@ -485,7 +485,7 @@ const Signup = () => {
             href="/login"
             className="text-[#141776] underline"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '18px',
               lineHeight: '100%',
               fontWeight: 400,

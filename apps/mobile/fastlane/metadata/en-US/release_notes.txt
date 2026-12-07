@@ -1,0 +1,8 @@
+First release of the Optex Opticians app.
+• Shop eyeglasses and sunglasses, with search, filters and a wishlist
+• Pay with M-Pesa or Pesapal; choose delivery or branch pickup
+• Track your orders and ask to cancel from the order page
+• Book, reschedule or cancel an eye test at an Optex branch
+• Photograph and send your prescription
+• Find your nearest branch
+• Notifications for orders, appointments and offers

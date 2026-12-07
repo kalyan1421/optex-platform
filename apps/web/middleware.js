@@ -80,6 +80,9 @@ const PROTECTED_PREFIXES = [
   '/order-confirmation',
   '/appointments',
   '/notifications',
+  // Payment return / test screens read the customer's order, so they need the
+  // session too (anonymous visitors are sent to log in and brought back).
+  '/payment',
 ];
 
 function isProtectedPath(pathname) {
@@ -88,6 +91,26 @@ function isProtectedPath(pathname) {
   );
 }
 
+/**
+ * Run only on the protected routes.
+ *
+ * The matcher used to be "everything except static files", so every page view
+ * — the catalogue, the PDP, /api/* proxied calls, icons — paid for a Supabase
+ * `getUser()` round-trip before rendering, and the ~65 kB middleware bundle ran
+ * on requests that can never redirect. The public pages need no server-side
+ * session: the browser Supabase client refreshes its own token, and all writes
+ * go through apps/api with a bearer token. Must list the same prefixes as
+ * `PROTECTED_PREFIXES` above (Next requires the matcher to be static).
+ * `/x/:path*` matches `/x` itself as well as anything below it.
+ */
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon\\.ico|images/).*)'],
+  matcher: [
+    '/checkout/:path*',
+    '/profile/:path*',
+    '/orders/:path*',
+    '/order-confirmation/:path*',
+    '/appointments/:path*',
+    '/notifications/:path*',
+    '/payment/:path*',
+  ],
 };

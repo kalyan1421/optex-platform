@@ -10,15 +10,20 @@ export default function VirtualTryOn() {
         style={{ borderRadius: '32px' }}
       >
         {/* Left Content */}
-        <div
-          data-aos="fade-right"
-          className="z-20 flex flex-col p-8 lg:ml-[60px] lg:h-[384px] lg:w-[512px] lg:gap-[32px] lg:p-0"
-        >
+        <div className="z-20 flex flex-col p-8 lg:ml-[60px] lg:h-[384px] lg:w-[512px] lg:gap-[32px] lg:p-0">
           <div className="flex flex-col lg:h-[288px] lg:w-[512px] lg:gap-[24px]">
+            {/* The virtual try-on itself is Phase 3 of the SOW and not built yet,
+                so this section says so rather than implying it exists. */}
+            <span
+              className="mb-3 inline-flex w-fit items-center rounded-full bg-white/15 px-4 py-1.5 text-[13px] font-semibold uppercase tracking-wider text-white lg:mb-0"
+              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+            >
+              Virtual try-on · Coming soon
+            </span>
             <h2
               className="capitalize text-[#FFFFFF]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
                 fontSize: 'clamp(34px, 7vw, 60px)',
                 lineHeight: 1.2,
@@ -32,15 +37,15 @@ export default function VirtualTryOn() {
             <p
               className="lg:h-[120px] lg:w-[500px]"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: 'clamp(15px, 3.5vw, 20px)',
                 lineHeight: 1.5,
                 color: 'rgba(255, 255, 255, 0.8)',
               }}
             >
-              Explore frame styles before you visit a branch. Browse the collection online, then
-              book an eye test for professional fitting and guidance.
+              Virtual try-on is coming soon. Until then, explore frame styles online, then book an
+              eye test for professional fitting and guidance in branch.
             </p>
           </div>
 
@@ -52,7 +57,7 @@ export default function VirtualTryOn() {
             <span
               className="text-center capitalize text-[#222D87]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 600,
                 fontSize: '24px',
                 lineHeight: '36px',
@@ -65,13 +70,10 @@ export default function VirtualTryOn() {
         </div>
 
         {/* Right Image */}
-        <div
-          data-aos="fade-left"
-          className="relative z-10 flex w-full items-center justify-center p-6 lg:absolute lg:right-0 lg:top-[18.5px] lg:w-auto lg:p-0"
-        >
+        <div className="relative z-10 flex w-full items-center justify-center p-6 lg:absolute lg:right-0 lg:top-[18.5px] lg:w-auto lg:p-0">
           <Image
-            src="/images/virtual-try-on.png"
-            alt="Virtual Try On Interface"
+            src="/images/virtual-try-on.webp"
+            alt="Preview of the upcoming virtual try-on"
             width={697}
             height={467}
             sizes="(min-width: 1024px) 697px, 100vw"

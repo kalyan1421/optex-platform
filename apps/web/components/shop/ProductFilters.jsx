@@ -215,6 +215,19 @@ export function useProductFacets(products, categories = []) {
   const filtered = products.filter((p) => matches(p));
   const activeFilters = Object.values(selection).filter((v) => v !== 'All').length;
 
+  /**
+   * Set several facets at once from plain values (e.g. read from the URL).
+   * Unknown keys are ignored; a missing key leaves that facet unchanged.
+   */
+  function applySelection(next) {
+    if (next.category) setCategory(next.category);
+    if (next.brand) setBrand(next.brand);
+    if (next.shape) setShape(next.shape);
+    if (next.gender) setGender(next.gender);
+    if (next.material) setMaterial(next.material);
+    if (next.price) setPrice(next.price);
+  }
+
   function clearFilters() {
     setCategory('All');
     setBrand('All');
@@ -248,7 +261,7 @@ export function useProductFacets(products, categories = []) {
     hasProducts: products.length > 0,
   };
 
-  return { filtered, activeFilters, clearFilters, selection, sidebarProps };
+  return { filtered, activeFilters, clearFilters, selection, applySelection, sidebarProps };
 }
 
 /** The six-facet sidebar. Hidden when the catalogue itself is empty — every

@@ -16,6 +16,7 @@ import 'widgets/banner_carousel.dart';
 import 'widgets/category_shortcuts.dart';
 import 'widgets/product_rail.dart';
 import 'widgets/section_header.dart';
+import 'widgets/skeleton.dart';
 
 /// The home screen — hero banners, category shortcuts, and the two curated
 /// product sections.
@@ -119,7 +120,7 @@ class _HeroSection extends ConsumerWidget {
     );
 
     return banners.when(
-      loading: () => const SizedBox(height: heroHeight, child: AppLoading()),
+      loading: () => const HeroSkeleton(height: heroHeight),
       // A failed banner request still gets a hero — the page has to open with
       // something — plus one quiet line offering to try again.
       error: (Object error, StackTrace _) => Column(
@@ -146,6 +147,7 @@ class _CategorySection extends ConsumerWidget {
       value: ref.watch(categoriesProvider),
       height: 64,
       stateHeight: 220,
+      loading: const CategoryStripSkeleton(),
       isEmpty: (List<Category> data) => data.isEmpty,
       empty: const AppEmptyState(
         title: CatalogStrings.noCategories,
@@ -176,6 +178,7 @@ class _CuratedRail extends ConsumerWidget {
     return AsyncSection<List<Product>>(
       value: ref.watch(provider),
       height: productRailHeight,
+      loading: const ProductRailSkeleton(),
       isEmpty: (List<Product> data) => data.isEmpty,
       // Reached only when the whole catalogue is empty: the curation flags
       // are an override, not a filter, so an uncurated catalogue falls back

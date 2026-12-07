@@ -18,6 +18,7 @@ import {
   Cell,
 } from 'recharts';
 import { api } from '../../lib/api';
+import { LoadError, errorMessage } from '@/lib/feedback';
 import type { DashboardResponse, RecentOrder, TopProduct } from '@optex/api-client';
 import { formatKes } from '@optex/ui';
 
@@ -74,6 +75,8 @@ export function Dashboard() {
   const [paymentData, setPaymentData] = useState<PaymentSlice[]>([]);
   const [loading, setLoading] = useState(true);
   const [chartLoading, setChartLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // One request per period change. GET /admin/dashboard returns the KPIs, the
   // calendar snapshot, recent orders, top products, the daily revenue series and
@@ -82,6 +85,7 @@ export function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     setChartLoading(true);
+    setLoadError(null);
 
     api.admin
       .dashboard({ range: period.toLowerCase() as '7d' | '30d' | '90d' })
@@ -104,7 +108,9 @@ export function Dashboard() {
           })),
         );
       })
-      .catch(console.error)
+      .catch((e) => {
+        if (!cancelled) setLoadError(errorMessage(e, 'Could not load dashboard metrics'));
+      })
       .finally(() => {
         if (cancelled) return;
         setLoading(false);
@@ -114,7 +120,7 @@ export function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [period]);
+  }, [period, reloadKey]);
 
   const kpiCards = [
     {
@@ -157,6 +163,8 @@ export function Dashboard() {
         <h2 className="text-2xl font-bold text-gray-900">Dashboard</h2>
         <p className="mt-1 text-gray-500">Welcome back! Here's your store overview.</p>
       </div>
+
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">

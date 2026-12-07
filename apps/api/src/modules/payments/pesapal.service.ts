@@ -246,6 +246,7 @@ export class PesapalService implements OnModuleInit {
             Authorization: `Bearer ${token}`,
             Accept: 'application/json',
           },
+          signal: AbortSignal.timeout(PROVIDER_SUBMIT_TIMEOUT_MS),
         },
       );
     } catch (e) {

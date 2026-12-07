@@ -33,6 +33,11 @@ export interface OrderSummaryView {
   discountKes: number;
   itemCount: number;
   createdAt: string;
+  /**
+   * C5: when this unpaid order will be cancelled automatically (ISO-8601).
+   * Only set while `status === 'pending_payment'`; `null` otherwise.
+   */
+  expiresAt: string | null;
 }
 
 /** Full order detail (`GET /orders/:id`), including line items + money breakdown. */
@@ -43,6 +48,12 @@ export interface OrderDetailView extends OrderSummaryView {
   promoCode: string | null;
   shipping: unknown | null;
   notes: string | null;
+  /**
+   * Proof of payment once paid, else null: the M-Pesa receipt, the Pesapal
+   * confirmation code, `COD-<order_number>` once cash is collected, or
+   * `MOCK…` in test mode.
+   */
+  paymentReference: string | null;
   items: OrderItemView[];
 }
 
@@ -75,6 +86,23 @@ export interface AdminOrderDetailView extends OrderDetailView {
   branch: { id: string; name: string } | null;
   mpesaTransaction: OrderPaymentTransactionView | null;
   pesapalTransaction: OrderPaymentTransactionView | null;
+  /** The prescription uploaded for this order (most recent), when there is one. */
+  prescription: AdminOrderPrescriptionView | null;
+}
+
+/**
+ * The prescription linked to an order, for the admin order page. `fileName` is
+ * the stored object's basename (no signed URL — fetch that through the
+ * prescriptions admin routes). `notes` is always `null` today: the
+ * `prescriptions` table has no notes column; it is in the shape so the admin
+ * UI need not change when one is added.
+ */
+export interface AdminOrderPrescriptionView {
+  id: string;
+  status: string;
+  createdAt: string;
+  fileName: string | null;
+  notes: string | null;
 }
 
 /** Paginated envelope shared by the customer and admin list endpoints. */

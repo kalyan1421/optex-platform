@@ -1,11 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { AdminListPaymentsQueryDto } from './dto/admin-list-payments-query.dto';
 import { ReconcilePaymentDto } from './dto/reconcile-payment.dto';
 import { LinkPaymentDto } from './dto/link-payment.dto';
-import { AdminPaymentView, PaginatedPayments, ReconcileResult } from './dto/payment-views';
+import { ResolveAttentionDto } from './dto/resolve-attention.dto';
+import {
+  AdminPaymentView,
+  PaginatedPayments,
+  PaymentsNeedingAttentionView,
+  ReconcileResult,
+  ResolveAttentionResult,
+} from './dto/payment-views';
 import { PaymentsService } from './payments.service';
 
 /**
@@ -28,6 +35,30 @@ export class PaymentsAdminController {
   @ApiOkResponse({ description: 'Paginated, merged payment transactions' })
   list(@Query() query: AdminListPaymentsQueryDto): Promise<PaginatedPayments<AdminPaymentView>> {
     return this.payments.adminListPayments(query);
+  }
+
+  /** C6: the list's filters as CSV (max 10k rows). Same permission as the list. */
+  @RequirePermission('payments.read')
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="optex-payments.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export payment transactions as CSV (same filters as the list)' })
+  @ApiOkResponse({ description: 'text/csv' })
+  exportCsv(@Query() query: AdminListPaymentsQueryDto): Promise<string> {
+    return this.payments.adminExportPaymentsCsv(query);
+  }
+
+  /** C6: record a decision on an attention item; it then leaves the list. */
+  @RequirePermission('payments.reconcile')
+  @Post('attention/resolve')
+  @ApiOperation({ summary: 'Resolve a payment needing attention (refunded manually / no action)' })
+  @ApiOkResponse({ description: 'The recorded resolution' })
+  resolveAttention(
+    @Body() dto: ResolveAttentionDto,
+    @CurrentUser() actorUser: AuthUser,
+  ): Promise<ResolveAttentionResult> {
+    return this.payments.adminResolveAttention(dto, actorUser);
   }
 
   @RequirePermission('payments.reconcile')
@@ -61,10 +92,11 @@ export class PaymentsAdminController {
   @RequirePermission('payments.read')
   @Get('attention')
   @ApiOperation({
-    summary: 'Payments needing manual handling — paid-and-cancelled orders, and reversals',
+    summary:
+      'Payments needing manual handling — paid-and-cancelled orders, late payments, reversals',
   })
   @ApiOkResponse({ description: 'Two groups; read-only, no action is taken' })
-  needingAttention() {
+  needingAttention(): Promise<PaymentsNeedingAttentionView> {
     return this.payments.adminPaymentsNeedingAttention();
   }
 }

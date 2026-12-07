@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { positiveIntEnv } from '../../common/env-int';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CurrentUser } from '../../auth/decorators';
+import { CurrentUser, Public } from '../../auth/decorators';
+import { MockCompleteDto } from './dto/mock-complete.dto';
 import { MpesaQueryDto } from './dto/mpesa-query.dto';
 import { MpesaStkPushDto } from './dto/mpesa-stk-push.dto';
 import { PesapalInitiateDto } from './dto/pesapal-initiate.dto';
@@ -11,6 +13,8 @@ import {
   MpesaStkPushResult,
   PesapalInitiateResult,
   PesapalStatusView,
+  type MockCompleteResult,
+  type PaymentsConfigView,
 } from './dto/payment-views';
 import { PaymentsService } from './payments.service';
 
@@ -25,7 +29,7 @@ import { PaymentsService } from './payments.service';
  * a minute is well above what paying for an order takes (initiate, mistype,
  * retry) and far below what abusing it needs.
  */
-const paymentInitRateLimit = (): number => Number(process.env.PAYMENT_INIT_RATE_LIMIT ?? 5);
+const paymentInitRateLimit = (): number => positiveIntEnv('PAYMENT_INIT_RATE_LIMIT', 5);
 
 /**
  * Customer-facing payment endpoints, mounted at `/api/payments`. Every route is
@@ -42,6 +46,19 @@ const paymentInitRateLimit = (): number => Number(process.env.PAYMENT_INIT_RATE_
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
+
+  /**
+   * C2: which payment mode is live, so the storefront and app can show a
+   * "test payments — no real money is charged" banner whenever it is not
+   * `live`. Public: it is shown before sign-in, and says nothing secret.
+   */
+  @Public()
+  @Get('config')
+  @ApiOperation({ summary: 'Payment mode (mock | sandbox | live) and available methods' })
+  @ApiOkResponse({ description: '{ mode, methods }' })
+  config(): PaymentsConfigView {
+    return this.payments.paymentsConfig();
+  }
 
   @Throttle({ default: { ttl: 60_000, limit: paymentInitRateLimit } })
   @Post('mpesa/stk-push')
@@ -73,6 +90,19 @@ export class PaymentsController {
     @Body() dto: PesapalInitiateDto,
   ): Promise<PesapalInitiateResult> {
     return this.payments.initiatePesapal(authUserId, dto.orderId);
+  }
+
+  /** C9: settle a TEST payment from the test screen. 404 unless PAYMENTS_MODE=mock. */
+  @Throttle({ default: { ttl: 60_000, limit: () => 30 } })
+  @Post('mock/complete')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mock mode only — simulate success/failure of a test payment' })
+  @ApiOkResponse({ description: 'The settled test transaction' })
+  mockComplete(
+    @CurrentUser('id') authUserId: string,
+    @Body() dto: MockCompleteDto,
+  ): Promise<MockCompleteResult> {
+    return this.payments.mockComplete(authUserId, dto.reference, dto.outcome);
   }
 
   @Get('pesapal/status')

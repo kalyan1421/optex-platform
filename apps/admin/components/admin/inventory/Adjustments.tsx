@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2, MinusCircle, PlusCircle } from 'lucide-react';
-import type { AdjustmentReason, Adjustment, InventorySerial, Product } from '@optex/api-client';
+import type { AdjustmentReason, Adjustment, InventorySerial } from '@optex/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
@@ -28,6 +28,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { TableSkeleton } from '../../ui/table-skeleton';
 import { api } from '@/lib/api';
+import { ProductPicker } from './ProductPicker';
 import { useCurrentUser } from '@/lib/user-context';
 import { ErrorBanner, ReadOnlyNotice, errorMessage, formatDateTime, useBranches } from './shared';
 
@@ -54,7 +55,6 @@ export function Adjustments() {
 
   const [adjustments, setAdjustments] = useState<Adjustment[]>([]);
   const [reasons, setReasons] = useState<AdjustmentReason[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -79,15 +79,13 @@ export function Adjustments() {
 
   useEffect(() => {
     void (async () => {
-      const [aRes, rRes, pRes] = await Promise.allSettled([
+      const [aRes, rRes] = await Promise.allSettled([
         api.admin.adjustments.list(),
         api.admin.adjustments.listReasons(),
-        api.admin.products.listAll({ page: 1, limit: 100 }),
       ]);
       if (aRes.status === 'fulfilled') setAdjustments(aRes.value);
       else setError(errorMessage(aRes.reason, 'Could not load adjustments.'));
       if (rRes.status === 'fulfilled') setReasons(rRes.value);
-      if (pRes.status === 'fulfilled') setProducts(pRes.value.items);
       setLoading(false);
     })();
   }, []);
@@ -364,21 +362,11 @@ export function Adjustments() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Select
+                    <ProductPicker
                       value={line.product_id}
-                      onValueChange={(v) => updateLine(i, { product_id: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Product this unit belongs to" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.name} · {p.sku}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={(v) => updateLine(i, { product_id: v })}
+                      placeholder="Product this unit belongs to"
+                    />
                   )}
 
                   <Select

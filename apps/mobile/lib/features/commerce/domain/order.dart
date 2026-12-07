@@ -75,6 +75,7 @@ class Order {
     this.notes,
     this.createdAt,
     this.delivery,
+    this.expiresAt,
   });
 
   final String id;
@@ -104,8 +105,15 @@ class Order {
   /// legible. Null for orders placed before the field existed.
   final DeliveryOption? delivery;
 
+  /// When an unpaid `pending_payment` order is cancelled automatically
+  /// (contract C5). Null for every other status, and for older servers.
+  final DateTime? expiresAt;
+
   bool get isPaid => paymentStatus == 'paid';
   bool get isCancelled => status == 'cancelled';
+
+  /// Cash on delivery (contract C8): placed as `received`, paid at the door.
+  bool get isCashOnDelivery => paymentMethod == 'cod';
 
   /// True while the server will still accept a payment for this order.
   ///
@@ -162,6 +170,7 @@ class Order {
     shipping: ShippingAddress.fromJson(json['shipping']),
     delivery: ShippingAddress.deliveryFromJson(json['shipping']),
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+    expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '')?.toLocal(),
     lines: (json['items'] as List<dynamic>? ?? const <dynamic>[])
         .whereType<Map<String, dynamic>>()
         .map(OrderLine.fromJson)

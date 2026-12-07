@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { listCuratedProducts, publicApi, readForStaticPage } from '@/lib/api-server';
 import { getProductImageUrl } from '@/lib/product-image';
 import WishlistToggle from '@/components/wishlist/WishlistToggle';
+import { formatKesNumber } from '@optex/ui/lib/format';
 
 const BADGES = ['BEST SELLER', 'TRENDING', 'NEW ARRIVAL', 'HOT'];
 
@@ -25,15 +26,12 @@ export default async function TrendingNow() {
     <section className="flex w-full flex-col items-center bg-[#FFFFFF] px-6 lg:px-[100px]">
       <div className="flex w-full max-w-[1240px] flex-col lg:gap-[60px]">
         {/* Header Row */}
-        <div
-          data-aos="fade-up"
-          className="flex flex-col justify-between lg:h-[142px] lg:flex-row lg:items-end"
-        >
+        <div className="flex flex-col justify-between lg:h-[142px] lg:flex-row lg:items-end">
           <div className="flex flex-col lg:h-[142px] lg:max-w-[600px] lg:gap-[16px]">
             <h2
               className="text-[#000000]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
                 fontSize: 'clamp(28px, 6vw, 48px)',
                 lineHeight: 1.5,
@@ -44,7 +42,7 @@ export default async function TrendingNow() {
             <p
               className="text-[#717182]"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: '18px',
                 lineHeight: '27px',
@@ -63,7 +61,7 @@ export default async function TrendingNow() {
               <span
                 className="text-brand-blue"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 600,
                   fontSize: '18px',
                   lineHeight: '27px',
@@ -79,12 +77,7 @@ export default async function TrendingNow() {
         {products.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
             {products.map((product, index) => (
-              <div
-                key={product.id}
-                data-aos="fade-up"
-                data-aos-delay={index * 100}
-                className="group flex flex-col gap-3 lg:gap-[24px]"
-              >
+              <div key={product.id} className="group flex flex-col gap-3 lg:gap-[24px]">
                 {/* Image Block */}
                 <div
                   className="relative aspect-square w-full overflow-hidden bg-[#F9F9F9]"
@@ -97,7 +90,7 @@ export default async function TrendingNow() {
                     <span
                       className="uppercase text-[#FFFFFF]"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 700,
                         fontSize: '12px',
                         lineHeight: '18px',
@@ -128,7 +121,7 @@ export default async function TrendingNow() {
                   <p
                     className="uppercase text-[#717182]"
                     style={{
-                      fontFamily: 'Arimo, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',
@@ -140,7 +133,7 @@ export default async function TrendingNow() {
                   <h3
                     className="truncate text-[#000000] lg:mt-[5px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '20px',
                       lineHeight: '30px',
@@ -152,16 +145,13 @@ export default async function TrendingNow() {
                     <span
                       className="text-brand-blue"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 700,
                         fontSize: '22px',
                         lineHeight: '33px',
                       }}
                     >
-                      KSH.{' '}
-                      {Number(product.price_kes).toLocaleString('en-US', {
-                        minimumFractionDigits: 2,
-                      })}
+                      KES {formatKesNumber(product.price_kes)}
                     </span>
                   </div>
                 </Link>
@@ -180,7 +170,11 @@ export default async function TrendingNow() {
           >
             <h3
               className="text-[#000000]"
-              style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 600, fontSize: '24px' }}
+              style={{
+                fontFamily: 'var(--font-poppins), sans-serif',
+                fontWeight: 600,
+                fontSize: '24px',
+              }}
             >
               Check back soon for new styles
             </h3>

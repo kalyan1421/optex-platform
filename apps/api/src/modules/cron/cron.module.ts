@@ -6,6 +6,9 @@ import { CancellationAutoDeclineJob } from './cancellation-auto-decline.job';
 import { CronLeaseService } from './cron-lease.service';
 import { MpesaPollingJob } from './mpesa-polling.job';
 import { NotificationRetryJob } from './notification-retry.job';
+import { OrderExpiryJob } from './order-expiry.job';
+import { PesapalPollingJob } from './pesapal-polling.job';
+import { ThrottlerSweepJob } from './throttler-sweep.job';
 
 /**
  * CRON module — unattended scheduled jobs.
@@ -25,6 +28,11 @@ import { NotificationRetryJob } from './notification-retry.job';
  *    `CancellationService.autoDeclineStale`.
  *  - {@link NotificationRetryJob} — every 5 min: re-sends notifications that
  *    failed, with exponential backoff (audit F-06).
+ *  - {@link OrderExpiryJob} — every 5 min: cancels unpaid orders past
+ *    `ORDER_PAYMENT_TTL_MINUTES` and returns their stock (C5).
+ *  - {@link PesapalPollingJob} — every 3 min: re-queries pending Pesapal
+ *    sessions, the card twin of the M-Pesa poll (lost IPNs).
+ *  - {@link ThrottlerSweepJob} — hourly: deletes expired rate-limit buckets.
  *
  * SINGLE-RUNNER (audit F-05): every job above takes a {@link CronLeaseService}
  * lease before doing any work. `@nestjs/schedule` fires on every process, so
@@ -46,6 +54,9 @@ import { NotificationRetryJob } from './notification-retry.job';
     MpesaPollingJob,
     CancellationAutoDeclineJob,
     NotificationRetryJob,
+    OrderExpiryJob,
+    PesapalPollingJob,
+    ThrottlerSweepJob,
   ],
 })
 export class CronModule {}

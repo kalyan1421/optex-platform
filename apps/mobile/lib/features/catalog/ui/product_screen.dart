@@ -15,6 +15,9 @@ import 'widgets/add_to_cart_button.dart';
 import 'widgets/async_section.dart';
 import 'widgets/product_image.dart';
 import 'widgets/product_rail.dart';
+import 'widgets/product_reviews.dart';
+import 'widgets/skeleton.dart';
+import 'widgets/wishlist_button.dart';
 import 'widgets/section_header.dart';
 import 'widgets/star_rating.dart';
 import 'widgets/stock_notice.dart';
@@ -50,9 +53,12 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: <Widget>[
+          if (product.value != null) WishlistButton(product: product.value!),
+        ],
       ),
       body: product.when(
-        loading: () => const AppLoading(),
+        loading: () => const ProductDetailSkeleton(),
         error: (Object error, StackTrace _) => _error(error),
         data: (Product data) => _Details(
           product: data,
@@ -183,6 +189,7 @@ class _Details extends StatelessWidget {
             ],
           ),
         ),
+        ProductReviewsSection(product: product),
         _Related(product: product),
       ],
     );
@@ -345,6 +352,7 @@ class _Related extends ConsumerWidget {
         AsyncSection<List<Product>>(
           value: ref.watch(relatedProductsProvider(product.id)),
           height: productRailHeight,
+          loading: const ProductRailSkeleton(),
           isEmpty: (List<Product> data) => data.isEmpty,
           empty: const AppEmptyState(
             title: CatalogStrings.noRelated,

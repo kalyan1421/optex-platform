@@ -1,12 +1,19 @@
+import { positiveIntEnv } from '../../common/env-int';
+import { sanitizeSearchTerm } from '../../common/search-term';
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../auth/auth-user';
+import type { Env } from '../../config/env';
+import { csvDocument } from '../../common/csv';
+import { CartService } from '../cart/cart.service';
 import type { ClientChannel } from '../../common/client-info';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
@@ -21,6 +28,7 @@ import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 import { AdminListOrdersQueryDto } from './dto/admin-list-orders-query.dto';
 import {
   AdminOrderDetailView,
+  AdminOrderPrescriptionView,
   AdminOrderSummaryView,
   CheckoutResultView,
   OrderDetailView,
@@ -105,6 +113,45 @@ const STATUS_TO_STAGE_INDEX: Record<string, number> = {
   delivered: 3,
 };
 
+/** C7: stable `code` for the open-pending-orders ceiling. */
+export const TOO_MANY_PENDING_ORDERS = 'TOO_MANY_PENDING_ORDERS';
+
+/**
+ * C5: how many unpaid (`pending_payment`) orders one customer may hold at once.
+ * Each one reserves stock until it expires, so without a ceiling one account
+ * could take a product off sale by checking out repeatedly and never paying.
+ * Three covers "changed my mind about the frame" twice. Read per call so the
+ * e2e suite can raise it.
+ */
+export const maxPendingOrders = (): number => positiveIntEnv('MAX_PENDING_ORDERS', 3);
+
+/** Flat delivery fee `place_order` adds for `delivery` (migration 0008). */
+const COD_DELIVERY_FEE_KES = 300;
+
+/** C6: admin CSV export ceiling. */
+const ORDER_EXPORT_MAX_ROWS = 10_000;
+
+/**
+ * C5: when an unpaid order expires, as ISO-8601 — `null` for any order that is
+ * not awaiting payment. Pure so the unit suite can pin it down.
+ */
+export function orderExpiresAt(
+  order: { status: string; created_at: string },
+  ttlMinutes: number,
+): string | null {
+  if (order.status !== OrderStatus.PENDING_PAYMENT) return null;
+  const created = Date.parse(order.created_at);
+  if (!Number.isFinite(created)) return null;
+  return new Date(created + ttlMinutes * 60_000).toISOString();
+}
+
+export { sanitizeSearchTerm };
+
+/** C6: a bare `YYYY-MM-DD` upper bound includes that whole day. */
+function inclusiveUpperBound(to: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(to) ? `${to}T23:59:59.999Z` : to;
+}
+
 /** Round a KES amount to 2 decimals. */
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -136,7 +183,42 @@ export class OrdersService {
     private readonly sms: SmsService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: CustomerNotificationsService,
+    private readonly config: ConfigService<Env, true>,
+    private readonly cart: CartService,
   ) {}
+
+  /** C8: cash on delivery offered unless `COD_ENABLED` is exactly 'false'. */
+  private get codEnabled(): boolean {
+    return this.config.get('COD_ENABLED', { infer: true })?.trim().toLowerCase() !== 'false';
+  }
+
+  /**
+   * C8: optional `COD_MAX_KES` ceiling. Checked BEFORE `place_order` (which
+   * reserves stock and spends promo uses) against the cart's own server-side
+   * total plus the delivery fee `place_order` adds — the same figures it will
+   * compute, so the check and the order agree.
+   */
+  private async assertWithinCodLimit(
+    authUserId: string,
+    deliveryOption: CheckoutDeliveryOption,
+  ): Promise<void> {
+    const max = this.config.get('COD_MAX_KES', { infer: true });
+    if (!max) return;
+    const cart = await this.cart.getCart(authUserId);
+    const shipping = deliveryOption === CheckoutDeliveryOption.DELIVERY ? COD_DELIVERY_FEE_KES : 0;
+    const total = round2(Number(cart.totalKes ?? 0) + shipping);
+    if (total > max) {
+      throw new BadRequestException({
+        code: 'COD_LIMIT',
+        message: `Cash on delivery is available for orders up to KES ${max.toFixed(2)}. Please pay with M-Pesa or card.`,
+      });
+    }
+  }
+
+  /** C5: minutes an unpaid order is held (ORDER_PAYMENT_TTL_MINUTES, default 60). */
+  private get paymentTtlMinutes(): number {
+    return Number(this.config.get('ORDER_PAYMENT_TTL_MINUTES', { infer: true }) ?? 60);
+  }
 
   // ─── Checkout ──────────────────────────────────────────────────────────────
 
@@ -159,22 +241,25 @@ export class OrdersService {
     dto: CheckoutDto,
     channel: ClientChannel = 'web',
   ): Promise<CheckoutResultView> {
-    // Cash on delivery was withdrawn by the client (CLIENT-ANSWERS E6). It is
-    // already absent from CheckoutPaymentMethod, so @IsEnum rejects it before
-    // we get here — this is the server-side backstop the client asked for, and
-    // it matters because `place_order` still accepts 'cod' at the database
-    // level (the Postgres enum keeps it for historical rows). Without this,
-    // any future caller that reaches the service directly could still create
-    // an unpaid, immediately-fulfillable order.
-    if ((dto.paymentMethod as string) === 'cod') {
-      throw new BadRequestException(
-        'Cash on delivery is no longer offered. Please pay with M-Pesa or card.',
-      );
+    // C8: cash on delivery is back (owner, 2026-12-07), behind `COD_ENABLED`
+    // (default on). `place_order` places a COD order as `received` with
+    // payment_status `pending` — it is fulfilled straight away, never expires,
+    // and staff mark the cash collected (`markCodCollected`).
+    const isCod = dto.paymentMethod === CheckoutPaymentMethod.COD;
+    if (isCod && !this.codEnabled) {
+      throw new BadRequestException({
+        code: 'COD_DISABLED',
+        message: 'Cash on delivery is not available right now. Please pay with M-Pesa or card.',
+      });
     }
 
     const customer = await this.resolveCustomer(authUserId);
+    // The unpaid-order ceiling is about stock held by orders that may never
+    // be paid; a COD order is a firm order in fulfilment, so it does not count.
+    if (!isCod) await this.assertPendingOrderCapacity(customer.id);
 
     const deliveryOption = dto.deliveryOption ?? CheckoutDeliveryOption.DELIVERY;
+    if (isCod) await this.assertWithinCodLimit(authUserId, deliveryOption);
     const shipping = {
       name: dto.shippingAddress.name,
       phone: dto.shippingAddress.phone,
@@ -198,7 +283,7 @@ export class OrdersService {
       p_promo_code: promoCode,
     });
     if (error) {
-      throw this.checkoutError(error.message);
+      throw this.checkoutError(error);
     }
 
     // place_order RETURNS a single `orders` row; the JS client may surface it as
@@ -221,14 +306,24 @@ export class OrdersService {
     // M-Pesa/Pesapal charge. The COD branch that used to sit here returned
     // `requiresPayment: false, status: 'confirmed'` — an unpaid order already
     // in the fulfilment queue — and went with the method itself (E6).
-    const payment: PaymentInstruction = {
-      method: dto.paymentMethod,
-      requiresPayment: true,
-      status: 'pending_payment',
-      orderId,
-      amountKes: detail.totalKes,
-      message: 'Order created. Initiate payment via the Payments endpoint to confirm this order.',
-    };
+    const payment: PaymentInstruction = isCod
+      ? {
+          method: dto.paymentMethod,
+          requiresPayment: false,
+          status: 'confirmed',
+          orderId,
+          amountKes: detail.totalKes,
+          message: `Order placed — pay KES ${detail.totalKes.toFixed(2)} on delivery.`,
+        }
+      : {
+          method: dto.paymentMethod,
+          requiresPayment: true,
+          status: 'pending_payment',
+          orderId,
+          amountKes: detail.totalKes,
+          message:
+            'Order created. Initiate payment via the Payments endpoint to confirm this order.',
+        };
 
     // ── Best-effort confirmation notifications (never block / fail checkout) ──
     void this.sendOrderConfirmation(detail, customer);
@@ -241,6 +336,32 @@ export class OrdersService {
     );
 
     return { order: detail, payment };
+  }
+
+  /**
+   * C5: refuses a checkout while the customer already holds
+   * {@link maxPendingOrders} unpaid orders. Orders past their TTL do not count:
+   * they are cancelled by the next expiry sweep, and a customer should not be
+   * blocked for up to a cron interval by an order that is already dead.
+   */
+  private async assertPendingOrderCapacity(customerId: string): Promise<void> {
+    const cutoff = new Date(Date.now() - this.paymentTtlMinutes * 60_000).toISOString();
+    const { count, error } = await this.supabase.client
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('customer_id', customerId)
+      .eq('status', OrderStatus.PENDING_PAYMENT)
+      .gt('created_at', cutoff);
+    if (error) throw toHttpException(error);
+    const limit = maxPendingOrders();
+    if ((count ?? 0) >= limit) {
+      throw new ConflictException({
+        code: TOO_MANY_PENDING_ORDERS,
+        message:
+          `You already have ${count} unpaid orders. Please pay for one of them (or let it expire) ` +
+          'before placing another.',
+      });
+    }
   }
 
   /**
@@ -272,7 +393,14 @@ export class OrdersService {
    * Every other RAISE in the function is already a readable validation message
    * and stays a 400.
    */
-  private checkoutError(message: string): BadRequestException | ConflictException {
+  private checkoutError(error: { message: string; code?: string | null }): HttpException {
+    const message = error.message ?? '';
+    // Only `place_order`'s own RAISEs (P0001) are written for customers. Any
+    // other database error — a bad value, a broken constraint, an outage — goes
+    // through the shared mapper, which keeps internals out of the response.
+    if (error.code !== 'P0001' && !message.includes('insufficient_stock')) {
+      return toHttpException(error);
+    }
     const match = /^insufficient_stock:(.*):(\d+):(\d+)$/.exec(message.trim());
     if (!match) {
       // The bare `insufficient_stock` from deduct_stock_fifo means stock moved
@@ -336,7 +464,7 @@ export class OrdersService {
         `
         id, order_number, status, payment_status, payment_method,
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
-        promo_code, shipping, notes, created_at, customer_id,
+        promo_code, shipping, notes, payment_reference, created_at, customer_id,
         order_items (
           id, product_id, quantity, unit_price_kes, lens_option,
           product:products ( id, slug, name, brand, images )
@@ -425,6 +553,99 @@ export class OrdersService {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
+    const search = await this.resolveSearch(query.search);
+    if (search === 'nothing') return this.paginate([], page, pageSize, 0);
+
+    const { data, error, count } = await this.adminOrdersQuery(query, user, search).range(from, to);
+    if (error) throw toHttpException(error);
+
+    const summaries = this.toAdminSummaries(data);
+    return this.paginate(summaries, page, pageSize, count ?? summaries.length);
+  }
+
+  /**
+   * C6: `GET /admin/orders/export` — the list's filters (and branch scope) as
+   * CSV, newest first, at most {@link ORDER_EXPORT_MAX_ROWS} rows. PostgREST
+   * caps one response (1000 rows by default), so it pages through.
+   */
+  async adminExportOrdersCsv(query: AdminListOrdersQueryDto, user: AuthUser): Promise<string> {
+    const rows: AdminOrderSummaryView[] = [];
+    const chunk = 1000;
+    const search = await this.resolveSearch(query.search);
+    for (let offset = 0; search !== 'nothing' && offset < ORDER_EXPORT_MAX_ROWS; offset += chunk) {
+      const { data, error } = await this.adminOrdersQuery(query, user, search, false).range(
+        offset,
+        Math.min(offset + chunk, ORDER_EXPORT_MAX_ROWS) - 1,
+      );
+      if (error) throw toHttpException(error);
+      const page = this.toAdminSummaries(data);
+      rows.push(...page);
+      if (page.length < chunk) break;
+    }
+
+    return csvDocument(
+      [
+        'order_number',
+        'created_at',
+        'status',
+        'payment_status',
+        'payment_method',
+        'total_kes',
+        'discount_kes',
+        'item_count',
+        'customer_name',
+        'customer_email',
+        'customer_phone',
+        'order_id',
+      ],
+      rows.map((r) => [
+        r.orderNumber,
+        r.createdAt,
+        r.status,
+        r.paymentStatus,
+        r.paymentMethod,
+        r.totalKes,
+        r.discountKes,
+        r.itemCount,
+        r.customer?.fullName,
+        r.customer?.email,
+        r.customer?.phone,
+        r.id,
+      ]),
+    );
+  }
+
+  /**
+   * Resolves the free-text search ahead of the query (see
+   * {@link adminOrdersQuery}). `'nothing'` when only grammar characters were
+   * typed, so the caller can answer an empty page without a query.
+   */
+  private async resolveSearch(
+    raw: string | undefined,
+  ): Promise<{ term: string; customerIds: string[] } | null | 'nothing'> {
+    const term = sanitizeSearchTerm(raw);
+    if (!term) return raw && raw.trim() ? 'nothing' : null;
+    return { term, customerIds: await this.searchCustomerIds(term) };
+  }
+
+  /**
+   * Shared filter builder for the admin list and export. Deliberately NOT
+   * async: a PostgREST builder is a thenable, so returning it from an async
+   * function would run the query before the caller could add `.range()`.
+   *
+   * SEARCH (C6) covers the order number and the customer's name, email and
+   * phone. The customer columns live on another table and PostgREST cannot OR
+   * across an embed, so matching customers are resolved first (bounded) and
+   * folded in as `customer_id.in.(…)`. Phone matching uses the last nine
+   * digits, so `0712 345 678`, `+254712345678` and `712345678` all find the
+   * same customer whatever format their row was saved in.
+   */
+  private adminOrdersQuery(
+    query: AdminListOrdersQueryDto,
+    user: AuthUser,
+    search: { term: string; customerIds: string[] } | null,
+    withCount = true,
+  ) {
     let builder = this.supabase.client
       .from('orders')
       .select(
@@ -434,10 +655,9 @@ export class OrdersService {
         order_items(quantity),
         customer:customers!customer_id ( id, email, full_name, phone )
         `,
-        { count: 'exact' },
+        withCount ? { count: 'exact' } : undefined,
       )
-      .order('created_at', { ascending: false })
-      .range(from, to);
+      .order('created_at', { ascending: false });
 
     if (user.branchId) builder = builder.eq('branch_id', user.branchId);
     if (query.status) builder = builder.eq('status', query.status);
@@ -447,11 +667,37 @@ export class OrdersService {
     if (query.paymentMethod) {
       builder = builder.eq('payment_method', query.paymentMethod);
     }
+    if (query.from) builder = builder.gte('created_at', query.from);
+    if (query.to) builder = builder.lte('created_at', inclusiveUpperBound(query.to));
 
-    const { data, error, count } = await builder;
+    if (search) {
+      const clauses = [`order_number.ilike.*${search.term}*`];
+      if (search.customerIds.length > 0) {
+        clauses.push(`customer_id.in.(${search.customerIds.join(',')})`);
+      }
+      builder = builder.or(clauses.join(','));
+    }
+
+    return builder;
+  }
+
+  /** Customer ids whose name, email or phone matches `term` (max 200). */
+  private async searchCustomerIds(term: string): Promise<string[]> {
+    const clauses = [`full_name.ilike.*${term}*`, `email.ilike.*${term}*`];
+    const digits = term.replace(/\D/g, '');
+    if (digits.length >= 6) clauses.push(`phone.ilike.*${digits.slice(-9)}*`);
+
+    const { data, error } = await this.supabase.client
+      .from('customers')
+      .select('id')
+      .or(clauses.join(','))
+      .limit(200);
     if (error) throw toHttpException(error);
+    return ((data ?? []) as { id: string }[]).map((r) => r.id);
+  }
 
-    const rows = (data ?? []) as unknown as Array<
+  private toAdminSummaries(data: unknown): AdminOrderSummaryView[] {
+    const rows = (data ?? []) as Array<
       OrderRow & {
         order_items: { quantity: number }[] | null;
         customer: {
@@ -463,7 +709,7 @@ export class OrdersService {
       }
     >;
 
-    const summaries: AdminOrderSummaryView[] = rows.map((r) => ({
+    return rows.map((r) => ({
       ...this.toSummary(r),
       customer: r.customer
         ? {
@@ -474,8 +720,6 @@ export class OrdersService {
           }
         : null,
     }));
-
-    return this.paginate(summaries, page, pageSize, count ?? summaries.length);
   }
 
   /**
@@ -560,6 +804,90 @@ export class OrdersService {
   }
 
   /**
+   * C8: staff record that the cash for a cash-on-delivery order was collected.
+   * `payment_status` → `paid`, `payment_reference` → `COD-<order_number>`
+   * (also appended to the order notes and kept in the audit log).
+   *
+   * Allowed at any non-cancelled status (the order may already be marked
+   * `delivered` — the admin UI then asks "Cash collected?"). Guarded update, so
+   * a double click answers 409 instead of writing twice. Branch-scoped like
+   * every other admin order mutation: out-of-branch is a 404.
+   */
+  async markCodCollected(
+    orderId: string,
+    note: string | undefined,
+    user: AuthUser,
+  ): Promise<OrderDetailView> {
+    const { data: current, error: readError } = await this.supabase.client
+      .from('orders')
+      .select('id, order_number, status, payment_status, payment_method, notes, branch_id')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (readError) throw toHttpException(readError);
+    const row = current as {
+      id: string;
+      order_number: string;
+      status: string;
+      payment_status: string;
+      payment_method: string | null;
+      notes: string | null;
+      branch_id: string | null;
+    } | null;
+    if (!row || (user.branchId && row.branch_id !== user.branchId)) {
+      throw new NotFoundException('Order not found.');
+    }
+    if (row.payment_method !== 'cod') {
+      throw new BadRequestException({
+        code: 'NOT_COD',
+        message: 'Only cash-on-delivery orders can be marked as cash collected.',
+      });
+    }
+    if (row.status === OrderStatus.CANCELLED) {
+      throw new ConflictException('This order was cancelled.');
+    }
+    if (row.payment_status === 'paid') {
+      throw new ConflictException({
+        code: 'ALREADY_PAID',
+        message: 'Cash for this order has already been recorded.',
+      });
+    }
+
+    const receipt = `COD-${row.order_number}`;
+    const line = `Cash collected (${receipt})${note?.trim() ? `: ${note.trim()}` : ''}`;
+    const { data: updated, error: updateError } = await this.supabase.client
+      .from('orders')
+      .update({
+        payment_status: 'paid',
+        payment_reference: receipt,
+        notes: [row.notes, line].filter(Boolean).join('\n'),
+      })
+      .eq('id', orderId)
+      .eq('payment_method', 'cod')
+      .neq('payment_status', 'paid')
+      .select('id');
+    if (updateError) throw toHttpException(updateError);
+    if (!updated || updated.length === 0) {
+      throw new ConflictException({
+        code: 'ALREADY_PAID',
+        message: 'Cash for this order has already been recorded.',
+      });
+    }
+
+    await this.auditLog.record({
+      actor: user,
+      action: 'orders.cod_collected',
+      resourceType: 'orders',
+      resourceId: orderId,
+      before: { payment_status: row.payment_status },
+      after: { payment_status: 'paid' },
+      metadata: { receipt, note: note?.trim() || null },
+    });
+
+    const { detail } = await this.adminGetOrderDetailWithContact(orderId, user);
+    return detail;
+  }
+
+  /**
    * Full detail for any order (admin; no per-customer ownership check).
    * Branch-scoped for Branch Manager/Staff — see `adminGetOrderDetailWithContact`.
    */
@@ -569,12 +897,32 @@ export class OrdersService {
       user,
     );
 
-    const [mpesaTransaction, pesapalTransaction] = await Promise.all([
+    const [mpesaTransaction, pesapalTransaction, prescription] = await Promise.all([
       mpesaRef ? this.lookupMpesaTransaction(mpesaRef) : Promise.resolve(null),
       pesapalId ? this.lookupPesapalTransaction(pesapalId) : Promise.resolve(null),
+      this.lookupOrderPrescription(detail.id),
     ]);
 
-    return { ...detail, branch, mpesaTransaction, pesapalTransaction };
+    return { ...detail, branch, mpesaTransaction, pesapalTransaction, prescription };
+  }
+
+  /** The most recent prescription linked to the order, when there is one. */
+  private async lookupOrderPrescription(
+    orderId: string,
+  ): Promise<AdminOrderPrescriptionView | null> {
+    const { data, error } = await this.supabase.client
+      .from('prescriptions')
+      .select('id, status, created_at, file_url')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw toHttpException(error);
+    if (!data) return null;
+    const row = data as { id: string; status: string; created_at: string; file_url: string | null };
+    const path = row.file_url ? row.file_url.split('?')[0] : '';
+    const fileName = path ? decodeURIComponent(path.split('/').pop() ?? '') || null : null;
+    return { id: row.id, status: row.status, createdAt: row.created_at, fileName, notes: null };
   }
 
   /** Looks up the matched M-Pesa transaction for a reference, when one exists. */
@@ -683,7 +1031,7 @@ export class OrdersService {
         `
         id, order_number, status, payment_status, payment_method,
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
-        promo_code, shipping, notes, created_at, customer_id, branch_id,
+        promo_code, shipping, notes, payment_reference, created_at, customer_id, branch_id,
         mpesa_ref, pesapal_id,
         customer:customers!customer_id ( id, email, full_name, phone ),
         branch:branches ( id, name ),
@@ -739,6 +1087,7 @@ export class OrdersService {
       discountKes: Number(row.discount_kes ?? 0),
       itemCount,
       createdAt: row.created_at,
+      expiresAt: orderExpiresAt(row, this.paymentTtlMinutes),
     };
   }
 
@@ -780,8 +1129,10 @@ export class OrdersService {
       promoCode: row.promo_code ?? null,
       shipping: row.shipping ?? null,
       notes: row.notes ?? null,
+      paymentReference: row.payment_status === 'paid' ? (row.payment_reference ?? null) : null,
       itemCount,
       createdAt: row.created_at,
+      expiresAt: orderExpiresAt(row, this.paymentTtlMinutes),
       items,
     };
   }
@@ -918,6 +1269,7 @@ interface OrderDetailRow {
   promo_code: string | null;
   shipping: unknown | null;
   notes: string | null;
+  payment_reference: string | null;
   created_at: string;
   customer_id: string;
   order_items: Array<{

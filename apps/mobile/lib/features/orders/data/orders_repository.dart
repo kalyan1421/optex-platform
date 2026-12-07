@@ -1,5 +1,7 @@
 import '../../../core/models/paginated.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+import '../../engagement/data/offline_cache.dart';
 import '../domain/cancellation.dart';
 import '../domain/order.dart';
 import '../domain/order_tracking.dart';
@@ -13,9 +15,21 @@ import '../domain/order_tracking.dart';
 /// Nothing here interprets the data. Repricing, eligibility and timeline
 /// position are all server decisions; this layer only parses them.
 class OrdersRepository {
-  const OrdersRepository(this._api);
+  const OrdersRepository(this._api, {OfflineCache? cache})
+    : _cache = cache; // ignore: prefer_initializing_formals
 
   final ApiClient _api;
+
+  /// Mirrors page 1 of the history for offline reading (SPEC-11 P0-12).
+  /// Per-customer: the cache is cleared on sign-out and account deletion.
+  final OfflineCache? _cache;
+
+  static const String firstPageCacheKey = 'orders:v1:list:p1';
+
+  /// How old a saved order list may be and still be shown offline. Statuses
+  /// move, so this is a fallback for reading, not a source of truth — paying
+  /// from it is re-checked server-side.
+  static const Duration cacheMaxAge = Duration(hours: 24);
 
   static const String _orders = '/orders';
 
@@ -27,10 +41,23 @@ class OrdersRepository {
     int page = 1,
     int pageSize = 20,
   }) async {
-    final Map<String, dynamic> json = await _api.get<Map<String, dynamic>>(
-      _orders,
-      query: <String, dynamic>{'page': page, 'pageSize': pageSize},
-    );
+    final bool cacheable = page == 1 && _cache != null;
+    Map<String, dynamic> json;
+    try {
+      json = await _api.get<Map<String, dynamic>>(
+        _orders,
+        query: <String, dynamic>{'page': page, 'pageSize': pageSize},
+      );
+      if (cacheable) await _cache.write(firstPageCacheKey, json);
+    } on ApiException catch (e) {
+      if (!e.isNetwork || !cacheable) rethrow;
+      final CachedDocument? cached = await _cache.read(
+        firstPageCacheKey,
+        maxAge: cacheMaxAge,
+      );
+      if (cached == null) rethrow;
+      json = cached.value;
+    }
     return Paginated<OrderSummary>.fromJson(json, OrderSummary.fromJson);
   }
 

@@ -38,6 +38,14 @@ function supabaseOrigin() {
 /** HTTPS-only hardening is skipped in dev, where the server speaks plain http. */
 const isProd = process.env.NODE_ENV === 'production';
 
+// GA4 (app/layout.jsx) loads only when NEXT_PUBLIC_GA_ID is set; its origins
+// are allowed by the CSP only in that case.
+const GA_ENABLED = Boolean(process.env.NEXT_PUBLIC_GA_ID);
+const GA_SCRIPT = GA_ENABLED ? ' https://www.googletagmanager.com' : '';
+const GA_CONNECT = GA_ENABLED
+  ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com'
+  : '';
+
 const nextConfig = {
   // Emits .next/standalone: a self-contained server bundle with only the
   // node_modules it actually imports. Without it the Docker runtime stage has
@@ -61,15 +69,13 @@ const nextConfig = {
       // Local Docker Supabase (storage-api on port 54321 via Kong)
       { protocol: 'http', hostname: '127.0.0.1', port: '54321' },
       { protocol: 'http', hostname: 'localhost', port: '54321' },
-      // Dev / placeholder images
+      // Editorial photography on the category heroes and homepage promos.
       { protocol: 'https', hostname: 'images.unsplash.com' },
-      { protocol: 'https', hostname: 'picsum.photos' },
-      { protocol: 'https', hostname: 'via.placeholder.com' },
-      { protocol: 'https', hostname: 'placehold.co' },
-      // Reference product photos from the client's catalogue spreadsheet
-      // (Optex_Client_Input_Form_filled.xlsx) — real photography is still
-      // pending, see migration 0030_client_catalog_import.sql.
-      { protocol: 'https', hostname: 'lens2cart.com' },
+      // lens2cart.com (reference photos for the 12 imported products) and the
+      // picsum / placehold / via.placeholder dev hosts were removed: those
+      // products are deactivated (migration 0055) and nothing else uses them.
+      // `resolveImageUrl` falls back to the placeholder for any other host, so
+      // an old order line still pointing there renders instead of throwing.
     ],
   },
   async rewrites() {
@@ -120,23 +126,19 @@ const nextConfig = {
               // bootstrap and dev refresh. Removing them needs the nonce-based
               // setup, which is a separate change — this is the policy that can
               // ship today without breaking the app, not the endpoint.
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-              // Tailwind and Next inject style tags at runtime. The Google
-              // Fonts stylesheet is loaded from `app/layout.jsx` — omitting
-              // fonts.googleapis.com here silently drops every custom face and
-              // the whole site renders in Times New Roman.
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              `script-src 'self' 'unsafe-inline' 'unsafe-eval'${GA_SCRIPT}`,
+              // Tailwind and Next inject style tags at runtime. Fonts are
+              // self-hosted by next/font, so no Google Fonts origins are needed.
+              "style-src 'self' 'unsafe-inline'",
               // Product images come from Supabase Storage; data: covers inlined
               // placeholders and blob: the client-side previews. `https:` alone
               // misses local Docker Supabase, which serves storage over plain
               // http on :54321 — the explicit origin covers that dev case too.
               `img-src 'self' data: blob: https: ${supabaseOrigin()}`.trim(),
-              // The face files themselves come from the gstatic host, which is
-              // a different origin to the stylesheet above.
-              "font-src 'self' data: https://fonts.gstatic.com",
+              "font-src 'self' data:",
               // Same-origin for the API (the /api rewrite proxies onward), plus
               // the Supabase origin the browser client authenticates against.
-              `connect-src 'self' ${supabaseOrigin()}`.trim(),
+              `connect-src 'self' ${supabaseOrigin()}${GA_CONNECT}`.trim(),
               // The branch locator and the contact page both embed a Google
               // Maps iframe (maps.google.com/maps?...&output=embed). With no
               // frame-src, that fell back to default-src 'self' and silently

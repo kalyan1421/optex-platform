@@ -24,7 +24,7 @@ export default function EmptyCartState({
         <h1
           className="m-0 mb-[27px] text-[#141776]"
           style={{
-            fontFamily: 'Poppins, sans-serif',
+            fontFamily: 'var(--font-poppins), sans-serif',
             fontSize: '36px',
             lineHeight: '46.8px',
             fontWeight: 700,
@@ -53,13 +53,21 @@ export default function EmptyCartState({
 
           <h2
             className="m-0 mb-[9px] text-[#141776]"
-            style={{ fontFamily: 'Poppins, sans-serif', fontSize: '27px', fontWeight: 700 }}
+            style={{
+              fontFamily: 'var(--font-poppins), sans-serif',
+              fontSize: '27px',
+              fontWeight: 700,
+            }}
           >
             {heading}
           </h2>
           <p
             className="m-0 mb-[32px] max-w-[420px] text-[#464652]"
-            style={{ fontFamily: 'Manrope, sans-serif', fontSize: '18px', lineHeight: '27px' }}
+            style={{
+              fontFamily: 'var(--font-montserrat), sans-serif',
+              fontSize: '18px',
+              lineHeight: '27px',
+            }}
           >
             {description}
           </p>
@@ -68,14 +76,22 @@ export default function EmptyCartState({
             <Link
               href="/shop"
               className="hover:bg-brand-blue flex h-[54px] items-center justify-center rounded-[26843500px] bg-[#141776] px-[36px] text-white transition-colors"
-              style={{ fontFamily: 'Manrope, sans-serif', fontSize: '16px', fontWeight: 700 }}
+              style={{
+                fontFamily: 'var(--font-montserrat), sans-serif',
+                fontSize: '16px',
+                fontWeight: 700,
+              }}
             >
               Browse the collection
             </Link>
             <Link
               href="/appointments"
               className="flex h-[54px] items-center justify-center rounded-[26843500px] border-[1.13px] border-[#C7C5D4] px-[36px] text-[#141776] transition-colors hover:bg-[#F3F3F6]"
-              style={{ fontFamily: 'Manrope, sans-serif', fontSize: '16px', fontWeight: 700 }}
+              style={{
+                fontFamily: 'var(--font-montserrat), sans-serif',
+                fontSize: '16px',
+                fontWeight: 700,
+              }}
             >
               Book an eye test
             </Link>

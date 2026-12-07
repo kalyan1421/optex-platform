@@ -1,6 +1,7 @@
 import AdminSidebar from '@/components/layout/AdminSidebar';
 import { UserProvider } from '@/lib/user-context';
 import { PermissionGate } from '@/components/auth/PermissionGate';
+import { Toaster } from '@/components/ui/sonner';
 
 export default function AuthedLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,6 +14,7 @@ export default function AuthedLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
       </div>
+      <Toaster richColors position="top-right" />
     </UserProvider>
   );
 }

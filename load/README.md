@@ -45,12 +45,12 @@ k6 run -e BASE_URL=http://localhost:1111 load/browse.js
 
 ## The scenarios
 
-| File | What it puts under pressure |
-|---|---|
-| `browse.js` | Catalogue reads at expected peak — home, shop, PDP, search. The traffic 95% of visitors generate, and the path most affected by F-01's rate limiting. |
-| `checkout-contention.js` | N shoppers racing for the last units of ONE product. Directly exercises the F-02 stock lock and the `place_order` transaction under contention. |
-| `auth-ramp.js` | A ramp to find the 429 knee, and to prove the credential ceiling holds while normal browsing does not trip it. |
-| `webhook-flood.js` | The unauthenticated, `@SkipThrottle` payment receivers — the only endpoints deliberately exempt from rate limiting, and therefore the ones worth knowing the limits of. |
+| File                     | What it puts under pressure                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browse.js`              | Catalogue reads at expected peak — home, shop, PDP, search. The traffic 95% of visitors generate, and the path most affected by F-01's rate limiting.                                                                                                                                                                                                                                           |
+| `checkout-contention.js` | N shoppers racing for the last units of ONE product. Directly exercises the F-02 stock lock and the `place_order` transaction under contention.                                                                                                                                                                                                                                                 |
+| `auth-ramp.js`           | A ramp to find the 429 knee, and to prove the credential ceiling holds while normal browsing does not trip it.                                                                                                                                                                                                                                                                                  |
+| `webhook-flood.js`       | The unauthenticated payment receivers, capped at `WEBHOOK_RATE_LIMIT` (default **600/min per caller**). Phase 1 runs at 90% of the cap for a minute and must ACK every callback with no 429; phase 2 floods at 5x the cap and must see the excess refused with 429 while accepted callbacks still ACK in under 500 ms. Pass `-e WEBHOOK_RATE_LIMIT=<n>` if the API runs with a different value. |
 
 ## Thresholds
 
@@ -58,3 +58,25 @@ Each scenario fails the run on its own thresholds rather than printing numbers
 for a human to interpret, so these are usable as a CI gate later. The values are
 starting points chosen against the local stack — **re-baseline them against
 staging hardware before treating a failure as a regression.**
+
+## Webhook ceiling (600/min) — what the run proves
+
+`webhook-flood.js` takes about 3 minutes (two one-minute phases with a reset in
+between). From a single k6 host all requests share one rate-limit bucket, which
+is exactly the case the ceiling is for (one source flooding the receivers):
+
+```bash
+k6 run load/webhook-flood.js
+# against an API started with a non-default ceiling:
+k6 run -e WEBHOOK_RATE_LIMIT=1200 load/webhook-flood.js
+```
+
+- `webhook_throttled{phase:within_limit}` must be 0: a busy but legitimate
+  provider is never refused.
+- `webhook_throttled{phase:flood}` must be above 0.7 at 5x the ceiling: the cap
+  holds.
+- `webhook_ack_duration` p95 under 500 ms in both phases: ACKs stay fast.
+
+Run it against the API port (`:1111`), not the storefront: providers call the
+API directly. The ceiling is a backstop; the provider IP allowlist at the
+edge is still the main control.

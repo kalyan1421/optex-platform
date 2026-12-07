@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../domain/profile.dart';
@@ -195,6 +197,29 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const Divider(height: 1),
+        const SizedBox(height: AppSpacing.sm),
+        // Store review notes point here: Account -> Profile -> Delete account.
+        ListTile(
+          key: const Key('profile-delete-account'),
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            Icons.delete_forever_outlined,
+            color: theme.colorScheme.error,
+          ),
+          title: Text(
+            'Delete account',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+          subtitle: const Text(
+            'Permanently remove your account and personal data',
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _saving ? null : () => context.push(Routes.deleteAccount),
         ),
       ],
     );

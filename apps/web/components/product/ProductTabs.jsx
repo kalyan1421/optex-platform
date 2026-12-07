@@ -30,7 +30,7 @@ export default function ProductTabs({ product }) {
             onClick={() => setActiveTab(tab)}
             className={`flex h-[50px] items-center justify-center pb-[4px] transition-all ${activeTab === tab ? 'border-brand-blue text-brand-blue border-b-[4px]' : 'text-[#717182] hover:text-black'}`}
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontSize: '20px',
               lineHeight: '30px',
               fontWeight: 700,
@@ -62,7 +62,7 @@ export default function ProductTabs({ product }) {
                     <span
                       className="text-[#4A4A4A]"
                       style={{
-                        fontFamily: 'Inter, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                         lineHeight: '24px',
                         fontWeight: 400,
@@ -79,7 +79,7 @@ export default function ProductTabs({ product }) {
               <h4
                 className="text-[#0A0A0A]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: '18px',
                   lineHeight: '27px',
                   fontWeight: 700,
@@ -90,7 +90,7 @@ export default function ProductTabs({ product }) {
               <p
                 className="text-[#717182]"
                 style={{
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '16px',
                   lineHeight: '26px',
                   fontWeight: 400,
@@ -109,7 +109,7 @@ export default function ProductTabs({ product }) {
           role="tabpanel"
           className="text-[#4A4A4A]"
           style={{
-            fontFamily: 'Inter, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '16px',
             lineHeight: '24px',
             fontWeight: 400,
@@ -139,15 +139,15 @@ export default function ProductTabs({ product }) {
           role="tabpanel"
           className="text-[#4A4A4A]"
           style={{
-            fontFamily: 'Inter, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '16px',
             lineHeight: '24px',
             fontWeight: 400,
           }}
         >
           <p>
-            Delivery within Nairobi: 1-2 business days. Other counties: 3-5 business days. Free
-            shipping on orders above KES 10,000.
+            Delivery within Nairobi: 1-2 business days. Other counties: 3-5 business days. Delivery
+            is a flat KES 300 per order; collecting from a branch is free.
           </p>
         </div>
       )}

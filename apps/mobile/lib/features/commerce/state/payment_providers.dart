@@ -7,12 +7,42 @@ import '../../../core/providers.dart';
 import '../data/payments_repository.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/payment_attempt.dart';
+import '../domain/payments_config.dart';
 import 'checkout_providers.dart';
 
 final Provider<PaymentsRepository> paymentsRepositoryProvider =
     Provider<PaymentsRepository>(
       (Ref ref) => PaymentsRepository(ref.watch(apiClientProvider)),
     );
+
+/// `GET /payments/config`, read once per launch (contract C2/C8).
+///
+/// Never errors: a failure resolves to [PaymentsConfig.fallback] (online rails,
+/// no test banner) so checkout keeps working on a flaky network. A failure is
+/// not cached for long — the provider is invalidated on the next checkout.
+final FutureProvider<PaymentsConfig> paymentsConfigProvider =
+    FutureProvider<PaymentsConfig>((Ref ref) async {
+      try {
+        return await ref.watch(paymentsRepositoryProvider).config();
+      } on ApiException {
+        return PaymentsConfig.fallback;
+      }
+    });
+
+/// Customer-facing copy for the stable error codes payment calls can return
+/// (contract C5/C7/C8). Null means "show the server's own message".
+String? paymentErrorCopy(ApiException e) => switch (e.code) {
+  ApiException.orderNotPayable =>
+    'This order can no longer be paid for — it has already been paid, or it '
+        'expired or was cancelled. Pull down on your order to see its status.',
+  ApiException.tooManyPendingOrders =>
+    'You already have 3 orders waiting for payment. Pay for one of them from '
+        'My orders, or wait for them to expire, before placing another.',
+  'COD_LIMIT' =>
+    'This order is above the cash-on-delivery limit. Please choose M-Pesa or '
+        'card instead.',
+  _ => null,
+};
 
 /// Drives one payment attempt against one order, on either rail.
 ///
@@ -276,6 +306,27 @@ class PaymentController extends Notifier<PaymentAttempt> {
     }
   }
 
+  // ── Mock mode (contract C9) ─────────────────────────────────────────────
+
+  /// Test builds only: tells a `PAYMENTS_MODE=mock` server how the current
+  /// M-Pesa attempt ends, then asks for the verdict the normal way.
+  ///
+  /// The outcome still comes back through `mpesa/query` and the same credit
+  /// path as a real payment — this only stands in for the customer's PIN.
+  Future<void> simulateMock({required bool success}) async {
+    final String? reference = state.method == PaymentMethodOption.pesapal
+        ? state.orderTrackingId
+        : state.checkoutRequestId;
+    if (reference == null || state.busy) return;
+    try {
+      await _repo.mockComplete(reference: reference, success: success);
+    } on ApiException catch (e) {
+      state = state.copyWith(message: e.message);
+      return;
+    }
+    await recheck();
+  }
+
   // ── Recovery ─────────────────────────────────────────────────────────────
 
   /// Asks the server again, without starting a new payment.
@@ -288,6 +339,9 @@ class PaymentController extends Notifier<PaymentAttempt> {
     if (method == null || state.busy) return;
 
     switch (method) {
+      case PaymentMethodOption.cod:
+        // Nothing to ask a provider: cash is collected at the door.
+        return;
       case PaymentMethodOption.mpesa:
         final String? id = state.checkoutRequestId;
         if (id == null) return;
@@ -484,7 +538,7 @@ class PaymentController extends Notifier<PaymentAttempt> {
       state = state.copyWith(
         phase: PaymentPhase.timedOut,
         busy: false,
-        message: e.message,
+        message: paymentErrorCopy(e) ?? e.message,
       );
       await ref.read(checkoutControllerProvider.notifier).refreshOrder();
       return;

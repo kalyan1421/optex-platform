@@ -1,5 +1,7 @@
+import { positiveIntEnv } from '../../common/env-int';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../auth/decorators';
 import { type ClientInfo, RequestClient } from '../../common/client-info';
 import { CheckoutDto } from './dto/checkout.dto';
@@ -16,6 +18,15 @@ import { CancellationService } from './cancellation.service';
 import { RequestCancellationDto } from './dto/request-cancellation.dto';
 
 /**
+ * C5: per-minute ceiling on checkout per caller (default 5). Every checkout
+ * reserves stock until it is paid or expires, so this is the rate half of the
+ * protection whose other half is the open-pending-orders cap in
+ * `OrdersService`. Resolved per request so the e2e suite can raise it — same
+ * idiom as `paymentInitRateLimit`.
+ */
+const checkoutRateLimit = (): number => positiveIntEnv('CHECKOUT_RATE_LIMIT', 5);
+
+/**
  * Customer-facing checkout + order endpoints. Every route requires a valid JWT
  * (global auth guard; no `@Public()`). Orders are always scoped to the caller's
  * `customers.id`, resolved from the JWT — no order or customer id is ever
@@ -29,6 +40,7 @@ export class OrdersController {
     private readonly cancellation: CancellationService,
   ) {}
 
+  @Throttle({ default: { ttl: 60_000, limit: checkoutRateLimit } })
   @Post('checkout')
   @ApiOperation({
     summary: "Place an order from the caller's cart (server-side repricing)",

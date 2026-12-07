@@ -43,14 +43,11 @@ const FaceShape = () => {
     <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 lg:px-[100px] lg:pb-[100px] lg:pt-[100px]">
       <div className="flex w-full flex-col lg:w-[1240px] lg:gap-[60px]">
         {/* Header Row */}
-        <div
-          data-aos="fade-up"
-          className="flex flex-col items-center justify-center lg:h-[142px] lg:w-[1240px] lg:gap-[16px]"
-        >
+        <div className="flex flex-col items-center justify-center lg:h-[142px] lg:w-[1240px] lg:gap-[16px]">
           <h2
             className="text-center capitalize text-[#000000]"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: 'clamp(28px, 6vw, 48px)',
               lineHeight: 1.5,
@@ -61,7 +58,7 @@ const FaceShape = () => {
           <p
             className="text-center text-[#717182] lg:h-[54px] lg:w-[600px]"
             style={{
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: '18px',
               lineHeight: '27px',
@@ -77,8 +74,6 @@ const FaceShape = () => {
           {shapes.map((shape, index) => (
             <div
               key={shape.id}
-              data-aos="fade-up"
-              data-aos-delay={index * 100}
               className="group flex cursor-pointer flex-col items-center bg-[#FFFFFF] p-[1px] transition-transform duration-500 hover:-translate-y-1 lg:h-[476px] lg:w-[267.75px]"
               style={{
                 borderRadius: '32px',
@@ -123,7 +118,7 @@ const FaceShape = () => {
                 <h3
                   className="text-center text-[#000000]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
                     fontSize: '22px',
                     lineHeight: '33px',
@@ -134,7 +129,7 @@ const FaceShape = () => {
                 <p
                   className="w-full px-[24px] text-center text-[#717182]"
                   style={{
-                    fontFamily: 'Inter, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
                     fontSize: '14px',
                     lineHeight: '22.75px',
@@ -146,7 +141,7 @@ const FaceShape = () => {
                   href={`#shop-${shape.id}`}
                   className="text-brand-blue mt-2 text-center transition-colors hover:border-[#E53935] hover:text-[#E53935]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 700,
                     fontSize: '16px',
                     lineHeight: '24px',

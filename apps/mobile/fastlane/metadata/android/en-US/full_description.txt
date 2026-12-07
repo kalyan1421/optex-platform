@@ -1,0 +1,51 @@
+The Optex Opticians app puts your optician in your pocket. Shop eyeglasses and sunglasses, book an eye test at an Optex branch, send your prescription with your phone camera and pay with M-Pesa, all in one place.
+
+SHOP EYEWEAR
+• Browse Eyeglasses, Sunglasses, Kids, Computer Glasses and Reading Glasses
+• Search the range and filter by price, brand, frame shape, material and gender
+• See star ratings from other Optex customers on each frame
+• Save frames to your wishlist and come back to them later
+• Add a promo code at checkout
+
+PAY WITH M-PESA OR PESAPAL
+• M-Pesa: approve the payment prompt on your phone and your order is confirmed
+• Pesapal: pay by card or mobile money on Pesapal's secure payment page
+• Choose home delivery or collect your order from an Optex branch
+• Subtotal, VAT, delivery and your total are shown before you pay
+
+TRACK YOUR ORDERS
+• Follow each order from confirmation to dispatch and delivery
+• See your full order history in one place
+• Ask to cancel an order from the order page; branch staff review the request
+
+BOOK AN EYE TEST
+• Choose a branch, a service (eye test, frame fitting or consultation), a date and a time slot
+• All appointment times are shown in Nairobi time
+• Reschedule or cancel a visit from the app
+• Get a reminder before your appointment
+
+SEND YOUR PRESCRIPTION
+• Photograph a paper prescription with your camera, or pick a photo you have already saved
+• Optex staff review every prescription you send
+• Your prescriptions are stored privately on your account
+• Fill in your eye-health details before your visit so the clinic has them ready
+
+FIND A BRANCH
+• See every Optex branch with its address, phone number and opening hours
+• Share your location if you want the nearest branch listed first; it is optional
+• Call a branch or get directions in one tap
+
+STAY UP TO DATE
+• Notifications for orders, appointments and offers
+• Turn each type of notification on or off in Settings
+• A notification inbox inside the app
+• Products you viewed recently and your orders stay readable on a weak connection
+
+YOUR ACCOUNT
+• Create an account with your email address
+• Save delivery addresses anywhere in Kenya's 47 counties
+• Delete your account and personal data from inside the app at any time
+
+Questions? Contact Optex Opticians through the Contact page on our website or visit any Optex branch.
+
+Privacy policy: https://optex-staging.vercel.app/privacy

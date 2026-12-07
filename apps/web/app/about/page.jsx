@@ -50,26 +50,26 @@ export default function AboutPage() {
             <div className="flex flex-wrap items-center gap-[34px]">
               <div className="flex h-[54.5px] flex-col gap-[5px] border-l-[2px] border-[#FFFFFF2E] pl-[14px]">
                 <span className="font-outfit flex h-[33px] items-center text-[26px] font-semibold leading-[100%] text-white">
-                  2009
+                  Nairobi
                 </span>
                 <span className="font-poppins flex h-[16.5px] items-center text-[12px] font-normal leading-[100%] text-[#A9ABD0]">
-                  Founded in Nairobi
+                  Based in Parklands
                 </span>
               </div>
               <div className="flex h-[54.5px] flex-col gap-[5px] border-l-[2px] border-[#FFFFFF2E] pl-[14px]">
                 <span className="font-outfit flex h-[33px] items-center text-[26px] font-semibold leading-[100%] text-white">
-                  50K+
+                  M-Pesa
                 </span>
                 <span className="font-poppins flex h-[16.5px] items-center text-[12px] font-normal leading-[100%] text-[#A9ABD0]">
-                  Happy customers
+                  Pay from your phone
                 </span>
               </div>
               <div className="flex h-[54.5px] flex-col gap-[5px] border-l-[2px] border-[#FFFFFF2E] pl-[14px]">
                 <span className="font-outfit flex h-[33px] items-center text-[26px] font-semibold leading-[100%] text-white">
-                  12
+                  Kenya
                 </span>
                 <span className="font-poppins flex h-[16.5px] items-center text-[12px] font-normal leading-[100%] text-[#A9ABD0]">
-                  Stores countrywide
+                  Countrywide delivery
                 </span>
               </div>
             </div>
@@ -81,7 +81,7 @@ export default function AboutPage() {
             <div className="relative z-10 aspect-[4/3] w-full rounded-[24px] bg-[#FCC8C7] p-1 lg:h-full lg:w-full">
               <div className="relative h-full w-full overflow-hidden rounded-[20px]">
                 <Image
-                  src="/images/about-hero.jpg"
+                  src="/images/about-hero.webp"
                   alt="Optex Opticians Customer"
                   fill
                   className="object-cover"
@@ -90,7 +90,7 @@ export default function AboutPage() {
               </div>
             </div>
 
-            {/* Floating Badge 1: 50K+ */}
+            {/* Floating Badge 1: eye tests */}
             <div className="animate-float absolute left-[-15%] top-[15%] z-20 hidden items-center gap-[10px] rounded-[28px] bg-[#E53935] py-[8px] pl-[18px] pr-[31px] shadow-[0px_20px_40px_-10px_rgba(229,57,53,0.29)] md:flex">
               <svg
                 width="18"
@@ -104,15 +104,15 @@ export default function AboutPage() {
               </svg>
               <div className="flex flex-col justify-center">
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
-                  50K+
+                  Eye tests
                 </span>
                 <span className="font-outfit text-[10px] font-light leading-none text-white">
-                  Eyes Examined
+                  Book online
                 </span>
               </div>
             </div>
 
-            {/* Floating Badge 2: 4.8/5 */}
+            {/* Floating Badge 2: reviews */}
             <div className="animate-float-delayed-1 absolute left-[-10%] top-[70%] z-20 hidden items-center gap-[10px] rounded-[28px] bg-[#E53935] py-[8px] pl-[18px] pr-[31px] shadow-[0px_20px_40px_-10px_rgba(229,57,53,0.29)] md:flex">
               <svg
                 width="18"
@@ -129,15 +129,15 @@ export default function AboutPage() {
               </svg>
               <div className="flex flex-col justify-center">
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
-                  4.8/5
+                  Reviews
                 </span>
                 <span className="font-outfit text-[10px] font-light leading-none text-white">
-                  Customer Rating
+                  From verified buyers
                 </span>
               </div>
             </div>
 
-            {/* Floating Badge 3: 12 Stores */}
+            {/* Floating Badge 3: branches */}
             <div className="animate-float-delayed-2 absolute right-[-12%] top-[30%] z-20 hidden items-center gap-[10px] rounded-[28px] bg-[#E53935] py-[8px] pl-[18px] pr-[31px] shadow-[0px_20px_40px_-10px_rgba(229,57,53,0.29)] md:flex">
               <svg
                 width="18"
@@ -166,10 +166,10 @@ export default function AboutPage() {
               </svg>
               <div className="flex flex-col justify-center">
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
-                  12
+                  Branches
                 </span>
                 <span className="font-outfit text-[10px] font-light leading-none text-white">
-                  Stores across Kenya
+                  Find your nearest
                 </span>
               </div>
             </div>
@@ -408,7 +408,7 @@ export default function AboutPage() {
                     Same-day service
                   </h4>
                   <p className="font-poppins text-[12px] font-normal leading-tight text-gray-500 transition-all duration-500 ease-in-out group-hover:text-white/90">
-                    Most single-vision glasses are crafted and delivered the very same afternoon.
+                    Many single-vision prescriptions can be ready the same day — ask your branch.
                   </p>
                 </div>
               </div>
@@ -472,7 +472,7 @@ export default function AboutPage() {
           </div>
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center lg:py-[66px]">
             <span className="font-outfit text-[32px] font-extrabold leading-none text-white lg:text-[42px]">
-              500+
+              Wide range
             </span>
             <span className="font-poppins text-[13px] font-normal text-[#B3B4D6]">
               Eyewear Styles
@@ -480,7 +480,7 @@ export default function AboutPage() {
           </div>
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center lg:py-[66px]">
             <span className="font-outfit text-[32px] font-extrabold leading-none text-white lg:text-[42px]">
-              100%
+              Genuine
             </span>
             <span className="font-poppins text-[13px] font-normal text-[#B3B4D6]">
               Authentic Products
@@ -488,7 +488,7 @@ export default function AboutPage() {
           </div>
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center lg:py-[66px]">
             <span className="font-outfit text-[32px] font-extrabold leading-none text-white lg:text-[42px]">
-              24/7
+              Mon–Sat
             </span>
             <span className="font-poppins text-[13px] font-normal text-[#B3B4D6]">
               Customer Support
@@ -561,7 +561,8 @@ export default function AboutPage() {
                 Same-day pickup
               </h3>
               <p className="font-poppins text-[13px] font-normal leading-[22.1px] text-[#6A6B82]">
-                Most single vision pairs are ready before the store closes. No week long wait.
+                Many single-vision pairs can be ready the same day, depending on the lenses you
+                choose.
               </p>
             </div>
           </div>

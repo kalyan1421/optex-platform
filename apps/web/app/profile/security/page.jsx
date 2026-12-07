@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import DeleteAccount from '@/components/profile/DeleteAccount';
 
 const BackArrowIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -209,6 +210,7 @@ export default function SecurityPage() {
             </form>
           )}
         </div>
+        <DeleteAccount />
       </div>
     </div>
   );

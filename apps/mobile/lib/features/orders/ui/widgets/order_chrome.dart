@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../catalog/domain/catalog_image.dart';
 import '../../../../core/theme/app_spacing.dart';
 
 /// `pending_payment` -> `Pending payment`.
@@ -282,7 +283,7 @@ class ProductThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final BorderRadius radius = BorderRadius.circular(10);
-    final String? url = imageUrl?.trim();
+    final String? url = resolveProductImageUrl(imageUrl);
 
     final Widget fallback = Icon(
       Icons.visibility_outlined,
@@ -310,6 +311,9 @@ class ProductThumb extends StatelessWidget {
                     ? Center(child: fallback)
                     : CachedNetworkImage(
                         imageUrl: url,
+                        memCacheWidth:
+                            (size * MediaQuery.devicePixelRatioOf(context))
+                                .ceil(),
                         fit: BoxFit.cover,
                         placeholder: (BuildContext c, String _) => Center(
                           child: SizedBox(

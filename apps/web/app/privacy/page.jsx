@@ -1,255 +1,234 @@
 import Link from 'next/link';
+import { LegalPage, Section, Bullets } from '@/components/legal/LegalPage';
+import { BUSINESS } from '@/lib/business';
 
-export const metadata = { title: 'Privacy Policy | Optex Opticians' };
+export const metadata = {
+  title: 'Privacy Policy | Optex Opticians',
+  description:
+    'How Optex Opticians collects, uses and protects your personal data under the Kenya Data Protection Act, 2019.',
+  alternates: { canonical: '/privacy' },
+};
+
+const PROCESSORS = [
+  ['Supabase', 'Database, sign-in and private file storage (including prescription uploads).'],
+  ['Vercel', 'Hosting of this website.'],
+  ['Render', 'Hosting of our ordering and payments server (API).'],
+  ['Safaricom (M-Pesa)', 'Processing M-Pesa payments you authorise on your phone.'],
+  ['Pesapal', 'Processing card and other payments on its hosted payment page.'],
+  ["Africa's Talking", 'Sending SMS order updates and appointment reminders.'],
+  ['Resend', 'Sending transactional emails (order confirmations, password resets).'],
+  ['Google Firebase', 'Delivering push notifications to the Optex mobile app.'],
+];
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Hero */}
-      <div className="bg-[#1A1A2E] px-4 py-16 text-white">
-        <div className="mx-auto max-w-4xl">
-          <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.2em] text-[#E53935]">
-            LEGAL
+    <LegalPage
+      title="Privacy Policy"
+      updated="7 December 2026"
+      intro={
+        <>
+          <p>
+            This policy explains how {BUSINESS.name} (&ldquo;Optex&rdquo;, &ldquo;we&rdquo;,
+            &ldquo;us&rdquo;) collects, uses, shares and protects your personal data when you use
+            our website, mobile app and branches, and the rights you have under the{' '}
+            <strong>Kenya Data Protection Act, 2019</strong> (&ldquo;DPA&rdquo;) and the Data
+            Protection (General) Regulations, 2021.
           </p>
-          <h1 className="mb-3 text-4xl font-black">Privacy Policy</h1>
-          <p className="text-white/70">Last updated: June 2026 · Effective date: 1 July 2026</p>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="mx-auto max-w-4xl space-y-10 px-4 py-12">
-        <section>
-          <p className="text-[15px] leading-relaxed text-gray-700">
-            Optex Opticians ("we", "us", or "our") is committed to protecting and respecting your
-            privacy. This policy explains how we collect, use, and safeguard your personal data in
-            accordance with the
-            <strong> Kenya Data Protection Act 2019 (DPA 2019)</strong> and applicable regulations.
-            By using our website or services, you consent to the practices described here.
+          <p>
+            <strong>Data controller:</strong> {BUSINESS.name}, {BUSINESS.address}. Contact us about
+            anything in this policy at{' '}
+            <a
+              className="text-brand-blue font-semibold underline"
+              href={`mailto:${BUSINESS.email}`}
+            >
+              {BUSINESS.email}
+            </a>{' '}
+            or {BUSINESS.phone}.
           </p>
-        </section>
+        </>
+      }
+    >
+      <Section title="1. The data we collect">
+        <Bullets
+          items={[
+            <>
+              <strong>Account and contact data</strong> — your name, email address, phone number and
+              the delivery addresses you save.
+            </>,
+            <>
+              <strong>Order and payment data</strong> — what you ordered, amounts, delivery or
+              pickup choice, and payment references (for example an M-Pesa receipt number and the
+              phone number that paid). We never see or store your M-Pesa PIN or full card number.
+            </>,
+            <>
+              <strong>Health data (sensitive personal data)</strong> — prescriptions you upload, and
+              the information you give in the eye-care form or at an appointment: your age, gender,
+              eye-health history and prescription values.
+            </>,
+            <>
+              <strong>Appointments</strong> — the branch, date and time you book and any notes you
+              add.
+            </>,
+            <>
+              <strong>Reviews and messages</strong> — product reviews and anything you send through
+              the contact form.
+            </>,
+            <>
+              <strong>Device and technical data</strong> — IP address, browser and device type, and,
+              if you use the mobile app and allow notifications, a push-notification token.
+            </>,
+          ]}
+        />
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">Data We Collect</h2>
-          <p className="mb-4 text-[15px] text-gray-700">
-            We collect personal data you provide directly and data generated through your use of our
-            services:
-          </p>
-          <ul className="space-y-3 text-[15px] leading-relaxed text-gray-700">
-            <li className="flex items-start gap-3">
-              <span className="bg-brand-blue mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"></span>
-              <span>
-                <strong>Identity data:</strong> Full name, date of birth
-              </span>
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="bg-brand-blue mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"></span>
-              <span>
-                <strong>Contact data:</strong> Email address, phone number, delivery address
-              </span>
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="bg-brand-blue mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"></span>
-              <span>
-                <strong>Transaction data:</strong> Purchase history, order details, payment method
-                (we do not store full card numbers)
-              </span>
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="bg-brand-blue mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"></span>
-              <span>
-                <strong>Health data:</strong> Eye prescription details and clinical notes uploaded
-                for lens orders (treated as sensitive data under DPA 2019)
-              </span>
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="bg-brand-blue mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full"></span>
-              <span>
-                <strong>Technical data:</strong> IP address, browser type, device information, and
-                cookies
-              </span>
-            </li>
-          </ul>
-        </section>
+      <Section title="2. Health data and your consent">
+        <p>
+          Eye prescriptions and eye-health information are <strong>sensitive personal data</strong>{' '}
+          under the DPA. We process them only with your <strong>explicit consent</strong>, which you
+          give when you upload a prescription or submit the eye-care form, and only to prepare your
+          lenses, carry out your eye test and provide aftercare. You can withdraw consent at any
+          time by deleting an uploaded prescription from your profile or by contacting us; this does
+          not affect processing already carried out, and we may then be unable to make prescription
+          lenses for you.
+        </p>
+        <p>
+          Prescription files are kept in private storage. Only you and authorised Optex staff can
+          open them, through short-lived links issued after an ownership check.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">How We Use Your Data</h2>
-          <ul className="space-y-3 text-[15px] leading-relaxed text-gray-700">
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Processing and fulfilling your orders, including prescription lens fabrication
+      <Section title="3. Why we use your data (purposes and lawful bases)">
+        <Bullets
+          items={[
+            'To take, fulfil, deliver and support your orders — performance of our contract with you.',
+            'To take payment and keep financial records — contract and legal obligation (including tax law).',
+            'To book and remind you of appointments and give eye care — your consent (for health data) and contract.',
+            'To send order, payment, delivery and appointment messages by SMS, email or push — contract.',
+            'To keep the service secure, prevent fraud and fix problems — our legitimate interests.',
+            'To send offers and news — only with your consent; you can opt out at any time.',
+          ]}
+        />
+      </Section>
+
+      <Section title="4. Who we share data with">
+        <p>
+          We do not sell your personal data. We share it only with service providers (&ldquo;data
+          processors&rdquo;) who act on our instructions, and with authorities where the law
+          requires it. Our processors are:
+        </p>
+        <ul className="divide-y divide-gray-100 rounded-[16px] border border-gray-100">
+          {PROCESSORS.map(([name, purpose]) => (
+            <li key={name} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:gap-4">
+              <span className="text-brand-blue w-48 flex-shrink-0 font-bold">{name}</span>
+              <span>{purpose}</span>
             </li>
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Managing your account and providing customer support
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Sending order confirmations, delivery updates, and appointment reminders via SMS and
-              email
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Improving our website, products, and services through aggregated analytics
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Complying with legal and regulatory obligations
-            </li>
-            <li className="flex items-start gap-3">
-              <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#E53935]"></span>
-              Sending marketing communications — only where you have given explicit consent; you may
-              opt out at any time
-            </li>
-          </ul>
-        </section>
+          ))}
+        </ul>
+        <p>Couriers receive the name, phone number and address needed to deliver your order.</p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">
-            Prescription Data & Secure Storage
-          </h2>
-          <div className="space-y-3 rounded-[20px] bg-[#f8f9fa] p-6 text-[15px] leading-relaxed text-gray-700">
-            <p>
-              Prescription files and clinical documents you upload are stored in a{' '}
-              <strong>private, encrypted storage bucket</strong> provided by Supabase (hosted in the
-              EU region with GDPR-aligned data processing agreements). Access is namespaced by your
-              unique customer ID — no other user can access your prescription files.
-            </p>
-            <p>
-              Prescription data is accessed only by Optex staff for the purpose of lens fabrication
-              and is never sold or shared with third parties for commercial purposes.
-            </p>
-            <p>
-              All data in transit is protected by TLS 1.2+. Data at rest is encrypted using AES-256.
-            </p>
-          </div>
-        </section>
+      <Section title="5. Transfers outside Kenya">
+        <p>
+          Some of these providers store or process data on servers outside Kenya — for example, our
+          database and file storage (Supabase) and our website and API hosting (Vercel and Render).
+          Where data leaves Kenya we rely on the safeguards required by sections 48 to 50 of the
+          DPA, including contractual data-protection commitments from each provider, and we transfer
+          only what each provider needs. Health data is transferred only with your consent as
+          described above.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">
-            Kenya Data Protection Act 2019
-          </h2>
-          <p className="text-[15px] leading-relaxed text-gray-700">
-            We operate in compliance with the <strong>Kenya Data Protection Act 2019</strong> and
-            the Data Protection (General) Regulations 2021. We are registered as a Data Controller
-            with the Office of the Data Protection Commissioner (ODPC) of Kenya. Eye prescription
-            data and other health-related information is classified as sensitive personal data and
-            is processed only with your explicit consent.
-          </p>
-        </section>
+      <Section title="6. How long we keep data">
+        <Bullets
+          items={[
+            'Account and contact data — while your account is open. When you delete your account it is erased or anonymised (see below).',
+            'Prescriptions and eye-care records — while your account is open, unless you delete them sooner. Records linked to an order may be kept with that order.',
+            'Orders, payments and invoices — for as long as Kenyan tax and accounting law requires (currently at least five years), but detached from your name and contact details once your account is deleted.',
+            'Messages, logs and security records — for a limited period needed to resolve issues and keep the service secure.',
+          ]}
+        />
+        <p>
+          You can delete your account yourself at any time — see{' '}
+          <Link href="/account-deletion" className="text-brand-blue font-semibold underline">
+            Deleting your account
+          </Link>{' '}
+          for exactly what is deleted and what is retained.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">Your Rights</h2>
-          <p className="mb-4 text-[15px] text-gray-700">
-            Under the DPA 2019, you have the right to:
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {[
-              {
-                icon: '👁',
-                title: 'Access',
-                desc: 'Request a copy of the personal data we hold about you.',
-              },
-              {
-                icon: '✏️',
-                title: 'Correction',
-                desc: 'Request correction of inaccurate or incomplete data.',
-              },
-              {
-                icon: '🗑️',
-                title: 'Deletion',
-                desc: 'Request deletion of your data ("right to be forgotten"), subject to legal retention obligations.',
-              },
-              {
-                icon: '🚫',
-                title: 'Objection',
-                desc: 'Object to processing for direct marketing at any time.',
-              },
-              {
-                icon: '📦',
-                title: 'Portability',
-                desc: 'Receive your data in a structured, machine-readable format.',
-              },
-              {
-                icon: '⏸️',
-                title: 'Restriction',
-                desc: 'Request restriction of processing in certain circumstances.',
-              },
-            ].map((right) => (
-              <div
-                key={right.title}
-                className="flex items-start gap-3 rounded-[16px] border border-gray-200 p-4"
-              >
-                <span className="text-[22px]">{right.icon}</span>
-                <div>
-                  <p className="text-[14px] font-bold text-gray-900">{right.title}</p>
-                  <p className="mt-0.5 text-[13px] text-gray-600">{right.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+      <Section title="7. Your rights">
+        <p>Under the DPA you have the right to:</p>
+        <Bullets
+          items={[
+            'be informed about how your data is used (this policy);',
+            'access the personal data we hold about you;',
+            'correct inaccurate or incomplete data — you can edit your name and phone in your profile;',
+            'have your data deleted, subject to the legal retention described above;',
+            'object to processing, including direct marketing at any time;',
+            'restrict processing in certain circumstances;',
+            'receive your data in a portable format;',
+            'withdraw consent you have given, including for health data.',
+          ]}
+        />
+        <p>
+          To exercise a right, email{' '}
+          <a className="text-brand-blue font-semibold underline" href={`mailto:${BUSINESS.email}`}>
+            {BUSINESS.email}
+          </a>{' '}
+          from the address on your account, or contact any branch. We will respond within the time
+          limits set by the DPA and may need to confirm your identity first.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">
-            Contact Our Data Protection Officer
-          </h2>
-          <div className="border-brand-blue/20 bg-brand-blue/5 space-y-2 rounded-[20px] border p-6 text-[15px] text-gray-700">
-            <p>
-              To exercise any of your rights, or if you have questions about this policy, contact
-              our Data Protection Officer:
-            </p>
-            <p className="text-brand-blue font-bold">DPO — Optex Opticians</p>
-            <p>
-              Email: <span className="text-brand-blue font-semibold">dpo@optexopticians.co.ke</span>
-            </p>
-            <p>Address: Optex Opticians, Nairobi CBD, Kenya</p>
-            <p className="mt-2 text-[13px] text-gray-500">
-              We will respond to all data rights requests within 21 days as required by the DPA
-              2019.
-            </p>
-          </div>
-        </section>
+      <Section title="8. Complaints">
+        <p>
+          If you are unhappy with how we handle your data, please contact us first so we can put it
+          right. You also have the right to complain to the{' '}
+          <strong>Office of the Data Protection Commissioner (ODPC)</strong> of Kenya — see{' '}
+          <a
+            className="text-brand-blue font-semibold underline"
+            href="https://www.odpc.go.ke"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            www.odpc.go.ke
+          </a>{' '}
+          for how to lodge a complaint.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">Cookies</h2>
-          <p className="text-[15px] leading-relaxed text-gray-700">
-            We use essential cookies to maintain your session and shopping cart. We may use
-            analytics cookies (with your consent) to understand how visitors use our site. You can
-            control cookie preferences through your browser settings. Disabling essential cookies
-            may affect site functionality.
-          </p>
-        </section>
+      <Section title="9. Cookies and local storage">
+        <p>
+          We use only what the site needs to work: sign-in cookies that keep you logged in, and your
+          browser&apos;s local storage to remember a cart you build before signing in and the frames
+          you are comparing. We do not use advertising cookies. If we enable Google Analytics to
+          understand how the site is used, it will be configured not to store full IP addresses, and
+          this policy will be updated.
+        </p>
+      </Section>
 
-        <section>
-          <h2 className="text-brand-blue mb-4 text-[22px] font-black">Changes to This Policy</h2>
-          <p className="text-[15px] leading-relaxed text-gray-700">
-            We may update this Privacy Policy from time to time. We will notify you of significant
-            changes by email or via a notice on our website. The "last updated" date at the top of
-            this page reflects the most recent revision.
-          </p>
-        </section>
+      <Section title="10. Security">
+        <p>
+          Data is encrypted in transit (HTTPS). Access to customer data is limited to staff who need
+          it for their role, and privileged staff actions are recorded in an audit log. No system is
+          perfectly secure; if a breach affecting your data occurs we will notify you and the ODPC
+          as the DPA requires.
+        </p>
+      </Section>
 
-        <section className="border-t border-gray-100 pt-8">
-          <p className="text-[14px] text-gray-500">
-            See also:{' '}
-            <Link href="/terms" className="text-brand-blue font-bold hover:underline">
-              Terms of Service
-            </Link>{' '}
-            ·{' '}
-            <Link href="/returns" className="text-brand-blue font-bold hover:underline">
-              Returns Policy
-            </Link>{' '}
-            ·{' '}
-            <Link href="/delivery" className="text-brand-blue font-bold hover:underline">
-              Delivery Policy
-            </Link>{' '}
-            ·{' '}
-            <Link href="/warranty" className="text-brand-blue font-bold hover:underline">
-              Warranty Policy
-            </Link>
-          </p>
-        </section>
-      </div>
-    </div>
+      <Section title="11. Children">
+        <p>
+          Accounts are for adults. Eyewear and eye tests for children should be arranged by a parent
+          or guardian, who provides the child&apos;s information with their consent.
+        </p>
+      </Section>
+
+      <Section title="12. Changes to this policy">
+        <p>
+          We may update this policy. The date at the top shows the latest version; significant
+          changes will be highlighted on the site or sent to you.
+        </p>
+      </Section>
+    </LegalPage>
   );
 }

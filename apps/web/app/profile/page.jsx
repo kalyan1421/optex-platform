@@ -4,9 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { formatKes, formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import CancelOrder from '@/components/orders/CancelOrder';
 import { api } from '@/lib/api';
+import ProfileDetailsForm from '@/components/profile/ProfileDetailsForm';
 import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
 
 // Icons
@@ -252,6 +253,7 @@ function statusLabel(s) {
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -325,6 +327,7 @@ const NAIROBI = 'Africa/Nairobi';
 
 function formatApptDate(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -383,13 +386,14 @@ export default function Page() {
   const [apptsError, setApptsError] = useState('');
   const [branchNames, setBranchNames] = useState({});
   const [cancellingId, setCancellingId] = useState(null);
+  const userId = user?.id ?? null;
 
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !userId) {
       router.push('/login');
       return;
     }
-    if (!user) return;
+    if (!userId) return;
     // Order history through the API.
     //
     // This used to call listOrdersForCustomer(db, user.id), which filters
@@ -437,7 +441,7 @@ export default function Page() {
         setBranchNames(byId);
       })
       .catch((error) => console.error('Could not load branches:', error));
-  }, [user, authLoading, router]);
+  }, [userId, authLoading, router]);
 
   async function handleDownloadRx() {
     if (!prescription || rxDownloading) return;
@@ -611,6 +615,8 @@ export default function Page() {
           </div>
         </div>
 
+        <ProfileDetailsForm userId={userId} />
+
         {/* Middle Section */}
         <div className="mb-8 flex flex-col gap-8 lg:flex-row">
           {/* Left — Vision Prescription Record */}
@@ -655,6 +661,20 @@ export default function Page() {
 
             {prescription ? (
               <div className="flex flex-1 flex-col p-6 sm:p-8">
+                {/* An uploaded card has no measurements until an optician
+                    transcribes it, so without this the panel showed a row of
+                    "Not recorded" with no explanation — and uploading from the
+                    empty state swapped that state (and the uploader's own
+                    success message) out the moment the upload finished. */}
+                {prescription.status !== 'processed' ? (
+                  <p
+                    role="status"
+                    className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-[13px] font-medium text-blue-800"
+                  >
+                    Prescription received. An optician will review it and your measurements will
+                    appear here once processed.
+                  </p>
+                ) : null}
                 {/* One card per eye. The old layout was a metric-by-eye table,
                     which forced a 500px min-width and read as a spreadsheet;
                     an RX is naturally two small groups of three numbers. */}
@@ -1286,7 +1306,7 @@ export default function Page() {
                       </td>
                       <td className="px-6 py-6 text-right sm:px-8">
                         <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">
-                          KSH.
+                          KES
                         </span>
                         <span className="text-[16px] font-black">
                           {formatKesNumber(order.totalKes)}

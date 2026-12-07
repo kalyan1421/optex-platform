@@ -12,7 +12,10 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Skeleton } from '../ui/skeleton';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useCurrentUser } from '@/lib/user-context';
+import { LoadError, errorMessage, toastError } from '@/lib/feedback';
 
 interface DbOrder {
   id: string;
@@ -62,8 +65,14 @@ function SkeletonRow() {
 }
 
 export function Customers() {
+  const router = useRouter();
+  const { hasPermission } = useCurrentUser();
+  const canWrite = hasPermission('customers.write');
+  const canReadOrders = hasPermission('orders.read');
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -83,6 +92,7 @@ export function Customers() {
     let cancelled = false;
     void (async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const data = await api.admin.customers.list(debouncedSearch || undefined);
 
@@ -106,7 +116,7 @@ export function Customers() {
         // must not overwrite the newer one.
         if (!cancelled) setCustomers(mapped);
       } catch (e) {
-        console.error('Unexpected error fetching customers:', e);
+        if (!cancelled) setLoadError(errorMessage(e, 'Could not load customers'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -114,7 +124,7 @@ export function Customers() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch]);
+  }, [debouncedSearch, reloadKey]);
 
   async function handleSetStatus(customer: Customer, deactivate: boolean) {
     const verb = deactivate ? 'Deactivate' : 'Reactivate';
@@ -135,12 +145,11 @@ export function Customers() {
         status: deactivate ? 'deactivated' : 'active',
       });
     } catch (e) {
-      console.error('Failed to set customer status:', e);
       setCustomers(previous);
       setSelectedCustomer((prev) =>
         prev && prev.id === customer.id ? { ...prev, deactivatedAt: customer.deactivatedAt } : prev,
       );
-      alert('Could not update this customer. Please try again.');
+      toastError(e, 'Could not update this customer. Please try again.');
     }
   }
 
@@ -153,6 +162,13 @@ export function Customers() {
       c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (c.phone ?? '').includes(searchTerm),
   );
+
+  // "View orders" → the Orders page, server-searched for this customer.
+  // Email is the most specific key the orders search matches on.
+  function viewOrders(customer: Customer) {
+    const key = customer.email || customer.phone || customer.full_name;
+    router.push(`/orders?search=${encodeURIComponent(key)}`);
+  }
 
   const totalRevenue = customers.reduce((s, c) => s + c.totalSpent, 0);
 
@@ -167,6 +183,8 @@ export function Customers() {
         <h2 className="text-2xl font-bold text-gray-900">Customers</h2>
         <p className="mt-1 text-gray-500">View and manage registered customer accounts</p>
       </div>
+
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       <div className="grid grid-cols-3 gap-4">
         <Card>
@@ -285,31 +303,41 @@ export function Customers() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-7 w-7">
-                                  <MoreVertical className="h-3.5 w-3.5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem>View Orders</DropdownMenuItem>
-                                <DropdownMenuItem>Send Email</DropdownMenuItem>
-                                {customer.deactivatedAt ? (
-                                  <DropdownMenuItem
-                                    onClick={() => handleSetStatus(customer, false)}
+                            {(canReadOrders || canWrite) && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    aria-label={`More actions for ${customer.full_name || customer.email}`}
                                   >
-                                    Reactivate
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem
-                                    className="text-red-600"
-                                    onClick={() => handleSetStatus(customer, true)}
-                                  >
-                                    Deactivate
-                                  </DropdownMenuItem>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                                    <MoreVertical className="h-3.5 w-3.5" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {canReadOrders && (
+                                    <DropdownMenuItem onClick={() => viewOrders(customer)}>
+                                      View Orders
+                                    </DropdownMenuItem>
+                                  )}
+                                  {!canWrite ? null : customer.deactivatedAt ? (
+                                    <DropdownMenuItem
+                                      onClick={() => handleSetStatus(customer, false)}
+                                    >
+                                      Reactivate
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      className="text-red-600"
+                                      onClick={() => handleSetStatus(customer, true)}
+                                    >
+                                      Deactivate
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -397,7 +425,12 @@ export function Customers() {
               </div>
 
               <div className="flex justify-end gap-2">
-                {selectedCustomer.deactivatedAt ? (
+                {canReadOrders && (
+                  <Button variant="outline" onClick={() => viewOrders(selectedCustomer)}>
+                    View orders
+                  </Button>
+                )}
+                {!canWrite ? null : selectedCustomer.deactivatedAt ? (
                   <Button
                     variant="outline"
                     onClick={() => handleSetStatus(selectedCustomer, false)}

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { assertImageUpload } from '../../common/image-upload';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -47,13 +48,6 @@ interface PromoBannerRow {
 }
 
 const PROMO_BANNERS_BUCKET = 'promo-banners';
-const MAX_BANNER_IMAGE_BYTES = 10 * 1024 * 1024;
-const BANNER_IMAGE_EXTENSIONS: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-};
 
 /**
  * Business logic for promo-code validation and admin management of promo codes
@@ -351,15 +345,8 @@ export class PromotionsService {
 
   /** Upload a banner image to the promo-banners bucket and return its public URL. */
   async uploadBannerImage(file: UploadedImage): Promise<{ url: string }> {
-    if (!file?.buffer?.length) throw new BadRequestException('No image file provided');
-    if (file.size > MAX_BANNER_IMAGE_BYTES || file.buffer.length > MAX_BANNER_IMAGE_BYTES) {
-      throw new BadRequestException('Banner image must be 10 MB or smaller');
-    }
-
-    const extension = BANNER_IMAGE_EXTENSIONS[file.mimetype?.toLowerCase()];
-    if (!extension) {
-      throw new BadRequestException('Banner image must be PNG, JPG, WebP, or GIF');
-    }
+    // Size (5 MB), allow-list and magic bytes (common/image-upload.ts).
+    const { mime, extension } = assertImageUpload(file);
 
     const objectPath = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
 
@@ -367,7 +354,7 @@ export class PromotionsService {
       .from(PROMO_BANNERS_BUCKET)
       .upload(objectPath, file.buffer, {
         upsert: false,
-        contentType: file.mimetype,
+        contentType: mime,
       });
 
     if (uploadError) throw toHttpException(uploadError);

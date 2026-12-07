@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { escapeForPostgrestFilter } from '../../common/postgrest';
+import { assertImageUpload } from '../../common/image-upload';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
 import { CreateProductDto } from './dto/create-product.dto';
-import { ProductQueryDto, ProductSort } from './dto/product-query.dto';
+import { AdminProductQueryDto, ProductQueryDto, ProductSort } from './dto/product-query.dto';
+import { sanitizeSearchTerm } from '../../common/search-term';
 import { SearchQueryDto } from './dto/search-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
@@ -62,14 +64,20 @@ export class ProductsService {
    * Product list for the admin panel, including deactivated rows (gap G-2).
    * `list` is the public catalogue and must stay active-only.
    */
-  async listForAdmin(query: ProductQueryDto): Promise<Paginated<ProductRow>> {
+  async listForAdmin(query: AdminProductQueryDto): Promise<Paginated<ProductRow>> {
     const { page, limit } = query;
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    const { data, error, count } = await this.supabase.client
-      .from('products')
-      .select('*', { count: 'exact' })
+    let builder = this.supabase.client.from('products').select('*', { count: 'exact' });
+    // Admin search: name, SKU or brand. Sanitised so the term can never add a
+    // clause to the `or=(…)` filter. Active AND inactive products are listed.
+    const term = sanitizeSearchTerm(query.search);
+    if (term) {
+      builder = builder.or(`name.ilike.*${term}*,sku.ilike.*${term}*,brand.ilike.*${term}*`);
+    }
+
+    const { data, error, count } = await builder
       .order('created_at', { ascending: false })
       .range(from, to);
 
@@ -411,9 +419,8 @@ export class ProductsService {
     file: UploadedImage,
     actorUser: AuthUser,
   ): Promise<{ url: string; product: ProductRow }> {
-    if (!file?.buffer) {
-      throw new BadRequestException('No image file provided');
-    }
+    // Size, allow-list and magic bytes (common/image-upload.ts).
+    const image = assertImageUpload(file);
 
     // Confirm the product exists and grab its current images.
     const { data: existing, error: fetchError } = await this.supabase.client
@@ -425,13 +432,12 @@ export class ProductsService {
     if (fetchError) throw toHttpException(fetchError);
     if (!existing) throw new NotFoundException(`Product "${id}" not found`);
 
-    const ext = this.extensionFor(file.originalname, file.mimetype);
-    const objectPath = `${id}/${Date.now()}-${this.randomToken()}${ext}`;
+    const objectPath = `${id}/${Date.now()}-${this.randomToken()}.${image.extension}`;
 
     const { error: uploadError } = await this.supabase.client.storage
       .from(PRODUCT_IMAGES_BUCKET)
       .upload(objectPath, file.buffer, {
-        contentType: file.mimetype || 'application/octet-stream',
+        contentType: image.mime,
         upsert: false,
       });
 
@@ -475,24 +481,6 @@ export class ProductsService {
 
     if (error) throw toHttpException(error);
     return data ? (data as { id: string }).id : null;
-  }
-
-  /** Pick a file extension from the original name, falling back to mimetype. */
-  private extensionFor(originalName: string, mimetype: string): string {
-    const fromName = originalName?.includes('.')
-      ? `.${originalName.split('.').pop()?.toLowerCase()}`
-      : '';
-    if (fromName && fromName.length <= 6) return fromName;
-
-    const map: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/jpg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/gif': '.gif',
-      'image/avif': '.avif',
-    };
-    return map[mimetype] ?? '';
   }
 
   /** Short random token to avoid filename collisions within a product folder. */

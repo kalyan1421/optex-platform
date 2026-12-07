@@ -2,7 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 
 /**
  * `appt_status` enum from `0001_init_schema.sql`:
- *   ('pending','confirmed','rescheduled','cancelled','completed')
+ *   ('pending','confirmed','rescheduled','cancelled','completed') plus
+ *   'no_show' (migration 0047, C6 — staff-set when the customer did not come).
  * Mirrored here exactly — not imported from `@optex/db`, per module rules.
  */
 export const APPOINTMENT_STATUSES = [
@@ -11,6 +12,7 @@ export const APPOINTMENT_STATUSES = [
   'rescheduled',
   'cancelled',
   'completed',
+  'no_show',
 ] as const;
 
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];

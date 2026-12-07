@@ -6,6 +6,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Skeleton } from '../ui/skeleton';
+import { useCurrentUser } from '@/lib/user-context';
 import { api } from '../../lib/api';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -189,6 +190,8 @@ function RxGrid({ row }: { row: EyeRecordRow }) {
  * about themselves. Neither is a substitute for the other.
  */
 export function EyeRecords() {
+  const { hasPermission } = useCurrentUser();
+  const canWrite = hasPermission('eye_records.write');
   const [records, setRecords] = useState<EyeRecordRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -269,7 +272,6 @@ export function EyeRecords() {
         if (previous) {
           setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, status: previous } : r)));
         }
-        console.error('Failed to update eye record status:', err);
         setActionError((err as Error)?.message ?? 'Could not update the record.');
       }
     })();
@@ -450,7 +452,7 @@ export function EyeRecords() {
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
-                          {r.status !== 'reviewed' ? (
+                          {canWrite && r.status !== 'reviewed' ? (
                             <Button
                               variant="outline"
                               size="sm"
@@ -460,7 +462,7 @@ export function EyeRecords() {
                               <CheckCircle className="h-4 w-4" />
                             </Button>
                           ) : null}
-                          {r.status !== 'archived' ? (
+                          {canWrite && r.status !== 'archived' ? (
                             <Button
                               variant="outline"
                               size="sm"
@@ -549,12 +551,12 @@ export function EyeRecords() {
               <div className="flex items-center justify-between border-t pt-4">
                 <StatusBadge status={viewItem.status} />
                 <div className="flex gap-2">
-                  {viewItem.status !== 'reviewed' ? (
+                  {canWrite && viewItem.status !== 'reviewed' ? (
                     <Button size="sm" onClick={() => setStatus(viewItem.id, 'reviewed')}>
                       Mark reviewed
                     </Button>
                   ) : null}
-                  {viewItem.status !== 'archived' ? (
+                  {canWrite && viewItem.status !== 'archived' ? (
                     <Button
                       size="sm"
                       variant="outline"

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { formatKes } from '@optex/ui';
+import { kes } from '@/lib/money';
 import { api } from '@/lib/api';
 import { getProductImageUrl } from '@/lib/product-image';
 
@@ -230,7 +230,7 @@ export default function SearchAutocomplete({
                       )}
                     </span>
                     <span className="text-brand-blue flex-shrink-0 text-[14px] font-bold">
-                      {formatKes(Number(product.price_kes))}
+                      {kes(Number(product.price_kes))}
                     </span>
                   </button>
                 </li>

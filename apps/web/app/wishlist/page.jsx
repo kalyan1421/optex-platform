@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { api } from '@/lib/api';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
 
 /**
@@ -196,7 +196,7 @@ export default function WishlistPage() {
                     {item.product.name}
                   </Link>
                   <p className="font-poppins text-brand-blue mb-5 text-[16px] font-black">
-                    KSH. {formatKesNumber(item.product.priceKes)}
+                    KES {formatKesNumber(item.product.priceKes)}
                   </p>
 
                   <div className="mt-auto flex flex-col gap-2">

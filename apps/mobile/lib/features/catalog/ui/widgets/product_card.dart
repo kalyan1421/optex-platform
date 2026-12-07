@@ -9,13 +9,14 @@ import 'add_to_cart_button.dart';
 import 'product_image.dart';
 import 'star_rating.dart';
 import 'stock_notice.dart';
+import 'wishlist_button.dart';
 
 /// One product, as a grid tile.
 ///
 /// Mirrors the storefront card's information architecture — photo, frame
 /// shape, name, brand, rating, price, add-to-cart — minus the desktop
-/// chrome. Wishlist and compare toggles are absent on purpose: both belong to
-/// other slices (P1-1 wishlist; compare has no mobile story at all).
+/// chrome. The wishlist heart sits top-left on the photo; compare is absent on
+/// purpose (it has no mobile story at all).
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -45,6 +46,11 @@ class ProductCard extends StatelessWidget {
                   Opacity(
                     opacity: unavailable ? 0.45 : 1,
                     child: ProductImage(url: product.primaryImageUrl),
+                  ),
+                  Positioned(
+                    top: AppSpacing.xs,
+                    left: AppSpacing.xs,
+                    child: WishlistButton(product: product, compact: true),
                   ),
                   if (product.frameShape != null)
                     Positioned(

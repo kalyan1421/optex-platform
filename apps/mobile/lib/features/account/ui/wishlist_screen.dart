@@ -8,6 +8,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../catalog/domain/catalog_image.dart';
 import '../domain/wishlist_item.dart';
 import '../state/wishlist_providers.dart';
 
@@ -108,7 +109,10 @@ class _WishlistCard extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              _Thumbnail(url: product.image, dimmed: unavailable),
+              _Thumbnail(
+                url: resolveProductImageUrl(product.image),
+                dimmed: unavailable,
+              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -203,6 +207,9 @@ class _Thumbnail extends StatelessWidget {
             imageUrl: url!,
             height: 84,
             width: 84,
+            // Decoded at thumbnail size rather than the full upload.
+            memCacheWidth: (84 * MediaQuery.devicePixelRatioOf(context))
+                .ceil(),
             fit: BoxFit.contain,
             placeholder: (BuildContext context, String _) => placeholder,
             errorWidget: (BuildContext context, String _, Object _) =>

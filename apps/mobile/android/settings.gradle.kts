@@ -24,6 +24,8 @@ plugins {
     // Processes android/app/google-services.json. Without it the file is inert
     // and FirebaseApp.initializeApp finds no options at runtime.
     id("com.google.gms.google-services") version "4.4.2" apply false
+    // Uploads R8 mapping files so Crashlytics stack traces are readable.
+    id("com.google.firebase.crashlytics") version "3.0.6" apply false
 }
 
 include(":app")

@@ -93,14 +93,18 @@ export default function ProductPurchasePanel({ product, mainImage }) {
             aria-label="Decrease quantity"
             onClick={() => setQuantity(Math.max(1, quantity - 1))}
             className="flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors hover:bg-[#141776]/10"
-            style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, fontSize: '20px' }}
+            style={{
+              fontFamily: 'var(--font-montserrat), sans-serif',
+              fontWeight: 700,
+              fontSize: '20px',
+            }}
           >
             -
           </button>
           <span
             className="flex w-[24px] justify-center text-[#0A0A0A]"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: '18px',
               lineHeight: '27px',
@@ -114,7 +118,11 @@ export default function ProductPurchasePanel({ product, mainImage }) {
             onClick={() => setQuantity(Math.min(availableStock ?? 100, quantity + 1))}
             disabled={unavailable || (availableStock !== null && quantity >= availableStock)}
             className="flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors hover:bg-[#141776]/10"
-            style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, fontSize: '20px' }}
+            style={{
+              fontFamily: 'var(--font-montserrat), sans-serif',
+              fontWeight: 700,
+              fontSize: '20px',
+            }}
           >
             +
           </button>
@@ -126,7 +134,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
           aria-busy={addingToCart}
           className="bg-brand-blue flex h-[63px] min-w-0 flex-1 items-center justify-center gap-[10px] rounded-[26843500px] text-[#FFFFFF] transition-all hover:bg-[#1e2361] disabled:cursor-not-allowed disabled:opacity-60"
           style={{
-            fontFamily: 'Poppins, sans-serif',
+            fontFamily: 'var(--font-poppins), sans-serif',
             fontWeight: 700,
             fontSize: '18px',
             lineHeight: '27px',

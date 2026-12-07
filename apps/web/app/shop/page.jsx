@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import ShopBrowser from '@/components/shop/ShopBrowser';
 import { publicApi, readForStaticPage } from '@/lib/api-server';
 
@@ -18,12 +19,12 @@ import { publicApi, readForStaticPage } from '@/lib/api-server';
 export const metadata = {
   title: 'Shop Eyewear — Frames, Sunglasses & Lenses | Optex Opticians',
   description:
-    'Browse premium eyewear at Optex Opticians Kenya. Prescription frames, sunglasses and contact lenses, with free delivery and 12 branches countrywide.',
+    'Browse eyewear at Optex Opticians Kenya — prescription frames, sunglasses and reading glasses, with M-Pesa checkout, branch pickup and countrywide delivery.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Shop Eyewear | Optex Opticians',
     description:
-      'Browse premium eyewear at Optex Opticians Kenya — prescription frames, sunglasses and contact lenses.',
+      'Browse eyewear at Optex Opticians Kenya — prescription frames, sunglasses and reading glasses.',
     url: '/shop',
     type: 'website',
   },
@@ -70,9 +71,13 @@ export default async function Page() {
     <div className="min-h-screen bg-white">
       {/* Hero Banner Section — static, so it stays on the server. */}
       <section className="relative flex w-full flex-col items-center overflow-hidden px-6 py-12 sm:px-10 sm:py-16 lg:h-[314px] lg:px-[139.6px] lg:py-0 lg:pt-[80px]">
-        <div
-          className="absolute inset-0 z-0 bg-cover bg-center"
-          style={{ backgroundImage: 'url(/images/shop-banner-cropped.jpg)' }}
+        <Image
+          src="/images/shop-banner-cropped.webp"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="z-0 object-cover object-center"
         />
         {/* Overlay (#F9F9F9 at 50% opacity) */}
         <div className="absolute inset-0 z-0 bg-[#F9F9F980]" />
@@ -81,7 +86,7 @@ export default async function Page() {
           <h1
             className="flex items-center justify-center text-center text-[#000000] lg:mt-[2.4px] lg:h-[84px] lg:w-[410px] lg:whitespace-nowrap"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: 'clamp(32px, 8vw, 56px)',
               lineHeight: 1.3,
@@ -92,7 +97,7 @@ export default async function Page() {
           <p
             className="mt-3 flex items-center justify-center text-center text-[#000000] lg:mt-[14px] lg:h-[54px] lg:w-[700px]"
             style={{
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: 'clamp(14px, 3.2vw, 18px)',
               lineHeight: 1.5,

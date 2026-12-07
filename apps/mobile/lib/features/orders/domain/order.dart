@@ -142,6 +142,7 @@ class OrderSummary {
     required this.itemCount,
     this.paymentMethod,
     this.createdAt,
+    this.expiresAt,
   });
 
   final String id;
@@ -157,7 +158,21 @@ class OrderSummary {
   final int itemCount;
   final DateTime? createdAt;
 
+  /// Payment deadline for a `pending_payment` order (contract C5); null
+  /// otherwise.
+  final DateTime? expiresAt;
+
   bool get isCancelled => status == 'cancelled';
+  bool get isCashOnDelivery => paymentMethod == 'cod';
+
+  /// Still payable online: unpaid, `pending_payment`, not COD, and not past
+  /// its deadline. The server is the authority (409 ORDER_NOT_PAYABLE); this
+  /// only decides whether to offer the button.
+  bool canPayNow({DateTime? now}) =>
+      status == 'pending_payment' &&
+      paymentStatus != 'paid' &&
+      !isCashOnDelivery &&
+      (expiresAt == null || expiresAt!.isAfter(now ?? DateTime.now()));
 
   factory OrderSummary.fromJson(Map<String, dynamic> json) => OrderSummary(
     id: json['id'] as String? ?? '',
@@ -169,6 +184,7 @@ class OrderSummary {
     discountKes: (json['discountKes'] as num?) ?? 0,
     itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
     createdAt: parseDate(json['createdAt']),
+    expiresAt: parseDate(json['expiresAt']),
   );
 
   static DateTime? parseDate(Object? raw) =>
@@ -191,6 +207,7 @@ class OrderDetail extends OrderSummary {
     required this.items,
     super.paymentMethod,
     super.createdAt,
+    super.expiresAt,
     this.promoCode,
     this.shipping,
     this.notes,
@@ -221,6 +238,7 @@ class OrderDetail extends OrderSummary {
       discountKes: (json['discountKes'] as num?) ?? 0,
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       createdAt: OrderSummary.parseDate(json['createdAt']),
+      expiresAt: OrderSummary.parseDate(json['expiresAt']),
       subtotalKes: (json['subtotalKes'] as num?) ?? 0,
       vatKes: (json['vatKes'] as num?) ?? 0,
       shippingKes: (json['shippingKes'] as num?) ?? 0,

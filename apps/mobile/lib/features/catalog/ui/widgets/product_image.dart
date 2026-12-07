@@ -42,9 +42,30 @@ class ProductImage extends StatelessWidget {
       );
     }
 
+    // Decode at the size it is drawn, not the size it was uploaded. A 2000px
+    // catalogue photo decoded whole for a 170dp grid tile costs ~16 MB of
+    // image cache per tile; at display size it is a few hundred KB, which is
+    // the difference between a smooth grid and a janky one on a budget phone.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          _network(context, source, constraints),
+    );
+  }
+
+  Widget _network(
+    BuildContext context,
+    String source,
+    BoxConstraints constraints,
+  ) {
+    final int? cacheWidth = decodeWidthFor(
+      constraints.maxWidth,
+      MediaQuery.devicePixelRatioOf(context),
+    );
     return CachedNetworkImage(
       imageUrl: source,
       fit: fit,
+      // Width only, so the decoder keeps the photo's own aspect ratio.
+      memCacheWidth: cacheWidth,
       // Keeps the crossfade from flashing white over the placeholder.
       fadeInDuration: const Duration(milliseconds: 180),
       fadeOutDuration: const Duration(milliseconds: 120),
@@ -61,6 +82,16 @@ class ProductImage extends StatelessWidget {
           ),
     );
   }
+}
+
+/// Pixel width to decode an image at, for a box [logicalWidth] wide.
+///
+/// Null (decode at full size) when the box is unbounded. Rounded up to a
+/// multiple of 64 so near-identical tile sizes share one cache entry.
+int? decodeWidthFor(double logicalWidth, double devicePixelRatio) {
+  if (!logicalWidth.isFinite || logicalWidth <= 0) return null;
+  final int px = (logicalWidth * devicePixelRatio).ceil();
+  return ((px + 63) ~/ 64) * 64;
 }
 
 class _Skeleton extends StatelessWidget {

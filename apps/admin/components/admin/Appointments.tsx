@@ -12,6 +12,8 @@ import {
   Mail,
   User,
   FileText,
+  CheckCheck,
+  UserX,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
@@ -21,9 +23,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { DatePicker } from '../ui/date-picker';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '../../lib/api';
-import type { AuditLogEntry } from '@optex/api-client';
+import type { AppointmentStatus as ApiAppointmentStatus, AuditLogEntry } from '@optex/api-client';
+import { Input } from '../ui/input';
+import { useCurrentUser } from '@/lib/user-context';
+import { LoadError, errorMessage } from '@/lib/feedback';
 
-type AppointmentStatus = 'Pending' | 'Confirmed' | 'Rescheduled' | 'Cancelled' | 'Completed';
+type AppointmentStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Rescheduled'
+  | 'Cancelled'
+  | 'Completed'
+  | 'No-show';
+
+/** Server status filter values (`GET /admin/appointments?status=`). */
+const STATUS_FILTER_OPTIONS: { value: ApiAppointmentStatus; label: string }[] = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'rescheduled', label: 'Rescheduled' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'no_show', label: 'No-show' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+const ANY_STATUS = '__any__';
+
+/** Statuses after which a visit can no longer be completed / marked no-show. */
+const CLOSED_STATUSES: AppointmentStatus[] = ['Cancelled', 'Completed', 'No-show'];
 type AppointmentType = 'Eye Test' | 'Frame Fitting' | 'Consultation';
 
 interface Appointment {
@@ -64,6 +89,7 @@ const STATUS_COLORS: Record<AppointmentStatus, string> = {
   Rescheduled: 'bg-blue-100 text-blue-700',
   Cancelled: 'bg-red-100 text-red-700',
   Completed: 'bg-gray-100 text-gray-600',
+  'No-show': 'bg-orange-100 text-orange-700',
 };
 
 const TYPE_COLORS: Record<AppointmentType, string> = {
@@ -103,6 +129,7 @@ function toAppointmentType(raw: string): AppointmentType {
 
 /** Capitalise first letter for display (pending → Pending) */
 function toDisplayStatus(raw: string): AppointmentStatus {
+  if (raw === 'no_show') return 'No-show';
   return (raw.charAt(0).toUpperCase() + raw.slice(1)) as AppointmentStatus;
 }
 
@@ -119,8 +146,17 @@ function SkeletonRow() {
 }
 
 export function Appointments() {
+  const { hasPermission } = useCurrentUser();
+  const canWrite = hasPermission('appointments.write');
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Server-side filters (AdminAppointmentQueryDto: status, date). When either
+  // is set the list is re-fetched with them and the quick date tabs show All.
+  const [statusFilter, setStatusFilter] = useState<string>(ANY_STATUS);
+  const [dateFilter, setDateFilter] = useState('');
+  const serverFiltered = statusFilter !== ANY_STATUS || !!dateFilter;
   const [filter, setFilter] = useState('Today');
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [detailTarget, setDetailTarget] = useState<Appointment | null>(null);
@@ -160,9 +196,16 @@ export function Appointments() {
   useEffect(() => {
     // GET /admin/appointments now resolves customer and branch names (G-9),
     // so the panel no longer joins against Supabase to render a row.
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     api.admin.appointments
-      .list()
+      .list({
+        ...(statusFilter !== ANY_STATUS ? { status: statusFilter as ApiAppointmentStatus } : {}),
+        ...(dateFilter ? { date: dateFilter } : {}),
+      })
       .then((rows) => {
+        if (cancelled) return;
         setAppointments(
           rows.map((row) => {
             const customerName = row.customer?.full_name ?? row.contact_name ?? 'Guest';
@@ -194,9 +237,16 @@ export function Appointments() {
           }),
         );
       })
-      .catch((e) => console.error('Failed to fetch appointments:', e))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((e) => {
+        if (!cancelled) setLoadError(errorMessage(e, 'Could not load appointments'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [statusFilter, dateFilter, reloadKey]);
 
   /**
    * Load real availability for the reschedule dialog whenever the target
@@ -223,7 +273,6 @@ export function Appointments() {
       })
       .catch((e) => {
         if (cancelled) return;
-        console.error('slots lookup failed:', e);
         setSlotOptions([]);
         setNewTime('');
       })
@@ -244,7 +293,24 @@ export function Appointments() {
     return true;
   }
 
-  const filtered = appointments.filter((a) => matchesFilter(a, filter));
+  const filtered = serverFiltered
+    ? appointments
+    : appointments.filter((a) => matchesFilter(a, filter));
+
+  /** Close out a visit: completed or no-show (C6 — admin PATCH accepts both). */
+  function closeVisit(id: string, status: 'completed' | 'no_show') {
+    void (async () => {
+      try {
+        await api.admin.appointments.update(id, { status });
+        const display: AppointmentStatus = status === 'completed' ? 'Completed' : 'No-show';
+        setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: display } : a)));
+        setDetailTarget((d) => (d && d.id === id ? { ...d, status: display } : d));
+        setActionError('');
+      } catch (e) {
+        setActionError(errorMessage(e, 'Could not update the appointment.'));
+      }
+    })();
+  }
 
   function confirm(id: string) {
     void (async () => {
@@ -255,7 +321,6 @@ export function Appointments() {
         );
         setActionError('');
       } catch (e) {
-        console.error('confirm error:', e);
         setActionError((e as Error)?.message ?? 'Could not confirm the appointment.');
       }
     })();
@@ -270,7 +335,6 @@ export function Appointments() {
         );
         setActionError('');
       } catch (e) {
-        console.error('cancel error:', e);
         setActionError((e as Error)?.message ?? 'Could not cancel the appointment.');
       }
     })();
@@ -309,7 +373,6 @@ export function Appointments() {
         setNewTime('');
         setRescheduleError('');
       } catch (e) {
-        console.error('reschedule error:', e);
         // Keep the dialog open and show the API's reason — "That slot is
         // already booked", "The branch is closed on the requested date", or
         // "The requested time is not an available slot for this branch".
@@ -389,8 +452,10 @@ export function Appointments() {
         </Card>
       </div>
 
+      <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+
       {/* Filter tabs */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {/* Counts on the tab itself: the list defaults to Today, and with an
             empty count and no other signal an admin reasonably concludes the
             bookings never arrived rather than that they are on another day. */}
@@ -399,15 +464,16 @@ export function Appointments() {
           return (
             <button
               key={f}
+              disabled={serverFiltered}
               onClick={() => setFilter(f)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                filter === f
+              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
+                filter === f && !serverFiltered
                   ? 'bg-[#141776] text-white'
                   : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
               }`}
             >
               {f}
-              {!loading && (
+              {!loading && !serverFiltered && (
                 <span className={filter === f ? 'ml-1.5 text-white/70' : 'ml-1.5 text-gray-400'}>
                   {count}
                 </span>
@@ -415,6 +481,40 @@ export function Appointments() {
             </button>
           );
         })}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-40" aria-label="Filter by status">
+              <SelectValue placeholder="Any status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY_STATUS}>Any status</SelectItem>
+              {STATUS_FILTER_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input
+            type="date"
+            aria-label="Filter by date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="h-9 w-40"
+          />
+          {serverFiltered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatusFilter(ANY_STATUS);
+                setDateFilter('');
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -532,7 +632,7 @@ export function Appointments() {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
-                          {apt.status === 'Pending' && (
+                          {canWrite && apt.status === 'Pending' && (
                             <Button
                               size="sm"
                               onClick={() => confirm(apt.id)}
@@ -542,16 +642,40 @@ export function Appointments() {
                               Confirm
                             </Button>
                           )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setRescheduleTarget(apt)}
-                            className="h-7 px-2 text-xs"
-                          >
-                            <RefreshCw className="mr-1 h-3 w-3" />
-                            Reschedule
-                          </Button>
-                          {apt.status !== 'Cancelled' && (
+                          {canWrite && !CLOSED_STATUSES.includes(apt.status) && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setRescheduleTarget(apt)}
+                                className="h-7 px-2 text-xs"
+                              >
+                                <RefreshCw className="mr-1 h-3 w-3" />
+                                Reschedule
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => closeVisit(apt.id, 'completed')}
+                                className="h-7 px-2 text-xs"
+                                title="Mark completed"
+                              >
+                                <CheckCheck className="mr-1 h-3 w-3" />
+                                Completed
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => closeVisit(apt.id, 'no_show')}
+                                className="h-7 px-2 text-xs"
+                                title="Customer did not attend"
+                              >
+                                <UserX className="mr-1 h-3 w-3" />
+                                No-show
+                              </Button>
+                            </>
+                          )}
+                          {canWrite && !CLOSED_STATUSES.includes(apt.status) && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -728,8 +852,26 @@ export function Appointments() {
                 </section>
               )}
 
-              <div className="flex justify-end gap-2 pt-1">
-                {detailTarget.status === 'Pending' && (
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                {canWrite && !CLOSED_STATUSES.includes(detailTarget.status) && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => closeVisit(detailTarget.id, 'completed')}
+                    >
+                      <CheckCheck className="mr-1 h-4 w-4" />
+                      Mark completed
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => closeVisit(detailTarget.id, 'no_show')}
+                    >
+                      <UserX className="mr-1 h-4 w-4" />
+                      No-show
+                    </Button>
+                  </>
+                )}
+                {canWrite && detailTarget.status === 'Pending' && (
                   <Button
                     onClick={() => {
                       confirm(detailTarget.id);
@@ -741,16 +883,18 @@ export function Appointments() {
                     Confirm
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setRescheduleTarget(detailTarget);
-                    setDetailTarget(null);
-                  }}
-                >
-                  <RefreshCw className="mr-1 h-4 w-4" />
-                  Reschedule
-                </Button>
+                {canWrite && !CLOSED_STATUSES.includes(detailTarget.status) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setRescheduleTarget(detailTarget);
+                      setDetailTarget(null);
+                    }}
+                  >
+                    <RefreshCw className="mr-1 h-4 w-4" />
+                    Reschedule
+                  </Button>
+                )}
                 <Button variant="ghost" onClick={() => setDetailTarget(null)}>
                   Close
                 </Button>

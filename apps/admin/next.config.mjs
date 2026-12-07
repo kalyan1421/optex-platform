@@ -17,6 +17,24 @@ const API_PROXY_ORIGIN = (
  * See apps/web/next.config.js for the full reasoning — in short, a bare
  * `connect-src 'self'` blocks the Supabase auth client and breaks sign-in.
  */
+/**
+ * Storefront origin — product photos are storefront-relative paths resolved
+ * against it (lib/product-image.ts, contract C10). Needed in `img-src` for
+ * the plain-http local storefront; https deployments are already covered.
+ */
+function storefrontOrigin() {
+  const raw =
+    process.env.NEXT_PUBLIC_STOREFRONT_URL ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://optex-staging.vercel.app'
+      : 'http://localhost:1112');
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return '';
+  }
+}
+
 function supabaseOrigin() {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!raw) return '';
@@ -107,7 +125,7 @@ const nextConfig = {
               // :54321, so every uploaded product thumbnail was CSP-blocked in
               // dev and rendered as a broken image. apps/web already appends
               // the origin here; this config was never brought in line.
-              `img-src 'self' data: blob: https: ${supabaseOrigin()}`.trim(),
+              `img-src 'self' data: blob: https: ${supabaseOrigin()} ${storefrontOrigin()}`.trim(),
               "font-src 'self' data:",
               // Same-origin for the API, plus the Supabase origin the admin
               // middleware and browser client authenticate against.

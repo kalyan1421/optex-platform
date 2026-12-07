@@ -1,9 +1,20 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission, CurrentUser } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { AdminListOrdersQueryDto } from './dto/admin-list-orders-query.dto';
 import { AdminOrderStatusDto } from './dto/admin-order-status.dto';
+import { CodCollectedDto } from './dto/cod-collected.dto';
 import {
   AdminOrderDetailView,
   AdminOrderSummaryView,
@@ -53,6 +64,24 @@ export class OrdersAdminController {
     return this.orders.adminListOrders(query, user);
   }
 
+  /**
+   * C6: the list's filters (and branch scope) as CSV, max 10k rows. Declared
+   * before `orders/:id` so `export` is never parsed as an order id.
+   */
+  @RequirePermission('orders.read')
+  @Get('orders/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="optex-orders.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export orders as CSV (same filters as the list)' })
+  @ApiOkResponse({ description: 'text/csv' })
+  exportOrders(
+    @Query() query: AdminListOrdersQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<string> {
+    return this.orders.adminExportOrdersCsv(query, user);
+  }
+
   @RequirePermission('orders.read')
   @Get('orders/:id')
   @ApiOperation({ summary: 'Full detail for any order (items, shipping, totals)' })
@@ -76,6 +105,19 @@ export class OrdersAdminController {
     @CurrentUser() user: AuthUser,
   ): Promise<OrderDetailView> {
     return this.orders.adminUpdateStatus(id, dto, user);
+  }
+
+  /** C8: cash received for a cash-on-delivery order. */
+  @RequirePermission('orders.write')
+  @Post('orders/:id/cod-collected')
+  @ApiOperation({ summary: 'Mark the cash for a COD order as collected (payment_status → paid)' })
+  @ApiOkResponse({ description: 'The updated order detail' })
+  codCollected(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CodCollectedDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<OrderDetailView> {
+    return this.orders.markCodCollected(id, dto.note, user);
   }
 
   @RequirePermission('orders.cancel')

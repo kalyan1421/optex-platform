@@ -183,6 +183,28 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState.signedOut;
   }
 
+  /// Signs out after the account itself has been deleted server-side.
+  ///
+  /// Differs from [logout] in one way: there is no server session left to
+  /// revoke (the auth user is gone), so `POST /auth/logout` is skipped. The
+  /// cleanup hooks still run — they clear the offline cache and push state —
+  /// and [extraCleanup] wipes anything else on the device (preferences, image
+  /// cache). Every step is best-effort; the session is cleared regardless.
+  Future<void> signOutAfterAccountDeletion({
+    Future<void> Function()? extraCleanup,
+  }) async {
+    await ref.read(sessionCleanupProvider).runAll();
+    if (extraCleanup != null) {
+      try {
+        await extraCleanup();
+      } catch (_) {
+        // Tidying up must never leave a deleted customer signed in.
+      }
+    }
+    await _session.clear();
+    state = AuthState.signedOut;
+  }
+
   /// Re-fetches the profile into [AuthState].
   ///
   /// Needed because a name edited on the profile screen otherwise never reaches

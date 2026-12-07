@@ -7,7 +7,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '@/lib/api';
-import type { AuditLogEntry } from '@optex/api-client';
+import { Input } from '../ui/input';
+import { LoadError, errorMessage } from '@/lib/feedback';
+import type { AdminStaff, AuditLogEntry } from '@optex/api-client';
 
 /**
  * Resource types worth filtering by, mirroring the `resourceType` strings
@@ -33,6 +35,16 @@ const RESOURCE_TYPES = [
 ];
 
 const ALL_RESOURCE_TYPES = '__all__';
+const ALL_ACTORS = '__all__';
+
+/** End of a `YYYY-MM-DD` day as ISO, so a `to` date includes that whole day. */
+function endOfDayIso(day: string) {
+  return new Date(`${day}T23:59:59.999`).toISOString();
+}
+
+function startOfDayIso(day: string) {
+  return new Date(`${day}T00:00:00`).toISOString();
+}
 
 function SkeletonRow() {
   return (
@@ -57,14 +69,38 @@ export function AuditLog() {
   const [resourceType, setResourceType] = useState<string>(ALL_RESOURCE_TYPES);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
+  const [actor, setActor] = useState<string>(ALL_ACTORS);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [staff, setStaff] = useState<AdminStaff[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const pageSize = 25;
+
+  // Actor picker source. `audit_log.read` is Super-Admin-only, as is
+  // `staff.manage`, so this normally succeeds; if not, the picker is hidden.
+  useEffect(() => {
+    api.admin.staff
+      .list()
+      .then(setStaff)
+      .catch(() => setStaff([]));
+  }, []);
+
+  const staffName = (authUserId: string) => {
+    const s = staff.find((m) => m.auth_user_id === authUserId);
+    return s ? s.full_name || s.email : null;
+  };
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     api.admin.auditLog
       .list({
         resourceType: resourceType === ALL_RESOURCE_TYPES ? undefined : resourceType,
+        actorUserId: actor === ALL_ACTORS ? undefined : actor,
+        from: fromDate ? startOfDayIso(fromDate) : undefined,
+        to: toDate ? endOfDayIso(toDate) : undefined,
         page,
         pageSize,
       })
@@ -73,14 +109,16 @@ export function AuditLog() {
         setEntries(res.data);
         setTotal(res.total);
       })
-      .catch((e) => console.error('Failed to load audit log:', e))
+      .catch((e) => {
+        if (!cancelled) setLoadError(errorMessage(e, 'Could not load the audit log'));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [resourceType, page]);
+  }, [resourceType, actor, fromDate, toDate, page, reloadKey]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -100,28 +138,78 @@ export function AuditLog() {
               <CardTitle>Entries</CardTitle>
               {!loading && <CardDescription>{`${total} total`}</CardDescription>}
             </div>
-            <Select
-              value={resourceType}
-              onValueChange={(v) => {
-                setResourceType(v);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-56">
-                <SelectValue placeholder="All resource types" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_RESOURCE_TYPES}>All resource types</SelectItem>
-                {RESOURCE_TYPES.map((rt) => (
-                  <SelectItem key={rt} value={rt}>
-                    {rt}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center gap-2">
+              {staff.length > 0 && (
+                <Select
+                  value={actor}
+                  onValueChange={(v) => {
+                    setActor(v);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-52" aria-label="Actor">
+                    <SelectValue placeholder="All actors" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_ACTORS}>All actors</SelectItem>
+                    {staff.map((m) => (
+                      <SelectItem key={m.auth_user_id} value={m.auth_user_id}>
+                        {m.full_name || m.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Input
+                type="date"
+                aria-label="From date"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="w-40"
+              />
+              <Input
+                type="date"
+                aria-label="To date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="w-40"
+              />
+              <Select
+                value={resourceType}
+                onValueChange={(v) => {
+                  setResourceType(v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All resource types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_RESOURCE_TYPES}>All resource types</SelectItem>
+                  {RESOURCE_TYPES.map((rt) => (
+                    <SelectItem key={rt} value={rt}>
+                      {rt}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
+          <LoadError
+            message={loadError}
+            onRetry={() => setReloadKey((k) => k + 1)}
+            className="mb-4"
+          />
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -147,6 +235,11 @@ export function AuditLog() {
                           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
                             {entry.actor_role.replace(/_/g, ' ')}
                           </span>
+                          {staffName(entry.actor_user_id) && (
+                            <div className="mt-0.5 text-xs text-gray-500">
+                              {staffName(entry.actor_user_id)}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-3 font-mono text-sm">{entry.action}</td>
                         <td className="px-3 py-3 text-sm text-gray-600">

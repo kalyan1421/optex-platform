@@ -77,6 +77,12 @@ test.describe('Admin Orders', () => {
     const statusSelect = page.getByRole('combobox').filter({ hasText: 'Update status...' });
     await statusSelect.click();
     await page.getByRole('option', { name: 'Processing' }).click();
+    // The order is unpaid (M-Pesa, payment_status pending): Update stays
+    // disabled until the operator explicitly acknowledges that.
+    await expect(page.getByText(/this order is/i).filter({ hasText: /not paid/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^update$/i })).toBeDisabled();
+    await page.getByLabel('Move forward without payment').check();
+    await page.getByPlaceholder(/internal note/i).fill('E2E: moving forward unpaid');
     await page.getByRole('button', { name: /^update$/i }).click();
 
     // A successful update resets the dropdown to its placeholder — that's
@@ -89,6 +95,27 @@ test.describe('Admin Orders', () => {
     await expect(
       page.getByRole('row').filter({ hasText: 'E2E-ADMIN-UNPAID' }).getByText('Processing'),
     ).toBeVisible();
+  });
+
+  test('the status dropdown offers only the legal next states from the backend map', async ({
+    page,
+  }) => {
+    // E2E-ADMIN-PAID is `received`; the API's STATUS_TRANSITIONS allows only
+    // received → processing. Skipping ahead or going back must not be offered.
+    await page.goto('/orders');
+    await page.getByPlaceholder('Search orders...').fill('E2E-ADMIN-PAID');
+    await page.getByRole('row').filter({ hasText: 'E2E-ADMIN-PAID' }).getByRole('button').click();
+
+    const statusSelect = page.getByRole('combobox').filter({ hasText: 'Update status...' });
+    await statusSelect.click();
+    await expect(page.getByRole('option', { name: 'Processing' })).toBeVisible();
+    for (const name of ['Pending', 'Received', 'Dispatched', 'Delivered', 'Cancelled']) {
+      await expect(page.getByRole('option', { name })).toHaveCount(0);
+    }
+    // Paid order: no unpaid-order acknowledgement is asked for.
+    await page.getByRole('option', { name: 'Processing' }).click();
+    await expect(page.getByLabel('Move forward without payment')).toHaveCount(0);
+    await page.keyboard.press('Escape');
   });
 
   test('the status dropdown no longer offers "Cancelled" — R3/R5 closed the backdoor', async ({

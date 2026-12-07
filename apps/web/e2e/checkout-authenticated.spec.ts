@@ -85,15 +85,26 @@ test.describe('Authenticated checkout', () => {
     await page.goto('/checkout');
     await fillShippingDetails(page);
 
+    // Cash on delivery is the default method since the launch sprint (contract
+    // C8), and a COD order skips the payment step entirely. This test is about
+    // the online-payment hand-off, so it picks M-Pesa explicitly.
+    await page.getByRole('heading', { name: /payment information/i }).click();
+    const mpesa = page.getByRole('radio', { name: /^m-pesa/i });
+    await mpesa.check();
+    await expect(mpesa).toBeChecked();
+
     await page.getByRole('button', { name: /^place order$/i }).click();
 
-    // The order itself is created before payment is attempted — reaching an
-    // M-Pesa-specific error (rather than the shipping-validation error above,
-    // or a generic "failed to place order") is the signal that `POST
-    // /checkout` succeeded and `place_order` committed a real row. M-Pesa is
-    // unconfigured locally, so this is where the journey necessarily stops
-    // here — see the file header.
-    await expect(page.getByText(/m-?pesa/i)).toBeVisible({ timeout: 15_000 });
+    // "Complete your payment" only renders once `POST /checkout` has returned
+    // an order — so reaching it is the signal that `place_order` committed a
+    // real row. What follows depends on the API's payment mode: with
+    // PAYMENTS_MODE=mock the STK push succeeds and the page waits for the
+    // phone; with M-Pesa unconfigured it shows an M-Pesa-specific error. Either
+    // way the page is about M-Pesa, never the shipping-validation error.
+    await expect(page.getByRole('heading', { name: /complete your payment/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/m-?pesa/i).first()).toBeVisible();
     await expect(page.getByText(/complete the shipping address fields/i)).not.toBeVisible();
   });
 });

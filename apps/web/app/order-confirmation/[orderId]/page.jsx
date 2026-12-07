@@ -2,11 +2,16 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { formatKes, formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
+import { kes } from '@/lib/money';
 import { getProductImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { paymentState } from '@/lib/payments';
+import TestModeBanner from '@/components/payments/TestModeBanner';
+import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -26,13 +31,53 @@ const CheckCircleIcon = () => (
   </svg>
 );
 
-const SpinnerIcon = () => (
-  <svg className="h-5 w-5 animate-spin text-yellow-600" fill="none" viewBox="0 0 24 24">
-    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+const ClockIcon = () => (
+  <svg
+    className="h-20 w-20 text-yellow-500"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
     <path
-      className="opacity-75"
-      fill="currentColor"
-      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+
+const AlertIcon = () => (
+  <svg
+    className="h-20 w-20 text-red-500"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+    />
+  </svg>
+);
+
+const CashIcon = () => (
+  <svg
+    className="h-20 w-20 text-green-600"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
     />
   </svg>
 );
@@ -78,6 +123,7 @@ const LocationIcon = () => (
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -94,9 +140,60 @@ const PAYMENT_BADGE = {
 
 const PAYMENT_STATUS_BADGE = {
   paid: { label: 'Paid', cls: 'bg-green-50 text-green-700 border-green-200' },
-  pending: { label: 'Pending', cls: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
-  failed: { label: 'Failed', cls: 'bg-red-50 text-red-700 border-red-200' },
+  pending: { label: 'Awaiting payment', cls: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+  failed: { label: 'Payment failed', cls: 'bg-red-50 text-red-700 border-red-200' },
+  refunded: { label: 'Refunded', cls: 'bg-gray-50 text-gray-700 border-gray-200' },
+  cod: { label: 'Pay on delivery', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  expired: { label: 'Expired', cls: 'bg-gray-50 text-gray-600 border-gray-200' },
+  cancelled: { label: 'Cancelled', cls: 'bg-gray-50 text-gray-600 border-gray-200' },
 };
+
+/**
+ * Heading per payment state. Never "Order Confirmed!" for money we have not
+ * received — that used to be shown to every order, paid or not.
+ */
+function headingFor(state, totalLabel) {
+  switch (state) {
+    case 'paid':
+      return {
+        icon: <CheckCircleIcon />,
+        title: 'Order Confirmed!',
+        sub: 'Payment received. Thank you for shopping with Optex Opticians.',
+      };
+    case 'cod':
+      return {
+        icon: <CashIcon />,
+        title: 'Order placed',
+        sub: `Pay ${totalLabel} on delivery. We'll contact you when it's on its way.`,
+      };
+    case 'failed':
+      return {
+        icon: <AlertIcon />,
+        title: 'Payment not completed',
+        sub: 'Your order is saved, but we have not received payment. You can try again below.',
+      };
+    case 'expired':
+      return {
+        icon: <AlertIcon />,
+        title: 'Payment window expired',
+        sub: 'This order was not paid in time and will be cancelled. Nothing has been charged — please place a new order.',
+      };
+    case 'cancelled':
+      return {
+        icon: <AlertIcon />,
+        title: 'Order cancelled',
+        sub: 'This order has been cancelled. If you paid for it, the payment will be refunded.',
+      };
+    case 'refunded':
+      return { icon: <AlertIcon />, title: 'Order refunded', sub: 'This order was refunded.' };
+    default:
+      return {
+        icon: <ClockIcon />,
+        title: 'Awaiting payment',
+        sub: 'Your order is reserved. Complete the payment below to confirm it.',
+      };
+  }
+}
 
 function toDisplayOrder(detail) {
   return {
@@ -109,7 +206,10 @@ function toDisplayOrder(detail) {
     status: detail.status,
     payment_status: detail.paymentStatus,
     payment_method: detail.paymentMethod,
-    mpesa_ref: null,
+    // Receipt/reference for the payment, when the API supplies one (M-Pesa
+    // receipt, COD-<order_number>, …). Read defensively until it is part of
+    // `OrderDetail`.
+    payment_reference: detail.paymentReference ?? detail.mpesaReceipt ?? null,
     shipping: detail.shipping,
     created_at: detail.createdAt,
     order_items: (detail.items ?? []).map((item) => ({
@@ -135,6 +235,25 @@ export default function Page() {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [paymentStatus, setPaymentStatus] = useState(null);
+  // The API's own shape, which the payment panel and `paymentState` use.
+  const [detail, setDetail] = useState(null);
+  const userId = user?.id ?? null;
+
+  const applyDetail = React.useCallback((d) => {
+    setDetail(d);
+    setOrder(toDisplayOrder(d));
+    setPaymentStatus(d.paymentStatus);
+  }, []);
+
+  // `?payment=failed` — set by the test-payment screen after a simulated
+  // M-Pesa failure. A failed attempt leaves the order itself `pending`, so
+  // without this hint the page would greet the customer with a plain
+  // "Awaiting payment" and no word about what just happened. Read after mount
+  // (not `useSearchParams`) so the page needs no Suspense boundary.
+  const [attemptFailed, setAttemptFailed] = useState(false);
+  useEffect(() => {
+    setAttemptFailed(new URLSearchParams(window.location.search).get('payment') === 'failed');
+  }, []);
 
   const pollRef = useRef(null);
   const attemptsRef = useRef(0);
@@ -143,18 +262,15 @@ export default function Page() {
   // ── Auth + initial fetch ────────────────────────────────────────────────────
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!userId) {
       router.push('/login');
       return;
     }
     let cancelled = false;
     api.orders
       .get(orderId)
-      .then((detail) => {
-        if (cancelled) return;
-        const displayOrder = toDisplayOrder(detail);
-        setOrder(displayOrder);
-        setPaymentStatus(displayOrder.payment_status);
+      .then((d) => {
+        if (!cancelled) applyDetail(d);
       })
       .catch((error) => {
         if (cancelled) return;
@@ -167,14 +283,16 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [orderId, router, user, authLoading]);
+  }, [orderId, router, userId, authLoading, applyDetail]);
 
-  // ── M-Pesa pending poller ───────────────────────────────────────────────────
+  // ── Pending-payment poller ──────────────────────────────────────────────
+  // Webhooks and the reconcile cron settle payments independently of this
+  // page; polling the order picks that up for both M-Pesa and Pesapal.
+  const orderState = detail ? paymentState(detail) : null;
+  const state = orderState === 'pending' && attemptFailed ? 'failed' : orderState;
   useEffect(() => {
-    if (!order) return;
-    const isMpesaPending = order.payment_method === 'mpesa' && paymentStatus === 'pending';
-    if (!isMpesaPending) return;
-
+    if (state !== 'pending' && state !== 'failed') return undefined;
+    attemptsRef.current = 0;
     pollRef.current = setInterval(async () => {
       attemptsRef.current += 1;
       if (attemptsRef.current >= MAX_POLL) {
@@ -182,19 +300,14 @@ export default function Page() {
         return;
       }
       try {
-        const detail = await api.orders.get(orderId);
-        if (detail.paymentStatus && detail.paymentStatus !== 'pending') {
-          setPaymentStatus(detail.paymentStatus);
-          setOrder(toDisplayOrder(detail));
-          clearInterval(pollRef.current);
-        }
+        const d = await api.orders.get(orderId);
+        if (d.paymentStatus !== paymentStatus || d.status !== detail?.status) applyDetail(d);
       } catch (error) {
         console.error('Could not refresh payment status:', error);
       }
     }, 5000);
-
     return () => clearInterval(pollRef.current);
-  }, [order, orderId, paymentStatus]);
+  }, [state, orderId, paymentStatus, detail?.status, applyDetail]);
 
   // ── Loading state ───────────────────────────────────────────────────────────
   if (loading) {
@@ -269,11 +382,16 @@ export default function Page() {
     label: order.payment_method,
     cls: 'bg-gray-50 text-gray-600 border-gray-200',
   };
-  const psBadge = PAYMENT_STATUS_BADGE[paymentStatus] ?? {
+  // Declared before its first use: reading a `const` earlier in the same
+  // scope is a TDZ ReferenceError that took down every confirmation page.
+  const psBadgeKey =
+    state === 'paid' || state === 'pending' || state === 'failed' ? paymentStatus : state;
+  const psBadge = PAYMENT_STATUS_BADGE[psBadgeKey] ?? {
     label: paymentStatus,
     cls: 'bg-gray-50 text-gray-600 border-gray-200',
   };
-  const isMpesaPending = order.payment_method === 'mpesa' && paymentStatus === 'pending';
+  const total0 = Number(order.total_kes ?? 0);
+  const heading = headingFor(state, kes(total0, { precise: true }));
   const shipping = order.shipping ?? {};
   const subtotal = Number(order.subtotal_kes ?? 0);
   const vat = Number(order.vat_kes ?? 0);
@@ -282,6 +400,7 @@ export default function Page() {
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
       <div className="site-container mx-auto max-w-2xl px-4">
+        <TestModeBanner className="mb-5" />
         {/* ── Confirmation Card ── */}
         <div className="overflow-hidden rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]">
           {/* Header strip */}
@@ -296,12 +415,15 @@ export default function Page() {
           <div className="p-6 sm:p-10">
             {/* Green checkmark + heading */}
             <div className="mb-8 flex flex-col items-center text-center sm:mb-10">
-              <CheckCircleIcon />
-              <h1 className="text-brand-blue mt-4 text-[28px] font-black leading-tight sm:text-[34px]">
-                Order Confirmed!
+              {heading.icon}
+              <h1
+                className="text-brand-blue mt-4 text-[28px] font-black leading-tight sm:text-[34px]"
+                data-testid="order-heading"
+              >
+                {heading.title}
               </h1>
               <p className="mt-2 text-[14px] font-medium text-gray-500 sm:text-[15px]">
-                Thank you for shopping with Optex Opticians.
+                {heading.sub}
               </p>
               <p className="mt-1 text-[13px] text-gray-400">
                 Placed on {formatDate(order.created_at)}
@@ -327,39 +449,43 @@ export default function Page() {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${psBadge.cls}`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${paymentStatus === 'paid' ? 'bg-green-500' : paymentStatus === 'failed' ? 'bg-red-500' : 'bg-yellow-500'}`}
+                  className={`h-1.5 w-1.5 rounded-full ${state === 'paid' ? 'bg-green-500' : state === 'failed' || state === 'expired' || state === 'cancelled' ? 'bg-red-500' : 'bg-yellow-500'}`}
                 />
                 {psBadge.label}
               </span>
             </div>
 
-            {/* M-Pesa pending STK banner */}
-            {isMpesaPending && (
-              <div className="mb-8 flex items-start gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 px-5 py-4">
-                <SpinnerIcon />
-                <div className="flex-1">
-                  <p className="mb-0.5 text-[14px] font-bold text-yellow-800">
-                    📱 Check your phone
-                  </p>
-                  <p className="text-[13px] leading-relaxed text-yellow-700">
-                    STK Push has been sent to your M-Pesa number. Please enter your PIN to complete
-                    the payment. Waiting for confirmation…
-                  </p>
-                </div>
+            {/* Pay / pay again while the order still accepts payment */}
+            {(state === 'pending' || state === 'failed') && detail ? (
+              <div className="mb-8">
+                <OrderPaymentPanel
+                  key={state}
+                  order={detail}
+                  initialError={
+                    state === 'failed' ? 'The last payment attempt did not go through.' : ''
+                  }
+                  onOrderChange={applyDetail}
+                  onPaid={applyDetail}
+                />
               </div>
-            )}
+            ) : null}
 
-            {/* M-Pesa paid confirmation */}
-            {order.payment_method === 'mpesa' && paymentStatus === 'paid' && order.mpesa_ref && (
-              <div className="mb-8 rounded-2xl border border-green-200 bg-green-50 px-5 py-4">
+            {/* Payment receipt */}
+            {state === 'paid' && order.payment_reference ? (
+              <div
+                className="mb-8 rounded-2xl border border-green-200 bg-green-50 px-5 py-4"
+                data-testid="payment-receipt"
+              >
                 <p className="mb-0.5 text-[13px] font-bold text-green-700">
-                  M-Pesa Payment Received
+                  {order.payment_method === 'mpesa'
+                    ? 'M-Pesa payment received'
+                    : 'Payment received'}
                 </p>
                 <p className="text-[12px] text-green-600">
-                  Confirmation code: <span className="font-black">{order.mpesa_ref}</span>
+                  Receipt: <span className="font-black">{order.payment_reference}</span>
                 </p>
               </div>
-            )}
+            ) : null}
 
             {/* Divider */}
             <div className="mb-8 border-t border-gray-100" />
@@ -397,7 +523,7 @@ export default function Page() {
                         <p className="mt-0.5 text-[12px] text-gray-400">Qty: {item.quantity}</p>
                       </div>
                       <p className="text-brand-blue flex-shrink-0 text-[14px] font-bold">
-                        {formatKes(Number(item.unit_price_kes) * item.quantity)}
+                        {kes(Number(item.unit_price_kes) * item.quantity, { precise: true })}
                       </p>
                     </div>
                   );
@@ -409,23 +535,27 @@ export default function Page() {
             <div className="mb-8 space-y-3 rounded-2xl border border-gray-100 bg-[#f8fafc] p-5 sm:p-6">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-gray-500">Subtotal</span>
-                <span className="text-brand-blue font-medium">{formatKes(subtotal)}</span>
+                <span className="text-brand-blue font-medium">
+                  {kes(subtotal, { precise: true })}
+                </span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-gray-500">Shipping</span>
                 <span className="font-medium text-gray-500">
-                  {Number(order.shipping_kes) > 0 ? formatKes(Number(order.shipping_kes)) : 'FREE'}
+                  {Number(order.shipping_kes) > 0
+                    ? kes(Number(order.shipping_kes), { precise: true })
+                    : 'FREE'}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-gray-500">VAT (16%)</span>
-                <span className="text-brand-blue font-medium">{formatKes(vat)}</span>
+                <span className="text-brand-blue font-medium">{kes(vat, { precise: true })}</span>
               </div>
               <div className="flex items-end justify-between border-t border-gray-200 pt-3">
                 <span className="text-brand-blue text-[16px] font-bold">Total</span>
                 <div className="flex items-center gap-1">
                   <span className="mb-0.5 text-[11px] font-bold uppercase tracking-tight text-gray-500">
-                    KSH.
+                    KES
                   </span>
                   <span className="text-brand-blue text-[22px] font-black">
                     {formatKesNumber(total)}
@@ -453,6 +583,16 @@ export default function Page() {
                 </div>
               </div>
             )}
+
+            {/* Receipt + tracking */}
+            <div className="mb-4 flex flex-wrap justify-center gap-4 text-[13px] font-bold">
+              <Link href={`/orders/${order.id}/tracking`} className="text-brand-blue underline">
+                Track this order
+              </Link>
+              <Link href={`/orders/${order.id}/receipt`} className="text-brand-blue underline">
+                Printable receipt
+              </Link>
+            </div>
 
             {/* CTA buttons */}
             <div className="flex flex-col gap-3 pt-2 sm:flex-row">

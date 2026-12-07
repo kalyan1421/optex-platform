@@ -39,6 +39,10 @@ function isLocalDevSupabaseKey(token: string): boolean {
  * intentionally optional (allow-empty) so the foundation boots in dev before
  * M-Pesa (Daraja), Pesapal, Africa's Talking, and Resend are wired up.
  */
+/** An empty `KEY=` line in a copied `.env.example` means "unset". */
+const blankToUndefined = (v: unknown): unknown =>
+  typeof v === 'string' && v.trim() === '' ? undefined : v;
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -49,6 +53,34 @@ export const envSchema = z
     // `validate()` returns the parsed output, which drops keys the schema does
     // not name, so an undeclared var only ever worked as a real shell/host env var.
     MFA_ENFORCEMENT_ENABLED: z.string().optional(),
+
+    // Forwarding hops in front of the API whose `X-Forwarded-For` entries are
+    // trusted (read by `main.ts`). Declared so a value in `.env` survives
+    // validation; see `.env.example` for how to count them.
+    TRUST_PROXY_HOPS: z.string().optional(),
+    // `x-real-ip` = key anonymous rate limits on the edge-set X-Real-IP header
+    // instead of X-Forwarded-For (see `clientIp` in user-aware-throttler.guard).
+    CLIENT_IP_HEADER: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.enum(['x-real-ip']).optional(),
+    ),
+
+    // --- Payments (launch-readiness sprint, C3/C5) ---
+    // `mock` simulates BOTH rails with no provider account and no network call
+    // (see `modules/payments/mock-payments.ts`). Anything else / unset = talk to
+    // the real providers (sandbox or live per MPESA_ENV / PESAPAL_ENV).
+    PAYMENTS_MODE: z.preprocess(blankToUndefined, z.enum(['mock', 'provider']).optional()),
+    // Minutes an unpaid (`pending_payment`) order is held before the expiry cron
+    // cancels it and returns its stock. Default 60.
+    ORDER_PAYMENT_TTL_MINUTES: z.preprocess(
+      blankToUndefined,
+      z.coerce
+        .number()
+        .int()
+        .min(5)
+        .max(7 * 24 * 60)
+        .default(60),
+    ),
 
     // --- Supabase (required) ---
     SUPABASE_URL: z.string().url(),
@@ -77,6 +109,15 @@ export const envSchema = z
     // attacker's origin. Falls back to the same local dev default main.ts uses.
     WEB_APP_URL: z.string().url().optional(),
 
+    // C8 cash on delivery. On unless exactly 'false'. A COD order is placed as
+    // `received` (never expires) and is marked paid by staff on collection.
+    COD_ENABLED: z.string().optional(),
+    // Optional ceiling (KES) on a single COD order; unset = no cap.
+    COD_MAX_KES: z.preprocess(
+      (v) => (v === '' || v === undefined ? undefined : v),
+      z.coerce.number().positive().optional(),
+    ),
+
     // --- M-Pesa (Daraja) — optional until payments module ships ---
     // L-1 FIX: use .optional() without .default('') so callers can distinguish
     // "credential not set" (undefined) from "credential intentionally empty" ('').
@@ -98,6 +139,17 @@ export const envSchema = z
     // below still apply, and the API logs a warning at start-up while it is set.
     // Remove before go-live.
     MPESA_ENV: z.enum(['sandbox', 'production']).optional(),
+    // Lipa Na M-Pesa Online transaction type: a PayBill shortcode takes
+    // `CustomerPayBillOnline` (the default), a Buy Goods Till takes
+    // `CustomerBuyGoodsOnline`. Daraja rejects the push if they disagree.
+    MPESA_TRANSACTION_TYPE: z.preprocess(
+      blankToUndefined,
+      z.enum(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline']).default('CustomerPayBillOnline'),
+    ),
+    // Till only: the Till number that receives the money (`PartyB`), when it
+    // differs from the Head Office / Store number used as `BusinessShortCode`.
+    // Unset = PartyB is MPESA_SHORTCODE, which is right for a PayBill.
+    MPESA_PARTY_B: z.string().optional(),
 
     // --- Pesapal — optional until payments module ships ---
     PESAPAL_CONSUMER_KEY: z.string().optional(),
@@ -139,6 +191,20 @@ export const envSchema = z
   .superRefine((config, ctx) => {
     if (config.NODE_ENV !== 'production') return;
 
+    // Super Admin 2FA must never be switched off in production. The flag exists
+    // for the e2e suite's password-only fixtures; a copied CI/.env value
+    // reaching a real deployment would silently drop the aal2 step-up on every
+    // privileged route. Refuse to boot instead of warning.
+    if (config.MFA_ENFORCEMENT_ENABLED?.trim().toLowerCase() === 'false') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MFA_ENFORCEMENT_ENABLED'],
+        message:
+          'must not be "false" when NODE_ENV=production — Super Admin 2FA cannot be disabled in ' +
+          'production. Unset it (enforcement is on by default).',
+      });
+    }
+
     // The local Docker stack signs its tokens with the well-known secret
     // published in `docker-compose.yml`, and the anon/service-role keys shipped
     // in every `.env.example` are the matching Supabase demo keys. That is
@@ -168,10 +234,9 @@ export const envSchema = z
       }
     }
 
-    const requiredInProduction = [
-      'CORS_ORIGINS',
-      'WEB_APP_URL',
-      'SUPABASE_PUBLIC_URL',
+    // In mock payment mode no provider is ever contacted, so their credentials
+    // are not required — the owner runs the demo deployment this way (C3).
+    const providerKeys = [
       'MPESA_CONSUMER_KEY',
       'MPESA_CONSUMER_SECRET',
       'MPESA_SHORTCODE',
@@ -182,6 +247,12 @@ export const envSchema = z
       'PESAPAL_IPN_URL',
       'PESAPAL_IPN_ID',
       'PESAPAL_CALLBACK_URL',
+    ] as const;
+    const requiredInProduction = [
+      'CORS_ORIGINS',
+      'WEB_APP_URL',
+      'SUPABASE_PUBLIC_URL',
+      ...(config.PAYMENTS_MODE === 'mock' ? [] : providerKeys),
     ] as const;
 
     for (const key of requiredInProduction) {

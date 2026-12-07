@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -126,4 +127,20 @@ export class ProductQueryDto {
   @IsBoolean()
   @IsOptional()
   trending?: boolean;
+}
+
+/**
+ * Query for the admin product list (`GET /products/admin/all`): the public
+ * filters plus a free-text `search` over name, SKU and brand. Active and
+ * inactive products are both returned.
+ */
+export class AdminProductQueryDto extends ProductQueryDto {
+  @ApiPropertyOptional({
+    description: 'Matches name, SKU or brand (case-insensitive)',
+    maxLength: 100,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

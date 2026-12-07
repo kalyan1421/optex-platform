@@ -131,4 +131,28 @@ class CatalogStrings {
   // ── Commerce hand-off ────────────────────────────────────────────────────
   static const String cartNotWired =
       'Add to cart is not connected yet — the commerce module is still being built.';
+
+  // ── Wishlist ─────────────────────────────────────────────────────────────
+  static const String wishlistAdded = 'Saved to your wishlist';
+  static const String wishlistRemoved = 'Removed from your wishlist';
+  static const String wishlistAddTooltip = 'Save to wishlist';
+  static const String wishlistRemoveTooltip = 'Remove from wishlist';
+
+  // ── Reviews ──────────────────────────────────────────────────────────────
+  static const String reviews = 'Reviews';
+  static const String noReviews = 'No reviews yet';
+  static const String noReviewsBody =
+      'Bought this frame? Be the first to say how it fits.';
+  static const String writeReview = 'Write a review';
+  static const String reviewAuthor = 'OPTEX customer';
+  static const String verifiedPurchase = 'Verified purchase';
+  static const String optexReply = 'Reply from OPTEX';
+  static const String reviewSheetTitle = 'Your review';
+  static const String reviewRatingPrompt = 'How would you rate it?';
+  static const String reviewBodyHint = 'What did you like or dislike? (optional)';
+  static const String reviewSubmit = 'Submit review';
+  static const String reviewSubmitted =
+      'Thanks! Your review will appear once our team has checked it.';
+  static const String reviewPickRating = 'Choose a star rating first.';
+  static const String reviewsLoadFailed = "Reviews couldn't be loaded.";
 }

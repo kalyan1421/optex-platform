@@ -10,6 +10,7 @@ import '../state/orders_providers.dart';
 import 'widgets/async_view.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
+import 'widgets/pending_payment_card.dart';
 
 /// One order in full — `Routes.orderDetail` (`/orders/:id`).
 ///
@@ -84,6 +85,9 @@ class _Body extends StatelessWidget {
       children: <Widget>[
         _Header(order: order),
         const SizedBox(height: AppSpacing.md),
+        PendingPaymentCard(order: order),
+        if (order.canPayNow() || order.isCashOnDelivery)
+          const SizedBox(height: AppSpacing.md),
 
         SectionCard(
           title: 'Items',

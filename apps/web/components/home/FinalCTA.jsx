@@ -25,14 +25,13 @@ const FinalCTA = () => {
         <h2
           className="max-w-[753px] text-center text-[#FFFFFF]"
           style={{
-            fontFamily: 'Poppins, sans-serif',
+            fontFamily: 'var(--font-poppins), sans-serif',
             fontWeight: 700,
             fontSize: 'clamp(32px, 7vw, 64px)',
             lineHeight: 1.25,
             letterSpacing: '0px',
             margin: 0,
           }}
-          data-aos="fade-up"
         >
           Ready to see the world with perfect clarity?
         </h2>
@@ -40,7 +39,7 @@ const FinalCTA = () => {
         <p
           className="max-w-[700px] text-center"
           style={{
-            fontFamily: 'Inter, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontWeight: 400,
             fontSize: 'clamp(16px, 3.5vw, 22px)',
             lineHeight: 1.5,
@@ -49,22 +48,16 @@ const FinalCTA = () => {
             marginTop: '24px',
             marginBottom: '0',
           }}
-          data-aos="fade-up"
-          data-aos-delay="100"
         >
           Join customers who trust Optex Opticians for clearer vision and confident style.
         </p>
 
-        <div
-          className="mt-10 flex w-full flex-col items-stretch justify-center gap-4 sm:w-auto sm:flex-row sm:items-center sm:gap-6 lg:mt-[50px]"
-          data-aos="fade-up"
-          data-aos-delay="200"
-        >
+        <div className="mt-10 flex w-full flex-col items-stretch justify-center gap-4 sm:w-auto sm:flex-row sm:items-center sm:gap-6 lg:mt-[50px]">
           <Link
             href="/shop"
             className="text-brand-blue focus-visible:ring-offset-brand-blue inline-flex min-h-[67px] items-center justify-center rounded-[48px] bg-[#FFFFFF] px-10 shadow-[0px_8px_10px_-6px_rgba(0,0,0,0.1),0px_20px_25px_-5px_rgba(0,0,0,0.1)] transition-transform duration-300 hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: '18px',
               lineHeight: '27px',
@@ -77,7 +70,7 @@ const FinalCTA = () => {
             href="/appointments"
             className="focus-visible:ring-offset-brand-blue inline-flex min-h-[67px] items-center justify-center rounded-[48px] border-2 border-[#FFFFFF] bg-transparent px-10 text-[#FFFFFF] transition-all duration-300 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: '18px',
               lineHeight: '27px',

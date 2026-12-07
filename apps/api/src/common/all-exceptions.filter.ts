@@ -16,6 +16,7 @@ interface ErrorResponseBody {
   path: string;
   requestId?: string;
   timestamp: string;
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -35,12 +36,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request & { id?: string }>();
 
-    const { statusCode, code, error, message } = this.resolveError(exception);
+    const { statusCode, code, error, message, ...extra } = this.resolveError(exception);
 
     const requestId =
       (request.id as string | undefined) ?? (request.headers['x-request-id'] as string | undefined);
 
     const body: ErrorResponseBody = {
+      ...extra,
       statusCode,
       code,
       error,
@@ -56,7 +58,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         exception instanceof Error ? exception.stack : String(exception),
       );
     } else {
-      this.logger.warn(`${request.method} ${request.url} -> ${statusCode} (${code})`);
+      // The cause of a 4xx (e.g. the PostgREST error behind a generic 400 from
+      // `toHttpException`) is logged here, never sent to the client.
+      this.logger.warn(
+        `${request.method} ${request.url} -> ${statusCode} (${code})${this.describeCause(exception)}`,
+      );
     }
 
     response.status(statusCode).json(body);
@@ -67,6 +73,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     code: string;
     error: string;
     message: string | string[];
+    retryAfterSeconds?: number;
   } {
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
@@ -74,6 +81,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       let message: string | string[] = exception.message;
       let error = exception.name;
+      let code = this.codeFromStatus(statusCode);
+      let extra: Record<string, unknown> = {};
 
       if (typeof payload === 'object' && payload !== null) {
         const obj = payload as Record<string, unknown>;
@@ -83,16 +92,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (typeof obj['error'] === 'string') {
           error = obj['error'];
         }
+        // C7: a stable, machine-readable code a service chose (e.g.
+        // `OPEN_ORDERS`, `ORDER_NOT_PAYABLE`) replaces the generic
+        // status-derived one, so clients branch on it rather than on text.
+        if (typeof obj['code'] === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(obj['code'])) {
+          code = obj['code'];
+        }
+        if (typeof obj['retryAfterSeconds'] === 'number') {
+          extra = { retryAfterSeconds: obj['retryAfterSeconds'] };
+        }
       } else if (typeof payload === 'string') {
         message = payload;
       }
 
-      return {
-        statusCode,
-        code: this.codeFromStatus(statusCode),
-        error,
-        message,
-      };
+      return { statusCode, code, error, message, ...extra };
     }
 
     // Unknown / unexpected error -> 500. NEVER echo the raw error message to the

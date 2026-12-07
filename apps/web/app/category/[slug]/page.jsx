@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { publicApi } from '@/lib/api-server';
-import { formatKes } from '@optex/ui';
+import { kes } from '@/lib/money';
 import { getProductImageUrl } from '@/lib/product-image';
 
 /**
@@ -89,10 +89,8 @@ export default async function CategoryPage(props) {
     <div className="min-h-screen bg-white">
       {/* Hero */}
       <section className="relative flex h-[300px] items-center justify-center overflow-hidden sm:h-[340px] lg:h-[380px]">
-        <div
-          className="absolute inset-0 z-0 scale-105 bg-cover bg-center"
-          style={{ backgroundImage: `url(${heroImage})` }}
-        >
+        <div className="absolute inset-0 z-0 scale-105">
+          <Image src={heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-[#1A1A2E]/75"></div>
           <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a1a]/60 to-transparent"></div>
         </div>
@@ -181,7 +179,6 @@ export default async function CategoryPage(props) {
             {[
               { slug: 'eyeglasses', name: 'Eyeglasses' },
               { slug: 'sunglasses', name: 'Sunglasses' },
-              { slug: 'contact-lenses', name: 'Contact Lenses' },
               { slug: 'kids', name: 'Kids' },
               { slug: 'computer-glasses', name: 'Computer Glasses' },
               { slug: 'reading-glasses', name: 'Reading Glasses' },
@@ -244,7 +241,7 @@ function ProductCard({ product }) {
 
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#ddd] pt-2.5">
           <p className="text-brand-blue text-[16px] font-black tracking-tight">
-            {formatKes(Number(product.price_kes))}
+            {kes(Number(product.price_kes))}
           </p>
           <Link
             href={`/product/${product.slug}`}

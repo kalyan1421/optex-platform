@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { publicApi } from '@/lib/api-server';
-import { formatKesNumber } from '@optex/ui';
+import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
 import ProductPurchasePanel from '@/components/product/ProductPurchasePanel';
 import ProductTabs from '@/components/product/ProductTabs';
@@ -9,6 +9,24 @@ import ReviewForm from '@/components/product/ReviewForm';
 import SimilarProducts from '@/components/product/SimilarProducts';
 import ProductGallery from '@/components/product/ProductGallery';
 import { serializeJsonLd } from '@/lib/json-ld';
+import { absoluteUrl } from '@/lib/site-url';
+
+/**
+ * schema.org availability from the API's stock hint (`available_stock`, the sum
+ * across branches). `null` means the inventory import has not happened for this
+ * product — claim nothing rather than a stock level we do not know.
+ */
+function schemaAvailability(product) {
+  if (!product.is_active) return 'https://schema.org/Discontinued';
+  const stock = product.available_stock;
+  if (typeof stock !== 'number') return undefined;
+  return stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
+}
+
+/** Absolute image URL — JSON-LD consumers do not resolve relative paths. */
+function absoluteImage(url) {
+  return url.startsWith('http') ? url : absoluteUrl(url);
+}
 
 /**
  * /product/[slug] — Server Component (SPEC-03 R2, Sprint 5).
@@ -62,7 +80,7 @@ export async function generateMetadata(props) {
 
   const description =
     product.description ||
-    `${product.name} — premium eyewear from ${product.brand || 'Optex Opticians'}. Shop online with delivery across Kenya.`;
+    `${product.name} — eyewear from ${product.brand || 'Optex Opticians'}. Shop online with delivery across Kenya.`;
   const image = getProductImageUrl(product);
 
   return {
@@ -74,14 +92,16 @@ export async function generateMetadata(props) {
       description,
       url: `/product/${params.slug}`,
       type: 'website',
-      images: [{ url: image }],
+      images: [{ url: image, alt: product.name }],
     },
+    twitter: { card: 'summary_large_image', title: product.name, description, images: [image] },
   };
 }
 
 function formatReviewDate(iso) {
   try {
     return new Date(iso).toLocaleDateString('en-KE', {
+      timeZone: 'Africa/Nairobi',
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -127,7 +147,8 @@ export default async function Page(props) {
         description: product.description || product.name,
         brand: { '@type': 'Brand', name: product.brand || 'Optex' },
         sku: product.sku,
-        image: product.images?.[0] || '',
+        image: absoluteImage(mainImage),
+        url: absoluteUrl(`/product/${params.slug}`),
         ...(aggregate.count > 0
           ? {
               aggregateRating: {
@@ -141,18 +162,22 @@ export default async function Page(props) {
           '@type': 'Offer',
           price: product.price_kes,
           priceCurrency: 'KES',
-          availability: product.is_active
-            ? 'https://schema.org/InStock'
-            : 'https://schema.org/OutOfStock',
+          url: absoluteUrl(`/product/${params.slug}`),
+          ...(schemaAvailability(product) ? { availability: schemaAvailability(product) } : {}),
           seller: { '@type': 'Organization', name: 'Optex Opticians' },
         },
       },
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: '/' },
-          { '@type': 'ListItem', position: 2, name: 'Shop', item: '/shop' },
-          { '@type': 'ListItem', position: 3, name: product.name },
+          { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+          { '@type': 'ListItem', position: 2, name: 'Shop', item: absoluteUrl('/shop') },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: product.name,
+            item: absoluteUrl(`/product/${params.slug}`),
+          },
         ],
       },
     ],
@@ -171,7 +196,7 @@ export default async function Page(props) {
             href="/"
             className="hover:text-brand-blue text-[#717182]"
             style={{
-              fontFamily: 'Arimo, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
               lineHeight: '21px',
               fontWeight: 400,
@@ -182,7 +207,7 @@ export default async function Page(props) {
           <span
             className="text-[#717182]"
             style={{
-              fontFamily: 'Arimo, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
               lineHeight: '21px',
               fontWeight: 400,
@@ -194,7 +219,7 @@ export default async function Page(props) {
             href="/shop"
             className="hover:text-brand-blue text-[#717182]"
             style={{
-              fontFamily: 'Arimo, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
               lineHeight: '21px',
               fontWeight: 400,
@@ -205,7 +230,7 @@ export default async function Page(props) {
           <span
             className="text-[#717182]"
             style={{
-              fontFamily: 'Arimo, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
               lineHeight: '21px',
               fontWeight: 400,
@@ -216,7 +241,7 @@ export default async function Page(props) {
           <span
             className="text-[#000000]"
             style={{
-              fontFamily: 'Arimo, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
               lineHeight: '21px',
               fontWeight: 400,
@@ -236,7 +261,7 @@ export default async function Page(props) {
             <p
               className="mb-[29px] uppercase text-[#E53935]"
               style={{
-                fontFamily: 'Arimo, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '14px',
                 lineHeight: '21px',
                 fontWeight: 400,
@@ -248,7 +273,7 @@ export default async function Page(props) {
             <h1
               className="-mt-[29px] mb-[16px] pt-[29px] text-[#000000]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontSize: 'clamp(28px, 6vw, 48px)',
                 lineHeight: 1.25,
                 fontWeight: 700,
@@ -275,7 +300,7 @@ export default async function Page(props) {
                   <span
                     className="text-[#717182]"
                     style={{
-                      fontFamily: 'Arimo, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '14px',
                       lineHeight: '21px',
                       fontWeight: 400,
@@ -288,7 +313,7 @@ export default async function Page(props) {
                 <span
                   className="text-[#717182]"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
                     lineHeight: '21px',
                     fontWeight: 400,
@@ -303,13 +328,13 @@ export default async function Page(props) {
               <span
                 className="text-brand-blue"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: '32px',
                   lineHeight: '48px',
                   fontWeight: 700,
                 }}
               >
-                KSH. {formatKesNumber(product.price_kes)}
+                KES {formatKesNumber(product.price_kes)}
               </span>
             </div>
 
@@ -319,7 +344,7 @@ export default async function Page(props) {
               <p
                 className="mb-[32px] text-[#4A4A4A]"
                 style={{
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '16px',
                   lineHeight: '26px',
                   fontWeight: 400,
@@ -371,7 +396,7 @@ export default async function Page(props) {
                 <span
                   className="text-[#4A4A4A]"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
                     lineHeight: '21px',
                     fontWeight: 400,
@@ -428,13 +453,13 @@ export default async function Page(props) {
                 <span
                   className="text-[#4A4A4A]"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
                     lineHeight: '21px',
                     fontWeight: 400,
                   }}
                 >
-                  Free Shipping
+                  Delivery KES 300 · free branch pickup
                 </span>
               </div>
               <div className="flex items-center gap-[12px]">
@@ -478,7 +503,7 @@ export default async function Page(props) {
                 <span
                   className="text-[#4A4A4A]"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
                     lineHeight: '21px',
                     fontWeight: 400,
@@ -586,7 +611,7 @@ export default async function Page(props) {
               <p
                 className="uppercase text-[#E53935]"
                 style={{
-                  fontFamily: 'Arimo, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '14px',
                   lineHeight: '21px',
                   fontWeight: 400,
@@ -598,7 +623,7 @@ export default async function Page(props) {
               <h2
                 className="text-[#000000]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: 'clamp(26px, 5vw, 40px)',
                   lineHeight: 1.5,
                   fontWeight: 700,
@@ -611,7 +636,7 @@ export default async function Page(props) {
               href="/shop"
               className="text-brand-blue mb-[12px] flex items-center gap-[7px]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontSize: '16px',
                 lineHeight: '24px',
                 fontWeight: 600,

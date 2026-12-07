@@ -16,12 +16,13 @@ import '../../../../core/theme/app_spacing.dart';
 /// 1. **Cancellation is not an error.** `signInWithGoogle`/`signInWithApple`
 ///    return false when the user dismissed the provider sheet. Nothing is
 ///    shown — no snackbar, no banner (SPEC-11 P0-1 acceptance criteria).
-/// 2. **Apple is iOS-only** — App Store Guideline 4.8 makes it mandatory
-///    *because* we offer Google, but it has no meaning on Android.
-/// 3. **Google is unconfigured in every build today.** No OAuth client IDs
-///    have been issued (blocked on SPEC-11 Q1/Q2), so the button is disabled
-///    with a quiet explanation rather than left to throw from inside the
-///    plugin.
+/// 2. **Apple is iOS-only, and opt-in** (`APPLE_SIGN_IN_ENABLED`) until the
+///    Apple Developer account and entitlement exist. Guideline 4.8 makes it
+///    mandatory only when Google is offered, so the two must be enabled
+///    together on iOS.
+/// 3. **Unconfigured providers are hidden entirely** — no OAuth client IDs
+///    means no Google button. If neither provider is available the widget
+///    renders nothing.
 class SocialAuthButtons extends ConsumerStatefulWidget {
   const SocialAuthButtons({super.key, this.onBusyChanged});
 
@@ -39,7 +40,8 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
   _Provider? _busy;
   String? _error;
 
-  bool get _showApple => !kIsWeb && Platform.isIOS;
+  bool get _showApple =>
+      AppEnv.appleSignInEnabled && !kIsWeb && Platform.isIOS;
 
   Future<void> _run(_Provider provider) async {
     if (_busy != null) return;
@@ -79,7 +81,13 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final bool googleReady = AppEnv.googleSignInConfigured;
+    // Guideline 4.8: on iOS, Google is only offered alongside Apple.
+    final bool isIos = !kIsWeb && Platform.isIOS;
+    final bool googleReady =
+        AppEnv.googleSignInConfigured && (!isIos || AppEnv.appleSignInEnabled);
+    // Nothing to offer: no divider, no dead buttons. A store reviewer must
+    // never meet a sign-in option that can only fail.
+    if (!googleReady && !_showApple) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,27 +118,15 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        _ProviderButton(
-          label: 'Continue with Google',
-          icon: Icons.g_mobiledata_rounded,
-          loading: _busy == _Provider.google,
-          onPressed: googleReady && _busy == null
-              ? () => _run(_Provider.google)
-              : null,
-        ),
-        if (!googleReady) ...<Widget>[
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Google sign-in is not available in this build yet. '
-            'Use your email and password for now.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
+        if (googleReady)
+          _ProviderButton(
+            label: 'Continue with Google',
+            icon: Icons.g_mobiledata_rounded,
+            loading: _busy == _Provider.google,
+            onPressed: _busy == null ? () => _run(_Provider.google) : null,
           ),
-        ],
         if (_showApple) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+          if (googleReady) const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
           _ProviderButton(
             label: 'Continue with Apple',
             icon: Icons.apple,

@@ -116,7 +116,11 @@ export const CartProvider = ({ children }) => {
   // briefly `[]` for a customer who has one. Without this, any consumer that
   // renders an empty state shows it to everyone on first paint.
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  // Effects key on the id, not the user object: Supabase hands out a NEW user
+  // object on every token refresh (`onAuthStateChange` → TOKEN_REFRESHED), and
+  // keying on the object reloaded — and re-merged — the cart each time.
+  const userId = user?.id ?? null;
 
   /** Apply a `Cart` response — every mutation returns the full, current cart. */
   function applyCart(cart) {
@@ -142,27 +146,33 @@ export const CartProvider = ({ children }) => {
   // the server-rendered HTML and the first client render agree. Reading
   // localStorage during render would hydrate a different tree than the server
   // sent.
+  //
+  // Waits for the auth session to resolve first. AuthContext starts with
+  // `user === null` while it restores the session, so deciding "guest" on the
+  // first render flipped `loading` to false with an empty cart for a signed-in
+  // customer — a flash of "Your cart is empty" before their cart arrived.
   const hydratedRef = useRef(false);
   useEffect(() => {
-    if (hydratedRef.current) return;
+    if (hydratedRef.current || authLoading) return;
     hydratedRef.current = true;
-    if (user) return; // an authenticated cart comes from the server instead
+    if (userId) return; // an authenticated cart comes from the server instead
     const stored = readGuestCart();
     if (stored.length > 0) setItems(stored);
     setLoading(false);
-  }, [user]);
+  }, [userId, authLoading]);
 
   // Persist every guest-cart change. Skipped while signed in: that cart is the
   // server's, and mirroring it here would resurrect stale lines after sign-out.
   useEffect(() => {
-    if (!hydratedRef.current || user) return;
+    if (!hydratedRef.current || userId) return;
     writeGuestCart(items);
-  }, [items, user]);
+  }, [items, userId]);
 
   // Load the server cart on sign-in; clear it on sign-out. Auth state comes
   // from AuthContext rather than a second Supabase session listener.
   useEffect(() => {
-    if (!user) {
+    if (authLoading) return;
+    if (!userId) {
       // Only clear on an actual sign-out. This branch also runs on first mount
       // for every signed-out visitor, and clearing there wiped the guest cart
       // that had just been restored from storage — the persist effect then
@@ -178,6 +188,7 @@ export const CartProvider = ({ children }) => {
       return;
     }
     wasAuthedRef.current = true;
+    setLoading(true);
 
     let cancelled = false;
 
@@ -247,7 +258,21 @@ export const CartProvider = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [userId, authLoading]);
+
+  /**
+   * Re-read the server cart. Checkout empties the cart server-side inside
+   * `place_order`, but nothing told this context — the header badge kept the
+   * old count until a full reload. No-op for a guest (no server cart).
+   */
+  const refresh = async () => {
+    if (!userId) return;
+    try {
+      applyCart(await api.cart.get());
+    } catch (err) {
+      console.error('Cart refresh error:', err);
+    }
+  };
 
   const addToCart = async (product) => {
     if (user) {
@@ -323,7 +348,9 @@ export const CartProvider = ({ children }) => {
   const updateQuantity = async (id, delta) => {
     const item = items.find((i) => i.id === id);
     if (!item) return;
-    const newQty = Math.max(1, item.quantity + delta);
+    // Same 1–100 bounds the API enforces, so a guest line can never grow past
+    // what the server will accept when it is merged at sign-in.
+    const newQty = Math.min(100, Math.max(1, item.quantity + delta));
     if (user) {
       try {
         const cart = await api.cart.updateItem(id, { quantity: newQty });
@@ -402,6 +429,7 @@ export const CartProvider = ({ children }) => {
         cartView,
         error,
         loading,
+        refresh,
       }}
     >
       {children}

@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, PackageCheck, Trash2 } from 'lucide-react';
-import type { Grn, Product, Supplier } from '@optex/api-client';
+import type { Grn, Supplier } from '@optex/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
@@ -30,6 +30,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { TableSkeleton } from '../../ui/table-skeleton';
 import { api } from '@/lib/api';
+import { ProductPicker } from './ProductPicker';
 import { useCurrentUser } from '@/lib/user-context';
 import {
   ErrorBanner,
@@ -55,7 +56,6 @@ export function Receiving() {
 
   const [grns, setGrns] = useState<Grn[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -86,15 +86,13 @@ export function Receiving() {
       // Suppliers need `suppliers.manage`, which Inventory Manager may not
       // hold — a failure there must not blank the whole page, so each of
       // these settles independently.
-      const [grnRes, supplierRes, productRes] = await Promise.allSettled([
+      const [grnRes, supplierRes] = await Promise.allSettled([
         api.admin.grn.list(),
         api.admin.suppliers.list(true),
-        api.admin.products.listAll({ page: 1, limit: 100 }),
       ]);
       if (grnRes.status === 'fulfilled') setGrns(grnRes.value);
       else setError(errorMessage(grnRes.reason, 'Could not load goods-received notes.'));
       if (supplierRes.status === 'fulfilled') setSuppliers(supplierRes.value);
-      if (productRes.status === 'fulfilled') setProducts(productRes.value.items);
       setLoading(false);
     })();
   }, []);
@@ -341,25 +339,14 @@ export function Receiving() {
               {lines.map((line, i) => (
                 <div key={i} className="flex items-end gap-2">
                   <div className="min-w-0 flex-1">
-                    <Select
+                    <ProductPicker
                       value={line.product_id}
-                      onValueChange={(v) =>
+                      onChange={(v) =>
                         setLines((prev) =>
                           prev.map((l, j) => (j === i ? { ...l, product_id: v } : l)),
                         )
                       }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Product" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.name} · {p.sku}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    />
                   </div>
                   <Input
                     className="w-28"

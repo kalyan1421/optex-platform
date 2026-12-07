@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/crash/crash_reporting.dart';
 import 'core/env/app_env.dart';
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
@@ -15,6 +16,14 @@ import 'integration/cart_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // A prod build still pointing at an emulator or plain-http host would ship
+  // and then fail every request. Refuse to start instead. See AppEnv.
+  AppEnv.assertReleaseConfig();
+
+  // Crashlytics: FlutterError.onError + PlatformDispatcher.onError. Never
+  // blocks or breaks startup, and collects nothing in debug builds.
+  await initCrashReporting();
 
   // Supabase is initialised for one job: the on-device Google and Apple
   // handshakes (`signInWithIdToken`). Every other call in the app goes through
@@ -56,7 +65,7 @@ class OptexApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'OPTEX Opticians',
+      title: 'Optex',
       // Lets work with no screen of its own report back — see showAppMessage.
       scaffoldMessengerKey: appMessengerKey,
       debugShowCheckedModeBanner: false,

@@ -134,7 +134,7 @@ const Login = () => {
         <h1
           className="m-0 text-[#464652]"
           style={{
-            fontFamily: 'Manrope, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '18px',
             lineHeight: '28.8px',
             fontWeight: 400,
@@ -167,7 +167,7 @@ const Login = () => {
               htmlFor="login-email"
               className="text-[#1A1C1E]"
               style={{
-                fontFamily: 'Manrope, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '15.75px',
                 lineHeight: '18.9px',
                 fontWeight: 700,
@@ -189,7 +189,7 @@ const Login = () => {
                 required
                 className="focus:border-brand-blue h-full w-full border-[1.13px] border-[#E8E8EA] bg-[#F9F9FC] pl-[49.5px] pr-[18px] text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -204,7 +204,7 @@ const Login = () => {
                 htmlFor="login-password"
                 className="text-[#1A1C1E]"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '15.75px',
                   lineHeight: '18.9px',
                   fontWeight: 700,
@@ -217,7 +217,7 @@ const Login = () => {
                 href="/forgot-password"
                 className="text-[#141776] hover:underline"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '13.5px',
                   lineHeight: '16.2px',
                   fontWeight: 500,
@@ -239,7 +239,7 @@ const Login = () => {
                 required
                 className="focus:border-brand-blue h-full w-full border-[1.13px] border-[#E8E8EA] bg-[#F9F9FC] pl-[49.5px] pr-[49.5px] text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
-                  fontFamily: 'Manrope, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '18px',
                   lineHeight: '100%',
                   fontWeight: 400,
@@ -261,7 +261,7 @@ const Login = () => {
             disabled={loading}
             className="hover:bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
-              fontFamily: 'Manrope, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '15.75px',
               fontWeight: 700,
               letterSpacing: '0.79px',
@@ -276,7 +276,7 @@ const Login = () => {
         <p
           className="text-[#464652]"
           style={{
-            fontFamily: 'Manrope, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '18px',
             lineHeight: '28.8px',
             fontWeight: 400,
@@ -288,7 +288,7 @@ const Login = () => {
           href="/signup"
           className="text-[#141776] hover:underline"
           style={{
-            fontFamily: 'Manrope, sans-serif',
+            fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '15.75px',
             lineHeight: '18.9px',
             fontWeight: 700,

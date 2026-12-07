@@ -4,7 +4,7 @@ import EyeCareForm from '@/components/eye-care/EyeCareForm';
 export const metadata = {
   title: 'Eye Care | Optex Opticians',
   description:
-    'Comprehensive eye care at Optex Opticians — free eye exams, records kept for life, and same-day fitting.',
+    'Eye care at Optex Opticians — book a comprehensive eye exam, keep your records on file, and get frames fitted by our team.',
 };
 
 function CheckPill({ text, textColor }) {
@@ -31,7 +31,7 @@ export default function EyeCarePage() {
     <div className="flex w-full flex-col bg-white">
       <section className="relative flex h-[292px] w-full items-center justify-center overflow-hidden">
         <Image
-          src="/images/eyecare-hero.jpg"
+          src="/images/eyecare-hero.webp"
           alt="Optometrist examining a customer's eyes"
           fill
           priority
@@ -47,9 +47,9 @@ export default function EyeCarePage() {
           </h1>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <CheckPill text="Free comprehensive exam" textColor="text-[#F5F5F5]" />
-            <CheckPill text="Records kept for life" textColor="text-[#F5F5F5]" />
-            <CheckPill text="Same day fitting" textColor="text-[#DCDCF3]" />
+            <CheckPill text="Comprehensive eye exam" textColor="text-[#F5F5F5]" />
+            <CheckPill text="Records kept on file" textColor="text-[#F5F5F5]" />
+            <CheckPill text="Professional fitting" textColor="text-[#DCDCF3]" />
           </div>
         </div>
       </section>
@@ -146,7 +146,7 @@ export default function EyeCarePage() {
                       One record, every branch
                     </span>
                     <span className="font-poppins text-[12.5px] font-normal leading-[100%] text-[#767791]">
-                      Walk into any of our 12 stores and your file is already there
+                      Visit any Optex branch and your file is already there
                     </span>
                   </div>
                 </div>

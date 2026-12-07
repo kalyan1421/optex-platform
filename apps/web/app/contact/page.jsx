@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { api } from '../../lib/api';
 import { buildMapUrl } from '../../lib/maps';
 
@@ -98,9 +99,13 @@ const Contact = () => {
       {/* Hero Banner Section */}
       <section className="relative flex w-full flex-col items-end justify-center overflow-hidden bg-[#E53935] px-6 py-12 sm:px-10 sm:py-16 lg:h-[354px] lg:px-0 lg:py-0 lg:pr-[100px]">
         {/* Background Image */}
-        <div
-          className="absolute inset-0 z-0 bg-cover bg-center"
-          style={{ backgroundImage: 'url(/images/contact-background.png)' }}
+        <Image
+          src="/images/contact-background.webp"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="z-0 object-cover object-center"
         />
 
         {/* Content Box */}
@@ -108,7 +113,7 @@ const Contact = () => {
           <h1
             className="flex items-center justify-end text-right text-[#FFFFFF] lg:h-[84px] lg:w-[357px]"
             style={{
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: 'clamp(32px, 8vw, 56px)',
               lineHeight: 1.3,
@@ -119,7 +124,7 @@ const Contact = () => {
           <p
             className="flex items-center justify-end text-right text-[#FFFFFFCC] lg:h-[54px] lg:w-[511px]"
             style={{
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
               fontSize: 'clamp(14px, 3.2vw, 18px)',
               lineHeight: 1.5,
@@ -136,7 +141,6 @@ const Contact = () => {
         <div className="flex flex-col gap-12 lg:w-[1240px] lg:flex-row lg:gap-[80px]">
           {/* Left Column: Contact Form */}
           <div
-            data-aos="fade-right"
             className="flex shrink-0 flex-col bg-white lg:h-[639.6px] lg:w-[533.6px] lg:gap-[32px] lg:rounded-[32px] lg:p-[48px]"
             style={{
               border: '0.8px solid #F3F4F6',
@@ -146,7 +150,7 @@ const Contact = () => {
             <h2
               className="text-[#000000] lg:h-[48px] lg:w-[436px]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
                 fontSize: '32px',
                 lineHeight: '48px',
@@ -198,7 +202,7 @@ const Contact = () => {
                       htmlFor="contact-name"
                       className="text-[#000000] lg:h-[21px]"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
                         fontSize: '14px',
                         lineHeight: '21px',
@@ -217,7 +221,7 @@ const Contact = () => {
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
-                        fontFamily: 'Inter, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
@@ -228,7 +232,7 @@ const Contact = () => {
                       htmlFor="contact-email"
                       className="text-[#000000] lg:h-[21px]"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
                         fontSize: '14px',
                         lineHeight: '21px',
@@ -247,7 +251,7 @@ const Contact = () => {
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
-                        fontFamily: 'Inter, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
@@ -262,7 +266,7 @@ const Contact = () => {
                       htmlFor="contact-phone"
                       className="text-[#000000] lg:h-[21px]"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
                         fontSize: '14px',
                         lineHeight: '21px',
@@ -280,7 +284,7 @@ const Contact = () => {
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
-                        fontFamily: 'Inter, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
@@ -291,7 +295,7 @@ const Contact = () => {
                       htmlFor="contact-subject"
                       className="text-[#000000] lg:h-[21px]"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
                         fontSize: '14px',
                         lineHeight: '21px',
@@ -309,7 +313,7 @@ const Contact = () => {
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
-                        fontFamily: 'Inter, sans-serif',
+                        fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
@@ -322,7 +326,7 @@ const Contact = () => {
                     htmlFor="contact-message"
                     className="text-[#000000] lg:h-[21px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '14px',
                       lineHeight: '21px',
@@ -340,7 +344,7 @@ const Contact = () => {
                     style={{
                       borderRadius: '14px',
                       border: '0.8px solid #E5E7EB',
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '16px',
                     }}
                   />
@@ -355,7 +359,7 @@ const Contact = () => {
                 >
                   <span
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 700,
                       fontSize: '18px',
                       lineHeight: '27px',
@@ -369,11 +373,11 @@ const Contact = () => {
           </div>
 
           {/* Right Column: Location & Contact */}
-          <div data-aos="fade-left" className="flex shrink-0 flex-col lg:w-[533.6px] lg:pt-[40px]">
+          <div className="flex shrink-0 flex-col lg:w-[533.6px] lg:pt-[40px]">
             <h2
               className="text-[#000000] lg:h-[48px] lg:w-[533.6px]"
               style={{
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
                 fontSize: '32px',
                 lineHeight: '48px',
@@ -384,7 +388,7 @@ const Contact = () => {
             <p
               className="text-[#717182] lg:mt-[16px] lg:h-[58.5px] lg:w-[533.6px]"
               style={{
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
                 fontSize: '18px',
                 lineHeight: '29.25px',
@@ -407,7 +411,7 @@ const Contact = () => {
                   <h4
                     className="text-[#000000] lg:h-[24px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '16px',
                       lineHeight: '24px',
@@ -418,7 +422,7 @@ const Contact = () => {
                   <p
                     className="text-[#717182] lg:h-[21px]"
                     style={{
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',
@@ -441,7 +445,7 @@ const Contact = () => {
                   <h4
                     className="text-[#000000] lg:h-[24px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '16px',
                       lineHeight: '24px',
@@ -452,7 +456,7 @@ const Contact = () => {
                   <p
                     className="text-[#717182] lg:h-[21px]"
                     style={{
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',
@@ -475,7 +479,7 @@ const Contact = () => {
                   <h4
                     className="text-[#000000] lg:h-[24px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '16px',
                       lineHeight: '24px',
@@ -486,7 +490,7 @@ const Contact = () => {
                   <p
                     className="text-[#717182] lg:h-[21px]"
                     style={{
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',
@@ -509,7 +513,7 @@ const Contact = () => {
                   <h4
                     className="text-[#000000] lg:h-[24px]"
                     style={{
-                      fontFamily: 'Poppins, sans-serif',
+                      fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
                       fontSize: '16px',
                       lineHeight: '24px',
@@ -520,7 +524,7 @@ const Contact = () => {
                   <p
                     className="text-[#717182] lg:h-[21px]"
                     style={{
-                      fontFamily: 'Inter, sans-serif',
+                      fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
                       fontSize: '14px',
                       lineHeight: '21px',

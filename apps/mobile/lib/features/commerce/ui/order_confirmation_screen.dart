@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
@@ -13,6 +14,8 @@ import '../state/checkout_providers.dart';
 import 'widgets/line_option_chips.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/product_thumbnail.dart';
+import 'widgets/test_mode_banner.dart';
+import '../../engagement/ui/push_prompt.dart';
 
 /// The end of checkout.
 ///
@@ -25,13 +28,32 @@ import 'widgets/product_thumbnail.dart';
 ///   * **It reads the order from the server**, not from checkout state, so it
 ///     renders the same whether the customer just paid, followed a push
 ///     notification, or opened a deep link days later.
-class OrderConfirmationScreen extends ConsumerWidget {
+class OrderConfirmationScreen extends ConsumerStatefulWidget {
   const OrderConfirmationScreen({super.key, required this.orderId});
 
   final String orderId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderConfirmationScreen> createState() =>
+      _OrderConfirmationScreenState();
+}
+
+class _OrderConfirmationScreenState
+    extends ConsumerState<OrderConfirmationScreen> {
+  String get orderId => widget.orderId;
+
+  @override
+  void initState() {
+    super.initState();
+    // In-context push ask after the first order (once per install). Delayed a
+    // beat so the confirmation registers before anything slides over it.
+    Future<void>.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) maybeAskForPush(context, ref, PushPromptReason.order);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<Order> orderAsync = ref.watch(
       confirmationOrderProvider(orderId),
     );
@@ -54,13 +76,21 @@ class OrderConfirmationScreen extends ConsumerWidget {
             ),
           ],
         ),
-        body: orderAsync.when(
-          loading: () => const AppLoading(label: 'Fetching your order…'),
-          error: (Object error, StackTrace stack) => AppErrorView(
-            error: error,
-            onRetry: () => ref.invalidate(confirmationOrderProvider(orderId)),
-          ),
-          data: (Order order) => _Confirmation(order: order),
+        body: Column(
+          children: <Widget>[
+            const TestModeBanner(),
+            Expanded(
+              child: orderAsync.when(
+                loading: () => const AppLoading(label: 'Fetching your order…'),
+                error: (Object error, StackTrace stack) => AppErrorView(
+                  error: error,
+                  onRetry: () =>
+                      ref.invalidate(confirmationOrderProvider(orderId)),
+                ),
+                data: (Order order) => _Confirmation(order: order),
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: orderAsync.maybeWhen(
           data: (Order order) => _Actions(order: order),
@@ -188,6 +218,13 @@ class _Header extends StatelessWidget {
         'Order cancelled',
         'Order ${o.orderNumber} was cancelled. Talk to us if that looks wrong.',
       ),
+      final Order o when o.isCashOnDelivery && !o.isPaid => (
+        Icons.check_circle_rounded,
+        AppColors.success,
+        'Order placed — pay ${formatKes(o.totalKes)} on delivery',
+        'Order ${o.orderNumber} is confirmed. Have ${formatKes(o.totalKes)} '
+            "ready when it arrives — we'll let you know as it moves.",
+      ),
       final Order o when o.isPaid => (
         Icons.check_circle_rounded,
         AppColors.success,
@@ -200,7 +237,8 @@ class _Header extends StatelessWidget {
         AppColors.warning,
         'Waiting for payment',
         'Order ${o.orderNumber} is placed but not paid yet. If you have just '
-            'paid, pull down to refresh — confirmation can take a moment.',
+            'paid, pull down to refresh — confirmation can take a moment.'
+            '${o.expiresAt != null ? ' Unpaid orders are cancelled automatically at ${DateFormat('d MMM, HH:mm').format(o.expiresAt!)}.' : ''}',
       ),
     };
 
@@ -223,7 +261,9 @@ class _Header extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Paid by ${PaymentMethodOption.labelForWire(order.paymentMethod)}',
+          order.isCashOnDelivery && !order.isPaid
+              ? 'Payment: cash on delivery'
+              : 'Paid by ${PaymentMethodOption.labelForWire(order.paymentMethod)}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.outline,
           ),

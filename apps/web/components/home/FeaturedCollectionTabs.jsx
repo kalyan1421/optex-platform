@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getProductImageUrl } from '@/lib/product-image';
 import WishlistToggle from '@/components/wishlist/WishlistToggle';
+import { formatKesNumber } from '@optex/ui/lib/format';
 
 const UI_CATEGORIES = [
   {
@@ -65,8 +66,6 @@ export default function FeaturedCollectionTabs({ products, categories }) {
               type="button"
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              data-aos="fade-up"
-              data-aos-delay={index * 100}
               className={`relative flex max-w-[370px] flex-1 cursor-pointer flex-col overflow-hidden rounded-[32px] bg-white p-0 text-left transition-all duration-300 lg:h-[144px] ${isActive ? 'border-brand-blue border-2' : 'border border-[#D4D4D4]'} `}
             >
               {/* Inner image area — fills full card */}
@@ -84,7 +83,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                 <span
                   className="text-center capitalize text-[#000000]"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
                     fontSize: 'clamp(11px, 2.8vw, 14px)',
                     lineHeight: '1.2',
@@ -104,8 +103,6 @@ export default function FeaturedCollectionTabs({ products, categories }) {
           {activeProducts.map((product, index) => (
             <div
               key={product.id}
-              data-aos="fade-up"
-              data-aos-delay={index * 100}
               className="hover:border-brand-blue/50 group flex flex-col gap-3 bg-[#FFFFFF] p-3 transition-colors transition-transform duration-500 hover:-translate-y-1 lg:h-[377px] lg:w-[267.75px] lg:gap-[16px] lg:px-[13px] lg:pb-[1px] lg:pt-[13px]"
               style={{
                 borderRadius: '32px',
@@ -127,22 +124,22 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                     <span
                       className="text-brand-blue"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 700,
                         fontSize: '8px',
                       }}
                     >
-                      KSH.
+                      KES
                     </span>
                     <span
                       className="text-brand-blue"
                       style={{
-                        fontFamily: 'Poppins, sans-serif',
+                        fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 700,
                         fontSize: '16px',
                       }}
                     >
-                      {Number(product.price_kes).toLocaleString()}
+                      {formatKesNumber(product.price_kes, { precise: false })}
                     </span>
                   </div>
                 </div>
@@ -172,7 +169,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                 <p
                   className="uppercase text-[#717182]"
                   style={{
-                    fontFamily: 'Arimo, sans-serif',
+                    fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
                     fontSize: '12px',
                     lineHeight: '18px',
@@ -184,7 +181,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                 <h3
                   className="group-hover:text-brand-blue truncate text-[#000000] transition-colors"
                   style={{
-                    fontFamily: 'Poppins, sans-serif',
+                    fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
                     fontSize: '22px',
                     lineHeight: '33px',
@@ -221,7 +218,11 @@ export default function FeaturedCollectionTabs({ products, categories }) {
           </svg>
           <h3
             className="text-[#000000]"
-            style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 600, fontSize: '24px' }}
+            style={{
+              fontFamily: 'var(--font-poppins), sans-serif',
+              fontWeight: 600,
+              fontSize: '24px',
+            }}
           >
             Check back soon for new styles
           </h3>

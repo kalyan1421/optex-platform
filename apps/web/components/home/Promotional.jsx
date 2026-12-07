@@ -16,7 +16,6 @@ import Link from 'next/link';
 
 const CARDS = [
   {
-    aos: 'fade-right',
     href: '/shop',
     bg: '#1A1A1A',
     image:
@@ -26,19 +25,18 @@ const CARDS = [
       'linear-gradient(180deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.72) 55%, rgba(0,0,0,0.65) 100%)',
     scrimDesktop:
       'linear-gradient(90deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.88) 72%, rgba(0,0,0,0.40) 88%, rgba(0,0,0,0) 100%)',
-    badge: 'Limited Offer',
+    badge: 'Sunglasses',
     badgeClass: 'bg-[#E53935] text-[#FFFFFF]',
     title: (
       <>
-        Buy 1 Get 1 Free <br /> on Winter Shades
+        Polarised Shades <br /> for Every Day
       </>
     ),
-    body: 'Protect your eyes in style with our latest polarized sunglasses. Offer ends this Sunday.',
+    body: 'Protect your eyes in style with polarised sunglasses from our current range.',
     cta: 'Shop Now',
     ctaClass: 'bg-[#FFFFFF] text-[#000000]',
   },
   {
-    aos: 'fade-left',
     href: '/shop',
     bg: '#2E3192',
     image:
@@ -68,7 +66,6 @@ const Promotional = () => {
         {CARDS.map((card) => (
           <div
             key={card.cta}
-            data-aos={card.aos}
             className="group relative flex h-[450px] w-full flex-col overflow-hidden rounded-[40px] lg:h-[500px] lg:flex-1"
             style={{ backgroundColor: card.bg }}
           >
@@ -96,7 +93,7 @@ const Promotional = () => {
               <span
                 className={`inline-flex items-center justify-center rounded-full px-4 py-1.5 uppercase ${card.badgeClass}`}
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '12px',
                   lineHeight: '18px',
@@ -109,7 +106,7 @@ const Promotional = () => {
               <h2
                 className="mt-6 text-[#FFFFFF] lg:mt-[24px] lg:max-w-[444px]"
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: 'clamp(24px, 6vw, 48px)',
                   lineHeight: 1.25,
@@ -122,7 +119,7 @@ const Promotional = () => {
                 className="mt-4 lg:mt-[16px] lg:max-w-[350px]"
                 style={{
                   color: 'rgba(255, 255, 255, 0.85)',
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 400,
                   fontSize: 'clamp(14px, 3.5vw, 18px)',
                   lineHeight: 1.5,
@@ -135,7 +132,7 @@ const Promotional = () => {
                 href={card.href}
                 className={`mt-8 inline-flex min-h-[60px] items-center justify-center rounded-[48px] px-8 shadow-[0px_10px_15px_-3px_rgba(0,0,0,0.1)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100 lg:mt-[32px] ${card.ctaClass}`}
                 style={{
-                  fontFamily: 'Poppins, sans-serif',
+                  fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '16px',
                   lineHeight: '24px',

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Brand blue, used as the notification accent colour. -->
+    <color name="optex_brand_blue">#2E3192</color>
 </resources>

@@ -16,14 +16,17 @@ enum DeliveryOption {
 
 /// How the order will be paid for.
 ///
-/// **Cash on delivery is deliberately absent.** The API withdrew it
-/// (`CheckoutPaymentMethod` in `apps/api/src/modules/orders/dto/checkout.dto.ts`
-/// lists only `mpesa` and `pesapal`, and `OrdersService.checkout` repeats the
-/// rejection as a backstop), so offering it in the app would produce a 400 at
-/// the last step of a filled-in checkout. The Postgres enum still carries `cod`
-/// for historical orders, which is why the order-reading side of this slice
-/// tolerates it — see [PaymentMethodOption.labelForWire].
+/// Cash on delivery is back (contract C8, owner decision 2026-12-07) behind the
+/// server's `COD_ENABLED`. It is only offered when `GET /payments/config`
+/// lists `cod`, so a server with it switched off never sees a COD checkout.
+/// A COD order is placed as `received` / payment `pending` and never enters
+/// the online payment flow.
 enum PaymentMethodOption {
+  cod(
+    'cod',
+    'Cash on delivery',
+    'Pay when your order arrives — cash or M-Pesa to the rider.',
+  ),
   mpesa(
     'mpesa',
     'M-Pesa',
@@ -42,9 +45,29 @@ enum PaymentMethodOption {
   final String label;
   final String description;
 
-  /// Display name for a method read back off an order, including `cod`, which
-  /// can no longer be chosen but still exists on orders placed before it was
-  /// withdrawn.
+  /// True for the rails that collect money inside the app.
+  bool get isOnline => this != PaymentMethodOption.cod;
+
+  /// The online rails — what a placed, unpaid order can be paid with.
+  static const List<PaymentMethodOption> online = <PaymentMethodOption>[
+    PaymentMethodOption.mpesa,
+    PaymentMethodOption.pesapal,
+  ];
+
+  /// The options to offer at checkout for a server [methods] list (wire
+  /// names, server order — `cod` first when enabled, contract C8). Unknown
+  /// names are ignored; an empty result falls back to [online].
+  static List<PaymentMethodOption> forWireMethods(List<String> methods) {
+    final List<PaymentMethodOption> out = <PaymentMethodOption>[
+      for (final String wire in methods)
+        ...PaymentMethodOption.values.where(
+          (PaymentMethodOption o) => o.wire == wire,
+        ),
+    ];
+    return out.isEmpty ? online : out;
+  }
+
+  /// Display name for a method read back off an order.
   static String labelForWire(String? wire) {
     switch (wire) {
       case 'mpesa':
