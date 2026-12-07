@@ -64,6 +64,9 @@ dependencies:
   add_2_calendar: ^3.1.1
   image_cropper: ^14.0.0
   file_picker: ^13.5.0
+  camera: ^0.12.2
+  google_mlkit_face_detection: ^1.0.3
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -91,6 +94,8 @@ flutter:
 
   assets:
     - assets/branding/
+    # Copy of apps/web/lib/tryon-manifest.json; see assets/tryon/README.md.
+    - assets/tryon/tryon-manifest.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

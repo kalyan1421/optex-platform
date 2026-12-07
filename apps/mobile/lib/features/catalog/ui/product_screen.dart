@@ -11,6 +11,7 @@ import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
 import '../domain/lens_option.dart';
 import '../../compare/ui/widgets/compare_toggle.dart';
+import '../../try_on/ui/widgets/try_on_button.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
 import 'widgets/add_to_cart_button.dart';
@@ -24,7 +25,6 @@ import 'widgets/wishlist_button.dart';
 import 'widgets/section_header.dart';
 import 'widgets/star_rating.dart';
 import 'widgets/stock_notice.dart';
-import 'widgets/web_try_on_link.dart';
 
 /// `/product/:slug` — the product detail page.
 ///
@@ -174,7 +174,7 @@ class _Details extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               StockNotice(product: product),
               const SizedBox(height: AppSpacing.md),
-              WebTryOnLink(product: product),
+              TryOnButton(slug: product.slug),
               LensPicker(
                 choice: lens,
                 onChanged: onLensChanged,

@@ -59,6 +59,7 @@ String? appRouteForPath(String path, {String query = ''}) {
     ['shop'] => Routes.shop,
     ['search'] => Routes.search,
     ['compare'] => Routes.compare,
+    ['try-on'] => Routes.tryOn,
 
     // Commerce + orders
     ['cart'] => Routes.cart,
