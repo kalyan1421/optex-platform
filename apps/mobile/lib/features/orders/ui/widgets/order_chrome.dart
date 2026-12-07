@@ -67,6 +67,7 @@ String formatOrderDateTime(DateTime? when) => when == null
   'pending' => (color: AppColors.warning, icon: Icons.schedule_rounded),
   'failed' => (color: AppColors.danger, icon: Icons.error_outline_rounded),
   'refunded' => (color: AppColors.info, icon: Icons.undo_rounded),
+  'partially_refunded' => (color: AppColors.info, icon: Icons.undo_rounded),
   _ => (color: scheme.outline, icon: Icons.help_outline_rounded),
 };
 

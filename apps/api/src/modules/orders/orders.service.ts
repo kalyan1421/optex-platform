@@ -31,6 +31,7 @@ import { AdminListOrdersQueryDto } from './dto/admin-list-orders-query.dto';
 import {
   AdminOrderDetailView,
   AdminOrderPrescriptionView,
+  AdminOrderRefundView,
   AdminOrderSummaryView,
   CheckoutResultView,
   OrderDetailView,
@@ -501,7 +502,7 @@ export class OrdersService {
     const { data, error, count } = await this.supabase.client
       .from('orders')
       .select(
-        'id, order_number, status, payment_status, payment_method, total_kes, discount_kes, created_at, order_items(quantity)',
+        'id, order_number, status, payment_status, payment_method, total_kes, discount_kes, refunded_kes, created_at, order_items(quantity)',
         { count: 'exact' },
       )
       .eq('customer_id', customer.id)
@@ -525,7 +526,7 @@ export class OrdersService {
       .select(
         `
         id, order_number, status, payment_status, payment_method,
-        subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
+        subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes, refunded_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id,
         order_items (
           id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
@@ -654,6 +655,7 @@ export class OrdersService {
         'payment_method',
         'total_kes',
         'discount_kes',
+        'refunded_kes',
         'item_count',
         'customer_name',
         'customer_email',
@@ -668,6 +670,7 @@ export class OrdersService {
         r.paymentMethod,
         r.totalKes,
         r.discountKes,
+        r.refundedKes,
         r.itemCount,
         r.customer?.fullName,
         r.customer?.email,
@@ -713,7 +716,7 @@ export class OrdersService {
       .select(
         `
         id, order_number, status, payment_status, payment_method,
-        total_kes, discount_kes, created_at,
+        total_kes, discount_kes, refunded_kes, created_at,
         order_items(quantity),
         customer:customers!customer_id ( id, email, full_name, phone )
         `,
@@ -980,13 +983,52 @@ export class OrdersService {
       user,
     );
 
-    const [mpesaTransaction, pesapalTransaction, prescription] = await Promise.all([
+    const [mpesaTransaction, pesapalTransaction, prescription, refunds] = await Promise.all([
       mpesaRef ? this.lookupMpesaTransaction(mpesaRef) : Promise.resolve(null),
       pesapalId ? this.lookupPesapalTransaction(pesapalId) : Promise.resolve(null),
       this.lookupOrderPrescription(detail.id),
+      this.lookupRefunds(detail.id),
     ]);
 
-    return { ...detail, branch, mpesaTransaction, pesapalTransaction, prescription };
+    return { ...detail, branch, mpesaTransaction, pesapalTransaction, prescription, refunds };
+  }
+
+  /**
+   * Wave 4 (0091): manual refunds recorded against the order, oldest first.
+   * Best effort — a failure leaves the list empty rather than failing the page
+   * (the refunded total still comes from the order row).
+   */
+  private async lookupRefunds(orderId: string): Promise<AdminOrderRefundView[]> {
+    const { data, error } = await this.supabase.client
+      .from('order_refunds')
+      .select('id, amount_kes, method, reference, note, refunded_at, recorded_by_role, created_at')
+      .eq('order_id', orderId)
+      .order('refunded_at', { ascending: true });
+    if (error) {
+      this.logger.warn(`Could not load refunds for order ${orderId}: ${error.message}`);
+      return [];
+    }
+    return (
+      (data ?? []) as Array<{
+        id: string;
+        amount_kes: number | string;
+        method: string;
+        reference: string | null;
+        note: string | null;
+        refunded_at: string;
+        recorded_by_role: string | null;
+        created_at: string;
+      }>
+    ).map((r) => ({
+      id: r.id,
+      amountKes: Number(r.amount_kes),
+      method: r.method,
+      reference: r.reference,
+      note: r.note,
+      refundedAt: r.refunded_at,
+      recordedByRole: r.recorded_by_role,
+      createdAt: r.created_at,
+    }));
   }
 
   /** The most recent prescription linked to the order, when there is one. */
@@ -1113,7 +1155,7 @@ export class OrdersService {
       .select(
         `
         id, order_number, status, payment_status, payment_method,
-        subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
+        subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes, refunded_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id, branch_id,
         mpesa_ref, pesapal_id,
         customer:customers!customer_id ( id, email, full_name, phone ),
@@ -1168,6 +1210,7 @@ export class OrdersService {
       paymentMethod: row.payment_method ?? null,
       totalKes: Number(row.total_kes),
       discountKes: Number(row.discount_kes ?? 0),
+      refundedKes: Number(row.refunded_kes ?? 0),
       itemCount,
       createdAt: row.created_at,
       expiresAt: orderExpiresAt(row, this.paymentTtlMinutes),
@@ -1211,6 +1254,7 @@ export class OrdersService {
       vatKes: Number(row.vat_kes ?? 0),
       shippingKes: Number(row.shipping_kes ?? 0),
       totalKes: Number(row.total_kes),
+      refundedKes: Number(row.refunded_kes ?? 0),
       promoCode: row.promo_code ?? null,
       shipping: row.shipping ?? null,
       notes: row.notes ?? null,
@@ -1336,6 +1380,8 @@ interface OrderRow {
   payment_method: string | null;
   total_kes: number;
   discount_kes: number | null;
+  /** Wave 4 (0091): manual refunds recorded against the order. */
+  refunded_kes?: number | string | null;
   created_at: string;
 }
 
@@ -1351,6 +1397,7 @@ interface OrderDetailRow {
   vat_kes: number | null;
   shipping_kes: number | null;
   total_kes: number;
+  refunded_kes?: number | string | null;
   promo_code: string | null;
   shipping: unknown | null;
   notes: string | null;

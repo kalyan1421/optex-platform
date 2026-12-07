@@ -53,6 +53,17 @@ export const envSchema = z
     // `validate()` returns the parsed output, which drops keys the schema does
     // not name, so an undeclared var only ever worked as a real shell/host env var.
     MFA_ENFORCEMENT_ENABLED: z.string().optional(),
+    // Wave 4: comma list of roles that must complete the aal2 step-up. Default
+    // `super_admin`; super_admin is always included (see auth/mfa-roles.ts).
+    MFA_REQUIRED_ROLES: z.string().optional(),
+
+    // Wave 4: error monitoring. Off unless SENTRY_DSN is set. Read from the
+    // real process environment by `observability/instrument.ts` (which runs
+    // before ConfigModule); declared so a `.env` value survives validation.
+    SENTRY_DSN: z.string().optional(),
+    SENTRY_ENVIRONMENT: z.string().optional(),
+    SENTRY_RELEASE: z.string().optional(),
+    SENTRY_TRACES_SAMPLE_RATE: z.string().optional(),
 
     // Forwarding hops in front of the API whose `X-Forwarded-For` entries are
     // trusted (read by `main.ts`). Declared so a value in `.env` survives

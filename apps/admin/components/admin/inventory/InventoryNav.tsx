@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   Truck,
   AlertTriangle,
+  ClipboardList,
 } from 'lucide-react';
 import { useCurrentUser } from '@/lib/user-context';
 
@@ -36,6 +37,12 @@ const TABS = [
     href: '/inventory/receiving',
     label: 'Receiving',
     Icon: PackagePlus,
+    permission: 'inventory.receive',
+  },
+  {
+    href: '/inventory/purchase-orders',
+    label: 'Purchase orders',
+    Icon: ClipboardList,
     permission: 'inventory.receive',
   },
   {

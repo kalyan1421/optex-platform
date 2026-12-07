@@ -46,6 +46,7 @@ import { Skeleton } from '../ui/skeleton';
 import { TableSkeleton } from '../ui/table-skeleton';
 import { describeLensParts, lensLines, lensPrescriptionNote } from './orders/lens';
 import { printOrder } from './orders/invoice';
+import { RefundsPanel } from './orders/RefundsPanel';
 
 const STATUS_TABS: { key: string; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -365,7 +366,8 @@ export function Orders() {
     refreshTimeline(order.id);
   }
 
-  const isUnpaid = (o: AdminOrderSummary) => o.paymentStatus !== 'paid';
+  const isUnpaid = (o: AdminOrderSummary) =>
+    o.paymentStatus !== 'paid' && o.paymentStatus !== 'partially_refunded';
   const isCod = (o: AdminOrderSummary) => o.paymentMethod === 'cod';
   // Moving an unpaid, non-COD order forward ships goods nobody has paid for.
   // COD is expected to be unpaid until delivery, so it gets a note, not a gate.
@@ -409,7 +411,12 @@ export function Orders() {
   }
 
   function isCodUnpaid(o: AdminOrderSummary) {
-    return isCod(o) && o.paymentStatus !== 'paid' && o.paymentStatus !== 'refunded';
+    return (
+      isCod(o) &&
+      o.paymentStatus !== 'paid' &&
+      o.paymentStatus !== 'refunded' &&
+      o.paymentStatus !== 'partially_refunded'
+    );
   }
 
   async function markCollected(order: AdminOrderSummary, note?: string) {
@@ -868,6 +875,30 @@ export function Orders() {
                   })()}
                 </div>
               </div>
+
+              {/* Refunds (wave 4) */}
+              <RefundsPanel
+                orderId={selected.id}
+                totalKes={Number(selected.totalKes)}
+                refundedKes={Number(detail?.refundedKes ?? selected.refundedKes ?? 0)}
+                paymentStatus={selected.paymentStatus}
+                refunds={detail?.refunds}
+                onRecorded={({ refundedKes, paymentStatus, refund }) => {
+                  setSelected((prev) => (prev ? { ...prev, refundedKes, paymentStatus } : prev));
+                  setDetail((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          refundedKes,
+                          paymentStatus,
+                          refunds: [...(prev.refunds ?? []), refund],
+                        }
+                      : prev,
+                  );
+                  setReloadKey((k) => k + 1);
+                  refreshTimeline(selected.id);
+                }}
+              />
 
               {/* Order items */}
               <div>

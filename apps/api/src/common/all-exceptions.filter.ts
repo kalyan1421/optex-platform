@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { captureServerError } from '../observability/sentry';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -57,6 +58,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `${request.method} ${request.url} -> ${statusCode}${this.describeCause(exception)}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
+      // Only unexpected failures go to error monitoring (no-op without
+      // SENTRY_DSN). The route pattern, not the URL, so ids and query strings
+      // never become tags.
+      captureServerError(exception, {
+        method: request.method,
+        route: (request as Request & { route?: { path?: string } }).route?.path,
+        requestId,
+        status: statusCode,
+      });
     } else {
       // The cause of a 4xx (e.g. the PostgREST error behind a generic 400 from
       // `toHttpException`) is logged here, never sent to the client.

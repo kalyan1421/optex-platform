@@ -2,7 +2,7 @@
   "name": "@optex/api",
   "version": "0.1.0",
   "private": true,
-  "description": "OPTEX backend API (NestJS) \u2014 Optex Opticians Kenya",
+  "description": "OPTEX backend API (NestJS) — Optex Opticians Kenya",
   "license": "UNLICENSED",
   "scripts": {
     "dev": "nest start --watch",
@@ -25,6 +25,7 @@
     "@nestjs/swagger": "^11.0.0",
     "@nestjs/terminus": "^11.0.0",
     "@nestjs/throttler": "^6.2.0",
+    "@sentry/nestjs": "^11.23.0",
     "@supabase/supabase-js": "^2.45.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",

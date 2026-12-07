@@ -20,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { AccountModule } from './modules/account/account.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
+import { OpsModule } from './modules/ops/ops.module';
 import { AdminMetricsModule } from './modules/admin-metrics/admin-metrics.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthFlowModule } from './modules/auth/auth-flow.module';
@@ -156,6 +157,8 @@ import { SupabaseService } from './supabase/supabase.service';
     ReportsModule,
     // CR-01 R5 (optometrist consultations + e-prescriptions)
     ClinicModule,
+    // Wave 4 ops & finance: refunds, purchase orders, weekly report digest
+    OpsModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

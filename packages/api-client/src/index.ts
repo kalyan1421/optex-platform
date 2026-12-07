@@ -19,3 +19,4 @@ export * from './admin-ops';
 export * from './lenses';
 export * from './reports-types';
 export * from './clinic';
+export * from './ops';

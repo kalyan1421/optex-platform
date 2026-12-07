@@ -26,8 +26,20 @@ import {
  */
 const PAID_ORDER_STATUSES = ['processing', 'dispatched', 'delivered'] as const;
 
-/** Payment status that confirms money was actually captured. */
-const PAID_PAYMENT_STATUS = 'paid';
+/**
+ * Payment statuses that confirm money was captured and not fully given back.
+ * Wave 4 (0090/0091): a partially refunded order is still a sale, counted net
+ * of its refunds; a fully refunded one is not. Same rule as the Reports
+ * functions (migration 0092), so the two never disagree on revenue.
+ */
+const COUNTED_PAYMENT_STATUSES = ['paid', 'partially_refunded'] as const;
+
+/** total_kes net of recorded refunds, as a row the existing folds can sum. */
+const netOfRefunds = <
+  T extends { total_kes: number | string; refunded_kes?: number | string | null },
+>(
+  row: T,
+): T => ({ ...row, total_kes: Number(row.total_kes) - Number(row.refunded_kes ?? 0) });
 
 /**
  * Hard cap on rows fetched in a single bounded aggregation. The Supabase JS
@@ -54,6 +66,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** Minimal row shapes pulled from Supabase for aggregation. */
 interface OrderRevenueRow {
   total_kes: number | string;
+  refunded_kes?: number | string | null;
   created_at: string;
   payment_method: string | null;
 }
@@ -163,16 +176,16 @@ export class AdminMetricsService {
   private async fetchPaidOrderRevenue(fromIso: string, toIso: string): Promise<OrderRevenueRow[]> {
     const { data, error } = await this.supabase.client
       .from('orders')
-      .select('total_kes, created_at, payment_method')
+      .select('total_kes, refunded_kes, created_at, payment_method')
       .gte('created_at', fromIso)
       .lte('created_at', toIso)
       .in('status', [...PAID_ORDER_STATUSES])
-      .eq('payment_status', PAID_PAYMENT_STATUS)
+      .in('payment_status', [...COUNTED_PAYMENT_STATUSES])
       .order('created_at', { ascending: true })
       .limit(ROW_CAP);
 
     if (error) throw toHttpException(error);
-    return (data ?? []) as OrderRevenueRow[];
+    return ((data ?? []) as OrderRevenueRow[]).map(netOfRefunds);
   }
 
   /**
@@ -189,10 +202,10 @@ export class AdminMetricsService {
     const [monthOrders, todayOrders, todayAppts] = await Promise.all([
       this.supabase.client
         .from('orders')
-        .select('total_kes')
+        .select('total_kes, refunded_kes')
         .gte('created_at', startOfMonth)
         .in('status', [...PAID_ORDER_STATUSES])
-        .eq('payment_status', PAID_PAYMENT_STATUS),
+        .in('payment_status', [...COUNTED_PAYMENT_STATUSES]),
       this.supabase.client
         .from('orders')
         .select('id', { count: 'exact', head: true })
@@ -205,10 +218,9 @@ export class AdminMetricsService {
         .lt('scheduled_at', endOfDay),
     ]);
 
-    const revenueMonthKes = ((monthOrders.data ?? []) as { total_kes: number | string }[]).reduce(
-      (sum, o) => sum + Number(o.total_kes),
-      0,
-    );
+    const revenueMonthKes = (
+      (monthOrders.data ?? []) as { total_kes: number | string; refunded_kes?: number | string }[]
+    ).reduce((sum, o) => sum + Number(netOfRefunds(o).total_kes), 0);
 
     return {
       revenueMonthKes: this.round2(revenueMonthKes),
@@ -294,7 +306,7 @@ export class AdminMetricsService {
       .gte('order.created_at', fromIso)
       .lte('order.created_at', toIso)
       .in('order.status', [...PAID_ORDER_STATUSES])
-      .eq('order.payment_status', PAID_PAYMENT_STATUS)
+      .in('order.payment_status', [...COUNTED_PAYMENT_STATUSES])
       .limit(ROW_CAP);
 
     if (error) throw toHttpException(error);

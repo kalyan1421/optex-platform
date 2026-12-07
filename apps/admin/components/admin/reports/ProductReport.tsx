@@ -180,7 +180,15 @@ export function ProductReport() {
     {
       label: 'Revenue',
       value: s ? formatKes(s.revenueKes) : '—',
-      sub: 'Line revenue, paid orders',
+      sub: 'Line revenue, paid orders, net of refunds',
+    },
+    {
+      label: 'Gross margin',
+      value: s && s.grossMarginKes != null ? formatKes(s.grossMarginKes) : '—',
+      sub:
+        s && s.grossMarginPct != null
+          ? `${s.grossMarginPct}% on costed units · ${fmtNum(s.costCoveragePct, '%')} cost coverage`
+          : 'No sold unit has a GRN cost yet',
     },
     {
       label: 'Units sold',
@@ -236,7 +244,7 @@ export function ProductReport() {
       )}
       <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
         {kpis.map((k) => (
           <Card key={k.label}>
             <CardContent className="p-5">
@@ -274,7 +282,9 @@ export function ProductReport() {
           <CardTitle>Details</CardTitle>
           <CardDescription>
             Sell-through = sold ÷ (sold + stock on hand). Days of cover = stock ÷ average daily
-            sales in the range. Stock is today&apos;s, not as of the range end.
+            sales in the range. Stock is today&apos;s, not as of the range end. Margin uses the GRN
+            cost of the serials sold; opening stock has no cost, so margin covers only the costed
+            units (see Coverage) and is never estimated. The CSV export includes the margin columns.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -342,10 +352,19 @@ export function ProductReport() {
                   {header('Sell-through', 'sellThrough')}
                   {header('Cover (days)', 'daysOfCover')}
                   {header('Last sold', 'lastSold')}
+                  <th className="px-2 py-2 text-right text-xs font-medium text-gray-500">COGS</th>
+                  {header('Margin', 'margin', 'Gross margin on costed units, KES')}
+                  {header('Margin %', 'marginPct', 'Gross margin ÷ revenue of costed units')}
+                  <th
+                    className="px-2 py-2 text-right text-xs font-medium text-gray-500"
+                    title="Share of units sold that have a GRN cost"
+                  >
+                    Coverage
+                  </th>
                 </tr>
               </thead>
               {loading ? (
-                <TableSkeleton cols={10} />
+                <TableSkeleton cols={14} />
               ) : (
                 <tbody>
                   {(data?.items ?? []).map((r) => (
@@ -384,6 +403,16 @@ export function ProductReport() {
                         ) : (
                           fmtDate(r.lastSoldAt)
                         )}
+                      </td>
+                      <td className="px-2 py-2.5 text-right">
+                        {r.cogsKes != null ? formatKes(r.cogsKes) : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-right">
+                        {r.grossMarginKes != null ? formatKes(r.grossMarginKes) : '—'}
+                      </td>
+                      <td className="px-2 py-2.5 text-right">{fmtNum(r.grossMarginPct, '%')}</td>
+                      <td className="px-2 py-2.5 text-right text-gray-500">
+                        {fmtNum(r.costCoveragePct, '%')}
                       </td>
                     </tr>
                   ))}

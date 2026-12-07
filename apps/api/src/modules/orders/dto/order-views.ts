@@ -39,6 +39,11 @@ export interface OrderSummaryView {
   paymentMethod: string | null;
   totalKes: number;
   discountKes: number;
+  /**
+   * Wave 4: total of manual refunds recorded against the order (0091), KES.
+   * 0 when none. Customers see "Refunded KES X" when it is above 0.
+   */
+  refundedKes: number;
   itemCount: number;
   createdAt: string;
   /**
@@ -96,6 +101,20 @@ export interface AdminOrderDetailView extends OrderDetailView {
   pesapalTransaction: OrderPaymentTransactionView | null;
   /** The prescription uploaded for this order (most recent), when there is one. */
   prescription: AdminOrderPrescriptionView | null;
+  /** Wave 4: manual refunds recorded against the order, oldest first. */
+  refunds: AdminOrderRefundView[];
+}
+
+/** One manual refund (0091). Optex does not refund automatically. */
+export interface AdminOrderRefundView {
+  id: string;
+  amountKes: number;
+  method: string;
+  reference: string | null;
+  note: string | null;
+  refundedAt: string;
+  recordedByRole: string | null;
+  createdAt: string;
 }
 
 /**

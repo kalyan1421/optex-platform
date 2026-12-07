@@ -28,6 +28,7 @@ import {
   toastError,
   todayStamp,
 } from '@/lib/feedback';
+import { RefundsLedger } from './payments/RefundsLedger';
 import type { AdminPayment, PaymentProvider, PaymentsNeedingAttention } from '@optex/api-client';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -631,6 +632,7 @@ export function Payments() {
           </TabsTrigger>
           <TabsTrigger value="pesapal">Pesapal</TabsTrigger>
           {canReadOrders && <TabsTrigger value="cod">COD Tracking</TabsTrigger>}
+          <TabsTrigger value="refunds">Refunds</TabsTrigger>
         </TabsList>
 
         {/* ── Needs attention (SPEC-06 R5 + R7, C5 late payments) ── */}
@@ -855,6 +857,7 @@ export function Payments() {
                                 {canCollectCod &&
                                   c.payment_status !== 'paid' &&
                                   c.payment_status !== 'refunded' &&
+                                  c.payment_status !== 'partially_refunded' &&
                                   c.status !== 'cancelled' && (
                                     <Button
                                       size="sm"
@@ -888,6 +891,10 @@ export function Payments() {
             </Card>
           </TabsContent>
         )}
+
+        <TabsContent value="refunds" className="mt-6">
+          {activeTab === 'refunds' && <RefundsLedger />}
+        </TabsContent>
       </Tabs>
 
       {/* ── Reconcile (link) dialog ── */}

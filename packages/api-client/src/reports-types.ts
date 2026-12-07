@@ -17,7 +17,9 @@ export type ProductReportSort =
   | 'stock'
   | 'sellThrough'
   | 'daysOfCover'
-  | 'lastSold';
+  | 'lastSold'
+  | 'margin'
+  | 'marginPct';
 export type ProductReportOnly = 'all' | 'sold' | 'unsold' | 'never_sold';
 export type BranchReportSort =
   | 'rank'
@@ -72,6 +74,16 @@ export interface ProductReportRow {
   daysOfCover: number | null;
   lastSoldAt: string | null;
   neverSold: boolean;
+  /**
+   * Wave 4 margin. Revenue is net of refunds. Cost is known only for units
+   * received through a GRN; margin covers those units alone and is null when
+   * none has a cost (never estimated).
+   */
+  costedUnits: number;
+  costCoveragePct: number | null;
+  cogsKes: number | null;
+  grossMarginKes: number | null;
+  grossMarginPct: number | null;
 }
 
 export interface ProductReportSummary {
@@ -83,6 +95,11 @@ export interface ProductReportSummary {
   rowsSold: number;
   productsNeverSold: number;
   neverSoldStockUnits: number;
+  costedUnits: number;
+  costCoveragePct: number | null;
+  cogsKes: number | null;
+  grossMarginKes: number | null;
+  grossMarginPct: number | null;
 }
 
 export interface ProductReportResponse {

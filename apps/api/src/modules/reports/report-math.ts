@@ -200,3 +200,54 @@ export function paginate<T>(rows: T[], page: number, pageSize: number): T[] {
   const start = (Math.max(page, 1) - 1) * pageSize;
   return rows.slice(start, start + pageSize);
 }
+
+/**
+ * Gross margin from sold units' recorded cost (wave 4, CR-01 R3 remainder).
+ *
+ * Cost is known only for units received through a GRN (`product_serials.
+ * cost_price_kes`); opening stock and "found" units have NULL cost and are
+ * NEVER given one. So margin is computed on the costed units only:
+ *
+ *   grossMargin    = costedRevenue - cogs          (KES, costed units only)
+ *   grossMarginPct = grossMargin / costedRevenue   (%)
+ *   coverage       = costedUnits / unitsSold       (%)
+ *
+ * With no costed unit every margin figure is `null` (unknown, not 0 or 100%).
+ * Revenue figures are already net of refunds (migration 0092).
+ */
+export interface MarginInput {
+  unitsSold: number;
+  costedUnits: number;
+  costedRevenueKes: number;
+  cogsKes: number;
+}
+
+export interface MarginFigures {
+  costedUnits: number;
+  costCoveragePct: number | null;
+  cogsKes: number | null;
+  grossMarginKes: number | null;
+  grossMarginPct: number | null;
+}
+
+export function marginFigures(m: MarginInput): MarginFigures {
+  const costed = Math.min(Math.max(m.costedUnits, 0), Math.max(m.unitsSold, 0));
+  const coverage = pct(costed, m.unitsSold);
+  if (costed <= 0) {
+    return {
+      costedUnits: 0,
+      costCoveragePct: coverage,
+      cogsKes: null,
+      grossMarginKes: null,
+      grossMarginPct: null,
+    };
+  }
+  const margin = round2(m.costedRevenueKes - m.cogsKes);
+  return {
+    costedUnits: costed,
+    costCoveragePct: coverage,
+    cogsKes: round2(m.cogsKes),
+    grossMarginKes: margin,
+    grossMarginPct: pct(margin, m.costedRevenueKes),
+  };
+}

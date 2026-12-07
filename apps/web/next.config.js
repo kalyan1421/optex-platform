@@ -22,6 +22,20 @@ const API_PROXY_ORIGIN = (
  * breaks sign-in and made the checkout e2e specs hang on a page that never
  * settled. Derived rather than hardcoded so each environment allows its own.
  */
+/**
+ * Wave 4: origin of the Sentry ingest host from NEXT_PUBLIC_SENTRY_DSN, so
+ * browser error reports pass the CSP. Empty (no change) when unset.
+ */
+function sentryOrigin() {
+  const raw = process.env.NEXT_PUBLIC_SENTRY_DSN;
+  if (!raw) return '';
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return '';
+  }
+}
+
 function supabaseOrigin() {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!raw) return '';
@@ -144,7 +158,7 @@ const nextConfig = {
               "font-src 'self' data:",
               // Same-origin for the API (the /api rewrite proxies onward), plus
               // the Supabase origin the browser client authenticates against.
-              `connect-src 'self' ${supabaseOrigin()}${GA_CONNECT}`.trim(),
+              `connect-src 'self' ${supabaseOrigin()}${GA_CONNECT} ${sentryOrigin()}`.trim(),
               // The branch locator and the contact page both embed a Google
               // Maps iframe (maps.google.com/maps?...&output=embed). With no
               // frame-src, that fell back to default-src 'self' and silently

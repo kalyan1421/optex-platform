@@ -87,7 +87,8 @@ export function paymentState(order, now = Date.now()) {
   const status = order.status;
   const pay = order.paymentStatus;
   if (pay === 'refunded') return 'refunded';
-  if (pay === 'paid') return 'paid';
+  // A partial refund leaves the order paid; the refunded amount is shown separately.
+  if (pay === 'paid' || pay === 'partially_refunded') return 'paid';
   if (status === 'cancelled') return 'cancelled';
   if (order.paymentMethod === 'cod') return 'cod';
   if (status === 'pending_payment' && order.expiresAt && Date.parse(order.expiresAt) <= now) {

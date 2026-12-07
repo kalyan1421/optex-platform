@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { PermissionsService } from '../modules/permissions/permissions.service';
 import type { AuthUser } from './auth-user';
 import { PERMISSION_KEY } from './decorators';
+import { mfaRequiredFor } from './mfa-roles';
 
 /**
  * Off switch for the `super_admin` MFA step-up check below, for exactly one
@@ -28,8 +29,9 @@ const mfaEnforcementEnabled = (): boolean => process.env.MFA_ENFORCEMENT_ENABLED
  * `role_permissions` — the CR-01 R1 matrix (migration 0025), editable as data
  * rather than requiring a deploy to add a role or grant.
  *
- * R1 1e: additionally requires `aal2` for `super_admin` on any
- * permission-gated route (SPEC-08: "2FA | Super Admin") — a valid-but-
+ * R1 1e: additionally requires `aal2` for `super_admin` — and, since wave 4,
+ * for every role listed in `MFA_REQUIRED_ROLES` (see `mfa-roles.ts`;
+ * super_admin is always included) — on any permission-gated route (SPEC-08: "2FA | Super Admin") — a valid-but-
  * unverified super_admin token (curl, Postman, a compromised admin-panel
  * dependency) cannot reach a privileged route directly, independent of
  * whatever `apps/admin/middleware.ts` does. Checked after the permission
@@ -66,7 +68,7 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Insufficient permissions');
     }
 
-    if (mfaEnforcementEnabled() && user.role === 'super_admin' && user.aal !== 'aal2') {
+    if (mfaEnforcementEnabled() && mfaRequiredFor(user.role) && user.aal !== 'aal2') {
       throw new ForbiddenException(
         'This action requires step-up authentication (2FA) — complete your authenticator app challenge and try again',
       );

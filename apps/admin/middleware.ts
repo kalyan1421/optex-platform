@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isStaffRole } from './lib/roles';
 import { decodeAal } from './lib/aal';
+import { mfaRequiredFor } from './lib/mfa-roles';
 
-/** Reachable by a signed-in super_admin regardless of AAL — see the redirect below. */
+/** Reachable by a signed-in MFA-required role regardless of AAL — see the redirect below. */
 const MFA_ROUTES = ['/mfa-setup', '/mfa-challenge'];
 
 /**
@@ -94,14 +95,15 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
 
-    // R1 1e: super_admin must complete an aal2 step-up before reaching
+    // R1 1e: super_admin (and, since wave 4, every role in MFA_REQUIRED_ROLES —
+    // lib/mfa-roles.ts) must complete an aal2 step-up before reaching
     // anything but the MFA pages themselves — mirrors PermissionsGuard's
     // server-side enforcement (apps/api/src/auth/permissions.guard.ts), which
     // is the check that actually matters; this one exists so a super_admin
     // hits a purpose-built setup/challenge screen instead of a wall of 403s
     // from every page they land on.
     const isMfaRoute = MFA_ROUTES.some((r) => request.nextUrl.pathname.startsWith(r));
-    if (MFA_ENFORCEMENT_ENABLED && role === 'super_admin' && !isMfaRoute) {
+    if (MFA_ENFORCEMENT_ENABLED && mfaRequiredFor(role) && !isMfaRoute) {
       const {
         data: { session },
       } = await supabase.auth.getSession();

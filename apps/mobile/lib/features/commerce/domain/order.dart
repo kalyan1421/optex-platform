@@ -109,7 +109,9 @@ class Order {
   /// (contract C5). Null for every other status, and for older servers.
   final DateTime? expiresAt;
 
-  bool get isPaid => paymentStatus == 'paid';
+  /// A partial refund (wave 4) leaves the order paid.
+  bool get isPaid =>
+      paymentStatus == 'paid' || paymentStatus == 'partially_refunded';
   bool get isCancelled => status == 'cancelled';
 
   /// Cash on delivery (contract C8): placed as `received`, paid at the door.

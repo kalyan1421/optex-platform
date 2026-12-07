@@ -18,6 +18,8 @@ export const PRODUCT_SORTS = [
   'sellThrough',
   'daysOfCover',
   'lastSold',
+  'margin',
+  'marginPct',
 ] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 

@@ -17,6 +17,8 @@ export const READY_TIMEOUT_MS = 3_000;
 export const SCHEMA_PROBES: { migration: string; table: string; column: string }[] = [
   { migration: '0051', table: 'orders', column: 'payment_reference' },
   { migration: '0046', table: 'customers', column: 'deleted_at' },
+  { migration: '0091', table: 'orders', column: 'refunded_kes' },
+  { migration: '0093', table: 'goods_received_notes', column: 'purchase_order_id' },
 ];
 
 interface ReadyResponse {

@@ -1329,6 +1329,11 @@ export default function Page() {
                         <span className="text-[16px] font-black">
                           {formatKesNumber(order.totalKes)}
                         </span>
+                        {Number(order.refundedKes) > 0 && (
+                          <span className="mt-1 block text-[11px] font-bold text-gray-500">
+                            Refunded KES {formatKesNumber(order.refundedKes)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-6 sm:px-8">
                         <div className="flex flex-col items-start gap-2">
