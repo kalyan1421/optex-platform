@@ -196,7 +196,7 @@ let products: Awaited<ReturnType<typeof photoProducts>> = [];
 test.beforeAll(async () => {
   const res = await fetch(`${API_URL}/api/payments/config`);
   const cfg = await res.json();
-  expect(cfg, 'API must run with PAYMENTS_MODE=mock and COD_ENABLED=true').toEqual({
+  expect(cfg, 'API must run with PAYMENTS_MODE=mock and COD_ENABLED=true').toMatchObject({
     mode: 'mock',
     methods: ['cod', 'mpesa', 'pesapal'],
   });

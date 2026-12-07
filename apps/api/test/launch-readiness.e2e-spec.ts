@@ -108,7 +108,11 @@ describe('Launch readiness (e2e)', () => {
 
   it('GET /api/payments/config is public and reports mock mode, cash on delivery first', async () => {
     const res = await http().get('/api/payments/config').expect(200);
-    expect(res.body).toEqual({ mode: 'mock', methods: ['cod', 'mpesa', 'pesapal'] });
+    expect(res.body).toEqual({
+      mode: 'mock',
+      methods: ['cod', 'mpesa', 'pesapal'],
+      promoCodes: expect.any(Boolean),
+    });
   });
 
   it('GET /api/health/ready answers 200 when the database is reachable', async () => {

@@ -41,7 +41,7 @@ async function signUpFreshAccount(page: Page): Promise<void> {
  */
 async function selectFirstAvailableSlot(page: Page): Promise<void> {
   const dateInput = page.locator('input[type="date"]');
-  const timeSelect = page.locator('select');
+  const timeSelect = page.locator('select#appointment-time');
 
   for (let daysAhead = 1; daysAhead <= 14; daysAhead++) {
     const d = new Date();
@@ -103,6 +103,14 @@ test('a signed-in customer books an appointment end to end', async ({ page }) =>
   await phoneField.fill('0712345678');
 
   await page.getByRole('button', { name: /^book appointment$/i }).click();
+
+  // First booking asks once for the health-data consent (wave 4).
+  const consent = page.getByRole('button', { name: /i agree to optex storing/i });
+  const asked = await consent
+    .waitFor({ state: 'visible', timeout: 8_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (asked) await consent.click();
 
   // ── Confirmation ──
   await expect(page.getByText(/appointment requested/i)).toBeVisible({ timeout: 15_000 });
