@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { LegalPage } from '@/components/legal/LegalPage';
 import { serializeJsonLd } from '@/lib/json-ld';
-import { DELIVERY_FEE_KES } from '@/lib/pricing';
+import { loadDeliverySettings } from '@/lib/delivery-server';
 import { kes } from '@/lib/money';
 import { BUSINESS } from '@/lib/business';
 
@@ -12,15 +12,27 @@ export const metadata = {
   alternates: { canonical: '/faq' },
 };
 
+/** Delivery answer built from the admin-configured settings. */
+function deliveryAnswer(s) {
+  const free =
+    s.freeOverKes !== null && s.freeOverKes !== undefined
+      ? ` Delivery is free on orders of ${kes(s.freeOverKes)} or more.`
+      : '';
+  const pickup = s.pickupInStore
+    ? ' Collecting your order from an Optex branch is always free.'
+    : '';
+  return `Delivery is ${kes(s.flatFeeKes)} per order anywhere we deliver in Kenya.${free}${pickup}`;
+}
+
 /** Plain-text answers so the same copy feeds the page and the FAQPage JSON-LD. */
-const FAQS = [
+const buildFaqs = (delivery) => [
   {
     q: 'How can I pay?',
     a: 'You can pay cash on delivery (pay the courier or the branch when you receive your order), by M-Pesa — we send a payment prompt to your phone — or by card and other methods on Pesapal’s secure payment page.',
   },
   {
     q: 'How much is delivery?',
-    a: `Delivery is a flat ${kes(DELIVERY_FEE_KES)} per order anywhere we deliver in Kenya. Collecting your order from an Optex branch is free.`,
+    a: deliveryAnswer(delivery),
   },
   {
     q: 'How long does delivery take?',
@@ -68,7 +80,8 @@ const LINKS = {
   'How do I contact Optex?': '/contact',
 };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const FAQS = buildFaqs(await loadDeliverySettings());
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

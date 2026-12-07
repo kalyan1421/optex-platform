@@ -1,33 +1,12 @@
 import Link from 'next/link';
 import { LegalPage, Section, Bullets } from '@/components/legal/LegalPage';
-import { DELIVERY_FEE_KES } from '@/lib/pricing';
 import { kes } from '@/lib/money';
-import { publicApi } from '@/lib/api-server';
-
-/**
- * The fee and threshold are admin-configurable (Admin → Settings → Lenses &
- * delivery). Read them from the public API, falling back to the historic flat
- * fee when the API is unreachable (e.g. at build time).
- */
-async function loadDeliverySettings() {
-  try {
-    return await publicApi({
-      revalidate: 300,
-      tags: ['delivery-settings'],
-    }).lenses.deliverySettings();
-  } catch {
-    return {
-      flatFeeKes: DELIVERY_FEE_KES,
-      freeOverKes: null,
-      nairobiSameDay: false,
-      pickupInStore: true,
-    };
-  }
-}
+import { loadDeliverySettings } from '@/lib/delivery-server';
 
 export const metadata = {
   title: 'Delivery Policy | Optex Opticians',
-  description: 'Delivery across Kenya for a flat fee, or free collection from an Optex branch.',
+  description:
+    'Delivery across Kenya, free over a set order value, or free collection from an Optex branch.',
   alternates: { canonical: '/delivery' },
 };
 
