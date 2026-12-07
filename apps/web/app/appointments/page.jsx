@@ -291,7 +291,17 @@ export default function Page() {
   useEffect(() => {
     api.branches
       .list()
-      .then(setBranches)
+      .then((list) => {
+        setBranches(list);
+        // "Book eye test here" on the branch locator links to
+        // /appointments?branch=<id>; preselect that branch when it is listed.
+        const wanted = new URLSearchParams(window.location.search).get('branch');
+        const match = wanted ? list.find((b) => b.id === wanted) : null;
+        if (match) {
+          setSelectedBranch(match);
+          setStep(2);
+        }
+      })
       .catch(console.error)
       .finally(() => setBranchLoading(false));
   }, []);

@@ -96,6 +96,18 @@ function writeGuestCart(items) {
   }
 }
 
+/** One-line toast text for reorder lines that could not be fully restored. */
+function summariseUnavailable(unavailable = []) {
+  if (!unavailable.length) return '';
+  const parts = unavailable.map((u) => {
+    if (u.reason === 'limited_stock')
+      return `${u.name} (only ${u.added} of ${u.requested} in stock)`;
+    if (u.reason === 'out_of_stock') return `${u.name} (out of stock)`;
+    return `${u.name} (no longer available)`;
+  });
+  return `Not added: ${parts.join(', ')}.`;
+}
+
 export const CartProvider = ({ children }) => {
   const [items, setItems] = useState([]);
   const [cartId, setCartId] = useState(null);
@@ -413,6 +425,28 @@ export const CartProvider = ({ children }) => {
     return cart;
   };
 
+  /**
+   * "Buy again" (SPEC-06 R10): copies an order's still-available lines into
+   * the signed-in customer's cart via `POST /orders/:id/reorder`, then reports
+   * through the same toasts every other cart mutation uses — the success toast
+   * for what went in, the error toast (which stays until dismissed) for what
+   * could not. Returns the API result so the caller can navigate on success.
+   */
+  const reorder = async (orderId) => {
+    if (!user) throw new Error('Sign in to reorder.');
+    const result = await api.orders.reorder(orderId);
+    applyCart(result.cart);
+    setError(summariseUnavailable(result.unavailable));
+    if (result.added > 0) {
+      setAddedNotice(
+        `${result.added} item${result.added === 1 ? '' : 's'} from your order added to your cart.`,
+      );
+    } else {
+      setAddedNotice('');
+    }
+    return result;
+  };
+
   const cartCount = items.reduce((count, item) => count + item.quantity, 0);
 
   return (
@@ -424,6 +458,7 @@ export const CartProvider = ({ children }) => {
         removeItem,
         applyPromo,
         clearPromo,
+        reorder,
         cartCount,
         cartId,
         cartView,

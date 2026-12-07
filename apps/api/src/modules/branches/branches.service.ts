@@ -21,10 +21,14 @@ export interface BranchRow {
   slug: string;
   name: string;
   address: string | null;
+  /** Town/city (migration 0076). */
+  town: string | null;
   phone: string | null;
   lat: number | null;
   lng: number | null;
   hours: Record<string, unknown> | null;
+  /** Client-supplied Google Maps share link (migration 0076). */
+  maps_url: string | null;
   is_active: boolean;
   capacity: number;
   created_at: string;
@@ -32,7 +36,7 @@ export interface BranchRow {
 
 /** Columns selected for every branch response. */
 const BRANCH_COLUMNS =
-  'id, slug, name, address, phone, lat, lng, hours, is_active, capacity, created_at';
+  'id, slug, name, address, town, phone, lat, lng, hours, maps_url, is_active, capacity, created_at';
 
 /**
  * Data access for retail branches. Reads/writes the `branches` table through
@@ -65,7 +69,7 @@ export class BranchesService {
     const term = q?.trim();
     if (term) {
       const pattern = `%${escapeForPostgrestFilter(term)}%`;
-      query = query.or(`name.ilike.${pattern},address.ilike.${pattern}`);
+      query = query.or(`name.ilike.${pattern},address.ilike.${pattern},town.ilike.${pattern}`);
     }
 
     const { data, error } = await query;
@@ -86,7 +90,7 @@ export class BranchesService {
     const term = q?.trim();
     if (term) {
       const pattern = `%${escapeForPostgrestFilter(term)}%`;
-      query = query.or(`name.ilike.${pattern},address.ilike.${pattern}`);
+      query = query.or(`name.ilike.${pattern},address.ilike.${pattern},town.ilike.${pattern}`);
     }
 
     const { data, error } = await query;

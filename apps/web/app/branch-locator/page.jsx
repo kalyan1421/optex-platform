@@ -45,7 +45,13 @@ function buildJsonLd(branches) {
     '@graph': branches.map((b) => ({
       '@type': ['Optician', 'LocalBusiness'],
       name: `Optex Opticians — ${b.name}`,
-      address: { '@type': 'PostalAddress', streetAddress: b.address, addressCountry: 'KE' },
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: b.address,
+        addressLocality: b.town ?? undefined,
+        addressCountry: 'KE',
+      },
+      hasMap: b.maps_url ?? undefined,
       telephone: b.phone ?? undefined,
       geo:
         b.lat != null && b.lng != null

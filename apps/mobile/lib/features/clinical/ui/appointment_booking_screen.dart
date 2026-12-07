@@ -22,7 +22,11 @@ import '../../engagement/ui/push_prompt.dart';
 /// one of them becoming unusable, and cramming them together is how customers
 /// end up tapping a date and not noticing the times below changed.
 class AppointmentBookingScreen extends ConsumerStatefulWidget {
-  const AppointmentBookingScreen({super.key});
+  const AppointmentBookingScreen({super.key, this.initialBranchId});
+
+  /// Branch to preselect (the locator's "Book eye test here"). Ignored when
+  /// it is not in the bookable list.
+  final String? initialBranchId;
 
   @override
   ConsumerState<AppointmentBookingScreen> createState() =>
@@ -41,6 +45,7 @@ class _AppointmentBookingScreenState
       if (ref.read(bookingControllerProvider).booked != null) {
         ref.read(bookingControllerProvider.notifier).reset();
       }
+      _preselectBranch();
     });
 
     // Pre-fill contact details from the profile.
@@ -73,6 +78,25 @@ class _AppointmentBookingScreenState
         });
       }
     });
+  }
+
+  Future<void> _preselectBranch() async {
+    final String? wanted = widget.initialBranchId;
+    if (wanted == null || wanted.isEmpty) return;
+    try {
+      final List<ClinicBranch> branches = await ref.read(
+        clinicBranchesProvider.future,
+      );
+      if (!mounted) return;
+      for (final ClinicBranch b in branches) {
+        if (b.id == wanted) {
+          ref.read(bookingControllerProvider.notifier).selectBranch(b);
+          return;
+        }
+      }
+    } catch (_) {
+      // The branch step shows its own error and retry; nothing to add here.
+    }
   }
 
   void _close() {
