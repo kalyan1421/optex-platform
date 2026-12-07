@@ -228,7 +228,9 @@ test('a) COD order on a photographed frame: pay-on-delivery confirmation, receiv
   await expect(page.getByText(`Pay ${totalLabel} on delivery`, { exact: false })).toBeVisible();
   await expect(page.getByText(/^pay on delivery$/i)).toBeVisible();
   await expect(page.getByTestId('order-payment-panel')).toHaveCount(0); // no pay-again for COD
-  await expect(page.getByTestId('order-heading')).not.toHaveText(/confirmed|awaiting|not completed/i);
+  await expect(page.getByTestId('order-heading')).not.toHaveText(
+    /confirmed|awaiting|not completed/i,
+  );
   await screenshot(page, 'cod-confirmation.png');
 
   // DB: received (never pending_payment, so it cannot expire), unpaid, stock deducted.
@@ -426,10 +428,12 @@ test('e) /shop lists the 24 photographed frames, not the retired lens2cart catal
   const total = Number((await summary.textContent())!.match(/of (\d+)/)![1]);
   for (let p = 1; p <= Math.ceil(total / 12); p++) {
     if (p > 1) await page.goto(`/shop?page=${p}`);
-    await expect(page.locator('#main-content').getByText(`Showing ${(p - 1) * 12 + 1}–`)).toBeVisible();
-    for (const href of await page.locator('a[href^="/product/"]').evaluateAll((as) =>
-      as.map((a) => a.getAttribute('href')),
-    )) {
+    await expect(
+      page.locator('#main-content').getByText(`Showing ${(p - 1) * 12 + 1}–`),
+    ).toBeVisible();
+    for (const href of await page
+      .locator('a[href^="/product/"]')
+      .evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
       if (href) listed.add(href.replace('/product/', ''));
     }
     // Every product image on the page actually decoded.

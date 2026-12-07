@@ -94,6 +94,21 @@ class OrderCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        // Contract C8: an unpaid COD order is not "awaiting
+                        // payment" — say what is due on delivery instead.
+                        if (order.isCashOnDelivery &&
+                            order.paymentStatus != 'paid' &&
+                            !order.isCancelled) ...<Widget>[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Pay ${formatKes(order.totalKes)} on delivery',
+                            key: const Key('order-card-cod-due'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.info,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         if (order.canPayNow() &&
                             order.expiresAt != null) ...<Widget>[
                           const SizedBox(height: AppSpacing.xs),
