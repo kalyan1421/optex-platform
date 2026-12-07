@@ -139,8 +139,10 @@ test.describe('Admin Orders', () => {
     await page.getByRole('row').filter({ hasText: 'E2E-ADMIN-UNPAID' }).getByRole('button').click();
 
     await page.getByRole('button', { name: /cancel order/i }).click();
+    // A reason code is required (SPEC-06 R8); free-text details stay optional.
+    await page.getByLabel(/^Reason/).selectOption({ index: 1 });
     await page
-      .getByPlaceholder(/why is this order being cancelled/i)
+      .getByLabel('Details (optional)')
       .fill('Customer called the branch and asked to cancel.');
 
     // Unpaid: no paid-order warning, and the confirm button says plain
@@ -163,9 +165,9 @@ test.describe('Admin Orders', () => {
     await page.getByRole('row').filter({ hasText: 'E2E-ADMIN-PAID' }).getByRole('button').click();
 
     await page.getByRole('button', { name: /cancel order/i }).click();
-    await page
-      .getByPlaceholder(/why is this order being cancelled/i)
-      .fill('Customer called, frame is out of stock.');
+    // A reason code is required (SPEC-06 R8); free-text details stay optional.
+    await page.getByLabel(/^Reason/).selectOption({ index: 1 });
+    await page.getByLabel('Details (optional)').fill('Customer called, frame is out of stock.');
 
     // Paid: the warning renders, and the confirm button carries the
     // deliberate-acknowledgement wording rather than a plain "Cancel order".

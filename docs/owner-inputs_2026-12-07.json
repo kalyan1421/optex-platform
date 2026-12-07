@@ -1,0 +1,1724 @@
+{
+ "questions": [
+  {
+   "id": "Q-PAY-01",
+   "area": "Payments",
+   "question": "When do you want to switch from test payments to real M-Pesa and Pesapal payments, and can you share the live M-Pesa (Daraja) keys, shortcode and passkey and the live Pesapal keys on a call?",
+   "why": "No real money can be taken until live keys are set; test mode marks orders paid with no money moving.",
+   "current_default": "Test mode (PAYMENTS_MODE=mock): every M-Pesa or card payment is simulated and the order is marked paid.",
+   "options": [
+    "Go live now",
+    "Stay in test mode for the demo, go live at launch"
+   ],
+   "priority": "blocker",
+   "source": "code/docs/CLIENT-FOLLOWUP-PAYMENTS.md; code/apps/api/src/config/env.ts:75; code/apps/mobile/store/STORE_LISTING.md"
+  },
+  {
+   "id": "Q-PAY-02",
+   "area": "Payments",
+   "question": "Is your M-Pesa number a Paybill or a Buy Goods Till, and what is the number?",
+   "why": "M-Pesa rejects the payment prompt if the type is wrong.",
+   "current_default": "Paybill (CustomerPayBillOnline).",
+   "options": [
+    "Paybill",
+    "Till (Buy Goods)"
+   ],
+   "priority": "blocker",
+   "source": "code/apps/api/src/config/env.ts:147-158"
+  },
+  {
+   "id": "Q-PAY-03",
+   "area": "Payments",
+   "question": "Please send the KRA PIN, certificate of incorporation, director's ID, and the settlement bank name and account name.",
+   "why": "Safaricom and Pesapal need these for merchant verification before money can settle.",
+   "current_default": "Nothing on file.",
+   "priority": "blocker",
+   "source": "code/docs/CLIENT-FOLLOWUP-PAYMENTS.md; code/Optex_Go-Live_Info_Sheet.xlsx (items 4, 8)"
+  },
+  {
+   "id": "Q-PAY-04",
+   "area": "Payments",
+   "question": "Who checks payments every day in the admin Payments screen (name, phone, email)? They also receive late-payment and 'paid but cancelled' alerts.",
+   "why": "Someone has to match payments to orders and handle money that needs a person.",
+   "current_default": "No named person; Super Admin and Accountant roles can see the screen.",
+   "priority": "before-launch",
+   "source": "code/docs/CLIENT-QUESTIONS.md H6; code/docs/specs/SPEC-01-payment-integrity.md Q3"
+  },
+  {
+   "id": "Q-PAY-05",
+   "area": "Payments",
+   "question": "When a customer paid and the order was later cancelled (or paid after it expired), how do you give the money back, and how fast?",
+   "why": "The system flags these orders but makes no refund itself; the customer must be told something true.",
+   "current_default": "Flagged under 'payments needing attention'; refund is done by hand outside the system with no record of it.",
+   "options": [
+    "M-Pesa reversal",
+    "Pesapal refund",
+    "Store credit",
+    "Exchange only"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/specs/SPEC-06-order-lifecycle.md Q3; code/apps/api/src/modules/payments/payments.service.ts:1572-1636"
+  },
+  {
+   "id": "Q-PAY-06",
+   "area": "Payments",
+   "question": "Cash on delivery is switched on again. Do you want a maximum order value for cash on delivery?",
+   "why": "Large unpaid cash orders tie up stock with no money taken.",
+   "current_default": "COD on, no maximum (COD_MAX_KES unset), up to 3 open COD orders per customer.",
+   "options": [
+    "No limit",
+    "KES 10,000",
+    "KES 20,000"
+   ],
+   "priority": "before-launch",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:151,222-247; code/apps/api/src/config/env.ts:118-125"
+  },
+  {
+   "id": "Q-PAY-07",
+   "area": "Payments",
+   "question": "Should a cash-on-delivery order that has been collected but is still at 'received' count as sales in reports, or only once it moves to processing?",
+   "why": "Changes the revenue figure on Reports and Analytics.",
+   "current_default": "Counted only when paid AND at processing, dispatched or delivered.",
+   "options": [
+    "Count once paid",
+    "Count from processing (current)"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (header)"
+  },
+  {
+   "id": "Q-PAY-08",
+   "area": "Payments",
+   "question": "Is 60 minutes the right time to wait for an unpaid M-Pesa or card order before it is cancelled and the frames go back on sale?",
+   "why": "Shorter frees stock sooner; longer gives slow payers more time. This is also stated in the Terms.",
+   "current_default": "60 minutes (card payments get an extra 15-minute grace).",
+   "options": [
+    "30 min",
+    "60 min",
+    "24 hours"
+   ],
+   "priority": "before-launch",
+   "source": "code/apps/api/src/modules/cron/order-expiry.job.ts; code/apps/api/src/config/env.ts:81-89; code/Backend/supabase/migrations/0057_expiry_pesapal_grace.sql"
+  },
+  {
+   "id": "Q-PAY-09",
+   "area": "Payments",
+   "question": "When the shop goes live, should customers be told by SMS or email automatically if their payment does not match, or should your staff call them?",
+   "why": "Decides whether mismatches are handled by a person.",
+   "current_default": "Staff only; no automatic message.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-01-payment-integrity.md Q2"
+  },
+  {
+   "id": "Q-LEG-01",
+   "area": "Legal",
+   "question": "What is the company's registered name exactly as on the certificate, and which address is the registered address: Krishna Park (3rd Parklands) or 'Nairobi CBD'?",
+   "why": "Shown on Terms, Privacy, receipts and the app store listings.",
+   "current_default": "'Optex Opticians', Krishna Park, next to Doctor's Park, 3rd Parklands, Nairobi.",
+   "priority": "blocker",
+   "source": "code/docs/LEGAL-COPY.md; code/apps/web/lib/business.js:5-13"
+  },
+  {
+   "id": "Q-LEG-02",
+   "area": "Legal",
+   "question": "Who is your Data Protection Officer (name or role, and a working email)?",
+   "why": "Prescriptions and eye-test notes are health data under the Kenya Data Protection Act; the privacy page must name a contact.",
+   "current_default": "Privacy page uses a generic contact; no named DPO.",
+   "priority": "blocker",
+   "source": "code/docs/LEGAL-COPY.md §1; code/docs/CLIENT-QUESTIONS.md F1"
+  },
+  {
+   "id": "Q-LEG-03",
+   "area": "Legal",
+   "question": "Is Optex registered with the Office of the Data Protection Commissioner (ODPC)? If yes, what is the registration number?",
+   "why": "The privacy page must not claim a registration that does not exist.",
+   "current_default": "Privacy page refers to the ODPC; no registration number shown.",
+   "priority": "blocker",
+   "source": "code/docs/LEGAL-COPY.md §1"
+  },
+  {
+   "id": "Q-LEG-04",
+   "area": "Legal",
+   "question": "How long should we keep each kind of record: orders and payments (tax), uploaded prescriptions, eye-test notes, and admin activity logs?",
+   "why": "Needed for the privacy page and for automatic clean-up.",
+   "current_default": "Orders and payments kept indefinitely (anonymised on account deletion); prescriptions and clinic records kept indefinitely; audit log never purged (floor 3 months).",
+   "options": [
+    "5 years for all",
+    "5 years tax, 7 years clinical"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §1, §6; code/Backend/supabase/migrations/0046_account_deletion.sql; code/docs/specs/SPEC-08-cr01-phase-1b.md Q9"
+  },
+  {
+   "id": "Q-LEG-05",
+   "area": "Legal",
+   "question": "Is there a 14-day return window for frames bought online, and on what conditions? The returns page currently says no change-of-mind returns.",
+   "why": "Customer-facing legal promise; the earlier text contradicted itself.",
+   "current_default": "No change-of-mind returns; damaged, wrong or defective items are put right (repair, exchange or refund).",
+   "options": [
+    "No returns (current)",
+    "14-day return for unused frames"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §3; code/apps/web/app/returns/page.jsx:15-58"
+  },
+  {
+   "id": "Q-LEG-06",
+   "area": "Legal",
+   "question": "Please confirm the warranty: frames 1 year, prescription lenses 6 months, sunglasses 1 year frame and 6 months coatings, claims assessed within 3 business days at any branch.",
+   "why": "Published on the Warranty page.",
+   "current_default": "As stated in the question.",
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §5; code/apps/web/app/warranty/page.jsx:31-38"
+  },
+  {
+   "id": "Q-LEG-07",
+   "area": "Legal",
+   "question": "Which one public support email should we show? Today the site uses optexopticals@gmail.com, returns@optexopticians.co.ke and dpo@optexopticians.co.ke, and the .co.ke domain does not receive mail yet.",
+   "why": "Customers and app store reviewers must be able to reach you.",
+   "current_default": "optexopticals@gmail.com plus two .co.ke addresses that may bounce.",
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md; code/apps/web/lib/business.js:7"
+  },
+  {
+   "id": "Q-LEG-08",
+   "area": "Legal",
+   "question": "Do you have approved consent wording for storing prescriptions and eye-test notes, or should we draft it for your lawyer to review?",
+   "why": "Health data needs explicit consent under the Data Protection Act.",
+   "current_default": "No consent step is recorded; the privacy page describes the data.",
+   "priority": "before-launch",
+   "source": "code/docs/CLIENT-QUESTIONS.md F3; docs/01-contracts/optex_sow_vs-newfeatures-comparison.pdf §3.5"
+  },
+  {
+   "id": "Q-LEG-09",
+   "area": "Legal",
+   "question": "Should we add a cookie banner and Google Analytics, or keep the site to essential cookies only?",
+   "why": "The privacy page mentions analytics 'with your consent' but there is no banner.",
+   "current_default": "No banner; Google Analytics loads only if an ID is configured (none is).",
+   "options": [
+    "Essential cookies only",
+    "Add banner + Google Analytics"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §1; code/apps/web/app/layout.jsx:62,121"
+  },
+  {
+   "id": "Q-LEG-10",
+   "area": "Legal",
+   "question": "Can you confirm the About page figures (founded 2009, 50K+ customers, 50K+ eyes examined, 12 stores, 4.8/5 rating), or should we remove them? You have 28 branches.",
+   "why": "Unproven claims break Kenya's Consumer Protection Act.",
+   "current_default": "Figures are shown on /about.",
+   "options": [
+    "Confirm with evidence",
+    "Remove"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §8"
+  },
+  {
+   "id": "Q-LEG-11",
+   "area": "Legal",
+   "question": "Do you want your KRA PIN printed on receipts, invoices and the Terms page?",
+   "why": "Common on Kenyan tax receipts.",
+   "current_default": "Not shown.",
+   "priority": "later",
+   "source": "code/docs/LEGAL-COPY.md"
+  },
+  {
+   "id": "Q-LEG-12",
+   "area": "Legal",
+   "question": "eTIMS (KRA e-invoicing): you said it is required. It was not in the signed SOW. Shall we quote it as a separate change request?",
+   "why": "Affects invoices and compliance; not built.",
+   "current_default": "Plain PDF receipts and invoices, no eTIMS.",
+   "options": [
+    "Quote it now",
+    "After launch"
+   ],
+   "priority": "later",
+   "source": "code/docs/CLIENT-QUESTIONS.md A7; docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "id": "Q-LEG-13",
+   "area": "Legal",
+   "question": "Customers must be 18 or older (or supervised by a parent). Is that your policy?",
+   "why": "Stated in the Terms and the app store age settings.",
+   "current_default": "18+ or under guardian supervision.",
+   "priority": "later",
+   "source": "code/docs/LEGAL-COPY.md §2"
+  },
+  {
+   "id": "Q-CAT-01",
+   "area": "Catalogue",
+   "question": "What is the real selling price of each of the 24 frames? Right now every frame, including the kids frame, is KES 3,500.",
+   "why": "Prices on the site and app come straight from this.",
+   "current_default": "KES 3,500 for every frame.",
+   "priority": "blocker",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql (header)"
+  },
+  {
+   "id": "Q-CAT-02",
+   "area": "Catalogue",
+   "question": "Are your shelf prices VAT-inclusive? Checkout currently adds 16% VAT on top, so a KES 3,500 frame is charged KES 4,060 plus delivery.",
+   "why": "Customers may be overcharged or VAT under-collected.",
+   "current_default": "16% VAT added on top of the listed price.",
+   "options": [
+    "Prices include VAT",
+    "Add VAT on top (current)"
+   ],
+   "priority": "blocker",
+   "source": "code/apps/api/src/modules/cart/cart.service.ts:26; code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:277-281"
+  },
+  {
+   "id": "Q-CAT-03",
+   "area": "Catalogue",
+   "question": "How many of each frame do you have, and at which branch or store are they held?",
+   "why": "Out-of-stock frames are greyed out; the site can only sell what is recorded.",
+   "current_default": "2 units of each frame, recorded at one branch (the first active branch).",
+   "priority": "blocker",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql:240-275"
+  },
+  {
+   "id": "Q-CAT-04",
+   "area": "Catalogue",
+   "question": "Please confirm the brand spellings 'Greyvorin', 'Yugpme' and 'Rhythm', and tell us the brands of frames 6, 12 and 16 (read from the frame stickers).",
+   "why": "Brand names appear in product names, filters and search.",
+   "current_default": "As read from the demo-lens stickers; unreadable brands shown as 'Optex'.",
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql:63-133"
+  },
+  {
+   "id": "Q-CAT-05",
+   "area": "Catalogue",
+   "question": "The old 'Classic Aviator' sample product has no photo. Shall we retire it?",
+   "why": "A product with no image looks broken.",
+   "current_default": "Still in the catalogue without an image.",
+   "options": [
+    "Retire it",
+    "Send a photo"
+   ],
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/seed.sql"
+  },
+  {
+   "id": "Q-CAT-06",
+   "area": "Catalogue",
+   "question": "Will you provide a cost price for each frame? The margin report needs it.",
+   "why": "Profit and margin reports cannot be calculated without it.",
+   "current_default": "No cost price recorded (opening stock has an empty cost).",
+   "options": [
+    "Yes, per frame",
+    "Not now"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql:257; code/docs/CLIENT-ANSWERS.md O-9"
+  },
+  {
+   "id": "Q-CAT-07",
+   "area": "Catalogue",
+   "question": "The 28 older frame photos in your shared folder carry figures like 'usd 15' to 'usd 65' in their names. Are those retail prices, cost prices, or something else, and should those frames be added?",
+   "why": "Decides whether 28 more frames go on sale and at what price.",
+   "current_default": "Not imported.",
+   "options": [
+    "Retail in USD",
+    "Cost in USD",
+    "Ignore"
+   ],
+   "priority": "before-launch",
+   "source": "docs/06-media/optex_product-photo_*.jpeg; docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "id": "Q-CAT-08",
+   "area": "Catalogue",
+   "question": "Will you supply retouched product photos without the demo-lens stickers (front, side and 3/4 views on white)?",
+   "why": "Stickers show in the photos and in virtual try-on.",
+   "current_default": "Current photos have stickers; backgrounds were cleaned to white.",
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql; code/apps/mobile/store/STORE_LISTING.md §11"
+  },
+  {
+   "id": "Q-CAT-09",
+   "area": "Catalogue",
+   "question": "Is the same frame in a different colour one product or separate products?",
+   "why": "Changes how the catalogue is set up; hard to change later.",
+   "current_default": "Each colour is a separate product.",
+   "options": [
+    "Separate products (current)",
+    "One product with colour options"
+   ],
+   "priority": "later",
+   "source": "code/docs/CLIENT-QUESTIONS.md A3"
+  },
+  {
+   "id": "Q-CAT-10",
+   "area": "Catalogue",
+   "question": "Should products with no stock be hidden, or stay visible greyed out?",
+   "why": "Already decided as greyed out in August; please reconfirm for launch.",
+   "current_default": "Greyed out 'Out of stock', still visible.",
+   "priority": "later",
+   "source": "code/docs/CLIENT-ANSWERS.md H1"
+  },
+  {
+   "id": "Q-CAT-11",
+   "area": "Catalogue",
+   "question": "Do you have 3 to 5 real customer reviews (name, quote, permission) for the homepage, or shall we leave that section out?",
+   "why": "Invented testimonials must not appear.",
+   "current_default": "Section hidden.",
+   "options": [
+    "Send reviews",
+    "Leave it out"
+   ],
+   "priority": "later",
+   "source": "code/apps/web/components/home/Testimonials.jsx:5-12; code/Optex_Go-Live_Info_Sheet.xlsx item 18"
+  },
+  {
+   "id": "Q-BR-01",
+   "area": "Branches",
+   "question": "Highridge, Ruaka, Nanyuki and Bristol Park Kitengela have no map pin (their links are Google search links). Can you send a Google Maps pin link for each?",
+   "why": "They show in the branch list but not on the map.",
+   "current_default": "List only, no map pin.",
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:3-8"
+  },
+  {
+   "id": "Q-BR-02",
+   "area": "Branches",
+   "question": "Donholm's map link points to a place in the Karen area, and Karen uses the same pin. Where exactly are Donholm and Karen?",
+   "why": "Customers may go to the wrong place.",
+   "current_default": "Both branches show the same pin in the Karen area.",
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:25,46,49-51"
+  },
+  {
+   "id": "Q-BR-03",
+   "area": "Branches",
+   "question": "Rongo's link points to Rongo Primary School. Is the shop opposite the school (Shule View) at that pin?",
+   "why": "Pin accuracy for directions.",
+   "current_default": "Pin at Rongo Primary School.",
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql:87; code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql"
+  },
+  {
+   "id": "Q-BR-04",
+   "area": "Branches",
+   "question": "Please confirm the town for each branch, and give fuller addresses for Gertrude's Donholm, Gertrude's Muthaiga, Gertrude's T-Mall and Shujaa Mall.",
+   "why": "Towns were guessed from the names; some addresses are just 'Ground Floor'.",
+   "current_default": "Towns inferred; address is the branch name for the Gertrude's branches.",
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql:9-14,68-73"
+  },
+  {
+   "id": "Q-BR-05",
+   "area": "Branches",
+   "question": "Does each branch have its own phone number, or should all branches show 0700 897 007?",
+   "why": "Customers call the branch to confirm appointments.",
+   "current_default": "Same number for every branch (decided for now).",
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql:33-35"
+  },
+  {
+   "id": "Q-BR-06",
+   "area": "Branches",
+   "question": "Should appointments be blocked during a lunch break (for example 13:00 to 14:00)? The 28 branches currently take bookings straight through the day.",
+   "why": "A patient may be booked while the optometrist is at lunch.",
+   "current_default": "No lunch break for the 28 branches.",
+   "options": [
+    "No break",
+    "13:00-14:00 every day"
+   ],
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0015_branch_breaks.sql; code/Backend/supabase/migrations/0076_branches_client_import.sql:22; code/docs/CLIENT-ANSWERS.md §2"
+  },
+  {
+   "id": "Q-BR-07",
+   "area": "Branches",
+   "question": "Which public holidays and closure days should block bookings?",
+   "why": "Bookings would otherwise be taken on Christmas, Madaraka Day, etc.",
+   "current_default": "No holiday blocking.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-04-appointment-scheduling.md R10"
+  },
+  {
+   "id": "Q-BR-08",
+   "area": "Branches",
+   "question": "How many patients can each branch see in the same 30-minute slot?",
+   "why": "Sets how many bookings a slot takes.",
+   "current_default": "1 patient per 30-minute slot at every branch.",
+   "options": [
+    "1",
+    "2",
+    "Depends on branch"
+   ],
+   "priority": "later",
+   "source": "code/apps/api/src/modules/appointments/appointments.service.ts:77; code/Backend/supabase/migrations/0018_appointments_configurable_capacity.sql"
+  },
+  {
+   "id": "Q-LD-01",
+   "area": "Lenses & delivery",
+   "question": "Should reading lenses need a prescription before ordering?",
+   "why": "Customers buying ready-strength readers may be blocked.",
+   "current_default": "Yes: reading, single vision, bifocal and progressive all need a prescription (upload, saved, or 'send later').",
+   "options": [
+    "Yes (current)",
+    "No for reading lenses"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:71-80"
+  },
+  {
+   "id": "Q-LD-02",
+   "area": "Lenses & delivery",
+   "question": "Is free delivery over KES 5,000 worked out before or after a promo discount?",
+   "why": "Changes who gets free delivery when promotions run.",
+   "current_default": "Before any discount (frames + lenses subtotal).",
+   "options": [
+    "Before discount (current)",
+    "After discount"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:111-133,280"
+  },
+  {
+   "id": "Q-LD-03",
+   "area": "Lenses & delivery",
+   "question": "Do you want Nairobi same-day delivery as a separate option with its own price?",
+   "why": "Today it is only a message on the delivery page; there is no price for it.",
+   "current_default": "Off; informational flag only.",
+   "options": [
+    "Not offered",
+    "Offer it at KES ___"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:101-103"
+  },
+  {
+   "id": "Q-LD-04",
+   "area": "Lenses & delivery",
+   "question": "Should branch managers be allowed to change lens prices and delivery fees, or only the Super Admin?",
+   "why": "Who can change prices customers pay.",
+   "current_default": "Super Admin only (settings.write).",
+   "options": [
+    "Super Admin only (current)",
+    "Also branch managers"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:134-140"
+  },
+  {
+   "id": "Q-LD-05",
+   "area": "Lenses & delivery",
+   "question": "Do delivery charges differ outside Nairobi, and is there a list of pickup points (the 'Wells Fargo stations' from the form)?",
+   "why": "Checkout uses one flat fee everywhere.",
+   "current_default": "KES 300 flat anywhere, free over KES 5,000, branch pickup free.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-02-checkout-fulfilment.md Q1-Q3; code/docs/CLIENT-QUESTIONS.md B1-B3"
+  },
+  {
+   "id": "Q-LD-06",
+   "area": "Lenses & delivery",
+   "question": "Is there a fitting or dispensing fee, and do lens prices vary by frame?",
+   "why": "Affects the lens price shown.",
+   "current_default": "No fitting fee; lens prices are the same for every frame.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-07-lens-configurator.md Q6-Q7"
+  },
+  {
+   "id": "Q-LD-07",
+   "area": "Lenses & delivery",
+   "question": "If a frame runs out between the customer paying and your staff picking it, what should happen?",
+   "why": "Needs a customer-facing promise.",
+   "current_default": "Not handled automatically; staff decide.",
+   "options": [
+    "Cancel and refund",
+    "Call the customer",
+    "Hold until restocked"
+   ],
+   "priority": "later",
+   "source": "code/docs/CLIENT-QUESTIONS.md H3"
+  },
+  {
+   "id": "Q-OPS-01",
+   "area": "Operations",
+   "question": "How many hours after ordering can a customer ask to cancel, and up to which stage?",
+   "why": "Decides when the cancel button shows.",
+   "current_default": "Within 24 hours, up to 'processing' (not after dispatch); unanswered requests auto-declined after 72 hours.",
+   "options": [
+    "24 h / before dispatch (current)",
+    "Other"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0012_order_cancellation.sql:45-49; code/Backend/supabase/migrations/0013_cancellation_auto_decline.sql:16"
+  },
+  {
+   "id": "Q-OPS-02",
+   "area": "Operations",
+   "question": "Can branch staff approve cancellations, or only branch managers and the Super Admin?",
+   "why": "Who decides cancellations.",
+   "current_default": "Super Admin and Branch Manager (own branch) can decide.",
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0025_rbac_foundation.sql:153-162; code/docs/specs/SPEC-06-order-lifecycle.md Q5"
+  },
+  {
+   "id": "Q-OPS-03",
+   "area": "Operations",
+   "question": "Who should receive low-stock alerts, and at what stock level?",
+   "why": "Alerts are being built now.",
+   "current_default": "Admin inventory screen highlights products at 4 units or fewer; no one is emailed.",
+   "priority": "before-launch",
+   "source": "code/apps/admin/components/admin/Inventory.tsx:24,148-185"
+  },
+  {
+   "id": "Q-OPS-04",
+   "area": "Operations",
+   "question": "Please send the list of staff who need admin access, with their role (Branch Manager, Branch Staff, Inventory Manager, Accountant, Marketing, Doctor) and branch.",
+   "why": "Accounts must be created before launch.",
+   "current_default": "Only a Super Admin account exists.",
+   "priority": "before-launch",
+   "source": "code/docs/specs/SPEC-08-cr01-phase-1b.md Q6; code/Optex_Go-Live_Info_Sheet.xlsx item 15"
+  },
+  {
+   "id": "Q-OPS-05",
+   "area": "Operations",
+   "question": "Should Accountants and Branch Managers also use two-step login (authenticator app)?",
+   "why": "Protects access to payments and customer data.",
+   "current_default": "Only Super Admin must use two-step login.",
+   "options": [
+    "Super Admin only (current)",
+    "Also Accountant and Branch Manager"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0025_rbac_foundation.sql:75-82; code/apps/api/src/modules/../auth/permissions.guard.ts:69"
+  },
+  {
+   "id": "Q-OPS-06",
+   "area": "Operations",
+   "question": "What reason codes do you want staff to use for stock adjustments (damaged, lost, theft, audit, other)?",
+   "why": "Used on every manual stock change.",
+   "current_default": "Generic reason codes defined by the team.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-08-cr01-phase-1b.md Q7"
+  },
+  {
+   "id": "Q-OPS-07",
+   "area": "Operations",
+   "question": "Are purchase orders definitely not needed (goods are received directly from suppliers)?",
+   "why": "Purchase orders are not built; goods receipt is.",
+   "current_default": "No purchase orders; goods received notes against a supplier.",
+   "priority": "later",
+   "source": "code/docs/CLIENT-ANSWERS.md O-7"
+  },
+  {
+   "id": "Q-OPS-08",
+   "area": "Operations",
+   "question": "Can the team pay for always-on hosting (Render Standard and Supabase Pro, about USD 100 a month)?",
+   "why": "Free tiers sleep (20+ second first load), stop the payment checks and have no backups.",
+   "current_default": "Free tiers.",
+   "options": [
+    "Approve",
+    "Not yet"
+   ],
+   "priority": "blocker",
+   "source": "docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "id": "Q-OPS-09",
+   "area": "Operations",
+   "question": "Which Africa's Talking SMS sender name and which email address should order and appointment messages come from?",
+   "why": "SMS sender IDs need registration time; email needs a verified domain.",
+   "current_default": "Not set; SMS and email may not send.",
+   "priority": "before-launch",
+   "source": "code/docs/CLIENT-QUESTIONS.md D7-D8; code/apps/api/src/config/env.ts:175-193"
+  },
+  {
+   "id": "Q-OPS-10",
+   "area": "Operations",
+   "question": "Do you want a toll-free customer care number shown on the site, app, SMS and emails?",
+   "why": "Contact details shown publicly.",
+   "current_default": "+254 700 897 007 (and +254 704 520 201 on the contact page).",
+   "priority": "later",
+   "source": "code/Optex_Go-Live_Info_Sheet.xlsx item 12; code/apps/web/lib/business.js:8-10"
+  },
+  {
+   "id": "Q-REP-01",
+   "area": "Reports",
+   "question": "Online orders are counted for the branch that fulfils them. Should checkout ask the customer to pick a preferred branch instead?",
+   "why": "You said revenue should follow the customer's choice; the order has no such field today.",
+   "current_default": "Fulfilling branch; orders with no branch shown as 'Unattributed'.",
+   "options": [
+    "Fulfilling branch (current)",
+    "Ask at checkout"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (BRANCH ATTRIBUTION)"
+  },
+  {
+   "id": "Q-REP-02",
+   "area": "Reports",
+   "question": "An eye test counts as 'converted' if the same customer places a paid order within 30 days, at any branch. Is that OK?",
+   "why": "Defines the appointment-to-sale figure.",
+   "current_default": "30 days, any branch.",
+   "options": [
+    "Yes",
+    "Same branch only",
+    "Different number of days"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (APPOINTMENT → ORDER)"
+  },
+  {
+   "id": "Q-REP-03",
+   "area": "Reports",
+   "question": "Branch managers see only their own branch in the ranking. Should they see the full league table?",
+   "why": "Visibility of other branches' sales.",
+   "current_default": "Own branch only.",
+   "options": [
+    "Own branch only (current)",
+    "Full table"
+   ],
+   "priority": "later",
+   "source": "code/apps/api/src/modules/reports/reports.controller.ts:12"
+  },
+  {
+   "id": "Q-REP-04",
+   "area": "Reports",
+   "question": "Which reports should be emailed automatically, to whom, and how often?",
+   "why": "Scheduled digests are not built.",
+   "current_default": "None; reports are viewed and exported in admin.",
+   "priority": "later",
+   "source": "code/docs/CLIENT-ANSWERS.md O-10"
+  },
+  {
+   "id": "Q-REP-05",
+   "area": "Reports",
+   "question": "Branch profit and loss needs set-up costs and monthly expenses per branch. Is a revenue ranking enough for now?",
+   "why": "Profit, ROI and break-even need cost data you marked N/A.",
+   "current_default": "Revenue ranking only.",
+   "options": [
+    "Revenue ranking is enough",
+    "We will provide costs"
+   ],
+   "priority": "later",
+   "source": "code/docs/CLIENT-ANSWERS.md O-8"
+  },
+  {
+   "id": "Q-CL-01",
+   "area": "Clinic",
+   "question": "How long must clinical records (consultations and issued prescriptions) be kept, and should deleting a customer account keep the consultations?",
+   "why": "Health data retention under the Data Protection Act.",
+   "current_default": "Consultations are kept forever and survive account deletion; e-prescriptions not tied to an order are deleted with the account.",
+   "options": [
+    "Keep 5 years",
+    "Keep 10 years",
+    "Delete with account"
+   ],
+   "priority": "before-launch",
+   "source": "code/Backend/supabase/migrations/0046_account_deletion.sql; code/Backend/supabase/migrations/0065_consultations.sql:44-46"
+  },
+  {
+   "id": "Q-CL-02",
+   "area": "Clinic",
+   "question": "Is 24 months the right validity for an issued prescription?",
+   "why": "Printed on every e-prescription.",
+   "current_default": "24 months (optometrist can change it per prescription).",
+   "options": [
+    "12 months",
+    "24 months (current)"
+   ],
+   "priority": "later",
+   "source": "code/apps/api/src/modules/clinic/consultation-rules.ts:190-193"
+  },
+  {
+   "id": "Q-CL-03",
+   "area": "Clinic",
+   "question": "Should the printed prescription show the optometrist's registration number (KOOB or similar)?",
+   "why": "Pharmacies and other opticians may require it.",
+   "current_default": "Name only.",
+   "priority": "before-launch",
+   "source": "code/apps/admin/components/admin/clinic/prescription-print.ts"
+  },
+  {
+   "id": "Q-CL-04",
+   "area": "Clinic",
+   "question": "Should branch managers be able to read consultation notes?",
+   "why": "Clinical privacy versus management oversight.",
+   "current_default": "No; only optometrists (Doctor role) and Super Admin.",
+   "options": [
+    "No (current)",
+    "Yes, read-only"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:172-190"
+  },
+  {
+   "id": "Q-CL-05",
+   "area": "Clinic",
+   "question": "Only the optometrist who started a draft can edit it (Super Admin can too). Is that OK?",
+   "why": "Handover between optometrists mid-visit.",
+   "current_default": "Author-only edit.",
+   "priority": "later",
+   "source": "code/apps/api/src/modules/clinic/consultation-rules.ts:102-104"
+  },
+  {
+   "id": "Q-CL-06",
+   "area": "Clinic",
+   "question": "Do optometrists work at more than one branch?",
+   "why": "Each optometrist account is tied to one branch today.",
+   "current_default": "One branch per optometrist.",
+   "options": [
+    "One branch",
+    "Several branches"
+   ],
+   "priority": "later",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:192-195"
+  },
+  {
+   "id": "Q-CL-07",
+   "area": "Clinic",
+   "question": "For the doctor module, please send: the list of optometrists (name, qualifications, branch, languages), their weekly working days, who records leave, the consultation types with durations, and any fees.",
+   "why": "Doctor profiles, availability, leave, consultation types and fees are not built.",
+   "current_default": "Bookings are per branch, not per optometrist; all eye tests free; one 30-minute type.",
+   "priority": "later",
+   "source": "code/docs/CLIENT-QUESTIONS.md Block G (Doctors); code/docs/specs/SPEC-08-cr01-phase-1b.md"
+  },
+  {
+   "id": "Q-MKT-01",
+   "area": "Marketing",
+   "question": "Should virtual try-on be a link in the main menu, or stay on product pages and the homepage only?",
+   "why": "Visibility of a new feature.",
+   "current_default": "Product pages and homepage teaser; not in the header menu.",
+   "options": [
+    "Add to menu",
+    "Leave as is"
+   ],
+   "priority": "later",
+   "source": "code/apps/web/components/layout/Navbar.jsx; code/apps/web/app/try-on"
+  },
+  {
+   "id": "Q-MKT-02",
+   "area": "Marketing",
+   "question": "You said no promotions at launch, but the promo-code box shows on the cart page. Hide it until you run a promotion?",
+   "why": "Customers may hunt for codes that do not exist.",
+   "current_default": "Promo-code box visible; no active codes required.",
+   "options": [
+    "Hide",
+    "Keep"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/CLIENT-ANSWERS.md E7; code/apps/web/app/cart/page.jsx:394-409"
+  },
+  {
+   "id": "Q-MKT-03",
+   "area": "Marketing",
+   "question": "Do you want a WhatsApp chat button on the site?",
+   "why": "In the original scope; not built.",
+   "current_default": "None.",
+   "options": [
+    "Yes (send number)",
+    "No"
+   ],
+   "priority": "later",
+   "source": "code/docs/CLIENT-QUESTIONS.md D10"
+  },
+  {
+   "id": "Q-MKT-04",
+   "area": "Marketing",
+   "question": "Do you have a Google Analytics account (GA4 measurement ID) for the website?",
+   "why": "Without it there is no visitor or sales tracking.",
+   "current_default": "Analytics code ready but off (no ID).",
+   "priority": "before-launch",
+   "source": "code/apps/web/app/layout.jsx:62,121-129"
+  },
+  {
+   "id": "Q-MOB-01",
+   "area": "Mobile & stores",
+   "question": "Can you create the Google Play Console account (organisation, USD 25) and the Apple Developer account (USD 99/year, needs a D-U-N-S number) in Optex's company name?",
+   "why": "The apps cannot be published without them; Apple enrolment can take weeks.",
+   "current_default": "Deferred by you; Android to internal testing only.",
+   "priority": "before-launch",
+   "source": "code/apps/mobile/store/STORE_LISTING.md §11; code/docs/specs/SPEC-11-flutter-mobile-app.md Q1"
+  },
+  {
+   "id": "Q-MOB-02",
+   "area": "Mobile & stores",
+   "question": "Once the stores exist, we need the Android app-signing SHA-256 fingerprint and the Apple Team ID (is AQLMTLP6PD yours?) so links open in the app.",
+   "why": "Product and order links open in the browser instead of the app.",
+   "current_default": "Placeholder values in the app-link files.",
+   "priority": "before-launch",
+   "source": "code/apps/web/public/.well-known/assetlinks.json:7-9; code/apps/web/public/.well-known/apple-app-site-association; code/apps/mobile/ios/Runner.xcodeproj/project.pbxproj:391"
+  },
+  {
+   "id": "Q-MOB-03",
+   "area": "Mobile & stores",
+   "question": "Should Apple App ID capabilities (push notifications, Sign in with Apple, associated domains) be enabled under your Apple account?",
+   "why": "Push and Apple sign-in fail on iPhone without them.",
+   "current_default": "Not enabled; no Apple account yet.",
+   "priority": "before-launch",
+   "source": "code/docs/specs/SPEC-11-flutter-mobile-app.md; docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "id": "Q-MOB-04",
+   "area": "Mobile & stores",
+   "question": "Do you want Google and Apple sign-in? It needs the Google OAuth consent screen set up under your Google account.",
+   "why": "Faster sign-up; otherwise email and password only.",
+   "current_default": "Email and password only; Google button off.",
+   "options": [
+    "Yes",
+    "Not now"
+   ],
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-11-flutter-mobile-app.md Q2, Q5"
+  },
+  {
+   "id": "Q-MOB-05",
+   "area": "Mobile & stores",
+   "question": "Who produces the store screenshots and the feature graphic: your designer or our team?",
+   "why": "Needed for submission.",
+   "current_default": "Not assigned.",
+   "priority": "later",
+   "source": "code/docs/specs/SPEC-11-flutter-mobile-app.md Q7"
+  },
+  {
+   "id": "Q-MOB-06",
+   "area": "Mobile & stores",
+   "question": "Please name an App Review contact (name, phone, email) and approve creating a demo customer account for reviewers.",
+   "why": "Apple and Google require a reviewer login and contact.",
+   "current_default": "None.",
+   "priority": "before-launch",
+   "source": "code/apps/mobile/store/STORE_LISTING.md §11"
+  },
+  {
+   "id": "Q-HOST-01",
+   "area": "Hosting & domain",
+   "question": "Which domain should the shop use (for example optexopticians.co.ke), and who can give us DNS access?",
+   "why": "Payment callbacks, email, app links and SEO all need the final domain; the current domains do not resolve.",
+   "current_default": "optex-staging.vercel.app.",
+   "priority": "blocker",
+   "source": "code/docs/CLIENT-QUESTIONS.md D4; code/apps/mobile/store/STORE_LISTING.md"
+  },
+  {
+   "id": "Q-HOST-02",
+   "area": "Hosting & domain",
+   "question": "May we turn off Vercel's login wall so the public (and app store reviewers) can open the site, privacy and account-deletion pages?",
+   "why": "Stores reject apps whose privacy page is behind a login.",
+   "current_default": "Deployment Protection on; visitors see a Vercel login.",
+   "options": [
+    "Turn it off now",
+    "Only at launch"
+   ],
+   "priority": "blocker",
+   "source": "code/docs/LEGAL-COPY.md; code/apps/mobile/store/STORE_LISTING.md §1"
+  },
+  {
+   "id": "Q-HOST-03",
+   "area": "Hosting & domain",
+   "question": "Your data is hosted in Singapore (Supabase). Is that acceptable, or do you want it moved closer (EU or Africa)? The privacy page must name the region.",
+   "why": "Cross-border transfer disclosure under the Data Protection Act; speed from Kenya.",
+   "current_default": "Singapore; privacy page wording to be corrected.",
+   "options": [
+    "Keep Singapore",
+    "Move to EU"
+   ],
+   "priority": "before-launch",
+   "source": "code/docs/LEGAL-COPY.md §1; docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "id": "Q-OPS-11",
+   "area": "Operations",
+   "question": "Please sign off scope items that were built but are not in a signed agreement: CR-01 (roles, inventory, reports, clinic), iOS app and social sign-in, and web virtual try-on.",
+   "why": "Billing and warranty depend on written sign-off.",
+   "current_default": "Built and merged without a signed variation.",
+   "priority": "before-launch",
+   "source": "docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html (Contract points)"
+  },
+  {
+   "id": "Q-OPS-NEW1",
+   "area": "Operations",
+   "question": "Is a default reorder point of 4 units right, and who should get the daily low-stock email? (It is off until switched on.)",
+   "why": "Decides when a frame shows as low stock and who is told.",
+   "current_default": "Reorder point 4; daily email off",
+   "options": [
+    "4 is fine, turn email on",
+    "Use a different number"
+   ],
+   "priority": "before-launch",
+   "source": "Backend/supabase/migrations/0073_low_stock_alerts.sql"
+  }
+ ],
+ "decided": [
+  {
+   "topic": "Transaction currency",
+   "decision": "KES only; no USD display.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md A1"
+  },
+  {
+   "topic": "Authoritative requirements sheet",
+   "decision": "Business model.xlsx is the correct form.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md A4"
+  },
+  {
+   "topic": "Phasing",
+   "decision": "Phase 1A launches first; CR-01 follows as Phase 1B.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md §4"
+  },
+  {
+   "topic": "Account required",
+   "decision": "Customers need an account to order and to book appointments (no guest checkout).",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md B4"
+  },
+  {
+   "topic": "Order cancellation",
+   "decision": "Customer requests cancellation; admin approves, with time and stage rules.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md B5"
+  },
+  {
+   "topic": "Out-of-stock display",
+   "decision": "Out-of-stock products stay visible, greyed out, add-to-cart blocked.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md H1"
+  },
+  {
+   "topic": "Stock pool",
+   "decision": "One central stock pool gates online orders.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md H2"
+  },
+  {
+   "topic": "Payment reversed after dispatch",
+   "decision": "Handled manually by admin; shown in the admin Payments screen.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md H5"
+  },
+  {
+   "topic": "Promotions at launch",
+   "decision": "No promotions at launch; engine kept.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md E7"
+  },
+  {
+   "topic": "Branch hours pattern",
+   "decision": "All branches share one hours pattern.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md A5"
+  },
+  {
+   "topic": "Appointment slots (delegated to team)",
+   "decision": "30-minute slots, 1 patient per slot, breaks configurable; all admin-editable.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md §2"
+  },
+  {
+   "topic": "Eye tests",
+   "decision": "Eye tests are free; no deposit at booking.",
+   "date": "2026-08-07",
+   "source": "code/docs/specs/SPEC-04-appointment-scheduling.md:38"
+  },
+  {
+   "topic": "CR-01 inventory scope",
+   "decision": "Inter-branch transfers, goods received notes, adjustments with reasons, supplier records, dead stock, physical counts, FIFO valuation, per-frame serial tracking; no purchase orders.",
+   "date": "2026-08-07",
+   "source": "code/docs/FEATURE-INVENTORY.md Part 3"
+  },
+  {
+   "topic": "CR-01 roles",
+   "decision": "Branch Manager sees own branch only; two-step login for Super Admin; audit log kept at least 3 months.",
+   "date": "2026-08-07",
+   "source": "code/docs/FEATURE-INVENTORY.md Part 3"
+  },
+  {
+   "topic": "CR-01 reports",
+   "decision": "Branch report is a revenue ranking (no capex/opex); product report is margin; days-on-shelf from goods-received date; digests wanted.",
+   "date": "2026-08-07",
+   "source": "code/docs/CLIENT-ANSWERS.md O-8, O-9"
+  },
+  {
+   "topic": "Mobile app scope",
+   "decision": "Customer app only (no staff companion app); FCM push; English only; minSdk 24; server-driven upgrade gate; Google sign-in on web and mobile.",
+   "date": "2026-09-22",
+   "source": "code/docs/specs/SPEC-11-flutter-mobile-app.md:10,42"
+  },
+  {
+   "topic": "Cash on delivery",
+   "decision": "COD is back on (reverses the August 'remove COD'); controlled by COD_ENABLED, on by default.",
+   "date": "2026-12-07",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:275; code/apps/api/src/modules/orders/dto/checkout.dto.ts:17"
+  },
+  {
+   "topic": "Payments mode",
+   "decision": "Payments stay in test (mock) mode for now; the Render demo opts in with ALLOW_MOCK_PAYMENTS_IN_PRODUCTION.",
+   "date": "2026-12-07",
+   "source": "code/apps/mobile/store/STORE_LISTING.md; code/apps/api/src/config/env.ts:243-258"
+  },
+  {
+   "topic": "Catalogue",
+   "decision": "24 owner-photographed frames replace the reference catalogue; every frame KES 3,500 including the kids frame; 2 units each as opening stock.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql"
+  },
+  {
+   "topic": "Lens prices",
+   "decision": "Confirmed: frame only 0, single vision 2,500, reading 1,500, bifocal 4,500, progressive 8,500; coatings anti-glare 1,000, blue-light 1,500, scratch-resistant 800, photochromic 3,000 (KES per pair).",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:71-87"
+  },
+  {
+   "topic": "Delivery defaults",
+   "decision": "Confirmed: KES 300 flat home delivery, free at KES 5,000 subtotal, branch pickup free and on, no VAT on delivery, Nairobi same-day off.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:97-105; code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:111-133"
+  },
+  {
+   "topic": "Branch coordinates",
+   "decision": "Map pins taken from the client's Google Maps links; 4 branches without pins stay list-only; Karen uses Donholm's pin as asked.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:3-8"
+  },
+  {
+   "topic": "Sunday hours",
+   "decision": "Sunday 10:00-16:00 added to every client branch ('normal as other stores').",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:9-11"
+  },
+  {
+   "topic": "Branch phone",
+   "decision": "Same phone (0700 897 007) for all branches for now.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql:33-35"
+  },
+  {
+   "topic": "Placeholder branches",
+   "decision": "The 3 dev placeholder branches are retired; their stock moved to Krishna Park head office.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:12-15"
+  },
+  {
+   "topic": "Bookable branches",
+   "decision": "All 28 client branches take appointments.",
+   "date": "2026-12-07",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql"
+  },
+  {
+   "topic": "Store accounts",
+   "decision": "Google Play and Apple developer accounts deferred by the owner; Android goes to internal testing only while payments are in test mode.",
+   "date": "2026-12-07",
+   "source": "code/apps/mobile/store/STORE_LISTING.md"
+  },
+  {
+   "topic": "Store category",
+   "decision": "App listed under Shopping (secondary Lifestyle), not Medical; 18+ audience; no ads.",
+   "date": "2026-12-07",
+   "source": "code/apps/mobile/store/STORE_LISTING.md §2-4"
+  }
+ ],
+ "missing_features": [
+  {
+   "feature": "Doctor master data, availability and leave",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "No optometrist profiles, weekly schedules or leave calendar; bookings are per branch.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-QUESTIONS.md Block G; code/Backend/supabase/migrations/0065_consultations.sql"
+  },
+  {
+   "feature": "Consultation types and fees",
+   "area": "API",
+   "status": "not built",
+   "detail": "Only one free 30-minute eye-test type; no fee payment at booking or clinic.",
+   "needs_owner_input": true,
+   "source": "code/docs/MISSING_FEATURES.md CR-01.5"
+  },
+  {
+   "feature": "Patient consent flow for health data",
+   "area": "Web",
+   "status": "not built",
+   "detail": "No recorded consent before storing prescriptions or eye-test notes.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-QUESTIONS.md F3"
+  },
+  {
+   "feature": "Booking a specific optometrist",
+   "area": "Web",
+   "status": "not built",
+   "detail": "Customers pick a branch and time, not a doctor.",
+   "needs_owner_input": true,
+   "source": "code/docs/specs/SPEC-04-appointment-scheduling.md Q7"
+  },
+  {
+   "feature": "Clinic queue (checked-in / in consultation) and utilisation reports",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "No queue board or doctor utilisation/no-show report.",
+   "needs_owner_input": false,
+   "source": "docs/01-contracts/optex_sow_vs-newfeatures-comparison.pdf §3.5"
+  },
+  {
+   "feature": "Branch P&L, capex/opex, ROI, break-even",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "Only a revenue ranking exists.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-ANSWERS.md O-8"
+  },
+  {
+   "feature": "Margin analysis",
+   "area": "Admin",
+   "status": "partial",
+   "detail": "Reports exist but there is no cost price on products; serial cost is empty for opening stock.",
+   "needs_owner_input": true,
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql:257"
+  },
+  {
+   "feature": "Scheduled report email digests",
+   "area": "API",
+   "status": "not built",
+   "detail": "Reports can be viewed and exported as CSV only.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-ANSWERS.md O-10"
+  },
+  {
+   "feature": "Customer-chosen branch at checkout",
+   "area": "Web",
+   "status": "not built",
+   "detail": "Orders record only the fulfilling branch.",
+   "needs_owner_input": true,
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql"
+  },
+  {
+   "feature": "Public holiday and closure blocking",
+   "area": "API",
+   "status": "not built",
+   "detail": "No blocked dates for appointments.",
+   "needs_owner_input": true,
+   "source": "code/docs/specs/SPEC-04-appointment-scheduling.md R10"
+  },
+  {
+   "feature": "eTIMS (KRA e-invoicing)",
+   "area": "API",
+   "status": "not built",
+   "detail": "Receipts and invoices are plain PDFs.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-QUESTIONS.md A7"
+  },
+  {
+   "feature": "WhatsApp chat",
+   "area": "Web",
+   "status": "not built",
+   "detail": "No chat button.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-QUESTIONS.md D10"
+  },
+  {
+   "feature": "Google / Apple sign-in",
+   "area": "Web",
+   "status": "partial",
+   "detail": "Mobile has the code but it is off (no OAuth client, no Apple account); web has no social sign-in.",
+   "needs_owner_input": true,
+   "source": "code/docs/specs/SPEC-11-flutter-mobile-app.md Q2; code/apps/mobile/lib/core/auth/auth_repository.dart"
+  },
+  {
+   "feature": "Virtual try-on in the mobile app",
+   "area": "Mobile",
+   "status": "not built",
+   "detail": "Try-on is web only.",
+   "needs_owner_input": false,
+   "source": "commit edd8bb9"
+  },
+  {
+   "feature": "Live payments",
+   "area": "Ops",
+   "status": "partial",
+   "detail": "Integration built and sandbox-tested; no live keys, no real payment ever completed; mock mode in use.",
+   "needs_owner_input": true,
+   "source": "code/docs/CLIENT-FOLLOWUP-PAYMENTS.md"
+  },
+  {
+   "feature": "Refund records",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "Paid-and-cancelled orders are flagged; refunds happen outside the system with no record.",
+   "needs_owner_input": true,
+   "source": "docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html (Order flow)"
+  },
+  {
+   "feature": "Pickup stations / regional delivery fees",
+   "area": "API",
+   "status": "not built",
+   "detail": "One flat fee everywhere; no pickup-point list or county pricing.",
+   "needs_owner_input": true,
+   "source": "code/docs/specs/SPEC-02-checkout-fulfilment.md Q1-Q3"
+  },
+  {
+   "feature": "Nairobi same-day delivery option",
+   "area": "API",
+   "status": "partial",
+   "detail": "Only an on/off message; no priced option at checkout.",
+   "needs_owner_input": true,
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:101-103"
+  },
+  {
+   "feature": "Editable policy pages (CMS)",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "Legal pages are in code; a change needs a deploy.",
+   "needs_owner_input": false,
+   "source": "code/docs/specs/SPEC-05-backend-owned-config.md R4"
+  },
+  {
+   "feature": "FAQ delivery answer follows settings",
+   "area": "Web",
+   "status": "partial",
+   "detail": "FAQ says 'flat KES 300 anywhere' from a constant and does not mention free delivery over KES 5,000.",
+   "needs_owner_input": false,
+   "source": "code/apps/web/app/faq/page.jsx:4,23"
+  },
+  {
+   "feature": "Cookie consent banner",
+   "area": "Web",
+   "status": "not built",
+   "detail": "No banner; analytics off.",
+   "needs_owner_input": true,
+   "source": "code/docs/LEGAL-COPY.md §1"
+  },
+  {
+   "feature": "Google Analytics (GA4)",
+   "area": "Web",
+   "status": "partial",
+   "detail": "Code ready; needs a measurement ID.",
+   "needs_owner_input": true,
+   "source": "code/apps/web/app/layout.jsx:62,121-129"
+  },
+  {
+   "feature": "Error monitoring (Sentry)",
+   "area": "Ops",
+   "status": "not built",
+   "detail": "No Sentry on API, web or admin (Crashlytics added on mobile).",
+   "needs_owner_input": false,
+   "source": "docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "feature": "Always-on hosting and backups",
+   "area": "Ops",
+   "status": "not built",
+   "detail": "Render and Supabase free tiers: API sleeps, cron stops, no backups.",
+   "needs_owner_input": true,
+   "source": "docs/03-planning/optex_report_go-live-audit-plan_2026-12-07.html"
+  },
+  {
+   "feature": "Custom domain and public access",
+   "area": "Ops",
+   "status": "not built",
+   "detail": "Domains do not resolve; Vercel login wall on.",
+   "needs_owner_input": true,
+   "source": "code/docs/LEGAL-COPY.md"
+  },
+  {
+   "feature": "App store publication",
+   "area": "Mobile",
+   "status": "not built",
+   "detail": "No Play or Apple accounts; app links use placeholder fingerprints/Team ID.",
+   "needs_owner_input": true,
+   "source": "code/apps/web/public/.well-known/assetlinks.json:7-9"
+  },
+  {
+   "feature": "Real testimonials",
+   "area": "Web",
+   "status": "partial",
+   "detail": "Section built but hidden until real reviews are supplied.",
+   "needs_owner_input": true,
+   "source": "code/apps/web/components/home/Testimonials.jsx:5-12"
+  },
+  {
+   "feature": "Two-step login for roles other than Super Admin",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "Only Super Admin is forced to use an authenticator app.",
+   "needs_owner_input": true,
+   "source": "code/Backend/supabase/migrations/0025_rbac_foundation.sql:75-82"
+  },
+  {
+   "feature": "Purchase orders",
+   "area": "Admin",
+   "status": "not built",
+   "detail": "Out of scope by client decision; goods receipt works without them.",
+   "needs_owner_input": false,
+   "source": "code/docs/CLIENT-ANSWERS.md O-7"
+  }
+ ],
+ "business_rules": [
+  {
+   "area": "Pricing & tax",
+   "rule": "VAT of 16% is added on top of the post-discount subtotal (frames + lenses); prices are treated as VAT-exclusive.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:277-278; code/apps/api/src/modules/cart/cart.service.ts:26"
+  },
+  {
+   "area": "Pricing & tax",
+   "rule": "Delivery is not subject to VAT; total = (subtotal - discount) + VAT + delivery.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:280-281"
+  },
+  {
+   "area": "Pricing & tax",
+   "rule": "Every amount is rounded to 2 decimals (KES cents) at each step; lens prices are whole KES.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:241,269-281; code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:48"
+  },
+  {
+   "area": "Pricing & tax",
+   "rule": "All order amounts are recomputed on the server from live prices at checkout; the app only sends payment method, address, delivery option and promo code.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:255-270"
+  },
+  {
+   "area": "Payments",
+   "rule": "Payment mode is mock (simulated) or provider (real M-Pesa/Pesapal); the API refuses to start in production with mock mode unless ALLOW_MOCK_PAYMENTS_IN_PRODUCTION=true.",
+   "configurable": "env var PAYMENTS_MODE, ALLOW_MOCK_PAYMENTS_IN_PRODUCTION",
+   "source": "code/apps/api/src/config/env.ts:75-78,243-258"
+  },
+  {
+   "area": "Payments",
+   "rule": "In test mode, an M-Pesa number ending 000 fails, ending 111 never completes, and any other number succeeds after about 8 seconds; Pesapal test always succeeds.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/payments/mock-payments.ts:19-20,41,86-93"
+  },
+  {
+   "area": "Payments",
+   "rule": "M-Pesa defaults to Paybill; a Buy Goods Till is supported by setting the transaction type and PartyB.",
+   "configurable": "env var MPESA_TRANSACTION_TYPE, MPESA_PARTY_B",
+   "source": "code/apps/api/src/config/env.ts:147-158"
+  },
+  {
+   "area": "Payments",
+   "rule": "A payment is credited only after the provider confirms it; a payment arriving on a cancelled order is recorded and listed for staff, never applied.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/payments/payments.service.ts:1572-1636"
+  },
+  {
+   "area": "Payments",
+   "rule": "Payment start (M-Pesa STK push, Pesapal) is limited to 5 requests per minute per user.",
+   "configurable": "env var PAYMENT_INIT_RATE_LIMIT",
+   "source": "code/apps/api/src/modules/payments/payments.controller.ts:32,63,84"
+  },
+  {
+   "area": "Cash on delivery",
+   "rule": "Cash on delivery is offered unless COD_ENABLED is exactly 'false'.",
+   "configurable": "env var COD_ENABLED",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:216-219"
+  },
+  {
+   "area": "Cash on delivery",
+   "rule": "An optional maximum order value for COD can be set; above it the customer must pay by M-Pesa or card.",
+   "configurable": "env var COD_MAX_KES (unset = no cap)",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:222-247"
+  },
+  {
+   "area": "Cash on delivery",
+   "rule": "A customer may hold at most 3 open COD orders (received, processing or dispatched with cash not collected).",
+   "configurable": "env var MAX_OPEN_COD_ORDERS",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:151-154"
+  },
+  {
+   "area": "Cash on delivery",
+   "rule": "A COD order is placed straight into 'received', never expires, and is marked paid by staff when cash is collected.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:275-279"
+  },
+  {
+   "area": "Orders",
+   "rule": "An unpaid M-Pesa/card order is cancelled and its stock returned after 60 minutes; card (Pesapal) attempts get a 15-minute grace.",
+   "configurable": "env var ORDER_PAYMENT_TTL_MINUTES (5 min to 7 days)",
+   "source": "code/apps/api/src/modules/cron/order-expiry.job.ts; code/Backend/supabase/migrations/0057_expiry_pesapal_grace.sql:11"
+  },
+  {
+   "area": "Orders",
+   "rule": "A customer may hold at most 3 unpaid orders at once.",
+   "configurable": "env var MAX_PENDING_ORDERS",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:120-128"
+  },
+  {
+   "area": "Orders",
+   "rule": "Allowed status steps: pending payment -> received or processing; received -> processing; processing -> dispatched; dispatched -> delivered. Cancelling goes only through the cancellation flow.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:60-67"
+  },
+  {
+   "area": "Orders",
+   "rule": "A customer can request cancellation within 24 hours and up to 'processing'; an admin decides; requests not answered in 72 hours are auto-declined.",
+   "configurable": "admin setting (app_settings cancellation.*)",
+   "source": "code/Backend/supabase/migrations/0012_order_cancellation.sql:45-49; code/Backend/supabase/migrations/0013_cancellation_auto_decline.sql:16"
+  },
+  {
+   "area": "Orders",
+   "rule": "Cancelling an order and putting its serial-numbered stock back happen in one database transaction.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/orders/cancellation.service.ts:376-386"
+  },
+  {
+   "area": "Orders",
+   "rule": "Cart quantities are limited to 1-100 per line.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0034_cart_qty_bounds.sql:13-14,39"
+  },
+  {
+   "area": "Orders",
+   "rule": "A deleted account cannot place an order.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:180-184"
+  },
+  {
+   "area": "Stock",
+   "rule": "Checkout locks and checks stock in the central pool and refuses the order if any line is short.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:218; code/Backend/supabase/migrations/0020_checkout_stock_enforcement.sql"
+  },
+  {
+   "area": "Stock",
+   "rule": "Every physical frame has its own serial number; stock moves (received, transfer, adjustment, sale, count) are logged per serial, and cost is valued FIFO from each serial's receipt cost.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0026_inventory_ledger.sql:5-49"
+  },
+  {
+   "area": "Stock",
+   "rule": "New products get a zero-stock row at every active branch; the 24 owner frames got 2 units each at the first active branch.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0055_product_photos_catalog.sql:240-275"
+  },
+  {
+   "area": "Stock",
+   "rule": "Admin flags products at 4 units or fewer as low stock.",
+   "configurable": "fixed (admin code)",
+   "source": "code/apps/admin/components/admin/Inventory.tsx:24"
+  },
+  {
+   "area": "Delivery",
+   "rule": "Home delivery is KES 300 flat; free when the frames+lenses subtotal (before discount) is KES 5,000 or more; branch pickup is free and can be switched off.",
+   "configurable": "admin setting (Lenses & Delivery page)",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:97-110; code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:111-133"
+  },
+  {
+   "area": "Delivery",
+   "rule": "Nairobi same-day is an on/off message only, off by default.",
+   "configurable": "admin setting",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:101-103"
+  },
+  {
+   "area": "Lenses",
+   "rule": "A lens order picks exactly one vision type and any number of coatings; coatings without a lens are refused; prices are per pair and frozen on the order at checkout.",
+   "configurable": "admin setting (lens_options)",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:41-59,128-131; code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:55-76"
+  },
+  {
+   "area": "Lenses",
+   "rule": "Single vision, reading, bifocal and progressive need a prescription (upload, saved, or 'send later'); frame-only and coatings do not.",
+   "configurable": "admin setting (requires_prescription per option)",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:71-87; code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:80-93"
+  },
+  {
+   "area": "Lenses",
+   "rule": "Only Super Admin holds settings.write, which edits lens prices and delivery fees.",
+   "configurable": "fixed (RBAC table)",
+   "source": "code/Backend/supabase/migrations/0058_lens_options_delivery_settings.sql:134-140"
+  },
+  {
+   "area": "Lenses",
+   "rule": "Prescription uploads: PDF, JPEG or PNG, up to 10 MB, 20 uploads per minute; product images up to 5 MB.",
+   "configurable": "env var UPLOAD_RATE_LIMIT; sizes fixed",
+   "source": "code/apps/api/src/modules/prescriptions/prescriptions.service.ts:38; code/Backend/supabase/migrations/0049_storage_upload_limits.sql:19-25"
+  },
+  {
+   "area": "Appointments",
+   "rule": "Slot length is set per branch in admin (10–120 minutes, default 30); slots are generated from the branch hours minus its breaks, and past slots are hidden.",
+   "configurable": "Admin setting (Appointment slot settings)",
+   "source": "code/apps/api/src/modules/appointments/appointments.service.ts:77,130-155"
+  },
+  {
+   "area": "Appointments",
+   "rule": "Each slot takes as many bookings as the branch capacity (default 1), enforced in the database even under simultaneous bookings.",
+   "configurable": "admin setting (branches.capacity)",
+   "source": "code/Backend/supabase/migrations/0018_appointments_configurable_capacity.sql"
+  },
+  {
+   "area": "Appointments",
+   "rule": "Client branches open Mon-Sat per the form (mostly 09:00-18:00; Krishna Park 08:00-17:00; KCB Kencom 09:00-17:00) and Sunday 10:00-16:00; no lunch break set.",
+   "configurable": "admin setting (branch hours/breaks)",
+   "source": "code/Backend/supabase/migrations/0076_branches_client_import.sql:63-90; code/Backend/supabase/migrations/0077_branches_coords_hours_retire_seed.sql:54-58"
+  },
+  {
+   "area": "Appointments",
+   "rule": "Staff can mark a missed appointment as no-show; cancelled appointments free the slot.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0047_appointment_no_show.sql; code/Backend/supabase/migrations/0014_appointments_slot_capacity.sql:16-18"
+  },
+  {
+   "area": "Clinic",
+   "rule": "A consultation is a draft until finalised; a finalised consultation cannot be changed or deleted (database trigger).",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:9-14,130-166"
+  },
+  {
+   "area": "Clinic",
+   "rule": "Corrections create a new version with a mandatory reason; only one open draft and one current finalised version per appointment.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:16-28,102-106"
+  },
+  {
+   "area": "Clinic",
+   "rule": "Only the optometrist who wrote a draft (or Super Admin) can edit it.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/clinic/consultation-rules.ts:102-104"
+  },
+  {
+   "area": "Clinic",
+   "rule": "Issued e-prescriptions are signed and immutable, valid 24 months by default.",
+   "configurable": "fixed default (per-issue override)",
+   "source": "code/apps/api/src/modules/clinic/consultation-rules.ts:190-193; code/Backend/supabase/migrations/0066_issued_prescriptions.sql:98-121"
+  },
+  {
+   "area": "Clinic",
+   "rule": "The Doctor role can read/write consultations and eye records and issue prescriptions for its own branch only; it has no access to payments, orders or customer lists.",
+   "configurable": "fixed (RBAC table)",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:172-195"
+  },
+  {
+   "area": "Accounts & privacy",
+   "rule": "Account deletion erases profile, addresses, cart, wishlist, device tokens, notifications, eye records and prescriptions not tied to an order; orders and payments are kept anonymised; reviews show 'Deleted customer'.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0046_account_deletion.sql:9-22"
+  },
+  {
+   "area": "Accounts & privacy",
+   "rule": "Account deletion is refused while any order is awaiting payment or being fulfilled; staff accounts cannot self-delete; limited to 3 requests per minute.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0046_account_deletion.sql:54-60; code/apps/api/src/modules/account/account.service.ts:85; code/apps/api/src/modules/account/me.controller.ts:42"
+  },
+  {
+   "area": "Accounts & privacy",
+   "rule": "Consultations are not deleted with the account; they stay linked to the anonymised customer record.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0065_consultations.sql:44-46; code/Backend/supabase/migrations/0046_account_deletion.sql"
+  },
+  {
+   "area": "Accounts & privacy",
+   "rule": "Prescription files are private; downloads are ownership-checked and served via a 60-second signed link.",
+   "configurable": "fixed",
+   "source": "code/CLAUDE.md:69"
+  },
+  {
+   "area": "Reviews",
+   "rule": "One review per customer per product; new reviews start as pending and count in ratings only once approved.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/reviews/reviews.service.ts:120-151; code/Backend/supabase/migrations/0001_init_schema.sql:191; code/Backend/supabase/migrations/0024_review_trust_and_ratings.sql"
+  },
+  {
+   "area": "Reviews",
+   "rule": "A review is marked 'verified purchase' if the customer has any non-cancelled order containing that product when writing it; unverified reviews are still allowed.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0024_review_trust_and_ratings.sql:17-21,56-67"
+  },
+  {
+   "area": "Promotions",
+   "rule": "Promo codes are percent or fixed amount, optionally limited to one category, with start/end dates and a total use limit; the discount never exceeds the eligible amount.",
+   "configurable": "admin setting (Promotions page)",
+   "source": "code/Backend/supabase/migrations/0059_place_order_lens_pricing.sql:251-273"
+  },
+  {
+   "area": "Roles & permissions",
+   "rule": "Seven roles: Super Admin, Branch Manager and Branch Staff (own branch only), Inventory Manager, Accountant, Marketing, Doctor.",
+   "configurable": "fixed (RBAC tables; staff assigned in admin)",
+   "source": "code/Backend/supabase/migrations/0025_rbac_foundation.sql:75-82"
+  },
+  {
+   "area": "Roles & permissions",
+   "rule": "Super Admin must pass two-step login (authenticator app); this cannot be switched off in production.",
+   "configurable": "env var MFA_ENFORCEMENT_ENABLED (blocked in production)",
+   "source": "code/apps/api/src/modules/../auth/permissions.guard.ts:69; code/apps/api/src/config/env.ts:204-212"
+  },
+  {
+   "area": "Roles & permissions",
+   "rule": "Branch Managers can manage orders, decide cancellations, appointments, customers and inventory for their own branch.",
+   "configurable": "fixed (RBAC table)",
+   "source": "code/Backend/supabase/migrations/0025_rbac_foundation.sql:153-162"
+  },
+  {
+   "area": "Roles & permissions",
+   "rule": "Reports are visible to Super Admin, Accountant and Inventory Manager (all branches) and Branch Manager (own branch only).",
+   "configurable": "fixed (RBAC table)",
+   "source": "code/apps/api/src/modules/reports/reports.controller.ts:12; code/Backend/supabase/migrations/0062_reports_product_branch.sql"
+  },
+  {
+   "area": "Rate limits & security",
+   "rule": "Global limit 300 requests per minute per user (or per IP when signed out).",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/app.module.ts:112"
+  },
+  {
+   "area": "Rate limits & security",
+   "rule": "Login, sign-up, refresh and password reset are limited to 10 per minute.",
+   "configurable": "env var AUTH_RATE_LIMIT",
+   "source": "code/apps/api/src/modules/auth/auth.controller.ts:40"
+  },
+  {
+   "area": "Rate limits & security",
+   "rule": "Checkout is limited to 5 per minute.",
+   "configurable": "env var CHECKOUT_RATE_LIMIT",
+   "source": "code/apps/api/src/modules/orders/orders.controller.ts:27"
+  },
+  {
+   "area": "Rate limits & security",
+   "rule": "Payment webhooks 600 per minute per IP; catalogue reads 2,000/min; search 600/min; contact form 5 per hour.",
+   "configurable": "env vars WEBHOOK_RATE_LIMIT, CATALOGUE_RATE_LIMIT, SEARCH_RATE_LIMIT, CONTACT_RATE_LIMIT",
+   "source": "code/apps/api/src/modules/payments/webhooks.controller.ts:46; code/apps/api/src/modules/catalog/products.controller.ts:59-66; code/apps/api/src/modules/notifications/contact.controller.ts:15,46"
+  },
+  {
+   "area": "Rate limits & security",
+   "rule": "Production refuses to start with the public local-dev keys or without CORS, web URL and (unless mock) provider credentials.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/config/env.ts:214-289"
+  },
+  {
+   "area": "Reports",
+   "rule": "Revenue counts orders that are paid AND at processing, dispatched or delivered; product revenue is line value, branch revenue is the order total including delivery.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (header)"
+  },
+  {
+   "area": "Reports",
+   "rule": "Online orders count for the fulfilling branch; orders with no branch appear as 'Unattributed' and are not ranked.",
+   "configurable": "fixed",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (BRANCH ATTRIBUTION); code/apps/api/src/modules/reports/report-rows.ts:234-282"
+  },
+  {
+   "area": "Reports",
+   "rule": "An appointment counts as converted when the same customer has a counted order within 30 days at any branch.",
+   "configurable": "fixed (p_conversion_days)",
+   "source": "code/Backend/supabase/migrations/0062_reports_product_branch.sql (APPOINTMENT → ORDER)"
+  },
+  {
+   "area": "Reports",
+   "rule": "Report ranges default to the last 30 days, max 366 days, in Nairobi time, compared with the previous equal period.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/reports/report-math.ts:19-21"
+  },
+  {
+   "area": "Reports",
+   "rule": "Order and payment CSV exports are capped at 10,000 rows.",
+   "configurable": "fixed",
+   "source": "code/apps/api/src/modules/orders/orders.service.ts:157; code/apps/api/src/modules/payments/payments.service.ts:90"
+  }
+ ],
+ "built_today": [
+  "Test payments (M-Pesa, Pesapal) with a test screen; cash on delivery on by default",
+  "24 frames with real photos at KES 3,500, 2 units each; 12 lens2cart items retired",
+  "Lens choice with server-side pricing; admin Lenses & Delivery settings",
+  "Reports: product analysis and branch revenue ranking with CSV export",
+  "Clinic: optometrist consultations and e-prescriptions; My prescriptions on web and app",
+  "Virtual try-on on the website (camera or photo)",
+  "28 client branches with map, directions and booking; Buy again",
+  "Admin: server paging, appointment slot settings, low-stock alerts, customer 360, cancellation reasons",
+  "Phone app: compare frames, add to calendar, prescription crop, app links, notification links",
+  "Account deletion, legal pages, FAQ, receipts, invoices, CSV exports"
+ ]
+}

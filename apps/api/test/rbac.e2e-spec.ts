@@ -127,6 +127,9 @@ describe('RBAC — permission matrix enforcement (e2e)', () => {
         'inventory.adjust',
         'inventory.count',
         'suppliers.manage',
+        // 0073 (low-stock reorder points) and 0062 (CR-01 R3/R4 reports).
+        'inventory.reorder',
+        'reports.read',
       ].sort(),
     );
   });
