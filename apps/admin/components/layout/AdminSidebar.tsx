@@ -21,6 +21,7 @@ import {
   ScrollText,
   PackageSearch,
   Trophy,
+  Stethoscope,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -66,6 +67,7 @@ const navGroups = [
     items: [
       { id: 'orders', label: 'Orders', icon: ShoppingCart },
       { id: 'appointments', label: 'Appointments', icon: CalendarCheck },
+      { id: 'clinic', label: 'Clinic', icon: Stethoscope },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'prescriptions', label: 'Prescriptions', icon: FileText },
       { id: 'eye-records', label: 'Eye Records', icon: ClipboardList },

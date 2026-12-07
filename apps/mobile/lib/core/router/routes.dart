@@ -48,6 +48,10 @@ class Routes {
   // Clinical
   static const String prescriptions = '/prescriptions';
   static const String prescriptionUpload = '/prescriptions/upload';
+  // CR-01 R5: prescriptions issued by an optometrist.
+  static const String issuedPrescriptions = '/prescriptions/issued';
+  static const String issuedPrescription = '/prescriptions/issued/:id';
+  static String issuedPrescriptionOf(String id) => '/prescriptions/issued/$id';
   static const String appointments = '/appointments';
   static const String appointmentBooking = '/appointments/book';
   static const String eyeCare = '/eye-care';

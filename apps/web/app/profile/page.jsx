@@ -617,6 +617,24 @@ export default function Page() {
 
         <ProfileDetailsForm userId={userId} />
 
+        {/* CR-01 R5: prescriptions issued by an Optex optometrist live on
+            their own page; the record below is the customer's own uploads. */}
+        <Link
+          href="/profile/prescriptions"
+          className="mb-8 flex items-center justify-between gap-4 rounded-[24px] border border-gray-100 bg-white px-6 py-5 shadow-sm transition-colors hover:bg-[#fafbfc] sm:rounded-[32px] sm:px-8"
+        >
+          <span>
+            <span className="block text-[16px] font-bold text-[#1a1a1a]">My prescriptions</span>
+            <span className="block text-[13px] text-gray-500">
+              Prescriptions issued by our optometrists after your eye test — view, print or shop
+              with them.
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-brand-blue text-xl font-bold">
+            &rarr;
+          </span>
+        </Link>
+
         {/* Middle Section */}
         <div className="mb-8 flex flex-col gap-8 lg:flex-row">
           {/* Left — Vision Prescription Record */}

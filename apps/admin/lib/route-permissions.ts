@@ -19,6 +19,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   inventory: 'inventory.read',
   orders: 'orders.read',
   appointments: 'appointments.read',
+  // CR-01 R5. Before eye-records so an optometrist (who holds both) lands here.
+  clinic: 'consultations.read',
   customers: 'customers.read',
   prescriptions: 'prescriptions.read',
   'eye-records': 'eye_records.read',

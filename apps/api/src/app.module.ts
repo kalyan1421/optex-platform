@@ -26,6 +26,7 @@ import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CartModule } from './modules/cart/cart.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { ClinicModule } from './modules/clinic/clinic.module';
 import { CronModule } from './modules/cron/cron.module';
 import { CustomerNotificationsModule } from './modules/customer-notifications/customer-notifications.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -147,6 +148,8 @@ import { SupabaseService } from './supabase/supabase.service';
     CustomerNotificationsModule,
     // CR-01 Phase 1B, R3 + R4 (reports)
     ReportsModule,
+    // CR-01 R5 (optometrist consultations + e-prescriptions)
+    ClinicModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.
