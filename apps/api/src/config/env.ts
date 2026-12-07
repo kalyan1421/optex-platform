@@ -56,7 +56,10 @@ export const envSchema = z
 
     // Forwarding hops in front of the API whose `X-Forwarded-For` entries are
     // trusted (read by `main.ts`). Declared so a value in `.env` survives
-    // validation; see `.env.example` for how to count them.
+    // validation. Count, from the API outwards, each proxy that appends to
+    // X-Forwarded-For and that clients cannot bypass: Render's single edge
+    // proxy = 1 (the default). Over-counting lets any direct caller spoof
+    // their rate-limit bucket with a forged X-Forwarded-For.
     TRUST_PROXY_HOPS: z.string().optional(),
     // `x-real-ip` = key anonymous rate limits on the edge-set X-Real-IP header
     // instead of X-Forwarded-For (see `clientIp` in user-aware-throttler.guard).
@@ -70,6 +73,9 @@ export const envSchema = z
     // (see `modules/payments/mock-payments.ts`). Anything else / unset = talk to
     // the real providers (sandbox or live per MPESA_ENV / PESAPAL_ENV).
     PAYMENTS_MODE: z.preprocess(blankToUndefined, z.enum(['mock', 'provider']).optional()),
+    // Explicit opt-in for PAYMENTS_MODE=mock under NODE_ENV=production (the
+    // owner's Render demo). Without exactly 'true' the API refuses to boot.
+    ALLOW_MOCK_PAYMENTS_IN_PRODUCTION: z.string().optional(),
     // Minutes an unpaid (`pending_payment`) order is held before the expiry cron
     // cancels it and returns its stock. Default 60.
     ORDER_PAYMENT_TTL_MINUTES: z.preprocess(
@@ -232,6 +238,23 @@ export const envSchema = z
             'project value before running in production.',
         });
       }
+    }
+
+    // Mock payments mark orders paid with no money moving. Fine for the demo
+    // deployment, catastrophic for a real launch — so production must opt in
+    // explicitly rather than inherit the mode from a copied env file.
+    if (
+      config.PAYMENTS_MODE === 'mock' &&
+      config.ALLOW_MOCK_PAYMENTS_IN_PRODUCTION?.trim().toLowerCase() !== 'true'
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['PAYMENTS_MODE'],
+        message:
+          'is "mock" while NODE_ENV=production — orders would be marked paid with no money ' +
+          'taken. Set ALLOW_MOCK_PAYMENTS_IN_PRODUCTION=true to run a demo deployment on ' +
+          'purpose, or set PAYMENTS_MODE=provider with real credentials.',
+      });
     }
 
     // In mock payment mode no provider is ever contacted, so their credentials

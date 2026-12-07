@@ -38,6 +38,9 @@ String? paymentErrorCopy(ApiException e) => switch (e.code) {
   ApiException.tooManyPendingOrders =>
     'You already have 3 orders waiting for payment. Pay for one of them from '
         'My orders, or wait for them to expire, before placing another.',
+  'TOO_MANY_OPEN_COD_ORDERS' =>
+    'You already have cash-on-delivery orders on their way. Please wait for '
+        'one to be delivered, or pay with M-Pesa or card.',
   'COD_LIMIT' =>
     'This order is above the cash-on-delivery limit. Please choose M-Pesa or '
         'card instead.',

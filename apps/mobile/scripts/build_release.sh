@@ -8,7 +8,10 @@
 #   API_BASE_URL       default https://optex-api.onrender.com/api
 #   SUPABASE_URL       required, https://<ref>.supabase.co
 #   SUPABASE_ANON_KEY  required (public anon key — not the service-role key)
-#   OPTEX_WEB_URL       required, public storefront origin, no trailing slash
+#   OPTEX_WEB_URL      required, public storefront origin, no trailing slash.
+#                      There is deliberately no default: the app's built-in
+#                      fallback is the STAGING storefront, and a prod build
+#                      without the define now refuses to start.
 #   GOOGLE_SERVER_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, APPLE_SIGN_IN_ENABLED  optional
 #   BUILD_NAME / BUILD_NUMBER  optional overrides of pubspec's version
 #
@@ -47,6 +50,9 @@ check_url() {
 check_url API_BASE_URL "$API_BASE_URL"
 check_url SUPABASE_URL "$SUPABASE_URL"
 check_url OPTEX_WEB_URL "$OPTEX_WEB_URL"
+if [[ "$OPTEX_WEB_URL" == */ ]]; then
+  echo "ERROR: OPTEX_WEB_URL must not end with a slash (got $OPTEX_WEB_URL)" >&2; fail=1
+fi
 if [[ -z "$SUPABASE_ANON_KEY" ]]; then
   echo "ERROR: SUPABASE_ANON_KEY is not set" >&2; fail=1
 fi
