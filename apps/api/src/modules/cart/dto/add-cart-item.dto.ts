@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsObject, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsInt, IsObject, IsOptional, IsUUID, Max, Min, ValidateNested } from 'class-validator';
+import { LensSelectionDto } from '../../lenses/dto/lens-selection.dto';
 
 /**
  * Body for `POST /cart/items`. Adds a product to the caller's cart, or
@@ -27,4 +29,14 @@ export class AddCartItemDto {
   @IsObject()
   @IsOptional()
   lensOption?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: LensSelectionDto,
+    description:
+      'Lens configurator choice (ids only; priced server-side). Stored on the line under `lensOption.lens`, which clients cannot set directly.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LensSelectionDto)
+  lens?: LensSelectionDto;
 }

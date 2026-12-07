@@ -169,6 +169,8 @@ export interface ProductImageUploadResult {
 // Cart
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { DeliveryQuote, LensSelection, LensSelectionInput } from './lenses';
+
 /** Promo discount kind, as used across cart / promotions. */
 export type DiscountType = 'percent' | 'fixed';
 
@@ -177,12 +179,20 @@ export interface CartItem {
   id: string;
   productId: string;
   quantity: number;
+  /** Free-form configuration (the reserved `lens` key is never returned here). */
   lensOption: unknown | null;
+  /** Priced lens choice at current prices; null for a frame as sold. */
+  lens: LensSelection | null;
+  /** Per-unit lens price (0 without lenses). */
+  lensPriceKes: number;
+  /** Frame + lens, per unit. `lineTotalKes = unitPriceKes × quantity`. */
+  unitPriceKes: number;
   product: {
     id: string;
     slug: string;
     name: string;
     brand: string | null;
+    /** Frame price. */
     priceKes: number;
     image: string | null;
   };
@@ -202,7 +212,12 @@ export interface Cart {
   cartId: string;
   items: CartItem[];
   itemCount: number;
+  /** Frames + lenses, before discount and VAT. */
   subtotalKes: number;
+  /** The lens part of `subtotalKes`. */
+  lensesKes: number;
+  /** Delivery quote at this subtotal; `totalKes` excludes delivery. */
+  delivery: DeliveryQuote;
   promo: AppliedPromo | null;
   discountKes: number;
   vatKes: number;
@@ -214,6 +229,8 @@ export interface AddCartItemInput {
   productId: string;
   quantity?: number;
   lensOption?: Record<string, unknown>;
+  /** Lens configurator choice (ids only, priced server-side). */
+  lens?: LensSelectionInput;
 }
 
 /** Body for `PATCH /cart/items/:id` (`UpdateCartItemDto`). 0 removes the line. */
@@ -274,9 +291,13 @@ export interface OrderItem {
   id: string;
   productId: string;
   quantity: number;
+  /** Unit price paid: frame + lens. Frame = `unitPriceKes − lensPriceKes`. */
   unitPriceKes: number;
   lineTotalKes: number;
   lensOption: unknown | null;
+  /** Priced lens snapshot frozen at checkout; null for a frame as sold. */
+  lens: LensSelection | null;
+  lensPriceKes: number;
   product: {
     id: string;
     slug: string;

@@ -31,6 +31,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   payments: 'payments.read',
   staff: 'staff.manage',
   'audit-log': 'audit_log.read',
+  // Wave 3: lens options + delivery fee editor (migration 0058).
+  'lenses-delivery': 'settings.write',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

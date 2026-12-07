@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { kes } from '@/lib/money';
+import { describeLens } from '@/lib/lenses';
 import { useAuth } from '@/context/AuthContext';
 import { BUSINESS } from '@/lib/business';
 import { paymentState } from '@/lib/payments';
@@ -141,7 +142,12 @@ export default function ReceiptPage() {
           <tbody>
             {(order.items ?? []).map((item) => (
               <tr key={item.id} className="border-b border-gray-100">
-                <td className="py-2">{item.product?.name ?? 'Item'}</td>
+                <td className="py-2">
+                  {item.product?.name ?? 'Item'}
+                  {item.lens && (
+                    <div className="text-[11px] text-gray-500">{describeLens(item.lens)}</div>
+                  )}
+                </td>
                 <td className="py-2 text-right">{item.quantity}</td>
                 <td className="py-2 text-right">{money(item.unitPriceKes)}</td>
                 <td className="py-2 text-right">

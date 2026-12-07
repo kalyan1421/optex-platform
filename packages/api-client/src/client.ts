@@ -163,6 +163,14 @@ import type {
   UpdateStaffInput,
   SetStaffStatusInput,
 } from './types';
+import {
+  createAdminDeliveryApi,
+  createAdminLensOptionsApi,
+  createLensesApi,
+  type AdminDeliveryApi,
+  type AdminLensOptionsApi,
+  type LensesApi,
+} from './lenses';
 import type {
   BranchReportQuery,
   BranchReportResponse,
@@ -332,6 +340,8 @@ export interface ApiClient {
   account: AccountApi;
   contact: ContactApi;
   admin: AdminApi;
+  /** Lens configurator options + delivery settings (public). */
+  lenses: LensesApi;
   /** CR-01 R5: optometrist clinic (staff). */
   clinic: ClinicApi;
   /** CR-01 R5: the customer's issued e-prescriptions. */
@@ -680,6 +690,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
 
   // ── admin ──────────────────────────────────────────────────────────────────
   const admin: AdminApi = {
+    lensOptions: createAdminLensOptionsApi(request),
+    delivery: createAdminDeliveryApi(request),
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1027,6 +1039,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     account,
     contact,
     admin,
+    lenses: createLensesApi(request),
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
   };
@@ -1250,6 +1263,10 @@ export interface ContactApi {
 
 /** Super-admin surface — every route is gated by `@Roles('super_admin')`. */
 export interface AdminApi {
+  /** Lens options editor — `settings.write`. */
+  lensOptions: AdminLensOptionsApi;
+  /** Delivery settings editor — `settings.write`. */
+  delivery: AdminDeliveryApi;
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;

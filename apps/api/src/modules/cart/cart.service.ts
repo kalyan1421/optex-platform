@@ -7,6 +7,15 @@ import {
 } from '@nestjs/common';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
+import type { LensSelectionDto } from '../lenses/dto/lens-selection.dto';
+import {
+  describeStoredSelection,
+  priceLensSelection,
+  quoteDelivery,
+  type DeliveryQuote,
+  type LensSelectionView,
+} from '../lenses/lens-pricing';
+import { LensesService } from '../lenses/lenses.service';
 
 /**
  * VAT rate applied to the (post-discount) cart subtotal. Optex Opticians is
@@ -21,7 +30,17 @@ export interface CartItemView {
   id: string;
   productId: string;
   quantity: number;
+  /**
+   * Free-form line configuration, WITHOUT the reserved `lens` key — the lens
+   * choice is returned priced in `lens` instead.
+   */
   lensOption: unknown | null;
+  /** Priced lens choice (current prices), or null for a frame as sold. */
+  lens: (LensSelectionView & { unavailable: boolean }) | null;
+  /** Per-unit lens price (0 without lenses). */
+  lensPriceKes: number;
+  /** Frame + lens, per unit. */
+  unitPriceKes: number;
   product: {
     id: string;
     slug: string;
@@ -46,7 +65,15 @@ export interface CartView {
   cartId: string;
   items: CartItemView[];
   itemCount: number;
+  /** Frames + lenses, before discount and VAT. */
   subtotalKes: number;
+  /** The lens part of `subtotalKes`. */
+  lensesKes: number;
+  /**
+   * Delivery quote at this subtotal. `totalKes` does NOT include it — the
+   * fee depends on the delivery/pickup choice made at checkout.
+   */
+  delivery: DeliveryQuote;
   promo: AppliedPromoView | null;
   discountKes: number;
   vatKes: number;
@@ -88,7 +115,10 @@ function round2(n: number): number {
  */
 @Injectable()
 export class CartService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly lenses: LensesService,
+  ) {}
 
   // ─── Public API ────────────────────────────────────────────────────────────
 
@@ -104,8 +134,10 @@ export class CartService {
     productId: string,
     quantity: number,
     lensOption?: Record<string, unknown>,
+    lens?: LensSelectionDto,
   ): Promise<CartView> {
-    const cartId = await this.getOrCreateCartId(authUserId);
+    const customerId = await this.resolveCustomerId(authUserId);
+    const cartId = await this.getOrCreateCartId(authUserId, customerId);
     const qty = Math.max(1, Math.trunc(quantity || 1));
 
     // Confirm the product exists and is purchasable before touching the cart.
@@ -120,7 +152,7 @@ export class CartService {
       throw new NotFoundException(`Product "${productId}" is not available`);
     }
 
-    const requestedLensOption = lensOption ?? null;
+    const requestedLensOption = await this.composeLensOption(customerId, lensOption, lens);
 
     // Match the same product + configuration. JSON comparison happens in the
     // API so two frame colors/lens configurations remain separate cart lines.
@@ -300,8 +332,8 @@ export class CartService {
    * `carts.customer_id`). We upsert with ON CONFLICT DO NOTHING and then always
    * re-select, so concurrent callers converge on the same row.
    */
-  private async getOrCreateCartId(authUserId: string): Promise<string> {
-    const customerId = await this.resolveCustomerId(authUserId);
+  private async getOrCreateCartId(authUserId: string, knownCustomerId?: string): Promise<string> {
+    const customerId = knownCustomerId ?? (await this.resolveCustomerId(authUserId));
 
     const { error: upsertError } = await this.supabase.client
       .from('carts')
@@ -315,6 +347,31 @@ export class CartService {
       .single();
     if (error) throw toHttpException(error);
     return (cart as { id: string }).id;
+  }
+
+  /**
+   * Build the stored `lens_option`: the client's free-form keys minus the
+   * reserved `lens` key (which only this method writes), plus the validated
+   * lens choice — ids only, so `place_order` prices it from `lens_options`.
+   * Throws a 400 with a stable `code` for a choice the customer must fix.
+   */
+  private async composeLensOption(
+    customerId: string,
+    lensOption: Record<string, unknown> | undefined,
+    lens: LensSelectionDto | undefined,
+  ): Promise<Record<string, unknown> | null> {
+    const rest: Record<string, unknown> = { ...(lensOption ?? {}) };
+    delete rest.lens;
+    if (lens) {
+      const options = await this.lenses.allOptionRows();
+      let owns = true;
+      if (lens.prescriptionId) {
+        owns = await this.lenses.customerOwnsPrescription(customerId, lens.prescriptionId);
+      }
+      const { stored } = priceLensSelection(lens, options, () => owns);
+      rest.lens = stored;
+    }
+    return Object.keys(rest).length > 0 ? rest : null;
   }
 
   /** Throw `ForbiddenException` if the item is not in the caller's cart. */
@@ -391,6 +448,10 @@ export class CartService {
     };
 
     const rows = (data ?? []) as unknown as RawJoin[];
+    const [options, settings] = await Promise.all([
+      this.lenses.allOptionRows(),
+      this.lenses.settingsRow(),
+    ]);
 
     // Drop rows whose product was deleted out from under us rather than
     // crashing the cart on render (defensive, mirrors cart.ts).
@@ -399,11 +460,23 @@ export class CartService {
       .map((r) => {
         const product = r.product!;
         const priceKes = Number(product.price_kes);
+        const raw =
+          r.lens_option && typeof r.lens_option === 'object'
+            ? (r.lens_option as Record<string, unknown>)
+            : null;
+        const lens = describeStoredSelection(raw?.lens, options);
+        const freeForm = raw ? { ...raw } : null;
+        if (freeForm) delete freeForm.lens;
+        const lensPriceKes = lens?.lensPriceKes ?? 0;
+        const unitPriceKes = round2(priceKes + lensPriceKes);
         return {
           id: r.id,
           productId: r.product_id,
           quantity: r.quantity,
-          lensOption: r.lens_option ?? null,
+          lensOption: freeForm && Object.keys(freeForm).length > 0 ? freeForm : null,
+          lens,
+          lensPriceKes,
+          unitPriceKes,
           product: {
             id: product.id,
             slug: product.slug,
@@ -412,11 +485,12 @@ export class CartService {
             priceKes,
             image: product.images?.[0] ?? null,
           },
-          lineTotalKes: round2(priceKes * r.quantity),
+          lineTotalKes: round2(unitPriceKes * r.quantity),
         };
       });
 
-    const subtotalKes = round2(items.reduce((sum, i) => sum + i.product.priceKes * i.quantity, 0));
+    const subtotalKes = round2(items.reduce((sum, i) => sum + i.unitPriceKes * i.quantity, 0));
+    const lensesKes = round2(items.reduce((sum, i) => sum + i.lensPriceKes * i.quantity, 0));
     const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
     const { promo, discountKes } = await this.resolveAppliedPromo(cartId, subtotalKes);
@@ -432,6 +506,8 @@ export class CartService {
       items,
       itemCount,
       subtotalKes,
+      lensesKes,
+      delivery: quoteDelivery(settings, subtotalKes),
       promo,
       discountKes,
       vatKes,

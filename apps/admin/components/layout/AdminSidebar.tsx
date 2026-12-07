@@ -19,6 +19,7 @@ import {
   Ban,
   UserCog,
   ScrollText,
+  Glasses,
   PackageSearch,
   Trophy,
   Stethoscope,
@@ -88,6 +89,7 @@ const navGroups = [
       { id: 'payments', label: 'Payments', icon: CreditCard },
       { id: 'staff', label: 'Staff', icon: UserCog },
       { id: 'audit-log', label: 'Audit Log', icon: ScrollText },
+      { id: 'lenses-delivery', label: 'Lenses & Delivery', icon: Glasses },
     ],
   },
 ];

@@ -15,6 +15,7 @@ import '../state/cart_providers.dart';
 import '../state/checkout_providers.dart';
 import '../state/payment_providers.dart';
 import 'pesapal_webview_screen.dart';
+import 'widgets/delivery_quote_card.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/payment_method_picker.dart';
 import 'widgets/payment_panel.dart';
@@ -439,15 +440,25 @@ class _FormStage extends ConsumerWidget {
         SegmentedButton<DeliveryOption>(
           segments: <ButtonSegment<DeliveryOption>>[
             for (final DeliveryOption option in DeliveryOption.values)
-              ButtonSegment<DeliveryOption>(
-                value: option,
-                label: Text(option.label),
-              ),
+              // Store pickup can be switched off in the admin panel.
+              if (option != DeliveryOption.pickup ||
+                  (cart.delivery?.pickupInStore ?? true))
+                ButtonSegment<DeliveryOption>(
+                  value: option,
+                  label: Text(option.label),
+                ),
           ],
           selected: <DeliveryOption>{checkout.delivery},
           onSelectionChanged: (Set<DeliveryOption> selection) =>
               controller.selectDelivery(selection.first),
         ),
+        if (cart.delivery != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          DeliveryQuoteCard(
+            quote: cart.delivery!,
+            pickup: checkout.delivery == DeliveryOption.pickup,
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         ShippingAddressForm(
           key: formKey,

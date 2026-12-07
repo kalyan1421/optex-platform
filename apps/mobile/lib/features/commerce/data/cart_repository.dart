@@ -33,6 +33,7 @@ class CartRepository {
     required String productId,
     int quantity = 1,
     LineOption? option,
+    Map<String, dynamic>? lens,
   }) async {
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
       '/cart/items',
@@ -40,6 +41,8 @@ class CartRepository {
         'productId': productId,
         'quantity': quantity,
         if (option != null) 'lensOption': option.toJson(),
+        // Lens configurator choice — ids only; the API prices it.
+        'lens': ?lens,
       },
     );
     return Cart.fromJson(json);

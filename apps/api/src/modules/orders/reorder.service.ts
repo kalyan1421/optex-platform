@@ -1,3 +1,4 @@
+import type { LensSelectionInput } from '../lenses/lens-pricing';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
@@ -47,6 +48,20 @@ function embeddedProduct(
  * `CartService.addItem`, so merging with lines already in the cart and the
  * product-active check follow the normal add-to-cart rules.
  */
+
+/**
+ * Wave 3 (lenses): the lens ids a past line was bought with
+ * (`lens_option.lens`, written only by the API). Passed back through
+ * `CartService.addItem`'s `lens` argument so the choice is re-validated and
+ * re-priced at today's prices instead of being dropped.
+ */
+function storedLensChoice(lensOption: unknown): LensSelectionInput | undefined {
+  if (!lensOption || typeof lensOption !== 'object') return undefined;
+  const lens = (lensOption as Record<string, unknown>).lens;
+  if (!lens || typeof lens !== 'object') return undefined;
+  return lens as LensSelectionInput;
+}
+
 @Injectable()
 export class ReorderService {
   constructor(
@@ -108,6 +123,7 @@ export class ReorderService {
           addition.productId,
           addition.quantity,
           addition.lensOption,
+          storedLensChoice(addition.lensOption),
         );
         added += 1;
       } catch (err) {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CartModule } from '../cart/cart.module';
+import { LensesModule } from '../lenses/lenses.module';
 import { OrdersAdminController } from './orders-admin.controller';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
@@ -28,7 +29,7 @@ import { ReorderService } from './reorder.service';
  * (e.g. a future Payments module) can confirm orders.
  */
 @Module({
-  imports: [CartModule],
+  imports: [CartModule, LensesModule],
   controllers: [OrdersController, OrdersAdminController, ReorderController],
   providers: [OrdersService, CancellationService, ReorderService],
   exports: [OrdersService, CancellationService],

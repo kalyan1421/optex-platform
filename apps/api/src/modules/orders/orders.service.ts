@@ -14,6 +14,8 @@ import type { AuthUser } from '../../auth/auth-user';
 import type { Env } from '../../config/env';
 import { csvDocument } from '../../common/csv';
 import { CartService } from '../cart/cart.service';
+import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
+import { LensesService } from '../lenses/lenses.service';
 import type { ClientChannel } from '../../common/client-info';
 import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
@@ -125,6 +127,18 @@ export const TOO_MANY_PENDING_ORDERS = 'TOO_MANY_PENDING_ORDERS';
  */
 export const maxPendingOrders = (): number => positiveIntEnv('MAX_PENDING_ORDERS', 3);
 
+/**
+ * The free-form part of a line's `lens_option`: the reserved `lens` key (ids
+ * the API wrote, priced in `lens_selection`) is dropped so clients that render
+ * the free-form keys do not print it.
+ */
+function withoutLensKey(lensOption: unknown): unknown | null {
+  if (!lensOption || typeof lensOption !== 'object') return lensOption ?? null;
+  const rest = { ...(lensOption as Record<string, unknown>) };
+  delete rest.lens;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
 /** Review fix (b7debde #6): stable `code` for the open-COD-orders ceiling. */
 export const TOO_MANY_OPEN_COD_ORDERS = 'TOO_MANY_OPEN_COD_ORDERS';
 
@@ -138,9 +152,6 @@ export const maxOpenCodOrders = (): number => positiveIntEnv('MAX_OPEN_COD_ORDER
 
 /** Statuses in which a COD order is still "open" for {@link maxOpenCodOrders}. */
 export const OPEN_COD_STATUSES = ['received', 'processing', 'dispatched'] as const;
-
-/** Flat delivery fee `place_order` adds for `delivery` (migration 0008). */
-const COD_DELIVERY_FEE_KES = 300;
 
 /** C6: admin CSV export ceiling. */
 const ORDER_EXPORT_MAX_ROWS = 10_000;
@@ -199,6 +210,7 @@ export class OrdersService {
     private readonly notifications: CustomerNotificationsService,
     private readonly config: ConfigService<Env, true>,
     private readonly cart: CartService,
+    private readonly lenses: LensesService,
   ) {}
 
   /** C8: cash on delivery offered unless `COD_ENABLED` is exactly 'false'. */
@@ -219,7 +231,12 @@ export class OrdersService {
     const max = this.config.get('COD_MAX_KES', { infer: true });
     if (!max) return;
     const cart = await this.cart.getCart(authUserId);
-    const shipping = deliveryOption === CheckoutDeliveryOption.DELIVERY ? COD_DELIVERY_FEE_KES : 0;
+    // Same fee rule place_order applies (0059 `delivery_fee_kes`).
+    const shipping = computeDeliveryFee(
+      await this.lenses.settingsRow(),
+      Number(cart.subtotalKes ?? 0),
+      deliveryOption,
+    );
     const total = round2(Number(cart.totalKes ?? 0) + shipping);
     if (total > max) {
       throw new BadRequestException({
@@ -274,6 +291,11 @@ export class OrdersService {
     else await this.assertOpenCodOrderCapacity(customer.id);
 
     const deliveryOption = dto.deliveryOption ?? CheckoutDeliveryOption.DELIVERY;
+    // Refuse pickup up-front with a stable code when the store has switched it
+    // off (place_order enforces the same rule; this gives the nicer error).
+    if (deliveryOption === CheckoutDeliveryOption.PICKUP) {
+      computeDeliveryFee(await this.lenses.settingsRow(), 0, 'pickup');
+    }
     if (isCod) await this.assertWithinCodLimit(authUserId, deliveryOption);
     const shipping = {
       name: dto.shippingAddress.name,
@@ -506,7 +528,7 @@ export class OrdersService {
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id,
         order_items (
-          id, product_id, quantity, unit_price_kes, lens_option,
+          id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
           product:products ( id, slug, name, brand, images )
         )
         `,
@@ -1097,7 +1119,7 @@ export class OrdersService {
         customer:customers!customer_id ( id, email, full_name, phone ),
         branch:branches ( id, name ),
         order_items (
-          id, product_id, quantity, unit_price_kes, lens_option,
+          id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
           product:products ( id, slug, name, brand, images )
         )
         `,
@@ -1162,7 +1184,9 @@ export class OrdersService {
         quantity: it.quantity,
         unitPriceKes,
         lineTotalKes: round2(unitPriceKes * it.quantity),
-        lensOption: it.lens_option ?? null,
+        lensOption: withoutLensKey(it.lens_option),
+        lens: snapshotToView(it.lens_selection),
+        lensPriceKes: Number(it.lens_price_kes ?? 0),
         product: it.product
           ? {
               id: it.product.id,
@@ -1339,6 +1363,8 @@ interface OrderDetailRow {
     quantity: number;
     unit_price_kes: number;
     lens_option: unknown | null;
+    lens_selection?: unknown | null;
+    lens_price_kes?: number | null;
     product: {
       id: string;
       slug: string;

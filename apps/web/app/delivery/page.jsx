@@ -2,14 +2,37 @@ import Link from 'next/link';
 import { LegalPage, Section, Bullets } from '@/components/legal/LegalPage';
 import { DELIVERY_FEE_KES } from '@/lib/pricing';
 import { kes } from '@/lib/money';
+import { publicApi } from '@/lib/api-server';
+
+/**
+ * The fee and threshold are admin-configurable (Admin → Settings → Lenses &
+ * delivery). Read them from the public API, falling back to the historic flat
+ * fee when the API is unreachable (e.g. at build time).
+ */
+async function loadDeliverySettings() {
+  try {
+    return await publicApi({
+      revalidate: 300,
+      tags: ['delivery-settings'],
+    }).lenses.deliverySettings();
+  } catch {
+    return {
+      flatFeeKes: DELIVERY_FEE_KES,
+      freeOverKes: null,
+      nairobiSameDay: false,
+      pickupInStore: true,
+    };
+  }
+}
 
 export const metadata = {
   title: 'Delivery Policy | Optex Opticians',
-  description: `Delivery across Kenya for a flat ${kes(DELIVERY_FEE_KES)}, or free collection from an Optex branch.`,
+  description: 'Delivery across Kenya for a flat fee, or free collection from an Optex branch.',
   alternates: { canonical: '/delivery' },
 };
 
-export default function DeliveryPage() {
+export default async function DeliveryPage() {
+  const settings = await loadDeliverySettings();
   return (
     <LegalPage eyebrow="SHIPPING & DELIVERY" title="Delivery Policy" updated="7 December 2026">
       <Section title="Delivery options and charges">
@@ -17,7 +40,7 @@ export default function DeliveryPage() {
           <div className="rounded-[20px] border border-gray-100 bg-[#f8f9fa] p-6">
             <p className="text-brand-blue text-[18px] font-black">Home or office delivery</p>
             <p className="mt-1 text-[22px] font-black text-gray-900">
-              {kes(DELIVERY_FEE_KES)} flat
+              {kes(settings.flatFeeKes)} flat
             </p>
             <p className="mt-2">
               One charge per order, anywhere we deliver in Kenya. Usually 1–2 business days in
@@ -35,8 +58,11 @@ export default function DeliveryPage() {
         </div>
         <p>
           The delivery charge is shown in your cart and calculated again by our server at checkout,
-          so the total you approve is the total you pay. There is no free-delivery threshold at
-          present.
+          so the total you approve is the total you pay.{' '}
+          {settings.freeOverKes != null
+            ? `Delivery is free when your order (frames and lenses, before any promo discount) comes to ${kes(settings.freeOverKes)} or more.`
+            : 'There is no free-delivery threshold at present.'}
+          {settings.nairobiSameDay && ' Same-day delivery is available within Nairobi.'}
         </p>
       </Section>
 

@@ -45,3 +45,39 @@ export function describeLensOption(option: unknown): string | null {
   const parts = describeLensParts(option);
   return parts.length ? parts.map(([k, v]) => `${k}: ${v}`).join(' · ') : null;
 }
+
+/**
+ * Lens configurator choice frozen on the order line (migration 0059,
+ * `order_items.lens_selection`, surfaced as `item.lens`). Unlike the
+ * free-form `lensOption` above it has a fixed, priced shape.
+ */
+export interface PricedLensLine {
+  label: string;
+  priceKes: number;
+}
+
+type LensSelectionLike = {
+  vision: { name: string; priceKes: number };
+  coatings: { name: string; priceKes: number }[];
+  requiresPrescription: boolean;
+  prescriptionId: string | null;
+  prescriptionLater: boolean;
+  lensPriceKes: number;
+} | null;
+
+/** The vision type then each coating, with per-unit prices. */
+export function lensLines(lens: LensSelectionLike | undefined): PricedLensLine[] {
+  if (!lens?.vision) return [];
+  return [
+    { label: `Lenses: ${lens.vision.name}`, priceKes: Number(lens.vision.priceKes) },
+    ...lens.coatings.map((c) => ({ label: `Coating: ${c.name}`, priceKes: Number(c.priceKes) })),
+  ];
+}
+
+/** Prescription status for a lens line, or `null` when none is needed. */
+export function lensPrescriptionNote(lens: LensSelectionLike | undefined): string | null {
+  if (!lens?.vision || !lens.requiresPrescription) return null;
+  if (lens.prescriptionId) return 'Prescription on file';
+  if (lens.prescriptionLater) return 'Prescription: customer will send later';
+  return 'Prescription: missing';
+}

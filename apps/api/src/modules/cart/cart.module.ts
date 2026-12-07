@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CartController } from './cart.controller';
 import { CartService } from './cart.service';
+import { LensesModule } from '../lenses/lenses.module';
 
 /**
  * CART module — server-side persistent cart for storefront customers.
@@ -12,6 +13,7 @@ import { CartService } from './cart.service';
  * service-role client and the global auth guards.
  */
 @Module({
+  imports: [LensesModule],
   controllers: [CartController],
   providers: [CartService],
   exports: [CartService],

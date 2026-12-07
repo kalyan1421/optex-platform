@@ -1,3 +1,4 @@
+import { DEFAULT_DELIVERY_SETTINGS } from '../../src/modules/lenses/lens-pricing';
 import { Logger } from '@nestjs/common';
 import { sanitizeSearchTerm } from '../../src/common/search-term';
 import { isUnknownColumnError } from '../../src/common/supabase-error';
@@ -195,6 +196,7 @@ describe('OrdersService (review #2, #6)', () => {
       { notify: jest.fn() } as never,
       { get: () => undefined } as never,
       {} as never,
+      { settingsRow: async () => DEFAULT_DELIVERY_SETTINGS } as never,
     );
     return { db, svc };
   }

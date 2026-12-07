@@ -8,7 +8,7 @@
  */
 
 import type { AdminOrderDetail } from '@optex/api-client';
-import { describeLensOption } from './lens';
+import { describeLensOption, lensLines, lensPrescriptionNote } from './lens';
 
 function esc(value: unknown): string {
   return String(value ?? '')
@@ -56,9 +56,19 @@ export function buildOrderPrintHtml(
   const rows = order.items
     .map((item) => {
       const lens = describeLensOption(item.lensOption);
+      // Configurator lenses (0059): the unit price already includes them, so
+      // the invoice breaks the unit down — frame, then each lens line.
+      const lines = lensLines(item.lens);
+      const rxNote = lensPrescriptionNote(item.lens);
+      const framePrice = Number(item.unitPriceKes) - Number(item.lensPriceKes ?? 0);
+      const lensHtml = lines.length
+        ? `<div class="lens">${isInvoice ? `Frame ${kes(framePrice)}<br/>` : ''}${lines
+            .map((l) => `${esc(l.label)}${isInvoice ? ` ${kes(l.priceKes)}` : ''}`)
+            .join('<br/>')}${rxNote ? `<br/><em>${esc(rxNote)}</em>` : ''}</div>`
+        : '';
       const name = `${esc(item.product?.name ?? 'Item')}${
         item.product?.brand ? ` <span class="muted">· ${esc(item.product.brand)}</span>` : ''
-      }${lens ? `<div class="lens">Lens: ${esc(lens)}</div>` : ''}`;
+      }${lens ? `<div class="lens">Lens: ${esc(lens)}</div>` : ''}${lensHtml}`;
       return isInvoice
         ? `<tr><td>${name}</td><td class="num">${item.quantity}</td><td class="num">${kes(
             item.unitPriceKes,
