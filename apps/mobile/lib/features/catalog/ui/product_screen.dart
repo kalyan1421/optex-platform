@@ -9,10 +9,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
+import '../domain/lens_option.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
 import 'widgets/add_to_cart_button.dart';
 import 'widgets/async_section.dart';
+import 'widgets/lens_picker.dart';
 import 'widgets/product_image.dart';
 import 'widgets/product_rail.dart';
 import 'widgets/product_reviews.dart';
@@ -39,6 +41,7 @@ class ProductScreen extends ConsumerStatefulWidget {
 
 class _ProductScreenState extends ConsumerState<ProductScreen> {
   int _quantity = 1;
+  LensChoice? _lens;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +67,8 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           product: data,
           quantity: _quantity,
           onQuantityChanged: (int q) => setState(() => _quantity = q),
+          lens: _lens,
+          onLensChanged: (LensChoice? c) => setState(() => _lens = c),
         ),
       ),
       bottomNavigationBar: product.value == null
@@ -72,6 +77,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
               product: product.value!,
               quantity: _quantity,
               onQuantityChanged: (int q) => setState(() => _quantity = q),
+              lens: _lens,
             ),
     );
   }
@@ -106,11 +112,15 @@ class _Details extends StatelessWidget {
     required this.product,
     required this.quantity,
     required this.onQuantityChanged,
+    required this.lens,
+    required this.onLensChanged,
   });
 
   final Product product;
   final int quantity;
   final ValueChanged<int> onQuantityChanged;
+  final LensChoice? lens;
+  final ValueChanged<LensChoice?> onLensChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +170,12 @@ class _Details extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               StockNotice(product: product),
+              const SizedBox(height: AppSpacing.md),
+              LensPicker(
+                choice: lens,
+                onChanged: onLensChanged,
+                framePriceKes: product.priceKes,
+              ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 CatalogStrings.description,
@@ -378,11 +394,13 @@ class _PurchaseBar extends StatelessWidget {
     required this.product,
     required this.quantity,
     required this.onQuantityChanged,
+    this.lens,
   });
 
   final Product product;
   final int quantity;
   final ValueChanged<int> onQuantityChanged;
+  final LensChoice? lens;
 
   /// Never offer more than the server says exists. `place_order` would reject
   /// it anyway (`0020_checkout_stock_enforcement.sql`); refusing here means
@@ -412,7 +430,12 @@ class _PurchaseBar extends StatelessWidget {
                 const SizedBox(width: AppSpacing.md),
               ],
               Expanded(
-                child: AddToCartButton(product: product, quantity: quantity),
+                child: AddToCartButton(
+                  product: product,
+                  quantity: quantity,
+                  lens: lens?.toJson(),
+                  lensIncomplete: lens != null && !lens!.isComplete,
+                ),
               ),
             ],
           ),

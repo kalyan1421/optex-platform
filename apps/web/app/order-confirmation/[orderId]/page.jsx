@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { kes } from '@/lib/money';
+import { describeLens } from '@/lib/lenses';
 import { getProductImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -216,6 +217,7 @@ function toDisplayOrder(detail) {
       id: item.id,
       quantity: item.quantity,
       unit_price_kes: item.unitPriceKes,
+      lens: item.lens ?? null,
       product: item.product
         ? { name: item.product.name, images: item.product.image ? [item.product.image] : [] }
         : null,
@@ -520,6 +522,11 @@ export default function Page() {
                         <p className="text-brand-blue truncate text-[14px] font-bold leading-tight">
                           {product.name ?? 'Product'}
                         </p>
+                        {item.lens && (
+                          <p className="mt-0.5 text-[12px] text-gray-500">
+                            {describeLens(item.lens)}
+                          </p>
+                        )}
                         <p className="mt-0.5 text-[12px] text-gray-400">Qty: {item.quantity}</p>
                       </div>
                       <p className="text-brand-blue flex-shrink-0 text-[14px] font-bold">

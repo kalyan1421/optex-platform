@@ -1,4 +1,6 @@
 'use client';
+
+import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search,
@@ -40,7 +42,7 @@ import type {
 import { formatKes } from '@optex/ui';
 import { Skeleton } from '../ui/skeleton';
 import { TableSkeleton } from '../ui/table-skeleton';
-import { describeLensParts } from './orders/lens';
+import { describeLensParts, lensLines, lensPrescriptionNote } from './orders/lens';
 import { printOrder } from './orders/invoice';
 
 const STATUS_TABS: { key: string; label: string }[] = [
@@ -879,6 +881,46 @@ export function Orders() {
                               {item.product?.brand ? `${item.product.brand} · ` : ''}Qty:{' '}
                               {item.quantity} × {formatKes(item.unitPriceKes)}
                             </p>
+                            {lensLines(item.lens).length > 0 && (
+                              <div className="mt-1.5 rounded border border-[#2E3192]/20 bg-[#2E3192]/5 px-2 py-1.5 text-xs">
+                                <div className="flex justify-between gap-4 text-gray-600">
+                                  <span>Frame</span>
+                                  <span>
+                                    {formatKes(
+                                      Number(item.unitPriceKes) - Number(item.lensPriceKes ?? 0),
+                                    )}
+                                  </span>
+                                </div>
+                                {lensLines(item.lens).map((l) => (
+                                  <div
+                                    key={l.label}
+                                    className="flex justify-between gap-4 text-gray-800"
+                                  >
+                                    <span>{l.label}</span>
+                                    <span>{formatKes(l.priceKes)}</span>
+                                  </div>
+                                ))}
+                                {lensPrescriptionNote(item.lens) && (
+                                  <p
+                                    className={`mt-1 font-medium ${
+                                      item.lens?.prescriptionId
+                                        ? 'text-green-700'
+                                        : 'text-amber-700'
+                                    }`}
+                                  >
+                                    {lensPrescriptionNote(item.lens)}
+                                    {item.lens?.prescriptionId && (
+                                      <>
+                                        {' · '}
+                                        <Link href="/prescriptions" className="underline">
+                                          open Prescriptions
+                                        </Link>
+                                      </>
+                                    )}
+                                  </p>
+                                )}
+                              </div>
+                            )}
                             {lens.length > 0 && (
                               <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded bg-gray-50 px-2 py-1.5 text-xs">
                                 {lens.map(([k, v]) => (
@@ -942,7 +984,11 @@ export function Orders() {
                     )}
                     {linkedPrescription.notes && <p>Notes: {linkedPrescription.notes}</p>}
                     <p className="text-xs text-gray-400">
-                      Review and download it from the Prescriptions page.
+                      Review and download it from the{' '}
+                      <Link href="/prescriptions" className="text-[#2E3192] underline">
+                        Prescriptions page
+                      </Link>
+                      .
                     </p>
                   </div>
                 </div>

@@ -40,6 +40,7 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
+import { LensesModule } from './modules/lenses/lenses.module';
 import { SupabaseModule } from './supabase/supabase.module';
 import { SupabaseService } from './supabase/supabase.service';
 
@@ -144,6 +145,8 @@ import { SupabaseService } from './supabase/supabase.service';
     AddressesModule,
     WishlistModule,
     CustomerNotificationsModule,
+    // Wave 3: lens configurator + delivery settings
+    LensesModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

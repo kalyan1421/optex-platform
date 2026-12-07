@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import WishlistToggle from '@/components/wishlist/WishlistToggle';
+import LensConfigurator from '@/components/product/LensConfigurator';
+import { describeLens } from '@/lib/lenses';
+import { kes } from '@/lib/money';
 
 /**
  * The purchasable half of the PDP (SPEC-03 R2): quantity, add-to-cart and the
@@ -32,6 +35,11 @@ export default function ProductPurchasePanel({ product, mainImage }) {
   const [quantity, setQuantity] = useState(1);
   const [addingToCart, setAddingToCart] = useState(false);
   const [addError, setAddError] = useState('');
+  // The lens configurator's latest report; null = no options loaded (frame as sold).
+  const [lens, setLens] = useState(null);
+  const framePrice = Number(product.price_kes);
+  const lensPrice = lens?.lensPriceKes ?? 0;
+  const lensIncomplete = Boolean(lens && !lens.valid);
   const availableStock =
     product.available_stock === null || product.available_stock === undefined
       ? null
@@ -44,18 +52,27 @@ export default function ProductPurchasePanel({ product, mainImage }) {
   // server read against it.
   async function handleAddToCart() {
     if (addingToCart) return;
+    if (lensIncomplete) {
+      setAddError('Choose how you will give us your prescription first.');
+      return;
+    }
     setAddingToCart(true);
     setAddError('');
     try {
       await addToCart({
         id: product.id,
         title: product.name,
-        price: String(product.price_kes),
+        // Frame + lenses — display only; the API prices the line itself.
+        price: String(framePrice + lensPrice),
         image: mainImage,
         quantity,
-        // No `variant` and no `lensOption`: the product row IS the variant
-        // here, and neither a frame colour nor a lens choice can be claimed
-        // until there is a configurator backed by the product contract.
+        // No frame `variant`/`lensOption`: the product row IS the variant. The
+        // lens choice comes from the configurator, which is backed by the
+        // `lens_options` contract: ids go to the API as `lens`, the priced
+        // copy is kept for the guest cart's display.
+        variant: lens ? describeLens(lens.view) : undefined,
+        lensSelection: lens?.selection,
+        lens: lens?.view,
         brand: product.brand,
       });
       router.push('/cart');
@@ -68,6 +85,27 @@ export default function ProductPurchasePanel({ product, mainImage }) {
 
   return (
     <>
+      <LensConfigurator onChange={setLens} />
+      {lens && (
+        <div
+          className="mb-[18px] flex flex-col gap-[2px] rounded-[14px] bg-[#F3F3F6] px-[14px] py-[10px] text-[14px] text-[#464652]"
+          style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+          aria-live="polite"
+        >
+          <span className="flex justify-between">
+            <span>Frame</span>
+            <span>{kes(framePrice)}</span>
+          </span>
+          <span className="flex justify-between">
+            <span>Lenses</span>
+            <span>{lensPrice > 0 ? kes(lensPrice) : 'Included'}</span>
+          </span>
+          <span className="mt-[4px] flex justify-between text-[16px] font-bold text-[#141776]">
+            <span>Your glasses</span>
+            <span>{kes(framePrice + lensPrice)}</span>
+          </span>
+        </div>
+      )}
       <div className="mb-[18px] text-sm font-medium" aria-live="polite">
         {unavailable ? (
           <p className="m-0 text-red-700">Currently out of stock.</p>
@@ -130,7 +168,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={addingToCart || unavailable}
+          disabled={addingToCart || unavailable || lensIncomplete}
           aria-busy={addingToCart}
           className="bg-brand-blue flex h-[63px] min-w-0 flex-1 items-center justify-center gap-[10px] rounded-[26843500px] text-[#FFFFFF] transition-all hover:bg-[#1e2361] disabled:cursor-not-allowed disabled:opacity-60"
           style={{

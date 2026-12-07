@@ -14,6 +14,7 @@ class AddToCartIntent {
     required this.priceKes,
     this.quantity = 1,
     this.imageUrl,
+    this.lens,
   });
 
   final String productId;
@@ -22,6 +23,10 @@ class AddToCartIntent {
   final num priceKes;
   final int quantity;
   final String? imageUrl;
+
+  /// The lens configurator choice as the cart API's `lens` body (ids only;
+  /// the server prices it). A plain map so commerce need not import catalog.
+  final Map<String, dynamic>? lens;
 }
 
 /// The hook the commerce slice implements.

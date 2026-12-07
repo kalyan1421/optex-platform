@@ -7,6 +7,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { kes } from '@/lib/money';
+import { describeLens } from '@/lib/lenses';
 import { getProductImageUrl } from '@/lib/product-image';
 import CancelOrder from '@/components/orders/CancelOrder';
 import { api } from '@/lib/api';
@@ -193,6 +194,7 @@ export default function OrderTrackingPage() {
             id: item.id,
             quantity: item.quantity,
             unit_price_kes: item.unitPriceKes,
+            lens: item.lens ?? null,
             product: item.product
               ? {
                   name: item.product.name,
@@ -521,6 +523,11 @@ export default function OrderTrackingPage() {
                             )}
                             <span className="text-[14px] font-bold leading-snug text-[#1a1a1a]">
                               {item.product?.name ?? '—'}
+                              {item.lens && (
+                                <span className="mt-0.5 block text-[12px] font-normal text-gray-500">
+                                  {describeLens(item.lens)}
+                                </span>
+                              )}
                             </span>
                           </div>
                         </td>
