@@ -64,6 +64,14 @@ export class AccountService {
    *     Tax Procedures Act 2015 s.23) and its own ledger. Delivery contact and
    *     payer phone are stripped from them; city/county and amounts remain.
    *     Reviews remain, attributed to "Deleted customer".
+   *   - KEPT, anonymised: health-data consent records (`consents`, 0084).
+   *     `customer_id` is cleared and `anonymised_at` stamped, but the type,
+   *     version and time of acceptance stay. The Data Protection Act 2019
+   *     s.32 puts the burden of proving consent on us, and the processing it
+   *     covered (consultations, issued prescriptions) did happen; a record
+   *     that "someone accepted version X at time T" keeps that proof while
+   *     identifying no one. Issued-prescription PDFs are removed with the
+   *     uploaded files (the RPC returns both paths since 0084).
    * The database half is one transaction (`delete_customer_account`, 0046);
    * see that migration for the exact list.
    *

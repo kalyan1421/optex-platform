@@ -126,7 +126,9 @@ export function buildPrescriptionHtml(rx: IssuedPrescription, patientName: strin
   }
   <div class="sign">
     <div>
-      <div class="line"><strong>${esc(rx.issued_by_name)}</strong><br /><span class="muted">Optometrist · e-signed ${esc(
+      <div class="line"><strong>${esc(rx.issued_by_name)}</strong><br /><span class="muted">Optometrist · Reg. No. ${esc(
+        rx.issued_by_registration || 'not recorded',
+      )}</span><br /><span class="muted">e-signed ${esc(
         new Date(rx.signed_at).toLocaleString('en-KE'),
       )}</span></div>
     </div>

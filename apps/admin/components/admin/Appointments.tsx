@@ -15,6 +15,7 @@ import {
   FileText,
   CheckCheck,
   UserX,
+  LogIn,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
@@ -80,6 +81,8 @@ interface Appointment {
   scheduled_at_iso: string;
   /** Needed to look up real availability when rescheduling. */
   branchId: string;
+  /** When reception checked the patient in (clinic queue, 0082). */
+  checkedInAt: string | null;
 }
 
 /**
@@ -302,6 +305,7 @@ export function Appointments() {
               notes: row.notes ?? '',
               scheduled_at_iso: isoStr,
               branchId: row.branch_id ?? '',
+              checkedInAt: row.checked_in_at ?? null,
             };
           }),
         );
@@ -368,6 +372,20 @@ export function Appointments() {
         setActionError('');
       } catch (e) {
         setActionError(errorMessage(e, 'Could not update the appointment.'));
+      }
+    })();
+  }
+
+  function checkIn(id: string) {
+    void (async () => {
+      try {
+        const res = await api.clinic.checkIn(id);
+        setAppointments((prev) =>
+          prev.map((a) => (a.id === id ? { ...a, checkedInAt: res.checked_in_at } : a)),
+        );
+        setActionError('');
+      } catch (e) {
+        setActionError(errorMessage(e, 'Could not check the patient in.'));
       }
     })();
   }
@@ -688,9 +706,33 @@ export function Appointments() {
                         >
                           {apt.status}
                         </span>
+                        {apt.checkedInAt && (
+                          <p className="mt-1 text-xs text-blue-700">
+                            Checked in{' '}
+                            {new Date(apt.checkedInAt).toLocaleTimeString('en-GB', {
+                              timeZone: 'Africa/Nairobi',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                        )}
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-1">
+                          {canWrite &&
+                            !apt.checkedInAt &&
+                            !CLOSED_STATUSES.includes(apt.status) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => checkIn(apt.id)}
+                                className="h-7 px-2 text-xs"
+                                title="Patient has arrived"
+                              >
+                                <LogIn className="mr-1 h-3 w-3" />
+                                Check in
+                              </Button>
+                            )}
                           <Button
                             size="sm"
                             variant="ghost"

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { useHealthConsent } from '@/components/consent/useHealthConsent';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -259,6 +260,13 @@ function BranchHoursSummary({ hours }) {
 export default function Page() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { ensureConsent, consentDialog } = useHealthConsent();
+
+  // R5 follow-ups (0082/0083): consultation type and optional optometrist.
+  const [consultationTypes, setConsultationTypes] = useState([]);
+  const [consultationTypeId, setConsultationTypeId] = useState('');
+  const [optometrists, setOptometrists] = useState([]);
+  const [optometristId, setOptometristId] = useState('');
 
   const [step, setStep] = useState(1);
   const [branches, setBranches] = useState([]);
@@ -321,6 +329,38 @@ export default function Page() {
     }
   }, [authLoading, user, router]);
 
+  // Active consultation types (best-effort: an older API has none).
+  useEffect(() => {
+    api.bookingOptions
+      .consultationTypes()
+      .then((types) => {
+        setConsultationTypes(types);
+        if (types.length > 0) setConsultationTypeId((cur) => cur || types[0].id);
+      })
+      .catch(() => setConsultationTypes([]));
+  }, []);
+
+  // The selected branch's optometrists, for the optional choice.
+  useEffect(() => {
+    setOptometristId('');
+    if (!selectedBranch) {
+      setOptometrists([]);
+      return;
+    }
+    let cancelled = false;
+    api.bookingOptions
+      .optometrists(selectedBranch.id)
+      .then((list) => {
+        if (!cancelled) setOptometrists(list);
+      })
+      .catch(() => {
+        if (!cancelled) setOptometrists([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBranch]);
+
   // Pre-fill contact details from the caller's own profile (best-effort).
   useEffect(() => {
     if (!user) return;
@@ -355,7 +395,7 @@ export default function Page() {
     setSlotsError('');
 
     api.appointments
-      .slots({ branchId: selectedBranch.id, date })
+      .slots({ branchId: selectedBranch.id, date, optometristId: optometristId || undefined })
       .then((res) => {
         if (cancelled) return;
         const available = res.slots ?? [];
@@ -378,7 +418,7 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [selectedBranch, date]);
+  }, [selectedBranch, date, optometristId]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -406,6 +446,12 @@ export default function Page() {
       return;
     }
 
+    // Health-data consent, once per consent version (0084).
+    if (!(await ensureConsent())) {
+      setSubmitError('Please accept the health-data consent to book an eye appointment.');
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError('');
 
@@ -425,6 +471,9 @@ export default function Page() {
         time,
         type: apptType,
         notes: allNotes,
+        // Only sent when the customer actually had a choice (or the one type exists).
+        ...(consultationTypeId ? { consultationTypeId } : {}),
+        ...(optometristId ? { optometristId } : {}),
       });
 
       setBookedData({
@@ -439,10 +488,14 @@ export default function Page() {
       // actually hit — slot taken, branch closed, time not on the grid.
       // Surface it rather than a generic failure, and refresh availability so
       // the customer sees the current picture.
-      setSubmitError(err?.message || 'Failed to book appointment. Please try again.');
+      setSubmitError(
+        err?.code === 'NO_OPTOMETRIST_AVAILABLE'
+          ? `${err.message} Please pick another time${optometristId ? ' or choose "Any available"' : ''}.`
+          : err?.message || 'Failed to book appointment. Please try again.',
+      );
       if (selectedBranch && date) {
         api.appointments
-          .slots({ branchId: selectedBranch.id, date })
+          .slots({ branchId: selectedBranch.id, date, optometristId: optometristId || undefined })
           .then((res) => {
             const available = res.slots ?? [];
             setSlots(available);
@@ -461,6 +514,7 @@ export default function Page() {
     setStep(1);
     setSelectedBranch(null);
     setApptType('eye_test');
+    setOptometristId('');
     setDate('');
     setTime('');
     setSlots([]);
@@ -542,6 +596,7 @@ export default function Page() {
   // ── Main wizard ───────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
+      {consentDialog}
       <div className="site-container mx-auto max-w-2xl px-4">
         {/* Page header */}
         <div className="mb-8 text-center sm:mb-10">
@@ -725,6 +780,60 @@ export default function Page() {
                 })}
               </div>
             </div>
+
+            {/* Consultation type (only when there is a real choice) and optometrist */}
+            {(consultationTypes.length > 1 || optometrists.length > 0) && (
+              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {consultationTypes.length > 1 && (
+                  <div>
+                    <label
+                      htmlFor="consultation-type"
+                      className="text-brand-blue mb-1.5 block text-[13px] font-medium"
+                    >
+                      Consultation
+                    </label>
+                    <select
+                      id="consultation-type"
+                      value={consultationTypeId}
+                      onChange={(e) => setConsultationTypeId(e.target.value)}
+                      className="focus:border-brand-blue w-full rounded-xl border border-transparent bg-[#f3f4f6] px-4 py-3 text-[14px] text-gray-800 outline-none transition-colors focus:bg-white"
+                    >
+                      {consultationTypes.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} · {t.duration_minutes} min
+                          {Number(t.fee_kes) > 0
+                            ? ` · KES ${Number(t.fee_kes).toLocaleString('en-KE')}`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {optometrists.length > 0 && (
+                  <div>
+                    <label
+                      htmlFor="optometrist"
+                      className="text-brand-blue mb-1.5 block text-[13px] font-medium"
+                    >
+                      Optometrist
+                    </label>
+                    <select
+                      id="optometrist"
+                      value={optometristId}
+                      onChange={(e) => setOptometristId(e.target.value)}
+                      className="focus:border-brand-blue w-full rounded-xl border border-transparent bg-[#f3f4f6] px-4 py-3 text-[14px] text-gray-800 outline-none transition-colors focus:bg-white"
+                    >
+                      <option value="">Any available</option>
+                      {optometrists.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Date and time */}
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">

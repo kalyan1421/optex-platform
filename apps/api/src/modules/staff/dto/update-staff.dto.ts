@@ -26,4 +26,14 @@ export class UpdateStaffDto {
   @IsOptional()
   @MaxLength(120)
   fullName?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Optometrist registration number (0082). Doctor role only; empty string or null clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  registrationNumber?: string | null;
 }

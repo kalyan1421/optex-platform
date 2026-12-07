@@ -4,7 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, FileSignature, History, Lock, PencilLine, Printer } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  FileSignature,
+  FileText,
+  History,
+  Lock,
+  PencilLine,
+  Printer,
+} from 'lucide-react';
 import type {
   ConsultationClinical,
   ConsultationDetail,
@@ -28,6 +37,7 @@ import { api } from '@/lib/api';
 import { LoadError, errorMessage, toastError } from '@/lib/feedback';
 import { useCurrentUser } from '@/lib/user-context';
 import { fmtDiopter, printPrescription } from './prescription-print';
+import { openSignedFile } from './clinic-files';
 
 type Field = keyof ConsultationClinical;
 type FormState = Record<Field, string>;
@@ -280,7 +290,7 @@ export function ConsultationEditor({ id }: { id: string }) {
           <h1 className="text-brand-dark text-2xl font-bold">{patientName}</h1>
           <p className="text-sm text-gray-500">
             {detail.appointment
-              ? `${detail.appointment.type.replace(/_/g, ' ')} · ${fmtDate(detail.appointment.scheduled_at)} · ${detail.appointment.branch?.name ?? ''}`
+              ? `${detail.consultation_type?.name ?? detail.appointment.type.replace(/_/g, ' ')} · ${fmtDate(detail.appointment.scheduled_at)} · ${detail.appointment.branch?.name ?? ''}`
               : ''}
           </p>
           <p className="mt-1 text-sm">
@@ -344,6 +354,19 @@ export function ConsultationEditor({ id }: { id: string }) {
               }}
             >
               <Printer className="mr-1 h-4 w-4" aria-hidden /> Print prescription
+            </Button>
+          )}
+          {detail.prescription && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                void openSignedFile(
+                  () => api.clinic.prescriptionPdf(detail.prescription!.id),
+                  'Could not open the prescription PDF',
+                )
+              }
+            >
+              <Download className="mr-1 h-4 w-4" aria-hidden /> Download PDF
             </Button>
           )}
         </div>
@@ -498,6 +521,9 @@ export function ConsultationEditor({ id }: { id: string }) {
               <CardContent className="space-y-1 text-sm">
                 <p>Signed {fmtDate(detail.prescription.signed_at)}</p>
                 <p>by {detail.prescription.issued_by_name}</p>
+                <p className="text-gray-500">
+                  Reg. No. {detail.prescription.issued_by_registration || 'not recorded'}
+                </p>
                 <p>Valid until {detail.prescription.valid_until}</p>
                 {detail.prescription.superseded_at && (
                   <p className="text-brand-red font-medium">Superseded by an amendment</p>
@@ -505,6 +531,61 @@ export function ConsultationEditor({ id }: { id: string }) {
               </CardContent>
             </Card>
           )}
+
+          {detail.consultation_type && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Consultation type</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm">
+                <p className="font-medium">{detail.consultation_type.name}</p>
+                <p className="text-gray-500">
+                  {detail.consultation_type.duration_minutes} min · KES{' '}
+                  {Number(detail.consultation_type.fee_kes).toLocaleString('en-KE')}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Uploaded prescriptions</CardTitle>
+              <CardDescription>Scans the patient uploaded. Opening one is logged.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {(detail.uploads ?? []).length === 0 ? (
+                <p className="text-sm text-gray-500">No uploads.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {(detail.uploads ?? []).map((u) => (
+                    <li key={u.id} className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <FileText className="text-brand-blue h-4 w-4" aria-hidden />
+                        {fmtDate(u.created_at)}
+                        <span className="text-xs capitalize text-gray-500">· {u.status}</span>
+                      </span>
+                      {u.has_file ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void openSignedFile(
+                              () => api.clinic.patientScan(detail.customer_id, u.id),
+                              'Could not open the scan',
+                            )
+                          }
+                        >
+                          View scan
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-gray-400">No file</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>

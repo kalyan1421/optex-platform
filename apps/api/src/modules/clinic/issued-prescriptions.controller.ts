@@ -23,6 +23,12 @@ export class IssuedPrescriptionsController {
     return this.clinic.listIssuedForCustomer(user);
   }
 
+  @Get(':id/pdf')
+  @ApiOperation({ summary: 'Signed URL (60 s) of the PDF of one of my issued e-prescriptions' })
+  pdf(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: AuthUser) {
+    return this.clinic.customerPrescriptionPdf(user, id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'One of my issued e-prescriptions' })
   get(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: AuthUser) {

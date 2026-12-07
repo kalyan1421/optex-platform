@@ -29,4 +29,14 @@ class IssuedPrescriptionsRepository {
     );
     return IssuedPrescription.fromJson(data);
   }
+
+  /// A short-lived signed URL for the server-rendered PDF. Open it straight
+  /// away: it expires about a minute after it is issued.
+  Future<String?> pdfUrl(String id) async {
+    final Map<String, dynamic> data = await _api.get<Map<String, dynamic>>(
+      '$_base/${Uri.encodeComponent(id)}/pdf',
+    );
+    final Object? url = data['url'];
+    return url is String && url.isNotEmpty ? url : null;
+  }
 }

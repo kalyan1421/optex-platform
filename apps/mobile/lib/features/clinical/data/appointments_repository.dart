@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/appointment.dart';
+import '../domain/booking_options.dart';
 import '../domain/clinic_branch.dart';
 
 /// `/appointments` and the slice of `/branches` the booking wizard needs.
@@ -38,10 +39,15 @@ class AppointmentsRepository {
   Future<SlotAvailability> slots({
     required String branchId,
     required String date,
+    String? optometristId,
   }) async {
     final Map<String, dynamic> data = await _api.get<Map<String, dynamic>>(
       '$_base/slots',
-      query: <String, dynamic>{'branchId': branchId, 'date': date},
+      query: <String, dynamic>{
+        'branchId': branchId,
+        'date': date,
+        'optometristId': ?optometristId,
+      },
       auth: false,
     );
     return SlotAvailability.fromJson(data);
@@ -64,6 +70,8 @@ class AppointmentsRepository {
     required String time,
     required AppointmentType type,
     String? notes,
+    String? consultationTypeId,
+    String? optometristId,
   }) async {
     final Map<String, dynamic> data = await _api.post<Map<String, dynamic>>(
       _base,
@@ -73,9 +81,40 @@ class AppointmentsRepository {
         'time': time,
         if (type != AppointmentType.other) 'type': type.wire,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        'consultationTypeId': ?consultationTypeId,
+        'optometristId': ?optometristId,
       },
     );
     return Appointment.fromJson(data);
+  }
+
+  /// Active consultation types, in the owner's sort order. Public.
+  Future<List<ConsultationTypeOption>> consultationTypes() async {
+    final dynamic data = await _api.get<dynamic>(
+      '$_base/consultation-types',
+      auth: false,
+    );
+    if (data is! List) return const <ConsultationTypeOption>[];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(ConsultationTypeOption.fromJson)
+        .whereType<ConsultationTypeOption>()
+        .toList(growable: false);
+  }
+
+  /// Optometrists who see customers at [branchId]. Public.
+  Future<List<OptometristOption>> optometrists(String branchId) async {
+    final dynamic data = await _api.get<dynamic>(
+      '$_base/optometrists',
+      query: <String, dynamic>{'branchId': branchId},
+      auth: false,
+    );
+    if (data is! List) return const <OptometristOption>[];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(OptometristOption.fromJson)
+        .whereType<OptometristOption>()
+        .toList(growable: false);
   }
 
   Future<Appointment> cancel(String id) async {

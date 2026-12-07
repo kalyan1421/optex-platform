@@ -2,6 +2,7 @@
 
 import React, { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { useHealthConsent } from '@/components/consent/useHealthConsent';
 
 /**
  * Customer-facing prescription upload.
@@ -51,6 +52,7 @@ function num(value) {
 }
 
 export default function PrescriptionUpload({ onUploaded, compact = false }) {
+  const { ensureConsent, consentDialog } = useHealthConsent();
   const inputId = useId();
   const fileRef = useRef(null);
 
@@ -96,6 +98,12 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
     e.preventDefault();
     if (!file || uploading) return;
 
+    // Health-data consent, once per consent version (0084).
+    if (!(await ensureConsent())) {
+      setError('Please accept the health-data consent to upload a prescription.');
+      return;
+    }
+
     setUploading(true);
     setError('');
     try {
@@ -131,6 +139,7 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
 
   return (
     <form onSubmit={handleSubmit} className={compact ? '' : 'w-full max-w-[420px]'}>
+      {consentDialog}
       <label htmlFor={inputId} className="font-poppins block text-[13px] font-bold text-[#1a1a1a]">
         Upload your prescription
       </label>

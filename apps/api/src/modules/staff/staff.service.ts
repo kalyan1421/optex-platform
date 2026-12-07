@@ -17,7 +17,7 @@ import type { StaffStatus } from './dto/set-staff-status.dto';
 /** Columns selected from `staff_users`, with the role and branch names joined. */
 const STAFF_COLUMNS =
   'id, auth_user_id, full_name, email, role_id, branch_id, deactivated_at, created_at, ' +
-  'role:roles(name), branch:branches(name)';
+  'registration_number, role:roles(name), branch:branches(name)';
 
 /** A 100-year ban — GoTrue has no permanent-ban value. Mirrors `CustomersService`. */
 const BAN_FOREVER = '876000h';
@@ -34,6 +34,7 @@ type RawStaffRow = {
   branch_id: string | null;
   deactivated_at: string | null;
   created_at: string;
+  registration_number?: string | null;
   role: { name: string } | { name: string }[] | null;
   branch: { name: string } | { name: string }[] | null;
 };
@@ -167,6 +168,16 @@ export class StaffService {
 
     const nextRoleId = dto.roleId ?? existing.role_id;
     const branchProvided = 'branchId' in dto;
+
+    // 0082: the registration number belongs to optometrists only.
+    const registrationProvided = 'registrationNumber' in dto;
+    const registration = registrationProvided ? dto.registrationNumber?.trim() || null : undefined;
+    if (registration && nextRoleId !== 'doctor') {
+      throw new BadRequestException({
+        code: 'REGISTRATION_DOCTOR_ONLY',
+        message: 'A registration number can only be set for an optometrist (Doctor role).',
+      });
+    }
     const nextBranchId = branchProvided ? (dto.branchId ?? null) : existing.branch_id;
 
     if (dto.roleId || branchProvided) {
@@ -194,6 +205,11 @@ export class StaffService {
         role_id: nextRoleId,
         branch_id: nextBranchId,
         ...(dto.fullName ? { full_name: dto.fullName } : {}),
+        ...(registrationProvided ? { registration_number: registration } : {}),
+        // Moving someone off the Doctor role drops a number that no longer applies.
+        ...(!registrationProvided && dto.roleId && nextRoleId !== 'doctor'
+          ? { registration_number: null }
+          : {}),
       })
       .eq('id', id);
 
@@ -357,6 +373,7 @@ export class StaffService {
       branch_name: branchName ?? null,
       deactivated_at: row.deactivated_at,
       created_at: row.created_at,
+      registration_number: row.registration_number ?? null,
     };
   }
 }

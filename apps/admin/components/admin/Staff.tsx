@@ -29,6 +29,8 @@ interface StaffFormState {
   fullName: string;
   roleId: string;
   branchId: string;
+  /** Optometrist registration number (doctor role only, 0082). */
+  registrationNumber: string;
 }
 
 const EMPTY_FORM: StaffFormState = {
@@ -37,6 +39,7 @@ const EMPTY_FORM: StaffFormState = {
   fullName: '',
   roleId: '',
   branchId: '',
+  registrationNumber: '',
 };
 
 function StaffFormDialog({
@@ -167,6 +170,22 @@ function StaffFormDialog({
             </div>
           )}
 
+          {mode === 'edit' && form.roleId === 'doctor' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="staff-registration">Registration no.</Label>
+              <Input
+                id="staff-registration"
+                maxLength={60}
+                value={form.registrationNumber}
+                onChange={(e) => setForm((f) => ({ ...f, registrationNumber: e.target.value }))}
+                placeholder="Optometrist registration number"
+              />
+              <p className="text-xs text-gray-500">
+                Printed on every prescription this optometrist issues.
+              </p>
+            </div>
+          )}
+
           <div className="flex justify-end gap-3 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -246,6 +265,9 @@ export function Staff() {
         fullName: form.fullName,
         roleId: form.roleId,
         branchId: form.branchId || null,
+        ...(form.roleId === 'doctor'
+          ? { registrationNumber: form.registrationNumber.trim() || null }
+          : {}),
       });
       setEditTarget(null);
       await reload();
@@ -347,7 +369,14 @@ export function Staff() {
                           <p className="text-sm font-medium">{member.full_name}</p>
                           <p className="text-xs text-gray-500">{member.email}</p>
                         </td>
-                        <td className="px-3 py-3 text-sm">{member.role_name}</td>
+                        <td className="px-3 py-3 text-sm">
+                          {member.role_name}
+                          {member.role_id === 'doctor' && (
+                            <div className="text-xs text-gray-500">
+                              Reg. No. {member.registration_number || 'not recorded'}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-3 text-sm text-gray-600">
                           {member.branch_name ?? '—'}
                         </td>
@@ -428,6 +457,7 @@ export function Staff() {
             fullName: editTarget.full_name,
             roleId: editTarget.role_id,
             branchId: editTarget.branch_id ?? '',
+            registrationNumber: editTarget.registration_number ?? '',
           }}
           onSubmit={handleEdit}
           error={formError}

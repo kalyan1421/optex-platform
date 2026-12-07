@@ -33,6 +33,7 @@ class IssuedPrescription {
     required this.id,
     required this.number,
     required this.issuedByName,
+    this.issuedByRegistration,
     required this.signedAt,
     required this.validUntil,
     this.sphereOd,
@@ -59,6 +60,9 @@ class IssuedPrescription {
   /// e.g. `RX-261207-K7Q2MZ` — what the customer quotes at a branch.
   final String number;
   final String issuedByName;
+
+  /// The optometrist's registration number, or null when it was not recorded.
+  final String? issuedByRegistration;
   final DateTime signedAt;
 
   /// Last valid day, a Nairobi calendar date (`YYYY-MM-DD`).
@@ -116,6 +120,7 @@ class IssuedPrescription {
       id: id,
       number: number,
       issuedByName: asText(json['issued_by_name']) ?? 'Optometrist',
+      issuedByRegistration: asText(json['issued_by_registration']),
       signedAt: signedAt,
       validUntil: validUntil.length >= 10
           ? validUntil.substring(0, 10)
