@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/async_view.dart';
+import 'widgets/buy_again_button.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/pending_payment_card.dart';
@@ -180,6 +181,10 @@ class _Body extends StatelessWidget {
           icon: const Icon(Icons.timeline_rounded),
           label: const Text('Track this order'),
         ),
+        if (order.items.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          BuyAgainButton(orderId: order.id),
+        ],
         const SizedBox(height: AppSpacing.xl),
       ],
     );

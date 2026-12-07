@@ -42,7 +42,11 @@ List<RouteBase> clinicalRoutes() => <RouteBase>[
   ),
   GoRoute(
     path: Routes.appointmentBooking,
-    builder: (_, _) => const AppointmentBookingScreen(),
+    // `?branch=<id>` (from the branch locator's "Book eye test here")
+    // preselects that branch.
+    builder: (_, GoRouterState state) => AppointmentBookingScreen(
+      initialBranchId: state.uri.queryParameters['branch'],
+    ),
   ),
   GoRoute(path: Routes.eyeCare, builder: (_, _) => const EyeCareScreen()),
 ];

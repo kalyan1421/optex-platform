@@ -80,6 +80,7 @@ import type {
   ApplyPromoInput,
   Branch,
   Cart,
+  ReorderResult,
   Category,
   CheckoutInput,
   CheckoutResult,
@@ -504,6 +505,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         `/orders/${encodeURIComponent(id)}/cancellation`,
         { method: 'POST', body: { reason } },
       ),
+    reorder: (id) =>
+      request<ReorderResult>(`/orders/${encodeURIComponent(id)}/reorder`, { method: 'POST' }),
   };
 
   // ── payments ───────────────────────────────────────────────────────────────
@@ -1070,6 +1073,11 @@ export interface OrdersApi {
     id: string,
     reason?: string,
   ) => Promise<{ id: string; status: string; createdAt: string; message: string }>;
+  /**
+   * `POST /orders/:id/reorder` — "Buy again" (SPEC-06 R10). Adds the order's
+   * still-available lines (same lens option) to the cart; reports the rest.
+   */
+  reorder: (id: string) => Promise<ReorderResult>;
 }
 
 /** Authenticated payment rails (`/payments/...`). */

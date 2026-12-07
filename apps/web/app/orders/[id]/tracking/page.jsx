@@ -9,6 +9,7 @@ import { formatKesNumber } from '@optex/ui/lib/format';
 import { kes } from '@/lib/money';
 import { getProductImageUrl } from '@/lib/product-image';
 import CancelOrder from '@/components/orders/CancelOrder';
+import BuyAgainButton from '@/components/orders/BuyAgainButton';
 import { api } from '@/lib/api';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
@@ -348,6 +349,13 @@ export default function OrderTrackingPage() {
           {!isCancelled && (
             <div className="mt-4 border-t border-gray-100 pt-4">
               <CancelOrder orderId={order.id} onChanged={() => window.location.reload()} />
+            </div>
+          )}
+
+          {/* SPEC-06 R10 — reorder, most useful straight after a cancellation. */}
+          {orderItems.length > 0 && (
+            <div className="mt-4 border-t border-gray-100 pt-4">
+              <BuyAgainButton orderId={order.id} />
             </div>
           )}
         </div>
