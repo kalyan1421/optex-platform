@@ -29,8 +29,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- P0-10: runtime-requested on Android 13+ (API 33). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- P0-8: prescription capture. Optional, so a device without a camera can
-         still install and use the gallery picker. -->
+    <!-- P0-8: prescription capture, and the virtual try-on (front camera,
+         on-device face detection, nothing uploaded). Optional, so a device
+         without a camera can still install and use the gallery picker. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- P0-7: branch distance sorting. Coarse only — street-level precision is

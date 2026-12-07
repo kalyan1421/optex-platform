@@ -166,6 +166,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				7A11C0DE2F00000000000A01 /* Copy ML Kit face model */,
 			);
 			buildRules = (
 			);
@@ -245,6 +246,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		7A11C0DE2F00000000000A01 /* Copy ML Kit face model */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy ML Kit face model";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# google_mlkit_face_detection (SwiftPM) links ML Kit statically into the app,\n# but ships the face model inside its wrapper framework, where ML Kit does not\n# look. Copy the model bundle to the app root. See assets/tryon/README.md.\nSRC=\"${BUILT_PRODUCTS_DIR}/MLKitFaceDetection.framework/GoogleMVFaceDetectorResources.bundle\"\nDST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleMVFaceDetectorResources.bundle\"\nif [ -d \"$SRC\" ]; then\n  rm -rf \"$DST\"\n  cp -R \"$SRC\" \"$DST\"\nelse\n  echo \"warning: GoogleMVFaceDetectorResources.bundle not found; virtual try-on face detection will fail\"\nfi\n";
+		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -394,6 +410,10 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ke.co.optex.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -578,6 +598,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = ke.co.optex.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -601,6 +625,10 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ke.co.optex.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";

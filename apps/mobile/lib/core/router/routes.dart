@@ -63,6 +63,11 @@ class Routes {
   // Compare (up to three frames side by side)
   static const String compare = '/compare';
 
+  // Virtual try-on (`?product=<slug>` preselects a frame, as on the web)
+  static const String tryOn = '/try-on';
+  static String tryOnOf(String slug) =>
+      '/try-on?product=${Uri.encodeQueryComponent(slug)}';
+
   /// Custom scheme for push payloads and shared links: `optex://orders/{id}`.
   static const String deepLinkScheme = 'optex';
 }

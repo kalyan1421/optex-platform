@@ -78,9 +78,11 @@
 	<key>NSContactsUsageDescription</key>
 	<string>The calendar screen can suggest a location from your contacts while you edit the appointment.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>OPTEX uses the camera so you can photograph your prescription and send it to your optician.</string>
+	<string>OPTEX uses the camera so you can photograph your prescription for your optician, and to try frames on virtually. Try-on runs on your device and nothing from the camera is uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OPTEX needs access to your photos so you can upload a prescription you have already saved.</string>
+	<string>OPTEX needs access to your photos so you can upload a prescription you have already saved, or pick a photo of yourself to try frames on. Try-on photos are processed on your device and not uploaded.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>OPTEX saves your try-on snapshot to your photos when you choose Save Image.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>OPTEX uses your location to show which branch is nearest to you. You can browse all branches without sharing it.</string>
 	<!-- Deep links from push payloads and shared product links. -->
