@@ -1,10 +1,11 @@
-import type { LensSelectionInput } from '../lenses/lens-pricing';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { LENS_ERROR, type LensSelectionInput } from '../lenses/lens-pricing';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CartService, type CartView } from '../cart/cart.service';
 import {
   planReorder,
+  type ReorderAddition,
   type ReorderProductState,
   type ReorderSourceLine,
   type ReorderUnavailableItem,
@@ -60,6 +61,16 @@ function storedLensChoice(lensOption: unknown): LensSelectionInput | undefined {
   const lens = (lensOption as Record<string, unknown>).lens;
   if (!lens || typeof lens !== 'object') return undefined;
   return lens as LensSelectionInput;
+}
+
+/** Lens-choice 400s from `priceLensSelection` (stable codes, see `LENS_ERROR`). */
+const LENS_CHOICE_CODES: ReadonlySet<string> = new Set(Object.values(LENS_ERROR));
+
+export function isLensChoiceError(err: unknown): boolean {
+  if (!(err instanceof BadRequestException)) return false;
+  const body = err.getResponse();
+  const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && LENS_CHOICE_CODES.has(code);
 }
 
 @Injectable()
@@ -118,14 +129,17 @@ export class ReorderService {
     let added = 0;
     for (const addition of plan.additions) {
       try {
-        await this.cart.addItem(
-          authUserId,
-          addition.productId,
-          addition.quantity,
-          addition.lensOption,
-          storedLensChoice(addition.lensOption),
-        );
+        const lensFallback = await this.addLine(authUserId, addition);
         added += 1;
+        if (lensFallback) {
+          unavailable.push({
+            productId: addition.productId,
+            name: products.get(addition.productId)?.name ?? 'Item',
+            reason: 'lens_unavailable',
+            requested: addition.quantity,
+            added: addition.quantity,
+          });
+        }
       } catch (err) {
         // The product went inactive between the read and the add. Report it
         // rather than failing the whole reorder for one line.
@@ -145,6 +159,34 @@ export class ReorderService {
 
     const cart = await this.cart.getCart(authUserId);
     return { added, unavailable, cart };
+  }
+
+  /**
+   * Adds one planned line. When its past lens choice can no longer be sold
+   * (an option retired since, a coating combination now refused, or a
+   * prescription that has gone), the line goes in frame-only instead of
+   * failing the whole reorder half-way — earlier lines are already in the
+   * cart by then. Returns true when that fallback was used, so the caller
+   * reports it as `lens_unavailable`.
+   */
+  private async addLine(authUserId: string, addition: ReorderAddition): Promise<boolean> {
+    const lens = storedLensChoice(addition.lensOption);
+    try {
+      await this.cart.addItem(
+        authUserId,
+        addition.productId,
+        addition.quantity,
+        addition.lensOption,
+        lens,
+      );
+      return false;
+    } catch (err) {
+      if (!lens || !isLensChoiceError(err)) throw err;
+    }
+    // `composeLensOption` drops the reserved `lens` key from `lensOption`, so
+    // passing no `lens` keeps the frame colour etc. and sells the frame as is.
+    await this.cart.addItem(authUserId, addition.productId, addition.quantity, addition.lensOption);
+    return true;
   }
 
   /** Summed `inventory.stock` per product; products with no rows are absent. */

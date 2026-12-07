@@ -58,6 +58,17 @@ class CartRepository {
     return Cart.fromJson(json);
   }
 
+  /// Replaces a line's lens choice (`PATCH /cart/items/:id/lens`). [lens] is
+  /// the ids-only body `LensChoice.toJson()` builds; null makes it frame-only.
+  /// The server prices it, and may merge the line into an identical one.
+  Future<Cart> updateLens(String lineId, Map<String, dynamic>? lens) async {
+    final Map<String, dynamic> json = await _api.patch<Map<String, dynamic>>(
+      '/cart/items/$lineId/lens',
+      body: <String, dynamic>{'lens': lens},
+    );
+    return Cart.fromJson(json);
+  }
+
   Future<Cart> removeLine(String lineId) async {
     final Map<String, dynamic> json = await _api.delete<Map<String, dynamic>>(
       '/cart/items/$lineId',

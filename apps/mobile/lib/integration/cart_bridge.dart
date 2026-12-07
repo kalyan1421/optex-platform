@@ -53,9 +53,13 @@ AddToCartHandler buildAddToCartHandler(Ref ref) {
       // product page. Sending everyone to the PDP discarded the scroll and
       // filter state the catalog keeps alive precisely so a return trip lands
       // where it left off.
+      //
+      // `router.state` is the top-most route, including one pushed over a
+      // tab (the product page). `routeInformationProvider` reports the base
+      // tab instead — pushes do not reflect in it — which is how a customer
+      // who signed up from a product page used to land back on Shop.
       final GoRouter router = ref.read(routerProvider);
-      final String current = router.routeInformationProvider.value.uri
-          .toString();
+      final String current = router.state.uri.toString();
       final String target = current.isEmpty || current == '/'
           ? Routes.productOf(intent.slug)
           : current;

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/models/money.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -96,6 +99,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         .read(checkoutControllerProvider.notifier)
         .placeOrder(address);
     if (order == null || !mounted) return;
+    final String? savedId = form?.selectedAddressId;
+    if (savedId != null) {
+      unawaited(rememberLastUsedAddress(savedId));
+      ref.invalidate(lastUsedAddressIdProvider);
+    }
     // Cash on delivery has no payment step: the order is already `received`.
     if (order.isCashOnDelivery ||
         ref.read(checkoutControllerProvider).method ==
@@ -134,13 +142,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     // app offers the same three choices natively. The verdict still comes
     // from confirmPesapal below, through the normal status path.
     if (ref.read(paymentsConfigProvider).value?.isMock ?? false) {
+      final Order? pending = ref.read(checkoutControllerProvider).order;
       final bool? success = await showDialog<bool>(
         context: context,
         builder: (BuildContext context) => AlertDialog(
           title: const Text('Test payment — no real money'),
           content: Text(
-            'Order ${ref.read(checkoutControllerProvider).order?.orderNumber ?? ''}. '
-            'Choose how this simulated card payment ends.',
+            key: const Key('mock-pesapal-summary'),
+            mockPesapalSummary(pending),
           ),
           actions: <Widget>[
             TextButton(
@@ -648,4 +657,12 @@ class _Banner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The mock Pesapal dialog's text: which order, and how much the simulated
+/// card payment is for (the server's total, not a client sum).
+String mockPesapalSummary(Order? order) {
+  if (order == null) return 'Choose how this simulated card payment ends.';
+  return 'Order ${order.orderNumber} · ${formatKes(order.totalKes)}. '
+      'Choose how this simulated card payment ends.';
 }

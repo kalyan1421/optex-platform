@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Skeleton } from '../ui/skeleton';
 import { useCurrentUser } from '@/lib/user-context';
 import { api } from '../../lib/api';
+import { errorMessage } from '@/lib/feedback';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -209,7 +210,7 @@ export function EyeRecords() {
       const rows = await api.admin.eyeRecords.list();
       setRecords(rows as unknown as EyeRecordRow[]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load eye records');
+      setError(errorMessage(err, 'Failed to load eye records'));
     } finally {
       setLoading(false);
     }

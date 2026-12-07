@@ -240,6 +240,14 @@ export interface UpdateCartItemInput {
   quantity: number;
 }
 
+/**
+ * Body for `PATCH /cart/items/:id/lens` ("Change lenses"). Ids only — the API
+ * prices the choice. `null` takes the lenses off (frame as sold).
+ */
+export interface UpdateCartItemLensInput {
+  lens: LensSelectionInput | null;
+}
+
 /** Body for `POST /cart/apply-promo` (`ApplyPromoDto`). */
 export interface ApplyPromoInput {
   code: string;
@@ -395,6 +403,25 @@ export interface OrderSummary {
    * Set only while `status === 'pending_payment'`; `null` otherwise.
    */
   expiresAt: string | null;
+  /**
+   * Customer list (`GET /orders`) only: the first line's first product image
+   * as a RAW stored path — resolve it like `product.images`. Null/absent when
+   * there is none.
+   */
+  image?: string | null;
+  /**
+   * Customer list (`GET /orders`) only: each line's name, quantity and the
+   * lens choice + per-unit lens price frozen at checkout.
+   */
+  lines?: OrderSummaryLine[];
+}
+
+/** One line in the customer order list (`OrderSummaryLineView`). */
+export interface OrderSummaryLine {
+  name: string;
+  quantity: number;
+  lens: LensSelection | null;
+  lensPriceKes: number;
 }
 
 /** Full order detail (`OrderDetailView`). */
@@ -641,6 +668,12 @@ export interface PaymentsConfig {
   mode: PaymentsMode;
   /** C8: `cod` first when cash on delivery is enabled. */
   methods: ('cod' | PaymentProvider)[];
+  /**
+   * Whether customers may enter promo codes (`PROMO_CODES_ENABLED`, default
+   * false — no promotions at launch). Hide every promo box when false; the
+   * API answers 400 `PROMO_CODES_DISABLED` to a code anyway.
+   */
+  promoCodes: boolean;
 }
 
 /** C9: body for `POST /payments/mock/complete` (mock mode only). */
@@ -1256,7 +1289,12 @@ export interface BranchHours {
 }
 
 /** Why an order line could not be put back in the cart by a reorder. */
-export type ReorderUnavailableReason = 'discontinued' | 'out_of_stock' | 'limited_stock';
+export type ReorderUnavailableReason =
+  | 'discontinued'
+  | 'out_of_stock'
+  | 'limited_stock'
+  /** Added frame-only: the past lens choice is no longer offered (`added === requested`). */
+  | 'lens_unavailable';
 
 /** One order line a reorder could not fully restore (`POST /orders/:id/reorder`). */
 export interface ReorderUnavailableItem {
@@ -1265,7 +1303,7 @@ export interface ReorderUnavailableItem {
   reason: ReorderUnavailableReason;
   /** Quantity on the original order line. */
   requested: number;
-  /** Quantity actually added (non-zero only for `limited_stock`). */
+  /** Quantity actually added (non-zero for `limited_stock` and `lens_unavailable`). */
   added: number;
 }
 

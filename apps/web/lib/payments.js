@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { customerErrorCopy } from '@/lib/errors';
 
 /**
  * Client-side payment helpers shared by checkout, the order page, the Pesapal
@@ -10,7 +11,14 @@ import { api } from '@/lib/api';
 
 /** Methods the storefront knows how to offer, in the API's preferred order. */
 const KNOWN_METHODS = ['cod', 'mpesa', 'pesapal'];
-const DEFAULT_CONFIG = { mode: 'live', methods: ['mpesa', 'pesapal'], loaded: false };
+// `promoCodes` defaults to false: no promotions at launch, and an API that
+// cannot be read must never make a promo box appear.
+const DEFAULT_CONFIG = {
+  mode: 'live',
+  methods: ['mpesa', 'pesapal'],
+  promoCodes: false,
+  loaded: false,
+};
 
 let configPromise = null;
 
@@ -22,6 +30,7 @@ export function loadPaymentsConfig() {
       .then((cfg) => ({
         mode: cfg?.mode ?? 'live',
         methods: (cfg?.methods ?? DEFAULT_CONFIG.methods).filter((m) => KNOWN_METHODS.includes(m)),
+        promoCodes: cfg?.promoCodes === true,
         loaded: true,
       }))
       .catch((err) => {
@@ -56,6 +65,8 @@ export function usePaymentsConfig() {
  * the stable `code` (contract C7), never on message text.
  */
 export function paymentErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
+  const coded = customerErrorCopy(err?.code);
+  if (coded) return coded;
   switch (err?.code) {
     case 'ORDER_NOT_PAYABLE':
       return 'This order can no longer be paid — it has already been paid, cancelled or has expired. Check the order status below or place a new order.';

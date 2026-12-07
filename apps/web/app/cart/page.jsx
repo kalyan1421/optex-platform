@@ -8,6 +8,9 @@ import EmptyCartState from '@/components/ui/EmptyCartState';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { deliveryFeeKes, remainingForFreeDelivery, useDeliverySettings } from '@/lib/delivery';
 import { PRODUCT_PLACEHOLDER } from '@/lib/product-image';
+import { usePaymentsConfig } from '@/lib/payments';
+import { customerErrorMessage } from '@/lib/errors';
+import ChangeLensesDialog from '@/components/cart/ChangeLensesDialog';
 
 const TrashIcon = () => (
   <svg
@@ -84,6 +87,10 @@ const Cart = () => {
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
+  // No promotions at launch: the box shows only when the API says so.
+  const promoCodesOn = usePaymentsConfig().promoCodes === true;
+  // The line whose lenses are being changed (null = dialog closed).
+  const [lensItem, setLensItem] = useState(null);
   // Which cart lines' photos failed to load — see ImageOffIcon above.
   const [brokenImages, setBrokenImages] = useState({});
 
@@ -158,7 +165,9 @@ const Cart = () => {
     } catch (err) {
       // The API's own message is specific — expired, usage limit, not found —
       // so prefer it over a catch-all.
-      setPromoError(err?.message || 'Could not apply that promo code. Please try again.');
+      setPromoError(
+        customerErrorMessage(err, 'Could not apply that promo code. Please try again.'),
+      );
     } finally {
       setPromoLoading(false);
     }
@@ -190,6 +199,7 @@ const Cart = () => {
 
   return (
     <div className="min-h-screen bg-white">
+      {lensItem && <ChangeLensesDialog item={lensItem} onClose={() => setLensItem(null)} />}
       <div className="mx-auto w-full max-w-[1440px] px-6 pb-[100px] pt-[20px] lg:px-[100px]">
         <div className="flex flex-col items-start gap-9 lg:flex-row lg:gap-[54px]">
           {/* Left Column - Cart Items */}
@@ -315,6 +325,15 @@ const Cart = () => {
                           {item.variant}
                         </p>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setLensItem(item)}
+                        className="text-brand-blue mt-[6px] self-start text-[14px] font-semibold underline underline-offset-2 hover:text-[#1e2361]"
+                        style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                        aria-label={`Change lenses for ${item.title}`}
+                      >
+                        Change lenses
+                      </button>
                     </div>
 
                     <div className="mt-auto flex w-full items-center justify-between">
@@ -391,72 +410,78 @@ const Cart = () => {
               ))}
             </div>
 
-            {/* Promo Code Box */}
-            <div className="mt-[27px] box-border flex w-full flex-col gap-[13.5px] rounded-[36px] border-[1.13px] border-dashed border-[#C7C5D4] bg-white px-[27px] pb-[27px] pt-[25.88px]">
-              <span
-                className="text-[#141776]"
-                style={{
-                  fontFamily: 'var(--font-montserrat), sans-serif',
-                  fontSize: '15.75px',
-                  lineHeight: '18.9px',
-                  fontWeight: 700,
-                  letterSpacing: '0.79px',
-                }}
+            {/* Promo Code Box — only when promo codes are switched on
+                (PROMO_CODES_ENABLED; off at launch). */}
+            {promoCodesOn && (
+              <div
+                data-testid="promo-box"
+                className="mt-[27px] box-border flex w-full flex-col gap-[13.5px] rounded-[36px] border-[1.13px] border-dashed border-[#C7C5D4] bg-white px-[27px] pb-[27px] pt-[25.88px]"
               >
-                HAVE A PROMO CODE?
-              </span>
-              <div className="flex flex-col gap-[18px] sm:flex-row">
-                {promoApplied ? (
-                  <div className="box-border flex h-[56.5px] w-full items-center justify-between rounded-[11248px] border border-green-200 bg-green-50 px-4 sm:w-[539.19px]">
-                    <span className="text-[15px] font-bold text-green-700">
-                      ✓ {promoApplied} applied
-                    </span>
-                    <button
-                      onClick={removePromo}
-                      disabled={promoLoading}
-                      className="ml-2 text-[14px] font-medium text-gray-400 hover:text-red-500 disabled:opacity-60"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="box-border flex h-[56.5px] w-full shrink-0 items-center rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F3F3F6] px-[27px] sm:w-[539.19px]">
-                      <input
-                        type="text"
-                        value={promoInput}
-                        onChange={(e) => setPromoInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && applyPromo()}
-                        placeholder="Enter code"
-                        className="w-full bg-transparent text-[#6B7280] outline-none"
+                <span
+                  className="text-[#141776]"
+                  style={{
+                    fontFamily: 'var(--font-montserrat), sans-serif',
+                    fontSize: '15.75px',
+                    lineHeight: '18.9px',
+                    fontWeight: 700,
+                    letterSpacing: '0.79px',
+                  }}
+                >
+                  HAVE A PROMO CODE?
+                </span>
+                <div className="flex flex-col gap-[18px] sm:flex-row">
+                  {promoApplied ? (
+                    <div className="box-border flex h-[56.5px] w-full items-center justify-between rounded-[11248px] border border-green-200 bg-green-50 px-4 sm:w-[539.19px]">
+                      <span className="text-[15px] font-bold text-green-700">
+                        ✓ {promoApplied} applied
+                      </span>
+                      <button
+                        onClick={removePromo}
+                        disabled={promoLoading}
+                        className="ml-2 text-[14px] font-medium text-gray-400 hover:text-red-500 disabled:opacity-60"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="box-border flex h-[56.5px] w-full shrink-0 items-center rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F3F3F6] px-[27px] sm:w-[539.19px]">
+                        <input
+                          type="text"
+                          value={promoInput}
+                          onChange={(e) => setPromoInput(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && applyPromo()}
+                          placeholder="Enter code"
+                          className="w-full bg-transparent text-[#6B7280] outline-none"
+                          style={{
+                            fontFamily: 'var(--font-montserrat), sans-serif',
+                            fontSize: '18px',
+                            lineHeight: '100%',
+                            fontWeight: 400,
+                          }}
+                        />
+                      </div>
+                      <button
+                        onClick={applyPromo}
+                        disabled={promoLoading}
+                        className="hover:bg-brand-blue box-border flex h-[56.25px] w-full shrink-0 items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:opacity-60 sm:w-[122.56px]"
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
-                          lineHeight: '100%',
+                          lineHeight: '27px',
                           fontWeight: 400,
                         }}
-                      />
-                    </div>
-                    <button
-                      onClick={applyPromo}
-                      disabled={promoLoading}
-                      className="hover:bg-brand-blue box-border flex h-[56.25px] w-full shrink-0 items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:opacity-60 sm:w-[122.56px]"
-                      style={{
-                        fontFamily: 'var(--font-montserrat), sans-serif',
-                        fontSize: '18px',
-                        lineHeight: '27px',
-                        fontWeight: 400,
-                      }}
-                    >
-                      {promoLoading ? '…' : 'APPLY'}
-                    </button>
-                  </>
-                )}
-                {promoError && (
-                  <p className="mt-2 text-[12px] font-medium text-red-500">{promoError}</p>
-                )}
+                      >
+                        {promoLoading ? '…' : 'APPLY'}
+                      </button>
+                    </>
+                  )}
+                  {promoError && (
+                    <p className="mt-2 text-[12px] font-medium text-red-500">{promoError}</p>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Right Column - Order Summary */}

@@ -46,6 +46,7 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   final TextEditingController _postal = TextEditingController();
 
   String? _selectedAddressId;
+  String? _selectedStreet;
   PickupBranch? _branch;
   bool _prefilled = false;
 
@@ -69,6 +70,11 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   /// The phone the customer typed, for prefilling the M-Pesa field. Empty
   /// until they have filled the form in.
   String get phone => _phone.text.trim();
+
+  /// The saved address the form was filled from, or null when the customer
+  /// typed one (or changed the street after picking one).
+  String? get selectedAddressId =>
+      _address.text == _selectedStreet ? _selectedAddressId : null;
 
   /// Validates and returns the payload, or null when something is missing.
   ///
@@ -105,6 +111,7 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   void _applySaved(SavedAddress saved) {
     setState(() {
       _selectedAddressId = saved.id;
+      _selectedStreet = saved.shipping.address;
       _name.text = saved.shipping.name;
       _phone.text = saved.shipping.phone;
       _address.text = saved.shipping.address;
@@ -121,19 +128,27 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
       savedAddressesProvider,
     );
 
-    // One-shot prefill from the default saved address. Guarded so it cannot
-    // overwrite something the customer has started typing.
-    saved.whenData((List<SavedAddress> list) {
-      if (_prefilled || list.isEmpty || _address.text.isNotEmpty) return;
+    // One-shot prefill: the default saved address, else the one used last.
+    // Guarded so it cannot overwrite something the customer has started
+    // typing. Waits for the last-used lookup so the choice is made once.
+    final AsyncValue<String?> lastUsed = ref.watch(lastUsedAddressIdProvider);
+    final List<SavedAddress>? list = saved.value;
+    if (!_prefilled &&
+        list != null &&
+        list.isNotEmpty &&
+        !lastUsed.isLoading &&
+        _address.text.isEmpty) {
       _prefilled = true;
-      final SavedAddress preferred = list.firstWhere(
-        (SavedAddress a) => a.isDefault,
-        orElse: () => list.first,
+      final SavedAddress? preferred = preferredSavedAddress(
+        list,
+        lastUsedId: lastUsed.value,
       );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _applySaved(preferred);
-      });
-    });
+      if (preferred != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _address.text.isEmpty) _applySaved(preferred);
+        });
+      }
+    }
 
     return Form(
       key: _formKey,

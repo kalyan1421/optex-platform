@@ -167,6 +167,7 @@ import type {
   UpdateAppointmentInput,
   UpdateBranchInput,
   UpdateCartItemInput,
+  UpdateCartItemLensInput,
   UpdateMeInput,
   UpdateProductInput,
   UpdatePromoBannerInput,
@@ -539,6 +540,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     removeItem: (itemId) =>
       request<Cart>(`/cart/items/${encodeURIComponent(itemId)}`, {
         method: 'DELETE',
+      }),
+    updateItemLens: (itemId, input) =>
+      request<Cart>(`/cart/items/${encodeURIComponent(itemId)}/lens`, {
+        method: 'PATCH',
+        body: input,
       }),
     applyPromo: (input) => request<Cart>('/cart/apply-promo', { method: 'POST', body: input }),
     clearPromo: () => request<Cart>('/cart/promo', { method: 'DELETE' }),
@@ -1172,6 +1178,11 @@ export interface CartApi {
   updateItem: (itemId: string, input: UpdateCartItemInput) => Promise<Cart>;
   /** `DELETE /cart/items/:id` */
   removeItem: (itemId: string) => Promise<Cart>;
+  /**
+   * `PATCH /cart/items/:id/lens` — "Change lenses". Re-priced server-side;
+   * 400 with a `LENS_*` / `PRESCRIPTION_*` code for a choice to fix.
+   */
+  updateItemLens: (itemId: string, input: UpdateCartItemLensInput) => Promise<Cart>;
   /** `POST /cart/apply-promo` */
   applyPromo: (input: ApplyPromoInput) => Promise<Cart>;
   /** `DELETE /cart/promo` */

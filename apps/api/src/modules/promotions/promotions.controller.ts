@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/commo
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators';
+import { assertPromoCodesEnabled } from '../../common/promo-codes';
 import { PromoValidationResultDto } from './dto/promo-validation-result.dto';
 import { ValidatePromoDto } from './dto/validate-promo.dto';
 import { PromotionsService } from './promotions.service';
@@ -49,6 +50,8 @@ export class PromotionsController {
     type: PromoValidationResultDto,
   })
   validate(@Body() dto: ValidatePromoDto): Promise<PromoValidationResultDto> {
+    // Customer-facing: refused while promotions are off (PROMO_CODES_ENABLED).
+    assertPromoCodesEnabled();
     return this.promotions.validate(dto);
   }
 }

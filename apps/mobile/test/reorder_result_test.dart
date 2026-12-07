@@ -56,5 +56,26 @@ void main() {
       });
       expect(r.summary, startsWith('Nothing from this order could be added'));
     });
+
+    test('reports a retired lens option as added without lenses', () {
+      final ReorderResult r = ReorderResult.fromJson(<String, dynamic>{
+        'added': 2,
+        'unavailable': <dynamic>[
+          <String, dynamic>{
+            'productId': 'a',
+            'name': 'Aviator',
+            'reason': 'lens_unavailable',
+            'requested': 1,
+            'added': 1,
+          },
+        ],
+      });
+      expect(r.unavailable.single.isLensUnavailable, isTrue);
+      expect(r.unavailable.single.label, 'Aviator (added without lenses)');
+      expect(r.summary, startsWith('2 items added to your cart.'));
+      expect(r.summary, contains('Added without lenses: Aviator'));
+      expect(r.summary, contains('Change lenses'));
+      expect(r.summary, isNot(contains('Not added')));
+    });
   });
 }

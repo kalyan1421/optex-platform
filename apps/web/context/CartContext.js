@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { resolveImageUrl } from '@/lib/product-image';
 import { describeLens } from '@/lib/lenses';
+import { customerErrorMessage } from '@/lib/errors';
 
 const CartContext = createContext();
 
@@ -103,15 +104,28 @@ function writeGuestCart(items) {
 }
 
 /** One-line toast text for reorder lines that could not be fully restored. */
-function summariseUnavailable(unavailable = []) {
-  if (!unavailable.length) return '';
-  const parts = unavailable.map((u) => {
-    if (u.reason === 'limited_stock')
-      return `${u.name} (only ${u.added} of ${u.requested} in stock)`;
-    if (u.reason === 'out_of_stock') return `${u.name} (out of stock)`;
-    return `${u.name} (no longer available)`;
-  });
-  return `Not added: ${parts.join(', ')}.`;
+export function summariseUnavailable(unavailable = []) {
+  // `lens_unavailable` lines WERE added — frame only — so they are reported
+  // separately from what could not go in at all.
+  const frameOnly = unavailable.filter((u) => u.reason === 'lens_unavailable');
+  const missing = unavailable.filter((u) => u.reason !== 'lens_unavailable');
+  const sentences = [];
+  if (missing.length) {
+    const parts = missing.map((u) => {
+      if (u.reason === 'limited_stock')
+        return `${u.name} (only ${u.added} of ${u.requested} in stock)`;
+      if (u.reason === 'out_of_stock') return `${u.name} (out of stock)`;
+      return `${u.name} (no longer available)`;
+    });
+    sentences.push(`Not added: ${parts.join(', ')}.`);
+  }
+  if (frameOnly.length) {
+    sentences.push(
+      `Added without lenses: ${frameOnly.map((u) => u.name).join(', ')} — ` +
+        'the lenses you chose before are no longer offered. Use "Change lenses" in your cart to pick new ones.',
+    );
+  }
+  return sentences.join(' ');
 }
 
 export const CartProvider = ({ children }) => {
@@ -310,7 +324,7 @@ export const CartProvider = ({ children }) => {
         setAddedNotice(`${product.title || 'Item'} added to your cart.`);
       } catch (err) {
         console.error('addItem error:', err);
-        setError(err?.message ?? 'Could not add that item to your cart.');
+        setError(customerErrorMessage(err, 'Could not add that item to your cart.'));
       }
     } else {
       // Guest — in-memory only, and not carried over at sign-in: the sign-in
@@ -383,7 +397,7 @@ export const CartProvider = ({ children }) => {
         setError('');
       } catch (err) {
         console.error('updateItem error:', err);
-        setError(err?.message ?? 'Could not update that item.');
+        setError(customerErrorMessage(err, 'Could not update that item.'));
       }
     } else {
       setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: newQty } : i)));
@@ -398,7 +412,7 @@ export const CartProvider = ({ children }) => {
         setError('');
       } catch (err) {
         console.error('removeItem error:', err);
-        setError(err?.message ?? 'Could not remove that item.');
+        setError(customerErrorMessage(err, 'Could not remove that item.'));
       }
     } else {
       setItems((prev) => prev.filter((i) => i.id !== id));
@@ -427,6 +441,42 @@ export const CartProvider = ({ children }) => {
     applyCart(cart);
     setError('');
     return cart;
+  };
+
+  /**
+   * "Change lenses" on a cart line. `choice` is the LensConfigurator report
+   * (`{ selection, view, lensPriceKes }`) or null for the frame as sold.
+   *
+   * Signed in: `PATCH /cart/items/:id/lens` — the server validates and prices
+   * the choice and returns the recomputed cart. Throws so the dialog can show
+   * the reason and stay open. Guest: the line is updated locally (the PDP's
+   * own approach), swapping the old lens price for the new one.
+   */
+  const changeLenses = async (id, choice) => {
+    if (user) {
+      const cart = await api.cart.updateItemLens(id, { lens: choice?.selection ?? null });
+      applyCart(cart);
+      setError('');
+      setAddedNotice('Lenses updated.');
+      return cart;
+    }
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.id !== id) return i;
+        const oldLensKes = Number(i.lens?.lensPriceKes ?? 0);
+        const newLensKes = Number(choice?.lensPriceKes ?? 0);
+        const view = choice?.view ?? null;
+        return {
+          ...i,
+          price: String(Number(i.price) - oldLensKes + newLensKes),
+          lens: view,
+          lensSelection: choice?.selection,
+          variant: [describeLens(view), formatLensOption(i.lensOption)].filter(Boolean).join(' · '),
+        };
+      }),
+    );
+    setAddedNotice('Lenses updated.');
+    return null;
   };
 
   /** Remove the applied promo from the signed-in customer's cart. */
@@ -471,6 +521,7 @@ export const CartProvider = ({ children }) => {
         removeItem,
         applyPromo,
         clearPromo,
+        changeLenses,
         reorder,
         cartCount,
         cartId,

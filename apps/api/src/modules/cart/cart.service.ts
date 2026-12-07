@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { assertPromoCodesEnabled, promoCodesEnabled } from '../../common/promo-codes';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import type { LensSelectionDto } from '../lenses/dto/lens-selection.dto';
@@ -247,10 +248,79 @@ export class CartService {
   }
 
   /**
+   * "Change lenses" on a cart line: replace its lens choice (or drop it with
+   * `null`, i.e. frame as sold). The choice is validated and priced exactly as
+   * on add-to-cart — ids only, prices from `lens_options` — and the line's
+   * other configuration (frame colour, …) is kept.
+   *
+   * If the new configuration matches another line of the same product, the
+   * two are merged (quantities added, this line removed), the same rule
+   * `addItem` applies, so the cart never holds two identical lines.
+   */
+  async updateItemLens(
+    authUserId: string,
+    itemId: string,
+    lens: LensSelectionDto | null,
+  ): Promise<CartView> {
+    const customerId = await this.resolveCustomerId(authUserId);
+    const cartId = await this.getOrCreateCartId(authUserId, customerId);
+
+    const { data: row, error: readError } = await this.supabase.client
+      .from('cart_items')
+      .select('id, cart_id, product_id, quantity, lens_option')
+      .eq('id', itemId)
+      .maybeSingle();
+    if (readError) throw toHttpException(readError);
+    if (!row) throw new NotFoundException(`Cart item "${itemId}" not found`);
+    const line = row as CartItemRow & { lens_option: unknown };
+    if (line.cart_id !== cartId) {
+      throw new ForbiddenException('This cart item does not belong to you');
+    }
+
+    const current =
+      line.lens_option && typeof line.lens_option === 'object'
+        ? { ...(line.lens_option as Record<string, unknown>) }
+        : {};
+    const next = await this.composeLensOption(customerId, current, lens ?? undefined);
+
+    const { data: siblings, error: siblingError } = await this.supabase.client
+      .from('cart_items')
+      .select('id, lens_option')
+      .eq('cart_id', cartId)
+      .eq('product_id', line.product_id)
+      .order('id', { ascending: true });
+    if (siblingError) throw toHttpException(siblingError);
+    const twin = ((siblings ?? []) as { id: string; lens_option: unknown }[]).find(
+      (s) => s.id !== itemId && JSON.stringify(s.lens_option ?? null) === JSON.stringify(next),
+    );
+
+    if (twin) {
+      await this.incrementItem(twin.id, line.quantity);
+      const { error } = await this.supabase.client
+        .from('cart_items')
+        .delete()
+        .eq('id', itemId)
+        .eq('cart_id', cartId);
+      if (error) throw toHttpException(error);
+      return this.buildCartView(cartId);
+    }
+
+    const { error } = await this.supabase.client
+      .from('cart_items')
+      .update({ lens_option: next })
+      .eq('id', itemId)
+      .eq('cart_id', cartId);
+    if (error) throw toHttpException(error);
+    return this.buildCartView(cartId);
+  }
+
+  /**
    * Validate and apply a promo code to the caller's cart. Throws
    * `BadRequestException` with the reason when the code is unusable.
    */
   async applyPromo(authUserId: string, code: string): Promise<CartView> {
+    // No promotions at launch (PROMO_CODES_ENABLED, default off).
+    assertPromoCodesEnabled();
     const cartId = await this.getOrCreateCartId(authUserId);
     const normalized = code.trim().toUpperCase();
 
@@ -532,7 +602,9 @@ export class CartService {
       .maybeSingle();
     if (cartError) throw toHttpException(cartError);
     const code = (cart as { promo_code?: string | null } | null)?.promo_code ?? null;
-    if (!code) return { promo: null, discountKes: 0 };
+    // A code stored before promotions were switched off no longer discounts:
+    // checkout would refuse it, so the cart must not quote it either.
+    if (!code || !promoCodesEnabled()) return { promo: null, discountKes: 0 };
 
     const { data, error } = await this.supabase.client
       .from('promo_codes')
