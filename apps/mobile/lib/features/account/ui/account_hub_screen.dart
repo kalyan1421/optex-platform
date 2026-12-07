@@ -64,8 +64,14 @@ class AccountHubScreen extends ConsumerWidget {
             ),
             const _SectionLabel('Eye care'),
             _HubTile(
+              icon: Icons.visibility_outlined,
+              title: 'My prescriptions',
+              subtitle: 'Issued by our optometrists after your eye test',
+              onTap: () => context.push(Routes.issuedPrescriptions),
+            ),
+            _HubTile(
               icon: Icons.description_outlined,
-              title: 'Prescriptions',
+              title: 'Uploaded prescriptions',
               subtitle: 'Upload and review your prescriptions',
               onTap: () => context.push(Routes.prescriptions),
             ),

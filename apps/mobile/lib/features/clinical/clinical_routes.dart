@@ -4,6 +4,8 @@ import '../../core/router/routes.dart';
 import 'ui/appointment_booking_screen.dart';
 import 'ui/appointments_screen.dart';
 import 'ui/eye_care_screen.dart';
+import 'ui/issued_prescription_detail_screen.dart';
+import 'ui/issued_prescriptions_screen.dart';
 import 'ui/prescription_upload_screen.dart';
 import 'ui/prescriptions_screen.dart';
 
@@ -35,6 +37,15 @@ List<RouteBase> clinicalRoutes() => <RouteBase>[
   GoRoute(
     path: Routes.prescriptionUpload,
     builder: (_, _) => const PrescriptionUploadScreen(),
+  ),
+  GoRoute(
+    path: Routes.issuedPrescriptions,
+    builder: (_, _) => const IssuedPrescriptionsScreen(),
+  ),
+  GoRoute(
+    path: Routes.issuedPrescription,
+    builder: (_, GoRouterState state) =>
+        IssuedPrescriptionDetailScreen(id: state.pathParameters['id'] ?? ''),
   ),
   GoRoute(
     path: Routes.appointments,

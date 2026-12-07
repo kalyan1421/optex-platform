@@ -16,6 +16,12 @@
  * (Next.js 14 / Node 18+ / modern browsers) — no runtime dependencies.
  */
 
+import {
+  createClinicApi,
+  createIssuedPrescriptionsApi,
+  type ClinicApi,
+  type IssuedPrescriptionsApi,
+} from './clinic';
 import type {
   MarkCodCollectedInput,
   MockCompletePaymentInput,
@@ -319,6 +325,10 @@ export interface ApiClient {
   account: AccountApi;
   contact: ContactApi;
   admin: AdminApi;
+  /** CR-01 R5: optometrist clinic (staff). */
+  clinic: ClinicApi;
+  /** CR-01 R5: the customer's issued e-prescriptions. */
+  issuedPrescriptions: IssuedPrescriptionsApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -988,6 +998,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     account,
     contact,
     admin,
+    clinic: createClinicApi(request),
+    issuedPrescriptions: createIssuedPrescriptionsApi(request),
   };
 }
 
