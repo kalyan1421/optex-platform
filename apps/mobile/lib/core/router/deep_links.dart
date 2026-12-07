@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'routes.dart';
+import 'web_links.dart';
 
 /// Normalises an incoming deep link into a path go_router can match.
 ///
@@ -57,8 +58,22 @@ String? routeForDeepLink(String? raw) {
   final Uri? uri = Uri.tryParse(raw);
   if (uri == null) return null;
 
-  // A bare path (how Flutter delivers `defaultRouteName`) is already usable.
-  if (!uri.hasScheme) return normalizeDeepLink(uri);
+  // A bare path (how Flutter delivers `defaultRouteName`, and how Android
+  // hands over a verified App Link). Storefront aliases such as `/profile` are
+  // translated; anything else is passed through for go_router to match.
+  if (!uri.hasScheme) {
+    final String normalized = normalizeDeepLink(uri);
+    final Uri parsed = Uri.parse(normalized);
+    return appRouteForPath(parsed.path, query: parsed.query) ?? normalized;
+  }
+
+  // A verified storefront link (App Links / Universal Links).
+  if (uri.scheme == 'https' || uri.scheme == 'http') {
+    if (!isStorefrontHost(uri.host)) return null;
+    // A storefront page the app has no screen for still opened the app, so
+    // land on home rather than on the 404 page.
+    return routeForWebLink(uri) ?? Routes.home;
+  }
 
   if (uri.scheme != Routes.deepLinkScheme) return null;
 
@@ -89,11 +104,16 @@ class DeepLinkObserver with WidgetsBindingObserver {
   ) async {
     final Uri uri = routeInformation.uri;
 
-    // Only claim our own scheme. Plain paths and https links are left for
-    // go_router and anything else that wants them.
-    if (uri.scheme != Routes.deepLinkScheme) return false;
-
-    final String? route = routeForDeepLink(uri.toString());
+    // Claim our own scheme, storefront https links (App Links / Universal
+    // Links, which iOS delivers as the full URL), and bare paths in the
+    // storefront's vocabulary (how Android delivers an App Link). Anything
+    // else is left for go_router.
+    final String? route = switch (uri.scheme) {
+      Routes.deepLinkScheme => routeForDeepLink(uri.toString()),
+      'https' || 'http' => routeForDeepLink(uri.toString()),
+      '' => appRouteForPath(uri.path, query: uri.query),
+      _ => null,
+    };
     if (route == null) return false;
 
     _navigate(route);
@@ -105,8 +125,22 @@ class DeepLinkObserver with WidgetsBindingObserver {
 ///
 /// `didPushRouteInformation` never fires for the link that launched the
 /// process, so the cold-start case has to be read separately.
+///
+/// Returns null for a plain launch (`/`) and for a bare path the app does not
+/// know, so the router keeps its usual behaviour. A non-null result is meant
+/// to be passed with `overridePlatformDefaultLocation: true`: go_router would
+/// otherwise prefer the raw platform value — `optex://orders/1` parses as path
+/// `/1`, and the storefront's `/profile` matches nothing.
 String? initialRouteFromLaunch(String defaultRouteName) {
+  if (defaultRouteName.isEmpty || defaultRouteName == '/') return null;
   final Uri? uri = Uri.tryParse(defaultRouteName);
-  if (uri == null || uri.scheme != Routes.deepLinkScheme) return null;
-  return routeForDeepLink(defaultRouteName);
+  if (uri == null) return null;
+  if (!uri.hasScheme) {
+    final String route = normalizeDeepLink(uri);
+    final Uri parsed = Uri.parse(route);
+    final String? mapped = appRouteForPath(parsed.path, query: parsed.query);
+    return mapped == null || mapped == Routes.home ? null : mapped;
+  }
+  final String? route = routeForDeepLink(defaultRouteName);
+  return route == Routes.home ? null : route;
 }

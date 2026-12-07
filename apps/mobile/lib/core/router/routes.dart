@@ -56,6 +56,9 @@ class Routes {
   static const String notifications = '/notifications';
   static const String settings = '/account/settings';
 
+  // Compare (up to three frames side by side)
+  static const String compare = '/compare';
+
   /// Custom scheme for push payloads and shared links: `optex://orders/{id}`.
   static const String deepLinkScheme = 'optex';
 }

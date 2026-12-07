@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/routes.dart';
+import '../../compare/ui/widgets/compare_toggle.dart';
 import '../catalog_strings.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
@@ -47,6 +48,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       appBar: AppBar(
         title: const Text(CatalogStrings.shopTitle),
         actions: <Widget>[
+          const CompareTrayButton(),
           IconButton(
             onPressed: () => context.push(Routes.search),
             icon: const Icon(Icons.search_rounded),

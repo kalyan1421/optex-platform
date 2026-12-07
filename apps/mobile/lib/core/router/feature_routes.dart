@@ -6,6 +6,7 @@ import '../../features/catalog/catalog_routes.dart';
 import '../../features/clinical/clinical_routes.dart';
 import '../../features/clinical/ui/care_hub_screen.dart';
 import '../../features/commerce/commerce_routes.dart';
+import '../../features/compare/compare_routes.dart';
 import '../../features/engagement/engagement_routes.dart';
 import '../../features/orders/orders_routes.dart';
 import 'routes.dart';
@@ -59,7 +60,7 @@ List<List<RouteBase>> shellBranches() => <List<RouteBase>>[
     Routes.search,
     Routes.category,
     Routes.product,
-  }),
+  })..addAll(compareRoutes()),
 
   // Care — the clinical surfaces, behind a hub that gives them a front door.
   <RouteBase>[
