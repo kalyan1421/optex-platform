@@ -19,6 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../ui/alert-dialog';
+import { isShortMapsLink, parseMapsCoordinates } from '@optex/validators';
 import { api } from '../../lib/api';
 import { useCurrentUser } from '@/lib/user-context';
 import { LoadError, errorMessage, toastError } from '@/lib/feedback';
@@ -27,6 +28,10 @@ interface Branch {
   id: string;
   name: string;
   address: string;
+  /** Town or city (migration 0076). */
+  town: string;
+  /** https map share link, used for directions when there are no coordinates. */
+  mapsUrl: string;
   phone: string;
   hoursWeekday: string;
   hoursSaturday: string;
@@ -52,6 +57,8 @@ const EMPTY_BRANCH: Branch = {
   id: '',
   name: '',
   address: '',
+  town: '',
+  mapsUrl: '',
   phone: '',
   hoursWeekday: '09:00 - 18:00',
   hoursSaturday: '09:00 - 16:00',
@@ -152,6 +159,8 @@ function mapDbRowToBranch(branch: Record<string, unknown>): Branch {
     id: branch.id as string,
     name: (branch.name as string) ?? '',
     address: (branch.address as string) ?? '',
+    town: (branch.town as string) ?? '',
+    mapsUrl: (branch.maps_url as string) ?? '',
     phone: (branch.phone as string) ?? '',
     hoursWeekday,
     hoursSaturday,
@@ -179,8 +188,44 @@ function EditBranchDialog({
   mode?: 'edit' | 'create';
 }) {
   const [draft, setDraft] = useState({ ...branch });
+  const [mapsHint, setMapsHint] = useState<{ text: string; tone: 'info' | 'warn' }>({
+    text: 'Paste a full Google Maps link: the coordinates are filled in from it. Used for directions.',
+    tone: 'info',
+  });
   const creating = mode === 'create';
-  const canSave = draft.name.trim() !== '' && (!creating || (draft.slug ?? '').trim() !== '');
+  const mapsUrlValid = draft.mapsUrl.trim() === '' || /^https:\/\/\S+$/.test(draft.mapsUrl.trim());
+  const canSave =
+    draft.name.trim() !== '' && (!creating || (draft.slug ?? '').trim() !== '') && mapsUrlValid;
+
+  /** Stores the link and, when it carries coordinates, fills lat/lng from it. */
+  function onMapsLinkChange(value: string) {
+    const coords = parseMapsCoordinates(value);
+    setDraft((d) => ({
+      ...d,
+      mapsUrl: value,
+      ...(coords ? { lat: String(coords.lat), lng: String(coords.lng) } : {}),
+    }));
+    if (!value.trim()) {
+      setMapsHint({ text: 'Optional. Paste a full Google Maps link.', tone: 'info' });
+    } else if (coords) {
+      setMapsHint({
+        text: `Coordinates filled in from the link: ${coords.lat}, ${coords.lng}.`,
+        tone: 'info',
+      });
+    } else if (isShortMapsLink(value)) {
+      setMapsHint({
+        text: 'Short links do not contain coordinates. Open the link, then copy the full address from the browser bar, or type latitude and longitude below.',
+        tone: 'warn',
+      });
+    } else if (!/^https:\/\//i.test(value.trim())) {
+      setMapsHint({ text: 'The link must start with https://', tone: 'warn' });
+    } else {
+      setMapsHint({
+        text: 'No coordinates found in this link. Type latitude and longitude below.',
+        tone: 'warn',
+      });
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -228,6 +273,16 @@ function EditBranchDialog({
             <Input
               value={draft.address}
               onChange={(e) => setDraft((d) => ({ ...d, address: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="branch-town">Town</Label>
+            <Input
+              id="branch-town"
+              value={draft.town}
+              onChange={(e) => setDraft((d) => ({ ...d, town: e.target.value }))}
+              placeholder="e.g. Nairobi"
+              maxLength={80}
             />
           </div>
           <div className="space-y-1.5">
@@ -285,6 +340,22 @@ function EditBranchDialog({
               </div>
             </div>
           )}
+          <div className="space-y-1.5">
+            <Label htmlFor="branch-maps-url">Google Maps link</Label>
+            <Input
+              id="branch-maps-url"
+              value={draft.mapsUrl}
+              onChange={(e) => onMapsLinkChange(e.target.value)}
+              placeholder="https://www.google.com/maps/place/..."
+              maxLength={500}
+            />
+            <p
+              className={`text-xs ${mapsHint.tone === 'warn' ? 'text-amber-700' : 'text-gray-500'}`}
+              aria-live="polite"
+            >
+              {mapsHint.text}
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Latitude</Label>
@@ -398,6 +469,8 @@ export function Branches() {
           slug: (draft.slug ?? '').trim() || slugify(draft.name),
           name: draft.name.trim(),
           ...(draft.address.trim() ? { address: draft.address.trim() } : {}),
+          ...(draft.town.trim() ? { town: draft.town.trim() } : {}),
+          ...(draft.mapsUrl.trim() ? { maps_url: draft.mapsUrl.trim() } : {}),
           ...(draft.phone.trim() ? { phone: draft.phone.trim() } : {}),
           ...(Number.isFinite(lat) ? { lat } : {}),
           ...(Number.isFinite(lng) ? { lng } : {}),
@@ -445,7 +518,13 @@ export function Branches() {
   function saveBranch(updated: Branch) {
     const previous = branches;
     // Optimistically update local state, then roll back if the API rejects.
-    setBranches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    const embed =
+      updated.lat && updated.lng
+        ? `https://maps.google.com/maps?q=${updated.lat},${updated.lng}&output=embed`
+        : '';
+    setBranches((prev) =>
+      prev.map((b) => (b.id === updated.id ? { ...updated, mapEmbedUrl: embed } : b)),
+    );
 
     void (async () => {
       try {
@@ -454,6 +533,8 @@ export function Branches() {
         await api.admin.branches.update(updated.id, {
           name: updated.name,
           address: updated.address,
+          town: updated.town.trim() || null,
+          maps_url: updated.mapsUrl.trim() || null,
           phone: updated.phone,
           ...(Number.isFinite(lat) ? { lat } : {}),
           ...(Number.isFinite(lng) ? { lng } : {}),
@@ -555,7 +636,10 @@ export function Branches() {
                   <div className="space-y-2.5 text-sm">
                     <div className="flex items-start gap-2.5 text-gray-600">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#141776]" />
-                      <span>{branch.address}</span>
+                      <span>
+                        {branch.address}
+                        {branch.town ? `, ${branch.town}` : ''}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2.5 text-gray-600">
                       <Phone className="h-4 w-4 shrink-0 text-[#141776]" />
@@ -582,6 +666,9 @@ export function Branches() {
                     <span>Lat: {branch.lat}</span>
                     <span>·</span>
                     <span>Lng: {branch.lng}</span>
+                    {!branch.lat && !branch.lng && (
+                      <span className="text-amber-600">· needs coordinates</span>
+                    )}
                   </div>
                 </CardContent>
               </Card>

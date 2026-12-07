@@ -4,6 +4,8 @@ import { AdminAppointmentsController } from './admin-appointments.controller';
 import { AppointmentsService } from './appointments.service';
 import { AdminAppointmentSettingsController } from './admin-appointment-settings.controller';
 import { AppointmentSettingsService } from './appointment-settings.service';
+import { AdminClosuresController } from './admin-closures.controller';
+import { ClosuresService } from './closures.service';
 
 /**
  * APPOINTMENTS module — basic SOW booking flow (eye test / frame fitting /
@@ -22,7 +24,8 @@ import { AppointmentSettingsService } from './appointment-settings.service';
     AppointmentsController,
     AdminAppointmentsController,
     AdminAppointmentSettingsController,
+    AdminClosuresController,
   ],
-  providers: [AppointmentsService, AppointmentSettingsService],
+  providers: [AppointmentsService, AppointmentSettingsService, ClosuresService],
 })
 export class AppointmentsModule {}

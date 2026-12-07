@@ -150,6 +150,12 @@ export function AppointmentSettings() {
             Slot length, opening hours, breaks and bookings per slot for each branch. The booking
             page and app use these immediately.
           </p>
+          <Link
+            href="/appointments/closures"
+            className="mt-2 inline-block text-sm font-medium text-[#2E3192] underline"
+          >
+            Public holidays and closures →
+          </Link>
         </div>
         {canEdit && draft && (
           <Button onClick={() => void save()} disabled={saving} className="bg-[#2E3192]">

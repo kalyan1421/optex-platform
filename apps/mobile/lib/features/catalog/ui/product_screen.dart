@@ -24,6 +24,7 @@ import 'widgets/wishlist_button.dart';
 import 'widgets/section_header.dart';
 import 'widgets/star_rating.dart';
 import 'widgets/stock_notice.dart';
+import 'widgets/web_try_on_link.dart';
 
 /// `/product/:slug` — the product detail page.
 ///
@@ -173,6 +174,7 @@ class _Details extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               StockNotice(product: product),
               const SizedBox(height: AppSpacing.md),
+              WebTryOnLink(product: product),
               LensPicker(
                 choice: lens,
                 onChanged: onLensChanged,

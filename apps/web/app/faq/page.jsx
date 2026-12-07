@@ -4,6 +4,9 @@ import { serializeJsonLd } from '@/lib/json-ld';
 import { loadDeliverySettings } from '@/lib/delivery-server';
 import { kes } from '@/lib/money';
 import { BUSINESS } from '@/lib/business';
+import { markdownToPlainText, parseFaqMarkdown } from '@optex/validators';
+import MarkdownBlock from '@/components/legal/MarkdownBlock';
+import { loadContentBlock } from '@/lib/content-server';
 
 export const metadata = {
   title: 'Frequently Asked Questions | Optex Opticians',
@@ -81,7 +84,20 @@ const LINKS = {
 };
 
 export default async function FaqPage() {
-  const FAQS = buildFaqs(await loadDeliverySettings());
+  const [delivery, extraMarkdown] = await Promise.all([
+    loadDeliverySettings(),
+    loadContentBlock('faq_extra'),
+  ]);
+  // Built-in answers first, then staff-added entries (Admin → Policy Pages),
+  // written as "## Question" + answer in Markdown.
+  const FAQS = [
+    ...buildFaqs(delivery),
+    ...parseFaqMarkdown(extraMarkdown).map(({ question, answer }) => ({
+      q: question,
+      a: markdownToPlainText(answer),
+      markdown: answer,
+    })),
+  ];
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -99,8 +115,8 @@ export default async function FaqPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <div className="divide-y divide-gray-100 rounded-[20px] border border-gray-100">
-        {FAQS.map(({ q, a }) => (
-          <details key={q} className="group px-6 py-5">
+        {FAQS.map(({ q, a, markdown }, i) => (
+          <details key={`${i}-${q}`} className="group px-6 py-5">
             <summary className="text-brand-blue cursor-pointer list-none text-[17px] font-bold marker:hidden">
               <span className="flex items-center justify-between gap-4">
                 {q}
@@ -109,17 +125,21 @@ export default async function FaqPage() {
                 </span>
               </span>
             </summary>
-            <p className="mt-3">
-              {a}
-              {LINKS[q] ? (
-                <>
-                  {' '}
-                  <Link href={LINKS[q]} className="text-brand-blue font-semibold underline">
-                    Read more
-                  </Link>
-                </>
-              ) : null}
-            </p>
+            {markdown ? (
+              <MarkdownBlock markdown={markdown} className="mt-3" />
+            ) : (
+              <p className="mt-3">
+                {a}
+                {LINKS[q] ? (
+                  <>
+                    {' '}
+                    <Link href={LINKS[q]} className="text-brand-blue font-semibold underline">
+                      Read more
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            )}
           </details>
         ))}
       </div>

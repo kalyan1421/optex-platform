@@ -28,8 +28,10 @@ insert into categories (slug, name, sort_order) values
 on conflict (slug) do nothing;
 
 -- Placeholder product to mirror the original optex-web/CartContext seed.
--- Image URL intentionally uses a /seed/ path under product-images bucket;
--- swap to a real URL once catalog spreadsheet is delivered.
+-- Image URL uses a /seed/ path. The storefront serves a neutral placeholder
+-- at apps/web/public/seed/classic_aviator.png (wave 4), so the admin panel and
+-- the app, which resolve relative paths against the storefront origin, no
+-- longer get a 404; the storefront itself maps it in lib/product-image.js.
 --
 -- Executive Pro (OPX-EXEC-PRO) and Retro Round (OPX-RTRO-ROUND) were removed
 -- from the catalogue on 2026-10-16. A database seeded before then still has

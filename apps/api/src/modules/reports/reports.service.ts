@@ -82,7 +82,8 @@ export class ReportsService {
       'Category',
       'Products',
       'Units sold',
-      'Revenue (KES)',
+      // Line prices exclude VAT (place_order adds 16% on top) and are pre-discount.
+      'Revenue excl. VAT (KES)',
       'Orders',
       'Cancelled units',
       'Refunded units',
@@ -187,7 +188,8 @@ export class ReportsService {
     const header = [
       'Rank',
       'Branch',
-      'Revenue (KES)',
+      // Order totals: after discounts, including VAT and delivery.
+      'Revenue incl. VAT (KES)',
       'Orders',
       'AOV (KES)',
       'Units',

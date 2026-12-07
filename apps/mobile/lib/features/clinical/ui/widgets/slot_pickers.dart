@@ -237,6 +237,17 @@ class SlotGrid extends ConsumerWidget {
         ),
       ),
       data: (SlotAvailability availability) {
+        final String? closed = availability.closedReason;
+        if (availability.isEmpty && closed != null && closed.isNotEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: AppEmptyState(
+              title: 'Closed: $closed',
+              message: 'No appointments that day. Try another date.',
+              icon: Icons.event_busy_outlined,
+            ),
+          );
+        }
         if (availability.isEmpty) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),

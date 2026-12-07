@@ -26,6 +26,7 @@ import {
   normalizeDayBreaks,
   normalizeSlotMinutes,
 } from './slot-schedule';
+import { applyClosures, closureForSlot, type ClosureLike } from './closures';
 import {
   DEFAULT_APPOINTMENT_STATUS,
   type AdminAppointmentDto,
@@ -140,15 +141,17 @@ export class AppointmentsService {
 
     // Closed that day (null or omitted) → no slots.
     if (!window || !Array.isArray(window) || window.length < 2) {
-      return { branchId, date, slots: [], slotMinutes };
+      return { branchId, date, slots: [], slotMinutes, closedReason: null, closures: [] };
     }
 
-    const candidates = generateSlots(
-      window[0],
-      window[1],
-      normalizeDayBreaks(breaks?.[dayKey]),
+    // Public holidays and one-off closures (migration 0087) remove slots
+    // before capacity is considered.
+    const closure = applyClosures(
+      generateSlots(window[0], window[1], normalizeDayBreaks(breaks?.[dayKey]), slotMinutes),
       slotMinutes,
+      await this.loadClosures(branchId, date),
     );
+    const candidates = closure.slots;
     const taken = bookingsPerSlot(
       candidates,
       await this.bookingStarts(branchId, date),
@@ -167,7 +170,14 @@ export class AppointmentsService {
       (t) => (taken.get(t) ?? 0) < capacity && new Date(this.toUtcIso(date, t)).getTime() >= now,
     );
 
-    return { branchId, date, slots, slotMinutes };
+    return {
+      branchId,
+      date,
+      slots,
+      slotMinutes,
+      closedReason: closure.closedReason,
+      closures: closure.closures,
+    };
   }
 
   // ─── Customer: create / read / cancel / reschedule ─────────────────────────
@@ -523,6 +533,14 @@ export class AppointmentsService {
       throw new BadRequestException('The requested time is not an available slot for this branch');
     }
 
+    const closed = closureForSlot(time, slotMinutes, await this.loadClosures(branchId, date));
+    if (closed) {
+      throw new BadRequestException({
+        code: 'BRANCH_CLOSED',
+        message: `The branch is closed at that time: ${closed.reason}`,
+      });
+    }
+
     const taken = bookingsPerSlot(
       candidates,
       await this.bookingStarts(branchId, date, excludeId),
@@ -565,6 +583,28 @@ export class AppointmentsService {
     return ((data ?? []) as { scheduled_at: string }[]).map((row) =>
       this.toNairobiTime(row.scheduled_at),
     );
+  }
+
+  /**
+   * Closures (migration 0087) on `date` that apply to `branchId`: its own and
+   * the all-branch ones. If the table does not exist yet (API deployed before
+   * the migration) there are no closures, logged, rather than taking booking
+   * down; any other read error fails the request.
+   */
+  private async loadClosures(branchId: string, date: string): Promise<ClosureLike[]> {
+    const { data, error } = await this.supabase.client
+      .from('branch_closures')
+      .select('branch_id, start_time, end_time, reason')
+      .eq('closed_on', date)
+      .or(`branch_id.is.null,branch_id.eq.${branchId}`);
+    if (error) {
+      if (error.code === '42P01' || error.code === 'PGRST205') {
+        this.logger.error('branch_closures is missing: apply migration 0087');
+        return [];
+      }
+      throw toHttpException(error);
+    }
+    return (data ?? []) as ClosureLike[];
   }
 
   /**
