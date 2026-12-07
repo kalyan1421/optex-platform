@@ -921,13 +921,17 @@ export function Products() {
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>
       )}
 
-      {/* Category filter tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/*
+        Category filter tabs: one fixed-height, horizontally scrollable row.
+        They used to wrap, so when the categories arrived (only "All" before)
+        the row grew to two lines and pushed the product card down (CLS).
+      */}
+      <div className="flex h-9 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden">
         {categoryTabs.map((cat) => (
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
               activeCategory === cat
                 ? 'bg-[#141776] text-white'
                 : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'

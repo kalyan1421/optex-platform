@@ -2047,18 +2047,17 @@ export class PaymentsService implements OnModuleInit {
       before = data as Record<string, unknown>;
     }
 
-    const { data: inserted, error: insertError } = await this.db
-      .from('payment_attention_resolutions')
-      .insert({
-        order_id: orderId,
-        transaction_id: dto.transactionId ?? null,
-        provider,
-        outcome: dto.outcome,
-        note: dto.note.trim(),
-        resolved_by: actor.id,
-      })
-      .select('id, order_id, transaction_id, outcome, resolved_at')
-      .single();
+    // One transaction (0096): the resolution row and, for `refunded_manually`,
+    // the order's `refunded` status are written together, so a failure can no
+    // longer hide the item as resolved while the order still counts as paid.
+    const { data: inserted, error: insertError } = await this.db.rpc('resolve_payment_attention', {
+      p_order_id: orderId,
+      p_transaction_id: dto.transactionId ?? null,
+      p_provider: provider,
+      p_outcome: dto.outcome,
+      p_note: dto.note.trim(),
+      p_actor_id: actor.id,
+    });
     if (insertError) {
       if (insertError.code === '23505') {
         throw new ConflictException({
@@ -2066,15 +2065,10 @@ export class PaymentsService implements OnModuleInit {
           message: 'This item has already been resolved.',
         });
       }
+      if (insertError.message?.includes('order_not_found')) {
+        throw new NotFoundException('Order not found.');
+      }
       throw toHttpException(insertError);
-    }
-
-    if (dto.outcome === 'refunded_manually' && orderId) {
-      const { error } = await this.db
-        .from('orders')
-        .update({ payment_status: 'refunded' })
-        .eq('id', orderId);
-      if (error) throw toHttpException(error);
     }
 
     const row = inserted as {

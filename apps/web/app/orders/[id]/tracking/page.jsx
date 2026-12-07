@@ -218,7 +218,13 @@ export default function OrderTrackingPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f4f6f8] pb-16 pt-[15px]">
+      // Distinct keys on the loading and loaded roots: without them React
+      // reuses these <div>s for the order and the browser scores the swap as
+      // the spinner box shifting (measured CLS 0.38 on this page).
+      <div
+        key="loading"
+        className="flex min-h-screen items-center justify-center bg-[#f4f6f8] pb-16 pt-[15px]"
+      >
         <div className="flex flex-col items-center gap-4">
           <div className="border-brand-blue h-12 w-12 animate-spin rounded-full border-4 border-t-transparent" />
           <p className="text-[14px] font-medium text-gray-500">Loading order details…</p>
@@ -271,7 +277,7 @@ export default function OrderTrackingPage() {
   const shippingAddr = order.shipping;
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
+    <div key="order" className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
       <div className="site-container mx-auto max-w-4xl">
         {/* Back nav */}
         <div className="mb-6">

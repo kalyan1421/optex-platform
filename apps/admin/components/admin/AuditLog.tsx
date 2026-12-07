@@ -51,12 +51,16 @@ function SkeletonRow() {
     <tr className="border-b">
       {[...Array(5)].map((_, i) => (
         <td key={i} className="px-3 py-3">
-          <Skeleton className="h-4 w-3/4" />
+          {/* h-5 = a real cell's line height */}
+          <Skeleton className="h-5 w-3/4" />
         </td>
       ))}
     </tr>
   );
 }
+
+/** Skeleton rows on first load — about a screenful, so the card does not jump. */
+const SKELETON_ROWS = 12;
 
 function formatTimestamp(iso: string): string {
   return new Date(iso).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' });
@@ -73,6 +77,7 @@ export function AuditLog() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [staff, setStaff] = useState<AdminStaff[]>([]);
+  const [staffLoaded, setStaffLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const pageSize = 25;
@@ -83,7 +88,8 @@ export function AuditLog() {
     api.admin.staff
       .list()
       .then(setStaff)
-      .catch(() => setStaff([]));
+      .catch(() => setStaff([]))
+      .finally(() => setStaffLoaded(true));
   }, []);
 
   const staffName = (authUserId: string) => {
@@ -136,9 +142,18 @@ export function AuditLog() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Entries</CardTitle>
-              {!loading && <CardDescription>{`${total} total`}</CardDescription>}
+              {/* Fixed-height slot: the count used to appear after load and re-centre the header. */}
+              <div className="mt-1.5 h-5">
+                {loading ? (
+                  <Skeleton className="h-5 w-20" />
+                ) : (
+                  <CardDescription>{`${total} total`}</CardDescription>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {/* Hold the picker's width until staff load, so the filters don't jump. */}
+              {!staffLoaded && <div className="h-9 w-52" aria-hidden />}
               {staff.length > 0 && (
                 <Select
                   value={actor}
@@ -225,7 +240,9 @@ export function AuditLog() {
               </thead>
               <tbody>
                 {loading
-                  ? [...Array(6)].map((_, i) => <SkeletonRow key={i} />)
+                  ? [...Array(Math.max(SKELETON_ROWS, entries.length))].map((_, i) => (
+                      <SkeletonRow key={i} />
+                    ))
                   : entries.map((entry) => (
                       <tr key={entry.id} className="border-b hover:bg-gray-50">
                         <td className="px-3 py-3 text-sm text-gray-600">

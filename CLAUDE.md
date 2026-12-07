@@ -18,7 +18,7 @@ Repo siblings at the root:
 - `packages/api-client/` — Typed client for `apps/web`/`apps/admin` to call `apps/api`.
 - `packages/validators/` — Shared zod (or similar) validation schemas.
 - `packages/config/` — Tailwind preset with brand tokens (`brand.blue #2E3192`, `brand.red #E53935`, `brand.dark #1A1A2E`) + Montserrat font. **Note it is no longer what drives `apps/web` or `apps/admin`:** both moved to Tailwind v4, where configuration lives in each app's `app/globals.css` `@theme` block and `tailwind.config.js` is an empty stub. The brand tokens are declared in both apps' `globals.css` and consumed as `brand-blue` / `brand-red` / `brand-dark`. The two-navy split described in [docs/DESIGN-STATUS.md §6](docs/DESIGN-STATUS.md) is **resolved** — 414 hardcoded occurrences of the old `#2A3182` (plus two written as `rgba(42,49,130,…)`) were migrated to the token, and a production build of the storefront now compiles zero of it.
-- `Backend/supabase/` — Schema, RLS, storage migrations (`0001` through `0094`; `0052`–`0054`, `0060`–`0061`, `0063`–`0064`, `0067`–`0071`, `0080`–`0081`, `0085` and `0089` are unused numbers), seed. See [Backend/README.md](Backend/README.md).
+- `Backend/supabase/` — Schema, RLS, storage migrations (`0001` through `0097`; `0052`–`0054`, `0060`–`0061`, `0063`–`0064`, `0067`–`0071`, `0080`–`0081`, `0085` and `0089` are unused numbers), seed. See [Backend/README.md](Backend/README.md).
 - `docker-compose.yml` + `docker/` — Full local dev stack (Supabase Postgres/Auth/REST/Storage/Kong + the API), see "Local dev" below.
 - `docs/CI-SECRETS.md` — Every GitHub Actions secret and variable: what it is for, Secrets vs Variables and why, and what breaks without it. **That doc's "nothing is set today" framing is stale.** As of 2026-09-07 the secret `DEPLOY_WEBHOOK_URL` and the three `NEXT_PUBLIC_*` repository variables are all set, and deployment is live end to end — see "Deployment" below.
 - `docs/AUDIT.md` — Consolidated tech-debt audit, Figma-to-code comparison, 8-week ship plan.
@@ -42,7 +42,7 @@ Local Supabase stack: `docker compose up -d supabase-kong` brings up Postgres + 
 
 ## Backend (Supabase)
 
-Schema, RLS, and Storage buckets live in `Backend/supabase/migrations/` (`0001_init_schema.sql` → `0094_weekly_report_digest.sql`) with dev seed in `Backend/supabase/seed.sql`. Notable later migrations: `0006_security_fixes.sql` (RLS lockdown on `orders` INSERT, `current_customer_id()` SECURITY DEFINER, `order_number` default, NOT NULL customer_id columns), `0007_security_meta.sql` (redefines `is_super_admin()` to check **`app_metadata.role`** only — the original `0001` version incorrectly checked `user_metadata.role`), `0008_api_hardening.sql` (atomic `place_order` RPC, promo-code column, `increment_promo_uses`, appointment reminder flags).
+Schema, RLS, and Storage buckets live in `Backend/supabase/migrations/` (`0001_init_schema.sql` → `0097_stock_count_lock_order.sql`) with dev seed in `Backend/supabase/seed.sql`. Notable later migrations: `0006_security_fixes.sql` (RLS lockdown on `orders` INSERT, `current_customer_id()` SECURITY DEFINER, `order_number` default, NOT NULL customer_id columns), `0007_security_meta.sql` (redefines `is_super_admin()` to check **`app_metadata.role`** only — the original `0001` version incorrectly checked `user_metadata.role`), `0008_api_hardening.sql` (atomic `place_order` RPC, promo-code column, `increment_promo_uses`, appointment reminder flags).
 
 Migrations from the audit remediation (2026-08-15):
 
@@ -97,29 +97,31 @@ Branch `feature/launch-readiness` (local; see `docs/RESUME-2026-12-07.md`). Owne
 - **Unpaid orders and checkout limits.** Unpaid orders expire after `ORDER_PAYMENT_TTL_MINUTES` (60) through a cron job. Checkout limits: `CHECKOUT_RATE_LIMIT` (5/min) and `MAX_PENDING_ORDERS` (3). A payment on a non-cancelled unpaid order credits it; one on a cancelled order goes to the admin "needs attention" list. Admin status changes are conditional and return 409 `ORDER_STATE_CHANGED`.
 - **Migrations by feature:**
 
-  | Feature | Migrations |
-  |---|---|
-  | Order expiry | 0045 |
-  | Account deletion (`POST /api/me/delete`) | 0046, 0078 |
-  | Payment-attention resolve | 0048 |
-  | `orders.payment_reference` | 0051 |
-  | 24 owner frames with photos (KES 3,500, 2 units each; lens2cart retired) | 0055 |
-  | `place_order` rejects deleted customers | 0056 |
-  | Lens options and delivery settings (`place_order` prices lenses and delivery server-side; delivery KES 300, free from KES 5,000, no VAT on delivery) | 0058–0059 |
-  | Reports | 0062 |
-  | Clinic | 0065–0066 |
-  | Admin ops: slot length and breaks, low stock, cancellation reasons, customer notes | 0072–0075 |
-  | 28 client branches, map coordinates, Sunday hours, dev seed branches retired | 0076–0077 |
-  | 13:00–14:00 lunch break on all branches | 0079 |
-  | Clinic: registration number, consultation types, optometrist schedules and leave, consents (`modules/consents`) | 0082–0084 |
-  | Try-on image URLs, branch closures/public holidays, editable policy text (`modules/content`, permission `content.write`) | 0086–0088 |
-  | Refunds (`partially_refunded`, `order_refunds`, `payments.refund`), net-of-refund reports + margin, purchase orders, weekly digest setting (`modules/ops`) | 0090–0094 |
+  | Feature                                                                                                                                                                                                                                                                                                      | Migrations |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+  | Order expiry                                                                                                                                                                                                                                                                                                 | 0045       |
+  | Account deletion (`POST /api/me/delete`)                                                                                                                                                                                                                                                                     | 0046, 0078 |
+  | Payment-attention resolve                                                                                                                                                                                                                                                                                    | 0048       |
+  | `orders.payment_reference`                                                                                                                                                                                                                                                                                   | 0051       |
+  | 24 owner frames with photos (KES 3,500, 2 units each; lens2cart retired)                                                                                                                                                                                                                                     | 0055       |
+  | `place_order` rejects deleted customers                                                                                                                                                                                                                                                                      | 0056       |
+  | Lens options and delivery settings (`place_order` prices lenses and delivery server-side; delivery KES 300, free from KES 5,000, no VAT on delivery)                                                                                                                                                         | 0058–0059  |
+  | Reports                                                                                                                                                                                                                                                                                                      | 0062       |
+  | Clinic                                                                                                                                                                                                                                                                                                       | 0065–0066  |
+  | Admin ops: slot length and breaks, low stock, cancellation reasons, customer notes                                                                                                                                                                                                                           | 0072–0075  |
+  | 28 client branches, map coordinates, Sunday hours, dev seed branches retired                                                                                                                                                                                                                                 | 0076–0077  |
+  | 13:00–14:00 lunch break on all branches                                                                                                                                                                                                                                                                      | 0079       |
+  | Clinic: registration number, consultation types, optometrist schedules and leave, consents (`modules/consents`)                                                                                                                                                                                              | 0082–0084  |
+  | Try-on image URLs, branch closures/public holidays, editable policy text (`modules/content`, permission `content.write`)                                                                                                                                                                                     | 0086–0088  |
+  | Refunds (`partially_refunded`, `order_refunds`, `payments.refund`), net-of-refund reports + margin, purchase orders, weekly digest setting (`modules/ops`)                                                                                                                                                   | 0090–0094  |
+  | Fixes from the 2026-12-07 PR review and CI: reports bucket by Nairobi day, atomic payment-attention resolve (`resolve_payment_attention`), stock-count accept locks rows in a fixed order (it deadlocked under concurrent accepts; the service also retries `40P01`/`40001` via `common/transient-retry.ts`) | 0095–0097  |
 
 - **Wave 4 env vars.** `PROMO_CODES_ENABLED` (default false; hides promo UI and rejects codes), `HEALTH_CONSENT_REQUIRED` (default false), `MFA_REQUIRED_ROLES` (default `super_admin`; set the same value on Render and the admin Vercel project), `SENTRY_DSN`/`SENTRY_ENVIRONMENT`/`SENTRY_RELEASE`/`SENTRY_TRACES_SAMPLE_RATE` (API) and `NEXT_PUBLIC_SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_ENVIRONMENT` (web, admin) — Sentry is inert without a DSN. Weekly digest is the app setting `reports.weekly_digest_enabled` (off). New admin routes: `/clinic/settings`, `/clinic/queue`, `/appointments/closures`, `/content`, `/inventory/purchase-orders`. Mobile has a native try-on at `/try-on?product=<slug>` (camera + ML Kit; manifest copy in `apps/mobile/assets/tryon/`).
 - **Deploy order.** Apply migrations before deploying the API; the API reads the new columns. `/api/health/ready` reports `missingMigrations`. Keep `TRUST_PROXY_HOPS=1` on Render.
 - **Pricing.** VAT (16%) is currently added on top of catalogue prices. Whether prices should include VAT is an open owner question.
 - **Product images.** Images live at relative paths `/products/<slug>/front.webp`, `angle.webp` and `tryon.webp` in `apps/web/public`. Admin resolves them against `NEXT_PUBLIC_STOREFRONT_URL`; mobile resolves them against the `OPTEX_WEB_URL` dart-define, which release builds require.
 - **Storefront routes.** New routes:
+
   - `/try-on` (MediaPipe, self-hosted model; the WASM is copied by `scripts/copy-mediapipe-wasm.mjs` in dev/build)
   - `/payment/test`
   - `/payment/pesapal/return`
@@ -129,5 +131,9 @@ Branch `feature/launch-readiness` (local; see `docs/RESUME-2026-12-07.md`). Owne
   - `/faq`
 
   `apps/web/public/.well-known/` holds placeholder app-link files; they need the signing SHA-256 and the Apple Team ID.
-- **Storefront e2e mocking.** `apps/web/e2e/lib/mock-api.ts` mocks browser-side API calls for payment and account specs. Server-rendered pages still hit the real local API.
 
+- **Admin inventory list is paged.** `GET /api/admin/inventory` takes `page`, `limit` (default 50, max 200), `search`, `categoryId`, `lowStockOnly`, `includeInactive`, and returns `{branches, products, items, total, page, limit}` per product page. It returned every product × branch at once before (3.4 MB, and silently cut at PostgREST's 1000-row cap). The admin CSV export walks all pages.
+- **Body-parser errors.** `AllExceptionsFilter` maps an `http-errors` error with `expose: true` (body over the size limit, invalid JSON, bad charset) to its own 4xx (413/400/415) with our own message. They used to be 500s.
+- **CI smoke job** writes a compose override (`PAYMENTS_MODE=mock`, `COD_ENABLED=true`, raised `CHECKOUT_RATE_LIMIT`/`MAX_PENDING_ORDERS`) so the storefront suite can pay and place several orders.
+- **Page audit, 2026-12-08 (local).** 45 storefront routes (guest and signed in), 37 admin routes: every page CLS < 0.1 and LCP < 0.5 s on a local production build. Rate limits verified at production defaults: global 300/min, auth 10/min, checkout and payment init 5/min per user, account delete 3/min, contact 5/hour; health probes are never throttled. A client page that swaps a spinner for content must key the two roots differently (see `orders/[id]/tracking`), or the browser scores the swap as a layout shift.
+- **Storefront e2e mocking.** `apps/web/e2e/lib/mock-api.ts` mocks browser-side API calls for payment and account specs. Server-rendered pages still hit the real local API.

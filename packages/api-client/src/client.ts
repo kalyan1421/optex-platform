@@ -78,6 +78,7 @@ import type {
   CreateSupplierInput,
   DispatchTransferInput,
   Grn,
+  AdminInventoryQuery,
   InventoryReconciliationResponse,
   InventoryResponse,
   InventorySerial,
@@ -980,7 +981,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         request<PaginatedAuditLog>('/admin/audit-log', { query: query as QueryParams }),
     },
     inventory: {
-      list: () => request<InventoryResponse>('/admin/inventory'),
+      list: (query) =>
+        request<InventoryResponse>('/admin/inventory', { query: query as QueryParams }),
       reconciliation: () =>
         request<InventoryReconciliationResponse>('/admin/inventory/reconciliation'),
       serials: (query) =>
@@ -1550,8 +1552,8 @@ export interface AdminApi {
     list: (query?: AdminAuditLogQuery) => Promise<PaginatedAuditLog>;
   };
   inventory: {
-    /** `GET /admin/inventory` */
-    list: () => Promise<InventoryResponse>;
+    /** `GET /admin/inventory?page=&limit=&search=&categoryId=&lowStockOnly=&includeInactive=` — one page, by product */
+    list: (query?: AdminInventoryQuery) => Promise<InventoryResponse>;
     /** `GET /admin/inventory/reconciliation` */
     reconciliation: () => Promise<InventoryReconciliationResponse>;
     /** `GET /admin/inventory/serials?branchId=&productId=&search=&limit=` */

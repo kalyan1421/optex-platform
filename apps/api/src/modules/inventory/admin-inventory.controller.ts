@@ -3,7 +3,11 @@ import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
 import type { AuthUser } from '../../auth/auth-user';
 import { InventoryService } from './inventory.service';
-import { InventoryReconciliationResponseDto, InventoryResponseDto } from './dto/inventory.dto';
+import {
+  InventoryListQueryDto,
+  InventoryReconciliationResponseDto,
+  InventoryResponseDto,
+} from './dto/inventory.dto';
 import { AgingSerialDto, InventorySerialDto, SerialHistoryDto } from './dto/ledger.dto';
 import { LedgerService } from './ledger.service';
 
@@ -29,10 +33,17 @@ export class AdminInventoryController {
 
   @RequirePermission('inventory.read')
   @Get()
-  @ApiOperation({ summary: 'List stock per product per branch, with branch columns' })
-  @ApiOkResponse({ type: InventoryResponseDto, description: 'Branches and stock rows' })
-  list(@CurrentUser() user: AuthUser): Promise<InventoryResponseDto> {
-    return this.inventory.listForAdmin(user);
+  @ApiOperation({
+    summary: 'One page of stock per product per branch, with branch columns',
+    description:
+      'Paged by product (`page`, `limit` 1-200, default 50). Active branches and active products only, unless `includeInactive=true`.',
+  })
+  @ApiOkResponse({ type: InventoryResponseDto, description: 'Branches and one page of stock rows' })
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: InventoryListQueryDto,
+  ): Promise<InventoryResponseDto> {
+    return this.inventory.listForAdmin(user, query);
   }
 
   @RequirePermission('inventory.read')

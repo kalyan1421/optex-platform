@@ -13,6 +13,14 @@ import { AppModule } from '../src/app.module';
  * own edge case — a genuinely new serial). Each gets its own test.
  */
 describe('Physical stock counts (e2e)', () => {
+  // A count snapshots EVERY serial in stock at its branch, and the shared e2e
+  // database accumulates thousands at the first active branch, so start/accept
+  // take several seconds each in CI (~10 s observed in run 47890565749). The
+  // default 5 s let a test time out while its request was still running, so
+  // the next test's accept overlapped it — that overlap is what surfaced the
+  // lock-order deadlock fixed in 0097.
+  jest.setTimeout(60_000);
+
   let app: INestApplication;
   let db: SupabaseClient;
   let categoryId: string;

@@ -9,6 +9,8 @@ import {
 import type { AuthUser } from '../../auth/auth-user';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { toHttpException } from '../../common/supabase-error';
+import { isTransientDbConflict, retryOnTransientDbError } from '../../common/transient-retry';
 import type { ScanItemDto, StockCountDto, StartStockCountDto } from './dto/stock-count.dto';
 
 interface StockCountHeaderRow {
@@ -196,27 +198,32 @@ export class StockCountsService {
   async accept(id: string, actorUser: AuthUser): Promise<StockCountDto> {
     await this.loadInProgress(id);
 
-    const { data: unresolved } = await this.db
-      .from('stock_count_items')
-      .select('scanned_serial_number')
-      .eq('count_id', id)
-      .is('serial_id', null)
-      .is('product_id', null);
-    if (unresolved && unresolved.length > 0) {
+    const unresolved = await this.unresolvedScans(id);
+    if (unresolved.length > 0) {
       throw new BadRequestException(
         `${unresolved.length} scanned serial(s) still need a product assigned before this count can be accepted: ` +
-          unresolved.map((r) => r.scanned_serial_number).join(', '),
+          unresolved.join(', '),
       );
     }
 
     const before = await this.findById(id, actorUser);
-    const { error } = await this.db.rpc('accept_stock_count', {
-      p_count_id: id,
-      p_actor_id: actorUser.id,
-      p_actor_role: actorUser.role ?? 'unknown',
-    });
+    // `accept_stock_count` locks inventory and serial rows across branches
+    // (0097 orders those locks, which removes the cycle CI hit). A deadlock or
+    // serialization failure with some other stock path is still possible in
+    // principle; the RPC is one transaction, so it is re-run a few times
+    // before giving up — and then answered 503 (retryable), not 500.
+    const { error } = await retryOnTransientDbError(
+      () =>
+        this.db.rpc('accept_stock_count', {
+          p_count_id: id,
+          p_actor_id: actorUser.id,
+          p_actor_role: actorUser.role ?? 'unknown',
+        }),
+      { sleep: this.sleep },
+    );
     if (error) {
       this.logger.error(`Failed to accept stock count ${id}: ${error.message}`);
+      if (isTransientDbConflict(error)) throw toHttpException(error);
       throw new InternalServerErrorException('Failed to accept stock count');
     }
 
@@ -233,6 +240,20 @@ export class StockCountsService {
       metadata: { branchId: after.branch_id, missingCount: missing, unexpectedCount: unexpected },
     });
     return after;
+  }
+
+  /** Back-off sleep for the accept retry; replaced in unit tests. */
+  private sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  /** Serial numbers scanned on this count that match no serial and still have no product. */
+  private async unresolvedScans(countId: string): Promise<string[]> {
+    const { data: unresolved } = await this.db
+      .from('stock_count_items')
+      .select('scanned_serial_number')
+      .eq('count_id', countId)
+      .is('serial_id', null)
+      .is('product_id', null);
+    return (unresolved ?? []).map((r) => r.scanned_serial_number as string);
   }
 
   /**

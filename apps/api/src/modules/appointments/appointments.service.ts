@@ -23,19 +23,20 @@ import type { AdminAppointmentQueryDto } from './dto/admin-appointment-query.dto
 import type { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import type { SlotsResponseDto } from './dto/slots-response.dto';
 import {
-  bookingsPerSlot,
   generateSlots,
   normalizeDayBreaks,
   normalizeSlotMinutes,
   type Weekday,
+  type Window,
 } from './slot-schedule';
-import { applyClosures, closureForSlot, type ClosureLike } from './closures';
+import { applyClosures, type ClosureLike } from './closures';
+import type { DoctorLeave, DoctorShift } from './doctor-availability';
 import {
-  bookedDoctorsPerSlot,
-  filterSlotsByDoctors,
-  type DoctorLeave,
-  type DoctorShift,
-} from './doctor-availability';
+  availableSlots,
+  checkSlot,
+  type BookingInterval,
+  type SlotAvailabilityInput,
+} from './slot-availability';
 import {
   DEFAULT_APPOINTMENT_STATUS,
   type AdminAppointmentDto,
@@ -148,8 +149,14 @@ export class AppointmentsService {
     branchId: string,
     date: string,
     optometristId?: string,
+    consultationTypeId?: string,
   ): Promise<SlotsResponseDto> {
-    const { hours, breaks, capacity, slotMinutes } = await this.loadBranchSchedule(branchId);
+    // A consultation type longer than the slot occupies every slot it
+    // overlaps (0082 durations), so the free starts depend on what is booked.
+    const durationMinutes = consultationTypeId
+      ? await this.assertActiveConsultationType(consultationTypeId)
+      : null;
+    const { hours, breaks, slotMinutes } = await this.loadBranchSchedule(branchId);
     const dayKey = WEEKDAY_KEYS[this.weekdayIndex(date)];
     const window = hours?.[dayKey];
 
@@ -158,32 +165,20 @@ export class AppointmentsService {
       return { branchId, date, slots: [], slotMinutes, closedReason: null, closures: [] };
     }
 
-    // Public holidays and one-off closures (migration 0087) remove slots
-    // before capacity is considered.
+    // Public holidays and one-off closures (migration 0087): `applyClosures`
+    // supplies the reason and the list for the response; the per-slot check
+    // below applies them over each visit's whole duration.
+    const closures = await this.loadClosures(branchId, date);
     const closure = applyClosures(
       generateSlots(window[0], window[1], normalizeDayBreaks(breaks?.[dayKey]), slotMinutes),
       slotMinutes,
-      await this.loadClosures(branchId, date),
+      closures,
     );
-    const candidates = closure.slots;
-    const bookings = await this.bookings(branchId, date);
-    const taken = bookingsPerSlot(
-      candidates,
-      bookings.map((b) => b.start),
-      slotMinutes,
-    );
-    // R5 follow-ups (0083): optometrist working pattern, leave and choice.
-    const allowed = new Set(
-      await this.doctorFilteredSlots(
-        branchId,
-        date,
-        dayKey,
-        candidates,
-        slotMinutes,
-        bookings,
-        optometristId,
-      ),
-    );
+    const input = await this.availabilityInput(branchId, date, {
+      closures,
+      durationMinutes,
+      optometristId: optometristId ?? null,
+    });
 
     // P-06: a slot that has already started is not available, whether that is
     // last year or twenty minutes ago. Without this, asking for 2020-01-01
@@ -193,11 +188,8 @@ export class AppointmentsService {
     // here also stops today's already-passed morning slots being offered in
     // the afternoon.
     const now = Date.now();
-    const slots = candidates.filter(
-      (t) =>
-        allowed.has(t) &&
-        (taken.get(t) ?? 0) < capacity &&
-        new Date(this.toUtcIso(date, t)).getTime() >= now,
+    const slots = (input ? availableSlots(input) : []).filter(
+      (t) => new Date(this.toUtcIso(date, t)).getTime() >= now,
     );
 
     return {
@@ -222,10 +214,19 @@ export class AppointmentsService {
     // Health-data consent (R5 follow-ups); a no-op unless HEALTH_CONSENT_REQUIRED=true.
     await this.consents?.assertHealthConsent(user);
 
-    if (dto.consultationTypeId) await this.assertActiveConsultationType(dto.consultationTypeId);
+    const durationMinutes = dto.consultationTypeId
+      ? await this.assertActiveConsultationType(dto.consultationTypeId)
+      : null;
     if (dto.optometristId) await this.assertBranchOptometrist(dto.optometristId, dto.branchId);
 
-    await this.assertSlotBookable(dto.branchId, dto.date, dto.time, undefined, dto.optometristId);
+    await this.assertSlotBookable(
+      dto.branchId,
+      dto.date,
+      dto.time,
+      undefined,
+      dto.optometristId,
+      durationMinutes,
+    );
 
     const scheduledAt = this.toUtcIso(dto.date, dto.time);
     const type: AppointmentType = dto.type ?? 'eye_test';
@@ -341,6 +342,7 @@ export class AppointmentsService {
       dto.time,
       id,
       existing.optometrist_id,
+      await this.consultationDuration(existing.consultation_type_id),
     );
 
     const updated = await this.applyUpdate(id, {
@@ -496,6 +498,7 @@ export class AppointmentsService {
         dto.time,
         id,
         existing.optometrist_id,
+        await this.consultationDuration(existing.consultation_type_id),
       );
       patch.scheduled_at = this.toUtcIso(dto.date, dto.time);
       // Default the status to `rescheduled` unless the admin set one explicitly.
@@ -533,8 +536,10 @@ export class AppointmentsService {
 
   /**
    * Validates a `date` + `time` is a real slot: within the branch's open hours
-   * for that weekday, aligned to the slot grid, and not already taken. Pass
-   * `excludeId` when rescheduling so the booking does not conflict with itself.
+   * for that weekday, aligned to the slot grid, and free for the visit's whole
+   * duration (`slot-availability.ts`). Pass `excludeId` when rescheduling so
+   * the booking does not conflict with itself, and the consultation type's
+   * `durationMinutes` (null = one slot).
    */
   private async assertSlotBookable(
     branchId: string,
@@ -542,6 +547,7 @@ export class AppointmentsService {
     time: string,
     excludeId?: string,
     optometristId?: string | null,
+    durationMinutes?: number | null,
   ): Promise<void> {
     // P-06: refuse a slot that has already happened.
     //
@@ -565,86 +571,76 @@ export class AppointmentsService {
       throw new BadRequestException('That appointment time is in the past');
     }
 
-    const { hours, breaks, capacity, slotMinutes } = await this.loadBranchSchedule(branchId);
-    const dayKey = WEEKDAY_KEYS[this.weekdayIndex(date)];
-    const window = hours?.[dayKey];
-
-    if (!window || !Array.isArray(window) || window.length < 2) {
+    const input = await this.availabilityInput(branchId, date, {
+      excludeId,
+      durationMinutes: durationMinutes ?? null,
+      optometristId: optometristId ?? null,
+    });
+    if (!input) {
       throw new BadRequestException('The branch is closed on the requested date');
     }
 
-    const candidates = generateSlots(
-      window[0],
-      window[1],
-      normalizeDayBreaks(breaks?.[dayKey]),
-      slotMinutes,
-    );
-    if (!candidates.includes(time)) {
-      throw new BadRequestException('The requested time is not an available slot for this branch');
-    }
-
-    const closed = closureForSlot(time, slotMinutes, await this.loadClosures(branchId, date));
-    if (closed) {
-      throw new BadRequestException({
-        code: 'BRANCH_CLOSED',
-        message: `The branch is closed at that time: ${closed.reason}`,
-      });
-    }
-
-    const bookings = await this.bookings(branchId, date, excludeId);
-    const taken = bookingsPerSlot(
-      candidates,
-      bookings.map((b) => b.start),
-      slotMinutes,
-    );
-    if ((taken.get(time) ?? 0) >= capacity) {
-      throw new ConflictException('That slot is already booked');
-    }
-
-    const allowed = await this.doctorFilteredSlots(
-      branchId,
-      date,
-      dayKey,
-      candidates,
-      slotMinutes,
-      bookings,
-      optometristId,
-    );
-    if (!allowed.includes(time)) {
-      throw new ConflictException({
-        code: 'NO_OPTOMETRIST_AVAILABLE',
-        message: optometristId
-          ? 'The optometrist you chose is not available at that time.'
-          : 'No optometrist is working at that time.',
-      });
+    const verdict = checkSlot(input, time);
+    if (verdict.ok) return;
+    switch (verdict.reason) {
+      case 'not_a_slot':
+        throw new BadRequestException(
+          'The requested time is not an available slot for this branch',
+        );
+      case 'closed':
+        throw new BadRequestException({
+          code: 'BRANCH_CLOSED',
+          message: `The branch is closed at that time: ${verdict.closure.reason}`,
+        });
+      case 'full':
+        throw new ConflictException('That slot is already booked');
+      case 'no_optometrist':
+        throw new ConflictException({
+          code: 'NO_OPTOMETRIST_AVAILABLE',
+          message: optometristId
+            ? 'The optometrist you chose is not available at that time.'
+            : 'No optometrist is working at that time.',
+        });
     }
   }
 
   /**
-   * The candidate slots the optometrist rules allow (0083,
-   * `doctor-availability.ts`). Tolerates the tables being absent (API
-   * deployed before the migration): no schedules = the branch-hours rule.
+   * Everything `slot-availability.ts` needs for one branch and date, or null
+   * when the branch is closed that weekday.
    */
-  private async doctorFilteredSlots(
+  private async availabilityInput(
     branchId: string,
     date: string,
-    weekday: Weekday,
-    candidates: string[],
-    slotMinutes: number,
-    bookings: { start: string; optometristId: string | null }[],
-    optometristId?: string | null,
-  ): Promise<string[]> {
+    opts: {
+      excludeId?: string;
+      closures?: ClosureLike[];
+      durationMinutes: number | null;
+      optometristId: string | null;
+    },
+  ): Promise<SlotAvailabilityInput | null> {
+    const { hours, breaks, capacity, slotMinutes } = await this.loadBranchSchedule(branchId);
+    const weekday = WEEKDAY_KEYS[this.weekdayIndex(date)];
+    const window = hours?.[weekday];
+    if (!window || !Array.isArray(window) || window.length < 2) return null;
+
+    const closures = opts.closures ?? (await this.loadClosures(branchId, date));
+    const bookings = await this.bookings(branchId, date, opts.excludeId);
     const { shifts, leave } = await this.loadDoctorAvailability(branchId, date);
-    return filterSlotsByDoctors({
-      candidates,
+    return {
+      open: window[0],
+      close: window[1],
+      breaks: normalizeDayBreaks(breaks?.[weekday]) as Window[],
+      closures,
       slotMinutes,
+      capacity,
+      durationMinutes: opts.durationMinutes,
       date,
       weekday,
       shifts,
       leave,
-      optometristId: optometristId ?? null,
-      bookedByDoctor: bookedDoctorsPerSlot(candidates, bookings, slotMinutes),
-    });
+      optometristId: opts.optometristId,
+      bookings,
+    };
   }
 
   private async loadDoctorAvailability(
@@ -688,13 +684,13 @@ export class AppointmentsService {
     };
   }
 
-  /** 400 unless the consultation type exists and is active (0082). */
-  private async assertActiveConsultationType(id: string): Promise<void> {
+  /** 400 unless the consultation type exists and is active (0082); returns its duration. */
+  private async assertActiveConsultationType(id: string): Promise<number | null> {
     const { data, error } = await this.supabase.client
       .from('consultation_types')
-      .select('id, active')
+      .select('id, active, duration_minutes')
       .eq('id', id)
-      .maybeSingle<{ id: string; active: boolean }>();
+      .maybeSingle<{ id: string; active: boolean; duration_minutes: number | null }>();
     if (error) throw toHttpException(error);
     if (!data || !data.active) {
       throw new BadRequestException({
@@ -702,6 +698,35 @@ export class AppointmentsService {
         message: 'That consultation type is not available.',
       });
     }
+    return data.duration_minutes ?? null;
+  }
+
+  /** An existing booking's type duration (active or not); null = no type, or none found. */
+  private async consultationDuration(id: string | null | undefined): Promise<number | null> {
+    if (!id) return null;
+    return (await this.consultationDurations([id])).get(id) ?? null;
+  }
+
+  /**
+   * `duration_minutes` per consultation type id. Tolerates the table being
+   * absent (API deployed before 0082): every booking then lasts one slot.
+   */
+  private async consultationDurations(ids: string[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (ids.length === 0) return out;
+    const { data, error } = await this.supabase.client
+      .from('consultation_types')
+      .select('id, duration_minutes')
+      .in('id', ids)
+      .returns<{ id: string; duration_minutes: number | null }[]>();
+    if (error) {
+      if (isMissingRelation(error)) return out;
+      throw toHttpException(error);
+    }
+    for (const row of data ?? []) {
+      if (row.duration_minutes) out.set(row.id, row.duration_minutes);
+    }
+    return out;
   }
 
   /** 400 unless the user is an active optometrist (doctor role) at the branch. */
@@ -724,21 +749,22 @@ export class AppointmentsService {
   }
 
   /**
-   * Nairobi-local `HH:MM` start times of a branch's non-cancelled bookings on
-   * a date (bucketed into slots by `bookingsPerSlot`). Optionally excludes one
-   * id (rescheduling a booking must not count it against its own slot).
+   * A branch's non-cancelled bookings on a date: Nairobi-local `HH:MM` start,
+   * the booking's own consultation type duration (null = one slot) and its
+   * optometrist. Optionally excludes one id (rescheduling a booking must not
+   * count it against itself).
    */
   private async bookings(
     branchId: string,
     date: string,
     excludeId?: string,
-  ): Promise<{ start: string; optometristId: string | null }[]> {
+  ): Promise<BookingInterval[]> {
     const start = this.toUtcIso(date, '00:00');
     const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString();
 
     let q = this.supabase.client
       .from('appointments')
-      .select('id, scheduled_at, status, optometrist_id')
+      .select('id, scheduled_at, status, optometrist_id, consultation_type_id')
       .eq('branch_id', branchId)
       .gte('scheduled_at', start)
       .lt('scheduled_at', end)
@@ -752,12 +778,21 @@ export class AppointmentsService {
       throw new InternalServerErrorException('Failed to load availability');
     }
 
-    return ((data ?? []) as { scheduled_at: string; optometrist_id: string | null }[]).map(
-      (row) => ({
-        start: this.toNairobiTime(row.scheduled_at),
-        optometristId: row.optometrist_id ?? null,
-      }),
-    );
+    const rows = (data ?? []) as {
+      scheduled_at: string;
+      optometrist_id: string | null;
+      consultation_type_id: string | null;
+    }[];
+    const durations = await this.consultationDurations([
+      ...new Set(rows.map((r) => r.consultation_type_id).filter((id): id is string => !!id)),
+    ]);
+    return rows.map((row) => ({
+      start: this.toNairobiTime(row.scheduled_at),
+      durationMinutes: row.consultation_type_id
+        ? (durations.get(row.consultation_type_id) ?? null)
+        : null,
+      optometristId: row.optometrist_id ?? null,
+    }));
   }
 
   /**

@@ -28,4 +28,13 @@ export class SlotsQueryDto {
   @IsOptional()
   @IsUUID()
   optometristId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Consultation type being booked (0082). A type longer than the branch slot needs every slot it overlaps to be free. Omit = one slot.',
+  })
+  @IsOptional()
+  @IsUUID()
+  consultationTypeId?: string;
 }

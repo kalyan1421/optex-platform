@@ -319,7 +319,13 @@ export default function Page() {
   // ── Loading state ───────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f4f6f8] pt-24">
+      // Distinct keys on the loading and loaded roots: without them React
+      // reuses these <div>s for the order and the browser scores the swap as
+      // the spinner box shifting (measured CLS 0.32 on this page).
+      <div
+        key="loading"
+        className="flex min-h-screen items-center justify-center bg-[#f4f6f8] pt-24"
+      >
         <div className="flex flex-col items-center gap-4">
           <svg className="text-brand-blue h-10 w-10 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle
@@ -406,7 +412,7 @@ export default function Page() {
   const refunded = Number(order.refunded_kes ?? 0);
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
+    <div key="order" className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
       <div className="site-container mx-auto max-w-2xl px-4">
         <TestModeBanner className="mb-5" />
         {/* ── Confirmation Card ── */}

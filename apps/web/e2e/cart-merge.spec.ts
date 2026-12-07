@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openPurchasableProduct } from './lib/catalogue';
 
 /**
  * The guest cart must survive sign-in.
@@ -20,13 +21,8 @@ function throwawayEmail(): string {
 }
 
 async function addFirstProductToCart(page: Page): Promise<string> {
-  await page.goto('/shop');
-  const href = await page.locator('a[href^="/product/"]').first().getAttribute('href');
-  if (!href) throw new Error('no product cards on /shop');
-  await page.goto(href);
-
+  await openPurchasableProduct(page);
   const addToCart = page.getByRole('button', { name: /add to cart/i }).first();
-  await expect(addToCart).toBeEnabled();
   const name = (await page.getByRole('heading', { level: 1 }).first().textContent())?.trim() ?? '';
 
   await addToCart.click();

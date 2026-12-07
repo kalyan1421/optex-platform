@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openPurchasableProduct } from './lib/catalogue';
 
 /**
  * The purchase path: shop → PDP → cart → checkout.
@@ -12,14 +13,9 @@ import { test, expect, Page } from '@playwright/test';
  * real boundary of the anonymous journey and where this suite stops.
  */
 
-/** First product card on /shop, whichever product the catalogue happens to hold. */
-function firstProductLink(page: Page) {
-  return page.locator('a[href^="/product/"]').first();
-}
-
 /**
- * Open the first product and wait until the page can actually be transacted
- * with, then return its name.
+ * Open the first in-stock product and wait until the page can actually be
+ * transacted with, then return its name.
  *
  * The PDP fetches client-side and renders "…" placeholders until the product
  * arrives, so reading the heading too early yields the placeholder rather than
@@ -28,13 +24,8 @@ function firstProductLink(page: Page) {
  * for.
  */
 async function openFirstProduct(page: Page): Promise<string> {
-  await page.goto('/shop');
-  const href = await firstProductLink(page).getAttribute('href');
-  if (!href) throw new Error('no product cards on /shop');
-  await page.goto(href);
-
-  const addToCart = page.getByRole('button', { name: /add to cart/i }).first();
-  await expect(addToCart).toBeEnabled();
+  // The first card that is in stock: see e2e/lib/catalogue.ts.
+  await openPurchasableProduct(page);
 
   const name = (await page.getByRole('heading', { level: 1 }).first().textContent())?.trim() ?? '';
   expect(name, 'product heading should not still be a loading placeholder').not.toMatch(/^[….]*$/);

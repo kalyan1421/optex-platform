@@ -118,6 +118,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return { statusCode, code, error, message, ...extra };
     }
 
+    // Express body-parser rejects a request before Nest routes it (body over the
+    // size limit, invalid JSON, unsupported charset or encoding) by throwing an
+    // `http-errors` error: a 4xx `status` plus `expose: true`, the library's own
+    // flag that the status is a client fault. Those used to fall through to the
+    // 500 below, so an oversized POST was logged and alerted as a server crash.
+    // Only the status is trusted; the message is replaced with our own text
+    // because body-parser's can quote fragments of the client's payload.
+    const clientError = this.exposedClientError(exception);
+    if (clientError) return clientError;
+
     // Unknown / unexpected error -> 500. NEVER echo the raw error message to the
     // client (it can leak DB errors, file paths, and Supabase internals — a
     // recon aid). The full stack is logged server-side in `catch()`; correlate
@@ -143,6 +153,33 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const { code, message } = cause as { code?: unknown; message?: unknown };
     const prefix = typeof code === 'string' && code !== '' ? `[${code}] ` : '';
     return ` (cause: ${prefix}${String(message)})`;
+  }
+
+  private exposedClientError(
+    exception: unknown,
+  ): { statusCode: number; code: string; error: string; message: string } | null {
+    if (typeof exception !== 'object' || exception === null) return null;
+    const e = exception as { status?: unknown; statusCode?: unknown; expose?: unknown };
+    const status = typeof e.status === 'number' ? e.status : e.statusCode;
+    if (e.expose !== true || typeof status !== 'number' || status < 400 || status > 499) {
+      return null;
+    }
+    const messages: Record<number, string> = {
+      400: 'The request body could not be read',
+      413: 'The request body is too large',
+      415: 'The request body encoding or charset is not supported',
+    };
+    return {
+      statusCode: status,
+      code: this.codeFromStatus(status),
+      error:
+        status === 413
+          ? 'Payload Too Large'
+          : status === 415
+            ? 'Unsupported Media Type'
+            : 'Bad Request',
+      message: messages[status] ?? 'The request could not be processed',
+    };
   }
 
   private codeFromStatus(status: number): string {

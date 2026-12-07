@@ -2,7 +2,7 @@ import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/co
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators';
-import { isUnknownColumnError } from '../common/supabase-error';
+import { isUnknownColumnError, isUnknownFunctionError } from '../common/supabase-error';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /** How long the readiness probe waits for the database. */
@@ -20,6 +20,27 @@ export const SCHEMA_PROBES: { migration: string; table: string; column: string }
   { migration: '0091', table: 'orders', column: 'refunded_kes' },
   { migration: '0093', table: 'goods_received_notes', column: 'purchase_order_id' },
   { migration: '0082', table: 'appointments', column: 'checked_in_at' },
+];
+
+/**
+ * Functions the running code calls, by the migration that adds them. A
+ * function is not a column, so each is probed with a call its migration
+ * defines as a no-op (writes nothing, returns null); PostgREST answers
+ * `PGRST202` when the function does not exist.
+ */
+export const FUNCTION_PROBES: { migration: string; fn: string; args: Record<string, unknown> }[] = [
+  {
+    migration: '0096',
+    fn: 'resolve_payment_attention',
+    args: {
+      p_order_id: null,
+      p_transaction_id: null,
+      p_provider: null,
+      p_outcome: null,
+      p_note: null,
+      p_actor_id: null,
+    },
+  },
 ];
 
 interface ReadyResponse {
@@ -113,15 +134,27 @@ export class HealthController {
   }
 
   /**
-   * Which {@link SCHEMA_PROBES} fail with an unknown-column error. Reported,
+   * Which {@link SCHEMA_PROBES} fail with an unknown-column error, and which
+   * {@link FUNCTION_PROBES} with an unknown-function error. Reported,
    * not fatal: the code tolerates the gap (it retries without the column), and
    * taking every instance out of rotation over it would turn a missed migration
    * into a full outage. Any other probe error is ignored here — reachability is
    * the database check's job.
    */
   private async missingMigrations(): Promise<string[]> {
-    const results = await Promise.all(
-      SCHEMA_PROBES.map(async (probe) => {
+    const functionResults = FUNCTION_PROBES.map(async (probe) => {
+      try {
+        const { error } = await this.supabase.client
+          .rpc(probe.fn, probe.args)
+          .abortSignal(AbortSignal.timeout(READY_TIMEOUT_MS));
+        return isUnknownFunctionError(error) ? probe.migration : null;
+      } catch {
+        return null;
+      }
+    });
+    const results = await Promise.all([
+      ...functionResults,
+      ...SCHEMA_PROBES.map(async (probe) => {
         try {
           const { error } = await this.supabase.client
             .from(probe.table)
@@ -133,7 +166,7 @@ export class HealthController {
           return null;
         }
       }),
-    );
+    ]);
     const missing = [...new Set(results.filter((m): m is string => m !== null))].sort();
     if (missing.length) {
       this.logger.error(`Database is missing migrations: ${missing.join(', ')}`);

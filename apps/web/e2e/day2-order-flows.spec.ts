@@ -190,8 +190,15 @@ async function screenshot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, name), fullPage: true });
 }
 
-/** Pick a different photographed frame per case so stock checks never overlap. */
+/** All 24 photographed frames (case e checks every one is listed). */
 let products: Awaited<ReturnType<typeof photoProducts>> = [];
+/**
+ * Cases a-d pick a different frame each so stock checks never overlap, and
+ * only frames with stock left: a local stack keeps the orders earlier runs
+ * placed and each frame starts with 2 units (migration 0055), so the first
+ * few frames run out after a couple of local runs. CI starts fresh.
+ */
+const inStock: typeof products = [];
 
 test.beforeAll(async () => {
   const res = await fetch(`${API_URL}/api/payments/config`);
@@ -202,12 +209,18 @@ test.beforeAll(async () => {
   });
   products = (await photoProducts()).filter((p) => p.is_active);
   expect(products).toHaveLength(24);
+  for (const p of products) {
+    if ((await totalStock(p.id)) > 0) inStock.push(p);
+  }
+  expect(inStock.length, 'cases a-d need four photographed frames in stock').toBeGreaterThanOrEqual(
+    4,
+  );
 });
 
 test('a) COD order on a photographed frame: pay-on-delivery confirmation, received/pending, stock deducted, then cash collected', async ({
   page,
 }) => {
-  const product = products[0];
+  const product = inStock[0];
   const customer = await createCustomer('cod');
   const stockBefore = await totalStock(product.id);
 
@@ -288,7 +301,7 @@ test('b) M-Pesa via the test-payment screen: Simulate success pays the order wit
 }) => {
   const customer = await createCustomer('mpesa-ok');
   await signInThroughUi(page, customer);
-  await addToCart(page, products[1].slug);
+  await addToCart(page, inStock[1].slug);
   await placeOrder(page, 'mpesa');
 
   await expect(page.getByRole('heading', { name: /complete your payment/i })).toBeVisible();
@@ -326,7 +339,7 @@ test('c) M-Pesa failure shows the failed state with Pay again, and paying again 
 }) => {
   const customer = await createCustomer('mpesa-fail');
   await signInThroughUi(page, customer);
-  await addToCart(page, products[2].slug);
+  await addToCart(page, inStock[2].slug);
   await placeOrder(page, 'mpesa');
   await expect(page.getByTestId('mpesa-waiting')).toBeVisible();
   const orderId = await latestOrderId(customer.authUserId);
@@ -376,7 +389,7 @@ test('d) Pesapal via the test screen returns through /payment/pesapal/return and
 }) => {
   const customer = await createCustomer('pesapal');
   await signInThroughUi(page, customer);
-  await addToCart(page, products[3].slug);
+  await addToCart(page, inStock[3].slug);
   await placeOrder(page, 'pesapal');
 
   // Mock initiate redirects straight to the test screen (C9).

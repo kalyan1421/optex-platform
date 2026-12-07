@@ -21,9 +21,12 @@ export class LowStockQueryDto extends AdminListQueryDto {
     description: 'true = every stock row with its reorder point (for editing), not only low ones.',
   })
   @IsOptional()
-  @Transform(({ value }) =>
-    value === 'true' || value === true ? true : value === 'false' ? false : value,
-  )
+  // Reads the raw query value (`obj[key]`): with implicit conversion on,
+  // `value` has already been coerced, and Boolean('false') is true.
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+    const raw = obj[key];
+    return raw === 'true' || raw === true ? true : raw === 'false' || raw === false ? false : raw;
+  })
   @IsBoolean()
   includeAll?: boolean;
 

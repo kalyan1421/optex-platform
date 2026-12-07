@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openPurchasableProduct } from './lib/catalogue';
 
 /**
  * The authenticated half of checkout — everything `smoke.spec.ts` stops
@@ -8,15 +9,19 @@ import { test, expect, Page } from '@playwright/test';
  *
  * `POST /checkout` genuinely runs here — the order is created, VAT and
  * totals are computed server-side, and `place_order` commits a real row. What
- * this suite does NOT verify is a completed payment: M-Pesa and Pesapal are
- * both unconfigured in local dev (`apps/api/.env` has empty `MPESA_*` keys),
- * so the STK-push step that follows order creation always fails with a
- * service-unavailable error here. That is a real, expected local-dev
- * constraint, not a gap in this test — `payments.e2e-spec.ts` and
- * `cancellation.e2e-spec.ts` cover the money side against seeded rows for the
- * same reason. This suite's job is everything before that boundary: auth
- * gating, form validation, and that the order genuinely gets created.
+ * this suite does NOT verify is a completed payment; `day2-order-flows.spec.ts`
+ * settles payments end to end through the test-payment screen.
+ *
+ * The online-payment case needs the API to OFFER M-Pesa. Since the launch
+ * sprint the checkout only lists the methods `GET /api/payments/config`
+ * returns, and an API without M-Pesa credentials offers cash on delivery
+ * alone — there is no M-Pesa radio to pick. Local dev and the CI `smoke` job
+ * therefore run the API with `PAYMENTS_MODE=mock`, which offers every rail
+ * without contacting a provider; the test checks that first so a
+ * misconfigured API fails with that reason instead of a 60 s locator timeout.
  */
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:1111';
 
 function throwawayEmail(): string {
   return `checkout-e2e-${Date.now()}-${Math.floor(Math.random() * 10000)}@optex-test.local`;
@@ -36,14 +41,11 @@ async function signUpFreshAccount(page: Page): Promise<void> {
 }
 
 async function addFirstProductToCart(page: Page): Promise<void> {
-  await page.goto('/shop');
-  const href = await page.locator('a[href^="/product/"]').first().getAttribute('href');
-  if (!href) throw new Error('no product cards on /shop');
-  await page.goto(href);
-
-  const addToCart = page.getByRole('button', { name: /add to cart/i }).first();
-  await expect(addToCart).toBeEnabled();
-  await addToCart.click();
+  await openPurchasableProduct(page);
+  await page
+    .getByRole('button', { name: /add to cart/i })
+    .first()
+    .click();
   await page.waitForURL('**/cart');
 }
 
@@ -82,6 +84,12 @@ test.describe('Authenticated checkout', () => {
   test('a fully completed order form reaches the payment step — the real local-dev boundary', async ({
     page,
   }) => {
+    const cfg = await (await fetch(`${API_URL}/api/payments/config`)).json();
+    expect(
+      cfg.methods,
+      'API must offer M-Pesa (run it with PAYMENTS_MODE=mock, or with M-Pesa credentials)',
+    ).toContain('mpesa');
+
     await page.goto('/checkout');
     await fillShippingDetails(page);
 
@@ -97,10 +105,10 @@ test.describe('Authenticated checkout', () => {
 
     // "Complete your payment" only renders once `POST /checkout` has returned
     // an order — so reaching it is the signal that `place_order` committed a
-    // real row. What follows depends on the API's payment mode: with
-    // PAYMENTS_MODE=mock the STK push succeeds and the page waits for the
-    // phone; with M-Pesa unconfigured it shows an M-Pesa-specific error. Either
-    // way the page is about M-Pesa, never the shipping-validation error.
+    // real row. With PAYMENTS_MODE=mock the STK push is accepted and the page
+    // waits for the phone; against a real provider it may instead show an
+    // M-Pesa-specific error. Either way the page is about M-Pesa, never the
+    // shipping-validation error.
     await expect(page.getByRole('heading', { name: /complete your payment/i })).toBeVisible({
       timeout: 15_000,
     });

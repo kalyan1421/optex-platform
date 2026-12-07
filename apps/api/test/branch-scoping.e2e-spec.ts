@@ -22,6 +22,7 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
   let branchA: string;
   let branchB: string;
   let productId: string;
+  let productSku: string;
   let customerAuthId: string;
   let customerId: string;
 
@@ -105,12 +106,14 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
 
     const { data: product, error: productError } = await db
       .from('products')
-      .select('id')
+      .select('id, sku')
       .eq('is_active', true)
+      .not('sku', 'is', null)
       .limit(1)
       .single();
     if (productError) throw productError;
     productId = product!.id;
+    productSku = product!.sku;
 
     await db.from('inventory').upsert([
       { product_id: productId, branch_id: branchA, stock: 10 },
@@ -161,7 +164,9 @@ describe('Branch scoping — inventory / appointments / orders (e2e)', () => {
     it("GET /admin/inventory returns only the Branch Manager's own branch — one column, their own stock", async () => {
       const token = await newBranchManager(branchA);
       const res = await request(app.getHttpServer())
-        .get('/api/admin/inventory')
+        // Paged by product since the inventory grid moved to server paging;
+        // search by SKU so the fixture product is on the page however big the catalogue.
+        .get(`/api/admin/inventory?search=${encodeURIComponent(productSku)}`)
         .set(auth(token))
         .expect(200);
 

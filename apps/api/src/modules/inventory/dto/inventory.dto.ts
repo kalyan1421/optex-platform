@@ -1,4 +1,82 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+export const INVENTORY_DEFAULT_LIMIT = 50;
+export const INVENTORY_MAX_LIMIT = 200;
+
+/**
+ * Reads the RAW query value (`obj[key]`): with `enableImplicitConversion`
+ * (main.ts) `value` has already been through `Boolean('false') === true`.
+ * Anything other than true/false is passed on for `@IsBoolean` to reject.
+ */
+const toBoolean = ({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+  const raw = obj[key];
+  return raw === 'true' || raw === true ? true : raw === 'false' || raw === false ? false : raw;
+};
+
+/**
+ * Query for `GET /admin/inventory`. The grid is paged by PRODUCT (one grid row
+ * is one product across every branch column), so `limit` counts products, not
+ * `inventory` rows.
+ */
+export class InventoryListQueryDto {
+  @ApiPropertyOptional({ description: 'Page number (1-based).', default: 1, minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  @IsOptional()
+  page?: number = 1;
+
+  @ApiPropertyOptional({
+    description: 'Products per page.',
+    default: INVENTORY_DEFAULT_LIMIT,
+    minimum: 1,
+    maximum: INVENTORY_MAX_LIMIT,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(INVENTORY_MAX_LIMIT)
+  @IsOptional()
+  limit?: number = INVENTORY_DEFAULT_LIMIT;
+
+  @ApiPropertyOptional({ description: 'Product name or SKU contains this.', maxLength: 100 })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  search?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Only products in this category.' })
+  @IsUUID()
+  @IsOptional()
+  categoryId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'true = only products with at least one low row (stock at or below its reorder point) in the branches the caller can see.',
+  })
+  @Transform(toBoolean)
+  @IsBoolean()
+  @IsOptional()
+  lowStockOnly?: boolean;
+
+  @ApiPropertyOptional({ description: 'true = include inactive (archived) products.' })
+  @Transform(toBoolean)
+  @IsBoolean()
+  @IsOptional()
+  includeInactive?: boolean;
+}
 
 /** A branch the inventory grid has columns for. */
 export class InventoryBranchDto {
@@ -39,13 +117,32 @@ export class InventoryItemDto {
   product!: InventoryProductDto;
 }
 
-/** Response for `GET /admin/inventory` — the grid plus its branch columns. */
+/** Response for `GET /admin/inventory` — one page of the grid plus its branch columns. */
 export class InventoryResponseDto {
   @ApiProperty({ type: [InventoryBranchDto], description: 'Active branches.' })
   branches!: InventoryBranchDto[];
 
-  @ApiProperty({ type: [InventoryItemDto], description: 'Per-product, per-branch stock.' })
+  @ApiProperty({
+    type: [InventoryProductDto],
+    description:
+      "This page's products, in display order (name). Includes a product with no stock rows yet.",
+  })
+  products!: InventoryProductDto[];
+
+  @ApiProperty({
+    type: [InventoryItemDto],
+    description: "Per-product, per-branch stock for this page's products and the active branches.",
+  })
   items!: InventoryItemDto[];
+
+  @ApiProperty({ description: 'Products matching the filters, across all pages.' })
+  total!: number;
+
+  @ApiProperty({ description: 'Page number (1-based).' })
+  page!: number;
+
+  @ApiProperty({ description: 'Products per page.' })
+  limit!: number;
 }
 
 /** One product/branch comparison of the stock cache to the serial projection. */

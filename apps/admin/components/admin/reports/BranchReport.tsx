@@ -15,6 +15,7 @@ import {
 import { formatKes } from '@optex/ui';
 import type { BranchReportQuery, BranchReportResponse, BranchReportSort } from '@optex/api-client';
 import { api } from '@/lib/api';
+import { useCurrentUser } from '@/lib/user-context';
 import { LoadError, downloadCsv, errorMessage, toastError, todayStamp } from '@/lib/feedback';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
@@ -35,6 +36,7 @@ import {
 const ASC_FIRST: BranchReportSort[] = ['rank', 'name'];
 
 export function BranchReport() {
+  const { user } = useCurrentUser();
   const [preset, setPreset] = useState<RangePreset>('30d');
   const [customFrom, setCustomFrom] = useState(() => {
     const d = new Date();
@@ -98,6 +100,9 @@ export function BranchReport() {
     }
   }
 
+  // Known before the report loads (from /auth/me), so the scope notice and the
+  // chart card are laid out from the first paint instead of appearing later.
+  const scoped = data?.scoped ?? Boolean(user?.branchId);
   const t = data?.totals;
   const items = data?.items ?? [];
   const maxRevenue = Math.max(0, ...items.map((r) => r.revenueKes));
@@ -146,15 +151,21 @@ export function BranchReport() {
 
   return (
     <div className="space-y-6">
+      {/*
+        Layout stability: the title block is `flex-1 min-w-0` and its subtitle
+        one truncated line, so the period text arriving with the data cannot
+        widen it enough to wrap the filters onto a new row (which pushed the
+        filters and everything below down by ~44px).
+      */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-bold text-gray-900">Branch Ranking</h2>
-          <p className="mt-1 text-gray-500">
+          <p className="mt-1 truncate text-gray-500">
             Revenue by fulfilling branch
             {data ? ` · ${periodLabel(data.period)} vs ${periodLabel(data.previousPeriod)}` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex shrink-0 flex-wrap items-end gap-2">
           <DateRangePicker
             preset={preset}
             onPreset={setPreset}
@@ -179,9 +190,10 @@ export function BranchReport() {
         <p className="text-sm text-amber-700">Pick a start date on or before the end date.</p>
       )}
       <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
-      {data?.scoped && (
+      {scoped && (
         <p className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
-          You are seeing your own branch. Its rank is out of {data.rankedBranches} branches.
+          You are seeing your own branch.
+          {data ? ` Its rank is out of ${data.rankedBranches} branches.` : ''}
         </p>
       )}
 
@@ -195,13 +207,14 @@ export function BranchReport() {
               ) : (
                 <p className="mt-2 text-lg font-bold">{k.value}</p>
               )}
-              <div className="mt-1">{k.extra}</div>
+              {/* Reserved line: the change badge / sub-count arrives with the data. */}
+              <div className="mt-1 h-5">{k.extra}</div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {!data?.scoped && (
+      {!scoped && (
         <Card>
           <CardHeader>
             <CardTitle>Revenue by branch</CardTitle>
@@ -264,7 +277,7 @@ export function BranchReport() {
                 </tr>
               </thead>
               {loading ? (
-                <TableSkeleton cols={9} />
+                <TableSkeleton cols={9} rows={Math.max(10, items.length)} />
               ) : (
                 <tbody>
                   {items.map((r) => (

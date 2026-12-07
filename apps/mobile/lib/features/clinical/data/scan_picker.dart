@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../domain/scan_file.dart';
 
 /// Why a pick did not produce a file.
@@ -128,9 +128,9 @@ class ScanPicker {
         uiSettings: <PlatformUiSettings>[
           AndroidUiSettings(
             toolbarTitle: 'Crop prescription',
-            toolbarColor: _brandBlue,
-            toolbarWidgetColor: _white,
-            activeControlsWidgetColor: _brandBlue,
+            toolbarColor: AppColors.brandBlue,
+            toolbarWidgetColor: AppColors.lightBackground,
+            activeControlsWidgetColor: AppColors.brandBlue,
             lockAspectRatio: false,
             showCropGrid: true,
           ),
@@ -156,11 +156,6 @@ class ScanPicker {
       edited: true,
     );
   }
-
-  // Brand tokens, mirrored here because the native cropper takes raw colours
-  // and this file is not a widget with a Theme to read.
-  static const Color _brandBlue = Color(0xFF2E3192);
-  static const Color _white = Color(0xFFFFFFFF);
 
   Future<ScanPickResult> _pick(ImageSource source) async {
     final XFile? picked;

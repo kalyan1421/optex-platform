@@ -154,3 +154,13 @@ export function isUnknownColumnError(error: SupabaseErrorLike | null | undefined
   const code = error?.code ?? '';
   return code === 'PGRST204' || code === '42703';
 }
+
+/**
+ * True when PostgREST/Postgres rejected an RPC because the function does not
+ * exist — PostgREST's schema-cache miss `PGRST202` or Postgres `42883`
+ * (undefined_function). In practice: a migration has not been applied yet.
+ */
+export function isUnknownFunctionError(error: SupabaseErrorLike | null | undefined): boolean {
+  const code = error?.code ?? '';
+  return code === 'PGRST202' || code === '42883';
+}

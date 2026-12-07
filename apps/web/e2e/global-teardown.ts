@@ -22,6 +22,17 @@ import { getTestDb } from './lib/test-db';
  * a real `POST /appointments` commits a row referencing `customer_id` via
  * `appointments_customer_id_fkey`, which is equally not `ON DELETE CASCADE`.
  * Same fix, same reason.
+ *
+ * Clinic consultations (migration 0065) reference an appointment with
+ * `ON DELETE RESTRICT`, and issued prescriptions (0066) reference a
+ * consultation, so those go before the appointments. This suite never creates
+ * a consultation, but the database is shared with the API and admin suites,
+ * whose clinic fixtures use the same `@optex-test.local` domain. A DRAFT
+ * consultation is deleted (prescriptions first). A FINALISED one cannot be:
+ * its trigger refuses DELETE by design, because a signed clinical record is
+ * immutable. A customer holding one is left in place — appointments, orders
+ * and auth user included, since each delete would hit that record — and named
+ * in a warning, rather than failing a run that did nothing wrong.
  */
 export default async function globalTeardown(): Promise<void> {
   const db = getTestDb();
@@ -40,10 +51,63 @@ export default async function globalTeardown(): Promise<void> {
   if (staleIds.length) {
     const { data: staleCustomers, error: customersError } = await db
       .from('customers')
-      .select('id')
+      .select('id, auth_user_id')
       .in('auth_user_id', staleIds);
     if (customersError) throw customersError;
-    const customerIds = (staleCustomers ?? []).map((c) => c.id);
+    let customerIds = (staleCustomers ?? []).map((c) => c.id);
+
+    // Consultations touching a test user, as the patient or as the
+    // optometrist (`consultations.optometrist_id` references auth.users).
+    const consultations: {
+      id: string;
+      customer_id: string;
+      optometrist_id: string;
+      status: string;
+    }[] = [];
+    for (const [column, ids] of [
+      ['customer_id', customerIds],
+      ['optometrist_id', staleIds],
+    ] as const) {
+      if (!ids.length) continue;
+      const { data, error } = await db
+        .from('consultations')
+        .select('id, customer_id, optometrist_id, status')
+        .in(column, ids);
+      if (error) throw error;
+      for (const c of data ?? []) {
+        if (!consultations.some((x) => x.id === c.id)) consultations.push(c);
+      }
+    }
+
+    const finalised = consultations.filter((c) => c.status === 'finalised');
+    if (finalised.length) {
+      const pinnedCustomers = new Set(finalised.map((c) => c.customer_id));
+      const pinnedUsers = new Set([
+        ...(staleCustomers ?? [])
+          .filter((c) => pinnedCustomers.has(c.id))
+          .map((c) => c.auth_user_id as string),
+        ...finalised.map((c) => c.optometrist_id).filter((id) => staleIds.includes(id)),
+      ]);
+      console.warn(
+        `global-teardown: keeping ${pinnedUsers.size} @optex-test.local user(s) tied to a ` +
+          `finalised clinic consultation, which cannot be deleted (migration 0065): ` +
+          [...pinnedUsers].join(', '),
+      );
+      customerIds = customerIds.filter((id) => !pinnedCustomers.has(id));
+      staleIds.splice(0, staleIds.length, ...staleIds.filter((id) => !pinnedUsers.has(id)));
+    }
+
+    const draftIds = consultations.filter((c) => c.status !== 'finalised').map((c) => c.id);
+    if (draftIds.length) {
+      const { error: rxError } = await db
+        .from('prescriptions')
+        .delete()
+        .in('consultation_id', draftIds);
+      if (rxError) throw rxError;
+      const { error: draftError } = await db.from('consultations').delete().in('id', draftIds);
+      if (draftError) throw draftError;
+    }
+
     if (customerIds.length) {
       // Payment rows reference `orders` without a cascade. With
       // PAYMENTS_MODE=mock an STK push or Pesapal initiate really records one

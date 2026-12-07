@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openPurchasableProduct } from './lib/catalogue';
 
 /**
  * An empty cart used to render the full two-column layout: a promo-code box
@@ -27,11 +28,8 @@ test.describe('Empty cart', () => {
   });
 
   test('a cart with items still shows the full layout', async ({ page }) => {
-    await page.goto('/shop');
-    const href = await page.locator('a[href^="/product/"]').first().getAttribute('href');
-    await page.goto(href!);
+    await openPurchasableProduct(page);
     const addToCart = page.getByRole('button', { name: /add to cart/i }).first();
-    await expect(addToCart).toBeEnabled();
     await addToCart.click();
     await page.waitForURL('**/cart');
 

@@ -519,4 +519,57 @@ describe('Appointments (e2e)', () => {
         .expect(409);
     });
   });
+
+  it('a consultation type longer than the slot occupies every slot it overlaps (0082)', async () => {
+    const { data: type, error } = await db
+      .from('consultation_types')
+      .insert({
+        name: `E2E 45-min fitting ${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+        duration_minutes: 45,
+        fee_kes: 0,
+        active: true,
+      })
+      .select('id')
+      .single<{ id: string }>();
+    if (error) throw error;
+    try {
+      const date = futureDate(17);
+      const booked = await request(app.getHttpServer())
+        .post('/api/appointments')
+        .set(auth(token))
+        .send({ branchId, date, time: '14:00', consultationTypeId: type.id })
+        .expect(201);
+      appointmentIds.push(booked.body.id);
+
+      // 14:00 + 45 min runs into the 14:30 slot, so 14:30 is gone too.
+      const slots = await request(app.getHttpServer())
+        .get('/api/appointments/slots')
+        .query({ branchId, date })
+        .expect(200);
+      expect(slots.body.slots).not.toContain('14:00');
+      expect(slots.body.slots).not.toContain('14:30');
+      expect(slots.body.slots).toContain('15:00');
+
+      await request(app.getHttpServer())
+        .post('/api/appointments')
+        .set(auth(otherToken))
+        .send({ branchId, date, time: '14:30' })
+        .expect(409);
+
+      // Booking the same 45-minute type: 13:30 would overlap the 14:00 slot.
+      const longSlots = await request(app.getHttpServer())
+        .get('/api/appointments/slots')
+        .query({ branchId, date, consultationTypeId: type.id })
+        .expect(200);
+      expect(longSlots.body.slots).not.toContain('13:30');
+      expect(longSlots.body.slots).toContain('13:00');
+      await request(app.getHttpServer())
+        .post('/api/appointments')
+        .set(auth(otherToken))
+        .send({ branchId, date, time: '13:30', consultationTypeId: type.id })
+        .expect(409);
+    } finally {
+      await db.from('consultation_types').delete().eq('id', type.id);
+    }
+  });
 });

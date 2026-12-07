@@ -150,8 +150,33 @@ jobs:
       # adds up to more than 10 signups inside one run — enough to trip the
       # same ceiling that stops credential stuffing and turn a passing suite
       # into a stray, unrelated-looking 429 on whichever test signs up 11th.
+      #
+      # PAYMENTS_MODE=mock and COD_ENABLED=true: checkout only offers the
+      # methods GET /api/payments/config returns, and an API with no M-Pesa or
+      # Pesapal credentials offers cash on delivery alone. checkout-
+      # authenticated picks M-Pesa and day2-order-flows settles M-Pesa and
+      # Pesapal payments through the /payment/test screen, so both need the
+      # simulated rails (no provider is contacted). NODE_ENV stays
+      # `development`, so the API's mock-in-production guard does not apply.
+      # Checkout limits are raised for the same reason as AUTH_RATE_LIMIT
+      # (and as apps/api/test/setup-env.ts does): the suite places orders in
+      # quick succession from one address, which is not what they guard.
+      #
+      # docker-compose.yml only forwards AUTH_RATE_LIMIT into the container,
+      # so the rest go in through a CI-only override file. Keep the -f pair on
+      # any later `docker compose` call that should see the same config.
       - name: Start the API
-        run: docker compose up -d --build api
+        run: |
+          cat > "$RUNNER_TEMP/api-smoke.override.yml" <<'YAML'
+          services:
+            api:
+              environment:
+                PAYMENTS_MODE: mock
+                COD_ENABLED: 'true'
+                CHECKOUT_RATE_LIMIT: '1000'
+                MAX_PENDING_ORDERS: '1000'
+          YAML
+          docker compose -f docker-compose.yml -f "$RUNNER_TEMP/api-smoke.override.yml" up -d --build api
         env:
           AUTH_RATE_LIMIT: '200'
 
@@ -164,6 +189,15 @@ jobs:
             sleep 1
           done
           echo "API did not become healthy"; docker compose logs api --tail 80; exit 1
+
+      # Fail here, with the actual config, rather than as a locator timeout
+      # deep in a spec if the override above stops reaching the container.
+      - name: Check the API is in mock payment mode
+        run: |
+          cfg=$(curl -fsS http://localhost:1111/api/payments/config)
+          echo "payments config: $cfg"
+          echo "$cfg" | grep -q '"mode":"mock"' || { echo "API is not in PAYMENTS_MODE=mock"; exit 1; }
+          echo "$cfg" | grep -q '"cod"' || { echo "API does not offer cash on delivery"; exit 1; }
 
       # The suite walks shop → PDP → cart → checkout against a production
       # build (Playwright's webServer runs `pnpm build && pnpm start`), which

@@ -831,6 +831,11 @@ export interface SlotsQuery {
   date: string;
   /** Only slots this optometrist can take (auth user id). Omit = any available. */
   optometristId?: string;
+  /**
+   * Consultation type being booked (0082). A type longer than the branch slot
+   * is offered only where every slot it overlaps is free. Omit = one slot.
+   */
+  consultationTypeId?: string;
 }
 
 /** Response of `GET /appointments/slots` (`SlotsResponseDto`). */
@@ -1622,10 +1627,32 @@ export interface InventoryItem {
   product: InventoryProduct;
 }
 
-/** `GET /admin/inventory` payload (`InventoryResponseDto`). */
+/**
+ * `GET /admin/inventory` payload (`InventoryResponseDto`) — one page of the
+ * grid. Paged by product: `products` is this page's rows in display order
+ * (including a product with no stock rows yet), `items` their stock at
+ * `branches`, and `total` the matching product count across all pages.
+ */
 export interface InventoryResponse {
   branches: InventoryBranch[];
+  products: InventoryProduct[];
   items: InventoryItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/** Query for `GET /admin/inventory`. `limit` is products per page (1-200, default 50). */
+export interface AdminInventoryQuery {
+  page?: number;
+  limit?: number;
+  /** Product name or SKU contains this. */
+  search?: string;
+  categoryId?: string;
+  /** Only products with a row at or below its reorder point. */
+  lowStockOnly?: boolean;
+  /** Include inactive (archived) products. */
+  includeInactive?: boolean;
 }
 
 /** One cache-vs-serial comparison returned by `GET /admin/inventory/reconciliation`. */
