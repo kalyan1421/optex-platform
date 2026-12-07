@@ -38,3 +38,6 @@ apps/admin/blob-report/
 apps/admin/e2e/.auth/
 .vercel
 .env*
+
+# MediaPipe WASM runtime, copied from node_modules by apps/web/scripts/copy-mediapipe-wasm.mjs
+apps/web/public/mediapipe/wasm/

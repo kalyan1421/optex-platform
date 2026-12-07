@@ -1,0 +1,314 @@
+{
+  "full-rim-browline-classic-eyeglasses-inmater-2707-navy-silver": {
+    "mode": "cutout",
+    "src": "/products/full-rim-browline-classic-eyeglasses-inmater-2707-navy-silver/tryon.webp",
+    "width": 800,
+    "height": 222,
+    "eyeLine": 0.414,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.385,
+      "w": 0.8325,
+      "h": 0.2308
+    }
+  },
+  "full-rim-browline-classic-eyeglasses-rhythm-blu-block-green-silver": {
+    "mode": "cutout",
+    "src": "/products/full-rim-browline-classic-eyeglasses-rhythm-blu-block-green-silver/tryon.webp",
+    "width": 800,
+    "height": 286,
+    "eyeLine": 0.434,
+    "crop": {
+      "x": 0.0817,
+      "y": 0.3508,
+      "w": 0.8358,
+      "h": 0.2992
+    }
+  },
+  "full-rim-cat-eye-classic-eyeglasses-black-green": {
+    "mode": "cutout",
+    "src": "/products/full-rim-cat-eye-classic-eyeglasses-black-green/tryon.webp",
+    "width": 800,
+    "height": 255,
+    "eyeLine": 0.42,
+    "crop": {
+      "x": 0.0817,
+      "y": 0.3667,
+      "w": 0.8358,
+      "h": 0.2667
+    }
+  },
+  "full-rim-cat-eye-classic-eyeglasses-blue-clear-gradient": {
+    "mode": "cutout",
+    "src": "/products/full-rim-cat-eye-classic-eyeglasses-blue-clear-gradient/tryon.webp",
+    "width": 800,
+    "height": 255,
+    "eyeLine": 0.425,
+    "crop": {
+      "x": 0.0817,
+      "y": 0.3667,
+      "w": 0.8367,
+      "h": 0.2667
+    }
+  },
+  "full-rim-geometric-classic-eyeglasses-havana-gold": {
+    "mode": "cutout",
+    "src": "/products/full-rim-geometric-classic-eyeglasses-havana-gold/tryon.webp",
+    "width": 800,
+    "height": 292,
+    "eyeLine": 0.476,
+    "crop": {
+      "x": 0.085,
+      "y": 0.3492,
+      "w": 0.8308,
+      "h": 0.3033
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-audience-904346-brown": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-audience-904346-brown/tryon.webp",
+    "width": 800,
+    "height": 235,
+    "eyeLine": 0.415,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3783,
+      "w": 0.8325,
+      "h": 0.245
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-cyanide-2775-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-cyanide-2775-blue/tryon.webp",
+    "width": 800,
+    "height": 253,
+    "eyeLine": 0.422,
+    "crop": {
+      "x": 0.0808,
+      "y": 0.3683,
+      "w": 0.8367,
+      "h": 0.2642
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-greyvorin-gj3088-black-silver": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-greyvorin-gj3088-black-silver/tryon.webp",
+    "width": 800,
+    "height": 233,
+    "eyeLine": 0.403,
+    "crop": {
+      "x": 0.0817,
+      "y": 0.3783,
+      "w": 0.8367,
+      "h": 0.2442
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-horizon-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-horizon-blue/tryon.webp",
+    "width": 800,
+    "height": 274,
+    "eyeLine": 0.443,
+    "crop": {
+      "x": 0.0808,
+      "y": 0.3567,
+      "w": 0.8375,
+      "h": 0.2867
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-john-miller-navy-silver": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-john-miller-navy-silver/tryon.webp",
+    "width": 800,
+    "height": 217,
+    "eyeLine": 0.403,
+    "crop": {
+      "x": 0.0867,
+      "y": 0.3883,
+      "w": 0.8292,
+      "h": 0.225
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-titan-eye-plus-dh3195-gunmetal": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-titan-eye-plus-dh3195-gunmetal/tryon.webp",
+    "width": 800,
+    "height": 295,
+    "eyeLine": 0.47,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3467,
+      "w": 0.8325,
+      "h": 0.3067
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-william-moscot-2511105-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-william-moscot-2511105-blue/tryon.webp",
+    "width": 800,
+    "height": 238,
+    "eyeLine": 0.406,
+    "crop": {
+      "x": 0.0833,
+      "y": 0.3767,
+      "w": 0.8333,
+      "h": 0.2475
+    }
+  },
+  "full-rim-rectangle-classic-eyeglasses-x-street-51006-burgundy": {
+    "mode": "cutout",
+    "src": "/products/full-rim-rectangle-classic-eyeglasses-x-street-51006-burgundy/tryon.webp",
+    "width": 800,
+    "height": 234,
+    "eyeLine": 0.388,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3783,
+      "w": 0.8325,
+      "h": 0.2433
+    }
+  },
+  "full-rim-round-classic-eyeglasses-black-red": {
+    "mode": "cutout",
+    "src": "/products/full-rim-round-classic-eyeglasses-black-red/tryon.webp",
+    "width": 800,
+    "height": 269,
+    "eyeLine": 0.397,
+    "crop": {
+      "x": 0.085,
+      "y": 0.36,
+      "w": 0.8317,
+      "h": 0.28
+    }
+  },
+  "full-rim-round-classic-eyeglasses-horizon-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-round-classic-eyeglasses-horizon-blue/tryon.webp",
+    "width": 800,
+    "height": 235,
+    "eyeLine": 0.397,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3792,
+      "w": 0.8325,
+      "h": 0.2442
+    }
+  },
+  "full-rim-round-classic-eyeglasses-muellers-ba22802-black": {
+    "mode": "cutout",
+    "src": "/products/full-rim-round-classic-eyeglasses-muellers-ba22802-black/tryon.webp",
+    "width": 800,
+    "height": 285,
+    "eyeLine": 0.434,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3525,
+      "w": 0.8325,
+      "h": 0.2967
+    }
+  },
+  "full-rim-round-classic-eyeglasses-yugpme-202431-navy": {
+    "mode": "cutout",
+    "src": "/products/full-rim-round-classic-eyeglasses-yugpme-202431-navy/tryon.webp",
+    "width": 800,
+    "height": 242,
+    "eyeLine": 0.412,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.375,
+      "w": 0.8325,
+      "h": 0.2517
+    }
+  },
+  "full-rim-round-kids-eyeglasses-giraffe-tr1004-transparent-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-round-kids-eyeglasses-giraffe-tr1004-transparent-blue/tryon.webp",
+    "width": 800,
+    "height": 251,
+    "eyeLine": 0.401,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.37,
+      "w": 0.8325,
+      "h": 0.2608
+    }
+  },
+  "full-rim-square-classic-eyeglasses-100108-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-square-classic-eyeglasses-100108-blue/tryon.webp",
+    "width": 800,
+    "height": 266,
+    "eyeLine": 0.429,
+    "crop": {
+      "x": 0.0825,
+      "y": 0.3617,
+      "w": 0.8358,
+      "h": 0.2775
+    }
+  },
+  "full-rim-square-classic-eyeglasses-brown-clear-gradient": {
+    "mode": "cutout",
+    "src": "/products/full-rim-square-classic-eyeglasses-brown-clear-gradient/tryon.webp",
+    "width": 800,
+    "height": 284,
+    "eyeLine": 0.441,
+    "crop": {
+      "x": 0.0833,
+      "y": 0.3525,
+      "w": 0.8333,
+      "h": 0.2958
+    }
+  },
+  "full-rim-square-classic-eyeglasses-cyanide-7937-transparent-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-square-classic-eyeglasses-cyanide-7937-transparent-blue/tryon.webp",
+    "width": 800,
+    "height": 241,
+    "eyeLine": 0.419,
+    "crop": {
+      "x": 0.085,
+      "y": 0.375,
+      "w": 0.8317,
+      "h": 0.2508
+    }
+  },
+  "full-rim-square-classic-eyeglasses-david-jacobs-t-6021-navy-teal": {
+    "mode": "cutout",
+    "src": "/products/full-rim-square-classic-eyeglasses-david-jacobs-t-6021-navy-teal/tryon.webp",
+    "width": 800,
+    "height": 333,
+    "eyeLine": 0.489,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3267,
+      "w": 0.8325,
+      "h": 0.3467
+    }
+  },
+  "full-rim-wayfarer-classic-eyeglasses-black": {
+    "mode": "cutout",
+    "src": "/products/full-rim-wayfarer-classic-eyeglasses-black/tryon.webp",
+    "width": 800,
+    "height": 272,
+    "eyeLine": 0.41,
+    "crop": {
+      "x": 0.0842,
+      "y": 0.3592,
+      "w": 0.8317,
+      "h": 0.2825
+    }
+  },
+  "full-rim-wayfarer-classic-eyeglasses-black-blue": {
+    "mode": "cutout",
+    "src": "/products/full-rim-wayfarer-classic-eyeglasses-black-blue/tryon.webp",
+    "width": 800,
+    "height": 271,
+    "eyeLine": 0.403,
+    "crop": {
+      "x": 0.0833,
+      "y": 0.3592,
+      "w": 0.8333,
+      "h": 0.2825
+    }
+  }
+}

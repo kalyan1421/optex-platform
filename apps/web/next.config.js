@@ -166,6 +166,20 @@ const nextConfig = {
           },
         ],
       },
+      // Virtual try-on is the one page that needs the camera. Later entries win
+      // for the same header key, so this relaxes `camera` for /try-on only.
+      // The policy belongs to the document, so links into /try-on are plain
+      // <a> (a full load), and the page itself reloads once if it finds it was
+      // reached by a client-side navigation from a camera=() document.
+      {
+        source: '/try-on',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(), geolocation=(self), payment=()',
+          },
+        ],
+      },
     ];
   },
 };
