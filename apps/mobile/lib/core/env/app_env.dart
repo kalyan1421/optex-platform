@@ -94,6 +94,12 @@ class AppEnv {
     defaultValue: 'https://optex-staging.vercel.app',
   );
 
+  /// Whether `--dart-define=OPTEX_WEB_URL=...` was passed at all. The staging
+  /// default above is a convenience for dev builds only: a prod build that
+  /// silently inherits it would send customers' legal, account-deletion and
+  /// image links to staging, so [assertReleaseConfig] refuses it.
+  static const bool webBaseUrlDefined = bool.hasEnvironment('OPTEX_WEB_URL');
+
   /// Everything wrong with this build's configuration for a production
   /// release. Empty means it is fine. See [prodConfigProblems].
   static List<String> get releaseProblems => prodConfigProblems(
@@ -101,6 +107,7 @@ class AppEnv {
     apiBaseUrl: apiBaseUrl,
     supabaseUrl: supabaseUrl,
     webBaseUrl: webBaseUrl,
+    webBaseUrlDefined: webBaseUrlDefined,
   );
 
   /// Refuses to start a `prod` build that still points at a development host.
@@ -152,9 +159,16 @@ List<String> prodConfigProblems({
   required String apiBaseUrl,
   required String supabaseUrl,
   String webBaseUrl = 'https://optex.co.ke',
+  bool webBaseUrlDefined = true,
 }) {
   if (flavor != 'prod') return const <String>[];
   final List<String> problems = <String>[];
+  if (!webBaseUrlDefined) {
+    problems.add(
+      'OPTEX_WEB_URL is not set (pass --dart-define=OPTEX_WEB_URL=https://...; '
+      'the staging default is for dev builds only)',
+    );
+  }
   void check(String name, String value) {
     final Uri? uri = Uri.tryParse(value);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {

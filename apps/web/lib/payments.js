@@ -61,6 +61,8 @@ export function paymentErrorMessage(err, fallback = 'Something went wrong. Pleas
       return 'This order can no longer be paid — it has already been paid, cancelled or has expired. Check the order status below or place a new order.';
     case 'TOO_MANY_PENDING_ORDERS':
       return 'You already have 3 orders waiting for payment. Pay for or wait out one of them (unpaid orders are cancelled automatically) before placing another.';
+    case 'TOO_MANY_OPEN_COD_ORDERS':
+      return 'You already have cash-on-delivery orders on their way. Please wait for one to be delivered, or pay with M-Pesa or card.';
     case 'COD_LIMIT':
       return 'This order is above the cash-on-delivery limit. Please pay with M-Pesa or card instead.';
     case 'OPEN_ORDERS':

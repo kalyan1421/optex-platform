@@ -2,14 +2,28 @@ import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/co
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators';
+import { isUnknownColumnError } from '../common/supabase-error';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /** How long the readiness probe waits for the database. */
 export const READY_TIMEOUT_MS = 3_000;
 
+/**
+ * Review fix (b7debde #4): columns the running code writes, by the migration
+ * that adds them. Deploying the API before its migrations used to fail only
+ * when a payment arrived; the readiness probe now says so up front. Probed
+ * with a zero-row select, so each check costs one indexed no-op.
+ */
+export const SCHEMA_PROBES: { migration: string; table: string; column: string }[] = [
+  { migration: '0051', table: 'orders', column: 'payment_reference' },
+  { migration: '0046', table: 'customers', column: 'deleted_at' },
+];
+
 interface ReadyResponse {
   status: 'ready';
-  checks: { database: 'ok' };
+  checks: { database: 'ok'; schema: 'ok' | 'missing_migrations' };
+  /** Migration numbers whose columns are absent; empty when up to date. */
+  missingMigrations: string[];
   latencyMs: number;
   timestamp: string;
 }
@@ -85,11 +99,42 @@ export class HealthController {
       this.logger.warn(`Readiness check failed: ${(error as Error).message}`);
       throw new ServiceUnavailableException('The service is not ready.');
     }
+    const missingMigrations = await this.missingMigrations();
     return {
       status: 'ready',
-      checks: { database: 'ok' },
+      checks: { database: 'ok', schema: missingMigrations.length ? 'missing_migrations' : 'ok' },
+      missingMigrations,
       latencyMs: Date.now() - started,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Which {@link SCHEMA_PROBES} fail with an unknown-column error. Reported,
+   * not fatal: the code tolerates the gap (it retries without the column), and
+   * taking every instance out of rotation over it would turn a missed migration
+   * into a full outage. Any other probe error is ignored here — reachability is
+   * the database check's job.
+   */
+  private async missingMigrations(): Promise<string[]> {
+    const results = await Promise.all(
+      SCHEMA_PROBES.map(async (probe) => {
+        try {
+          const { error } = await this.supabase.client
+            .from(probe.table)
+            .select(probe.column, { head: true })
+            .limit(0)
+            .abortSignal(AbortSignal.timeout(READY_TIMEOUT_MS));
+          return isUnknownColumnError(error) ? probe.migration : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const missing = [...new Set(results.filter((m): m is string => m !== null))].sort();
+    if (missing.length) {
+      this.logger.error(`Database is missing migrations: ${missing.join(', ')}`);
+    }
+    return missing;
   }
 }

@@ -13,7 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env';
 import { csvDocument } from '../../common/csv';
 import { maskPhone } from '../../common/redact';
-import { toHttpException } from '../../common/supabase-error';
+import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
@@ -79,6 +79,12 @@ import {
 
 /** C5/C7: stable code clients branch on when an order can no longer be paid. */
 export const ORDER_NOT_PAYABLE = 'ORDER_NOT_PAYABLE';
+
+/**
+ * `payment_status` values a confirmed payment may still be applied to. `paid`
+ * is done; `refunded` was settled by a human and must not flip back.
+ */
+export const UNPAID_PAYMENT_STATUSES = ['pending', 'failed'];
 
 /** C6: hard ceiling on CSV export rows. */
 export const EXPORT_MAX_ROWS = 10_000;
@@ -1554,18 +1560,20 @@ export class PaymentsService implements OnModuleInit {
   }
 
   /**
-   * Credit a paid order: set `payment_status='paid'`, advance `status` to
-   * `processing`, stamp the provider reference. IDEMPOTENT — a guarded update
-   * (`.neq('payment_status','paid')`) ensures we never double-apply, and the
-   * confirmation only fires when this call actually transitioned the row.
+   * Credit a paid order: set `payment_status='paid'`, stamp the provider
+   * reference, and — only when the order was still `pending_payment` — advance
+   * `status` to `processing`. IDEMPOTENT: every update is guarded on the
+   * payment being unpaid, and the confirmation only fires when this call
+   * actually transitioned the row.
    *
-   * C5: the update is ALSO guarded on `status = 'pending_payment'`. A payment
-   * that lands after the order expired (or was cancelled) must never revive
-   * it — its stock has already been returned and may since have been sold.
-   * The transaction stays `matched` (the money is real) and the order shows
-   * up in the admin "needs attention" list as a late payment
-   * ({@link adminPaymentsNeedingAttention}). `expire_unpaid_order` (0045)
-   * locks the row for the same reason, so the two cannot interleave.
+   * Review fix (b7debde #1): staff may already have moved an unpaid order on
+   * (`received`/`processing`/…) before the provider confirmed. That money is
+   * real and the order is live, so it is credited too — without touching its
+   * fulfilment status. Only a CANCELLED order is refused (C5): its stock has
+   * been returned and may since have been sold, so a payment must never
+   * revive it. The transaction stays `matched` and the order shows up in the
+   * admin "needs attention" list ({@link adminPaymentsNeedingAttention}).
+   * `expire_unpaid_order` (0045) locks the row, so the two cannot interleave.
    *
    * The customer confirmation is fire-and-forget: this runs inside the
    * provider webhooks, which must acknowledge promptly whatever SMS/email do.
@@ -1577,7 +1585,6 @@ export class PaymentsService implements OnModuleInit {
   ): Promise<void> {
     const patch: Record<string, unknown> = {
       payment_status: 'paid',
-      status: 'processing',
       payment_method: provider,
     };
     if (provider === 'mpesa') patch.mpesa_ref = reference;
@@ -1586,13 +1593,27 @@ export class PaymentsService implements OnModuleInit {
     // or Pesapal confirmation code (`MOCK…` in mock mode).
     patch.payment_reference = reference;
 
-    const { data, error } = await this.db
-      .from('orders')
-      .update(patch)
-      .eq('id', orderId)
-      .eq('status', 'pending_payment') // C5: never revive an expired/cancelled order
-      .neq('payment_status', 'paid') // idempotency guard: only transition once
-      .select('id, order_number, customer_id, total_kes, status, payment_status');
+    const select = 'id, order_number, customer_id, total_kes, status, payment_status';
+    // 1) The normal case: awaiting payment → processing.
+    let { data, error } = await this.updateOrderTolerant(
+      orderId,
+      { ...patch, status: 'processing' },
+      (q) => q.eq('status', 'pending_payment').in('payment_status', UNPAID_PAYMENT_STATUSES),
+      select,
+    );
+    // 2) Staff already advanced it: credit, keep the fulfilment status.
+    if (!error && (!data || data.length === 0)) {
+      ({ data, error } = await this.updateOrderTolerant(
+        orderId,
+        patch,
+        (q) =>
+          q
+            .neq('status', 'pending_payment')
+            .neq('status', 'cancelled')
+            .in('payment_status', UNPAID_PAYMENT_STATUSES),
+        select,
+      ));
+    }
     if (error) {
       this.logger.error(`Failed to credit order ${orderId} (${provider}): ${error.message}`);
       return;
@@ -1611,7 +1632,8 @@ export class PaymentsService implements OnModuleInit {
         // Late payment: recorded on the transaction, surfaced to admins, never applied.
         this.logger.error(
           `LATE PAYMENT: ${provider} ${reference} landed on order ${orderId} in status ` +
-            `${row?.status ?? 'unknown'} — not applied; listed under payments needing attention.`,
+            `${row?.status ?? 'unknown'} / payment ${row?.payment_status ?? 'unknown'} — not applied; ` +
+            `listed under payments needing attention.`,
         );
       }
       return;
@@ -1624,6 +1646,38 @@ export class PaymentsService implements OnModuleInit {
       total_kes: number;
     };
     void this.sendPaymentConfirmation(order, provider, reference);
+  }
+
+  /**
+   * Review fix (b7debde #4): an `orders` update that survives the API being
+   * deployed before migration 0051 (`orders.payment_reference`). PostgREST
+   * answers an unknown column with PGRST204 (or Postgres 42703); losing the
+   * whole credit over a display-only column would drop a real payment, so the
+   * write is retried once without it and the gap logged.
+   */
+  private async updateOrderTolerant(
+    orderId: string,
+    patch: Record<string, unknown>,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    guard: (q: any) => any,
+    select: string,
+  ): Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }> {
+    const run = (p: Record<string, unknown>) =>
+      guard(this.db.from('orders').update(p).eq('id', orderId)).select(select) as Promise<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string; code?: string } | null;
+      }>;
+    const first = await run(patch);
+    if (first.error && 'payment_reference' in patch && isUnknownColumnError(first.error)) {
+      this.logger.warn(
+        `orders.payment_reference is missing (migration 0051 not applied?) — ` +
+          `crediting order ${orderId} without it.`,
+      );
+      const rest = { ...patch };
+      delete rest.payment_reference;
+      return run(rest);
+    }
+    return first;
   }
 
   /** Best-effort SMS + email payment confirmation. Never throws. */
@@ -1768,11 +1822,12 @@ export class PaymentsService implements OnModuleInit {
    *                     somebody has to decide what happens to that money, and
    *                     they can only decide if they can see it (R5).
    *
-   *   latePayments      a provider confirmed a payment for an order that was
-   *                     no longer awaiting one — usually it expired (C5).
-   *                     `creditOrder` refuses to revive it, so the money is
-   *                     recorded (`matched`) against an order that stays
-   *                     cancelled and unpaid.
+   *   latePayments      a transaction is `matched` to an order that is still
+   *                     unpaid — usually it expired and was cancelled (C5),
+   *                     and `creditOrder` refuses to revive it; any other
+   *                     status means the credit itself failed. Either way the
+   *                     money is recorded against an order that does not
+   *                     show it.
    *
    *   reversed          the provider reversed a transaction. The system already
    *                     records the status and then does nothing with it (H5:
@@ -1822,16 +1877,14 @@ export class PaymentsService implements OnModuleInit {
         .from('mpesa_transactions')
         .select(lateColumns('mpesa_ref'))
         .eq('status', TX_STATUS.MATCHED)
-        .eq('order.status', 'cancelled')
-        .neq('order.payment_status', 'paid')
+        .in('order.payment_status', UNPAID_PAYMENT_STATUSES)
         .order('received_at', { ascending: false })
         .limit(200),
       this.db
         .from('pesapal_transactions')
         .select(lateColumns('pesapal_order_id'))
         .eq('status', TX_STATUS.MATCHED)
-        .eq('order.status', 'cancelled')
-        .neq('order.payment_status', 'paid')
+        .in('order.payment_status', UNPAID_PAYMENT_STATUSES)
         .order('received_at', { ascending: false })
         .limit(200),
       this.db
@@ -1930,6 +1983,24 @@ export class PaymentsService implements OnModuleInit {
   ): Promise<ResolveAttentionResult> {
     if (!dto.orderId && !dto.transactionId) {
       throw new BadRequestException('Provide orderId or transactionId.');
+    }
+
+    // Review fix (b7debde #12): only items actually on the attention list can
+    // be resolved — otherwise this endpoint could flip any order to
+    // `refunded`. A transaction must be a late payment or a reversal; an
+    // order on its own must be a paid-and-cancelled one.
+    const attention = await this.adminPaymentsNeedingAttention();
+    const listed = dto.transactionId
+      ? [...attention.latePayments, ...attention.reversed].some(
+          (t) => t.id === dto.transactionId && (!dto.orderId || t.orderId === dto.orderId),
+        )
+      : attention.paidAndCancelled.some((o) => o.orderId === dto.orderId);
+    if (!listed) {
+      throw new NotFoundException({
+        code: 'NOT_IN_ATTENTION',
+        message:
+          'That item is not on the payments-needing-attention list (or was already resolved).',
+      });
     }
 
     let orderId = dto.orderId ?? null;

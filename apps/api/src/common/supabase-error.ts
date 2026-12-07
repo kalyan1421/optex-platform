@@ -144,3 +144,13 @@ export function toHttpException(error: SupabaseErrorLike): HttpException {
   }
   return new BadRequestException(clientMessageFor(error), { cause: error });
 }
+
+/**
+ * True when PostgREST/Postgres rejected a request because a column does not
+ * exist — PostgREST's schema-cache miss `PGRST204` or Postgres `42703`
+ * (undefined_column). In practice: a migration has not been applied yet.
+ */
+export function isUnknownColumnError(error: SupabaseErrorLike | null | undefined): boolean {
+  const code = error?.code ?? '';
+  return code === 'PGRST204' || code === '42703';
+}
