@@ -20,6 +20,8 @@ export const SCHEMA_PROBES: { migration: string; table: string; column: string }
   { migration: '0091', table: 'orders', column: 'refunded_kes' },
   { migration: '0093', table: 'goods_received_notes', column: 'purchase_order_id' },
   { migration: '0082', table: 'appointments', column: 'checked_in_at' },
+  // SPEC-12 F: order detail reads it; place_order (0107) writes it.
+  { migration: '0106', table: 'orders', column: 'same_day_delivery' },
 ];
 
 /**
@@ -39,6 +41,18 @@ export const FUNCTION_PROBES: { migration: string; fn: string; args: Record<stri
       p_outcome: null,
       p_note: null,
       p_actor_id: null,
+    },
+  },
+  {
+    // SPEC-12 F: a home-delivery quote with no county reads, never writes.
+    migration: '0107',
+    fn: 'delivery_quote',
+    args: {
+      p_subtotal: 0,
+      p_delivery_option: 'delivery',
+      p_county: null,
+      p_station_id: null,
+      p_same_day: false,
     },
   },
 ];

@@ -172,6 +172,8 @@ export interface ProductImageUploadResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { DeliveryQuote, LensSelection, LensSelectionInput } from './lenses';
+// SPEC-12 F
+import type { OrderDelivery } from './delivery-zones';
 
 /** Promo discount kind, as used across cart / promotions. */
 export type DiscountType = 'percent' | 'fixed';
@@ -273,7 +275,8 @@ export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'partia
 export type CheckoutPaymentMethod = 'cod' | 'mpesa' | 'pesapal';
 
 /** Delivery vs. branch pickup (`CheckoutDeliveryOption`). */
-export type CheckoutDeliveryOption = 'delivery' | 'pickup';
+// SPEC-12 F: `station` = collect from a courier pickup station.
+export type CheckoutDeliveryOption = 'delivery' | 'pickup' | 'station';
 
 /** Delivery / shipping address captured at checkout (`ShippingAddressDto`). */
 export interface ShippingAddress {
@@ -294,6 +297,11 @@ export interface CheckoutInput {
   shippingAddress: ShippingAddress;
   deliveryOption?: CheckoutDeliveryOption;
   promoCode?: string;
+  // SPEC-12 F
+  /** Required when `deliveryOption` is `station`. */
+  pickupStationId?: string;
+  /** Same-day home delivery (only when the zone offers it, before its cutoff). */
+  sameDay?: boolean;
 }
 
 /** A single order line joined to a product summary (`OrderItemView`). */
@@ -443,6 +451,9 @@ export interface OrderDetail extends OrderSummary {
    * `MOCK…` in test mode.
    */
   paymentReference: string | null;
+  // SPEC-12 F
+  /** Delivery option, zone, pickup station and same-day choice. */
+  delivery: OrderDelivery;
   items: OrderItem[];
 }
 

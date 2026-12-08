@@ -11,6 +11,7 @@ import { getProductImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { paymentState } from '@/lib/payments';
+import { describeOrderDelivery } from '@/lib/delivery';
 import TestModeBanner from '@/components/payments/TestModeBanner';
 import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
 
@@ -217,6 +218,8 @@ function toDisplayOrder(detail) {
     // `OrderDetail`.
     payment_reference: detail.paymentReference ?? detail.mpesaReceipt ?? null,
     shipping: detail.shipping,
+    // SPEC-12 F: pickup station / same-day line, or null.
+    delivery_note: describeOrderDelivery(detail.delivery),
     created_at: detail.createdAt,
     order_items: (detail.items ?? []).map((item) => ({
       id: item.id,
@@ -607,6 +610,9 @@ export default function Page() {
                     <p>{[shipping.city, shipping.county].filter(Boolean).join(', ')}</p>
                   )}
                   {shipping.phone && <p className="mt-1 text-gray-500">{shipping.phone}</p>}
+                  {order.delivery_note && (
+                    <p className="text-brand-blue mt-1 font-bold">{order.delivery_note}</p>
+                  )}
                 </div>
               </div>
             )}

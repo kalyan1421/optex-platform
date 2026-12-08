@@ -15,7 +15,9 @@ import { splitFullName } from '@/lib/full-name';
 // Delivery fee is admin-configurable (migration 0058) and mirrors the server's
 // `delivery_fee_kes`: flat fee, free over a threshold, 0 for branch pickup.
 // Shared with the cart page. See `lib/delivery.js`.
-import { deliveryFeeKes, useDeliverySettings } from '@/lib/delivery';
+// SPEC-12 F: delivery zones, pickup stations and same-day (`quoteDelivery`
+// mirrors the server's `delivery_quote`; with no zone it is the flat fee).
+import { quoteDelivery, useDeliveryOptions, useDeliverySettings } from '@/lib/delivery';
 import { normalizeKenyanPhone, KENYAN_PHONE_HINT } from '@/lib/phone';
 import { paymentErrorMessage, usePaymentsConfig } from '@/lib/payments';
 import TestModeBanner from '@/components/payments/TestModeBanner';
@@ -166,6 +168,13 @@ export default function Page() {
   const [pickupBranchId, setPickupBranchId] = useState('');
   const isPickup = deliveryOption === 'pickup';
   const pickupBranch = branches.find((b) => b.id === pickupBranchId) ?? null;
+  // SPEC-12 F: courier pickup station and same-day home delivery. Both only
+  // appear once the owner configures zones; until then nothing here changes.
+  const [pickupStationId, setPickupStationId] = useState('');
+  const [sameDay, setSameDay] = useState(false);
+  const isStation = deliveryOption === 'station';
+  // Collected (branch or station): name and phone, no street address.
+  const isCollect = isPickup || isStation;
 
   // Saved addresses. `selectedAddressId === null` means "typing a new one" —
   // the only state that matters for whether the free-text form or a saved
@@ -318,8 +327,21 @@ export default function Page() {
   const promoCode = paymentsConfig.promoCodes ? (cartView?.promo?.code ?? null) : null;
   const promoDiscount = cartView ? Number(cartView.discountKes) : 0;
   const deliverySettings = useDeliverySettings();
-  const homeDeliveryFeeKes = deliveryFeeKes(deliverySettings, subtotal, 'delivery');
-  const shippingKes = deliveryFeeKes(deliverySettings, subtotal, deliveryOption);
+  const deliveryOptions = useDeliveryOptions();
+  const stations = deliveryOptions.stations ?? [];
+  const pickupStation = stations.find((s) => s.id === pickupStationId) ?? null;
+  // Home delivery to the address county, without same-day (the option card).
+  const homeDeliveryFeeKes = quoteDelivery(deliverySettings, deliveryOptions, subtotal, {
+    option: 'delivery',
+    county: shipping.county,
+  }).feeKes;
+  const deliveryQuote = quoteDelivery(deliverySettings, deliveryOptions, subtotal, {
+    option: deliveryOption,
+    county: shipping.county,
+    stationId: pickupStationId,
+    sameDay,
+  });
+  const shippingKes = deliveryQuote.feeKes;
   const vat = cartView
     ? Number(cartView.vatKes)
     : +(Math.max(0, localSubtotal - promoDiscount) * 0.16).toFixed(2);
@@ -337,9 +359,14 @@ export default function Page() {
     // Pickup still needs a name and phone — someone has to be handed the order
     // at the counter — but the street address is the branch's, not the
     // customer's, so those fields are not asked for and not validated.
-    if (isPickup) {
-      if (!pickupBranch) {
+    if (isCollect) {
+      if (isPickup && !pickupBranch) {
         setError('Please choose the branch you want to collect from.');
+        setActiveStep(1);
+        return;
+      }
+      if (isStation && !pickupStation) {
+        setError('Please choose the pickup station you want to collect from.');
         setActiveStep(1);
         return;
       }
@@ -386,6 +413,9 @@ export default function Page() {
       const result = await api.orders.checkout({
         paymentMethod,
         deliveryOption,
+        // SPEC-12 F: the server re-checks both and prices them.
+        ...(isStation ? { pickupStationId } : {}),
+        ...(deliveryOption === 'delivery' && deliveryQuote.sameDay ? { sameDay: true } : {}),
         // Without this the applied code never reached `place_order` and the
         // customer was billed the undiscounted total.
         ...(promoCode ? { promoCode } : {}),
@@ -396,24 +426,32 @@ export default function Page() {
         // `branches` carries no city/county columns — only `name` and a single
         // free-text `address` — so the branch name fills those required fields
         // and the street detail goes in `address`, where fulfilment reads it.
-        shippingAddress: isPickup
+        shippingAddress: isStation
           ? {
               name: `${shipping.firstName} ${shipping.lastName}`.trim(),
               phone: normalizedPhone,
-              address: pickupBranch.address
-                ? `Collect at Optex ${pickupBranch.name} — ${pickupBranch.address}`
-                : `Collect at Optex ${pickupBranch.name}`,
-              city: pickupBranch.name,
-              county: pickupBranch.name,
+              address: `Collect at ${pickupStation.provider} ${pickupStation.name} — ${pickupStation.address}`,
+              city: pickupStation.name,
+              county: pickupStation.zoneName,
             }
-          : {
-              name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-              phone: normalizedPhone,
-              address: shipping.address,
-              city: shipping.city,
-              county: shipping.county,
-              postal: shipping.postal || undefined,
-            },
+          : isPickup
+            ? {
+                name: `${shipping.firstName} ${shipping.lastName}`.trim(),
+                phone: normalizedPhone,
+                address: pickupBranch.address
+                  ? `Collect at Optex ${pickupBranch.name} — ${pickupBranch.address}`
+                  : `Collect at Optex ${pickupBranch.name}`,
+                city: pickupBranch.name,
+                county: pickupBranch.name,
+              }
+            : {
+                name: `${shipping.firstName} ${shipping.lastName}`.trim(),
+                phone: normalizedPhone,
+                address: shipping.address,
+                city: shipping.city,
+                county: shipping.county,
+                postal: shipping.postal || undefined,
+              },
       });
       order = result.order;
       // `place_order` empties the server cart; tell CartContext so the header
@@ -426,7 +464,7 @@ export default function Page() {
       // form has actually been validated above.
       // Never for pickup — the address on that order is a branch's, and saving
       // it would put an Optex shop into the customer's address book.
-      if (!isPickup && selectedAddressId === null && saveAddress) {
+      if (!isCollect && selectedAddressId === null && saveAddress) {
         try {
           await api.addresses.create({
             name: `${shipping.firstName} ${shipping.lastName}`.trim(),
@@ -667,7 +705,8 @@ export default function Page() {
                             there is nothing to collect from, and the page then
                             behaves exactly as it did before this option
                             existed. */}
-                        {branches.length > 0 && deliverySettings.pickupInStore && (
+                        {((branches.length > 0 && deliverySettings.pickupInStore) ||
+                          stations.length > 0) && (
                           <fieldset className="flex flex-col gap-[12px]">
                             <legend
                               className="mb-[12px] text-[18px] text-[#141776]"
@@ -678,7 +717,15 @@ export default function Page() {
                             >
                               How would you like to receive your order?
                             </legend>
-                            <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
+                            <div
+                              className={`grid grid-cols-1 gap-[12px] ${
+                                stations.length > 0 &&
+                                branches.length > 0 &&
+                                deliverySettings.pickupInStore
+                                  ? 'sm:grid-cols-3'
+                                  : 'sm:grid-cols-2'
+                              }`}
+                            >
                               {[
                                 {
                                   value: 'delivery',
@@ -689,11 +736,25 @@ export default function Page() {
                                     deliverySettings.nairobiSameDay ? ' (same day in Nairobi)' : ''
                                   }`,
                                 },
-                                {
-                                  value: 'pickup',
-                                  title: 'Collect at a branch',
-                                  detail: 'Free · ready when we call you',
-                                },
+                                // SPEC-12 F: only once the owner has added stations.
+                                ...(stations.length > 0
+                                  ? [
+                                      {
+                                        value: 'station',
+                                        title: 'Collect at a pickup station',
+                                        detail: 'Courier pickup point near you',
+                                      },
+                                    ]
+                                  : []),
+                                ...(branches.length > 0 && deliverySettings.pickupInStore
+                                  ? [
+                                      {
+                                        value: 'pickup',
+                                        title: 'Collect at a branch',
+                                        detail: 'Free · ready when we call you',
+                                      },
+                                    ]
+                                  : []),
                               ].map((option) => (
                                 <label
                                   key={option.value}
@@ -767,7 +828,44 @@ export default function Page() {
                           </div>
                         )}
 
-                        {!isPickup && savedAddresses.length > 0 && (
+                        {isStation && (
+                          <div className="flex flex-col gap-[9px]">
+                            <label
+                              htmlFor="pickup-station"
+                              className="text-[18px] text-[#141776]"
+                              style={{
+                                fontFamily: 'var(--font-montserrat), sans-serif',
+                                lineHeight: '27px',
+                              }}
+                            >
+                              Pickup station
+                            </label>
+                            <select
+                              id="pickup-station"
+                              value={pickupStationId}
+                              onChange={(e) => setPickupStationId(e.target.value)}
+                              className="h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] text-[#141776] outline-none focus:border-[#141776]"
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                            >
+                              <option value="">Select a pickup station</option>
+                              {stations.map((st) => (
+                                <option key={st.id} value={st.id}>
+                                  {`${st.name} — ${st.address} (${st.provider})`}
+                                </option>
+                              ))}
+                            </select>
+                            <p
+                              className="text-[14px] text-[#464652]"
+                              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                            >
+                              {pickupStation
+                                ? `${shippingKes === 0 ? 'Free' : kes(shippingKes)} · ${pickupStation.zoneName}. We send your order to the station and text you when it arrives.`
+                                : 'We send your order to the station and text you when it arrives.'}
+                            </p>
+                          </div>
+                        )}
+
+                        {!isCollect && savedAddresses.length > 0 && (
                           <div className="flex flex-col gap-[12px]">
                             {savedAddresses.map((addr) => (
                               <label
@@ -868,7 +966,7 @@ export default function Page() {
                             needs a name and a phone number, just not a street
                             address. The individual address rows below opt
                             themselves out. */}
-                        {(isPickup || selectedAddressId === null) && (
+                        {(isCollect || selectedAddressId === null) && (
                           <>
                             {/* Name Row */}
                             <div className="grid grid-cols-1 gap-[27px] sm:grid-cols-2">
@@ -921,7 +1019,7 @@ export default function Page() {
                             </div>
 
                             {/* Address Row — delivery only */}
-                            <div className={`flex flex-col gap-[9px] ${isPickup ? 'hidden' : ''}`}>
+                            <div className={`flex flex-col gap-[9px] ${isCollect ? 'hidden' : ''}`}>
                               <label
                                 htmlFor="checkout-address"
                                 className="text-[18px] text-[#141776]"
@@ -947,7 +1045,7 @@ export default function Page() {
 
                             {/* City/Postcode Row — delivery only */}
                             <div
-                              className={`grid grid-cols-1 gap-[27px] sm:grid-cols-2 ${isPickup ? 'hidden' : ''}`}
+                              className={`grid grid-cols-1 gap-[27px] sm:grid-cols-2 ${isCollect ? 'hidden' : ''}`}
                             >
                               <div className="flex flex-col gap-[9px]">
                                 <label
@@ -1003,7 +1101,7 @@ export default function Page() {
                                 and the grid collapses to one column so the
                                 phone field is not left as a half-width orphan. */}
                             <div
-                              className={`grid grid-cols-1 gap-[27px] ${isPickup ? '' : 'sm:grid-cols-2'}`}
+                              className={`grid grid-cols-1 gap-[27px] ${isCollect ? '' : 'sm:grid-cols-2'}`}
                             >
                               <div className="flex flex-col gap-[9px]">
                                 <label
@@ -1029,7 +1127,7 @@ export default function Page() {
                                 />
                               </div>
                               <div
-                                className={`flex flex-col gap-[9px] ${isPickup ? 'hidden' : ''}`}
+                                className={`flex flex-col gap-[9px] ${isCollect ? 'hidden' : ''}`}
                               >
                                 <label
                                   htmlFor="checkout-county"
@@ -1061,7 +1159,7 @@ export default function Page() {
                             </div>
 
                             <label
-                              className={`flex items-center gap-[9px] text-[15px] text-[#141776] ${isPickup ? 'hidden' : ''}`}
+                              className={`flex items-center gap-[9px] text-[15px] text-[#141776] ${isCollect ? 'hidden' : ''}`}
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <input
@@ -1152,7 +1250,13 @@ export default function Page() {
                     <div className="border-t border-[#F8FAFC] pt-[27px]">
                       <div className="flex flex-col gap-[27px]">
                         <label
-                          aria-label={isPickup ? 'Branch collection' : 'Standard delivery'}
+                          aria-label={
+                            isPickup
+                              ? 'Branch collection'
+                              : isStation
+                                ? 'Pickup station collection'
+                                : 'Standard delivery'
+                          }
                           className="flex cursor-pointer items-start gap-4 rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] p-[18px] transition-colors focus-within:border-[#141776] focus-within:bg-white"
                         >
                           <input
@@ -1169,9 +1273,11 @@ export default function Page() {
                             >
                               {isPickup
                                 ? `Branch Collection — free${pickupBranch ? ` at ${pickupBranch.name}` : ''}`
-                                : homeDeliveryFeeKes === 0
-                                  ? 'Standard Delivery — free'
-                                  : `Standard Delivery — KES ${formatKesNumber(homeDeliveryFeeKes)}`}
+                                : isStation
+                                  ? `Pickup Station — ${shippingKes === 0 ? 'free' : `KES ${formatKesNumber(shippingKes)}`}${pickupStation ? ` at ${pickupStation.name}` : ''}`
+                                  : homeDeliveryFeeKes === 0
+                                    ? 'Standard Delivery — free'
+                                    : `Standard Delivery — KES ${formatKesNumber(homeDeliveryFeeKes)}`}
                             </p>
                             <p
                               className="mt-0.5 text-[14px] text-[#6B7280]"
@@ -1179,10 +1285,53 @@ export default function Page() {
                             >
                               {isPickup
                                 ? 'We call you when your order is ready to collect'
-                                : '2–5 business days within Nairobi; 3–7 days upcountry'}
+                                : isStation
+                                  ? 'We text you when your order reaches the station'
+                                  : '2–5 business days within Nairobi; 3–7 days upcountry'}
                             </p>
                           </div>
                         </label>
+                        {/* SPEC-12 F: same-day, only when the address county's
+                            zone offers it and it is before the cutoff (Nairobi
+                            time). The server re-checks at checkout. */}
+                        {deliveryOption === 'delivery' && deliveryQuote.zone?.sameDayAvailable && (
+                          <label
+                            aria-label="Same-day delivery"
+                            className={`flex items-start gap-4 rounded-[18px] border border-[#C7C5D4] p-[18px] ${
+                              deliveryQuote.sameDayOffered
+                                ? 'cursor-pointer bg-[#F3F3F6]'
+                                : 'cursor-not-allowed bg-[#F8FAFC] opacity-70'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={deliveryQuote.sameDay}
+                              disabled={!deliveryQuote.sameDayOffered}
+                              onChange={(e) => setSameDay(e.target.checked)}
+                              className="mt-1 h-[18px] w-[18px] accent-[#141776]"
+                            />
+                            <span>
+                              <span
+                                className="block text-[18px] text-[#141776]"
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                              >
+                                {`Same-day delivery — +KES ${formatKesNumber(
+                                  Number(deliveryQuote.zone.sameDayFeeKes ?? 0),
+                                )}`}
+                              </span>
+                              <span
+                                className="mt-0.5 block text-[14px] text-[#6B7280]"
+                                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                              >
+                                {deliveryQuote.sameDayOffered
+                                  ? deliveryQuote.zone.sameDayCutoff
+                                    ? `Order before ${deliveryQuote.zone.sameDayCutoff} (Nairobi time) to receive it today`
+                                    : 'Delivered today'
+                                  : `Closed for today — order before ${deliveryQuote.zone.sameDayCutoff} tomorrow`}
+                              </span>
+                            </span>
+                          </label>
+                        )}
                         <div className="pt-[9px]">
                           <button
                             onClick={() => setActiveStep(3)}

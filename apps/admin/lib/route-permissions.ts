@@ -35,6 +35,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   'lenses-delivery': 'settings.write',
   // Wave 4: editable policy text (migration 0088).
   content: 'content.write',
+  // SPEC-12 F: /settings/delivery (delivery zones + pickup stations, 0106).
+  settings: 'settings.write',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

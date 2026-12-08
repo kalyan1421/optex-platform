@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 import { ShippingAddressDto } from './shipping-address.dto';
 
 /**
@@ -21,12 +30,15 @@ export enum CheckoutPaymentMethod {
 }
 
 /**
- * Delivery options. `delivery` adds a shipping fee; `pickup` (collect from a
- * branch) is free. Defaults to `delivery` when omitted.
+ * Delivery options. `delivery` adds a shipping fee (the address county picks
+ * the zone, SPEC-12 F); `pickup` (collect from a branch) is free; `station`
+ * (collect from a courier pickup station) pays the station's zone fee.
+ * Defaults to `delivery` when omitted.
  */
 export enum CheckoutDeliveryOption {
   DELIVERY = 'delivery',
   PICKUP = 'pickup',
+  STATION = 'station',
 }
 
 /**
@@ -60,6 +72,23 @@ export class CheckoutDto {
   @IsEnum(CheckoutDeliveryOption)
   @IsOptional()
   deliveryOption?: CheckoutDeliveryOption;
+
+  @ApiPropertyOptional({
+    description: "SPEC-12 F: the pickup station (required when deliveryOption is 'station')",
+    format: 'uuid',
+  })
+  @ValidateIf((o: CheckoutDto) => o.deliveryOption === CheckoutDeliveryOption.STATION)
+  @IsUUID()
+  pickupStationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'SPEC-12 F: same-day home delivery (only when the zone offers it and before its Nairobi-time cutoff)',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  sameDay?: boolean;
 
   @ApiPropertyOptional({
     description: 'Promo code to apply (validated and re-priced server-side)',
