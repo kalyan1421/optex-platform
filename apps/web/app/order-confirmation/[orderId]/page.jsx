@@ -518,7 +518,7 @@ export default function Page() {
                       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
                         {hasImage ? (
                           <Image
-                            src={getProductImageUrl(product)}
+                            src={getProductImageUrl(product, undefined, '200')}
                             alt={product.name}
                             fill
                             sizes="64px"

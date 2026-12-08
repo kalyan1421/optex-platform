@@ -106,7 +106,7 @@ export default async function TrendingNow() {
                   />
                   <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
                     <Image
-                      src={getProductImageUrl(product)}
+                      src={getProductImageUrl(product, undefined, '400')}
                       alt={product.name}
                       fill
                       sizes="(min-width: 1024px) 262px, (min-width: 640px) 45vw, 90vw"

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Paginated } from '../../common/pagination';
 import { CurrentUser, RequirePermission } from '../../auth/decorators';
@@ -37,6 +37,18 @@ export class AdminCustomersController {
     // `user.branchId` is set only for the branch-scoped roles; Super Admin
     // passes `undefined` and keeps the unscoped directory.
     return this.customers.listForAdmin(query, user.branchId ?? undefined);
+  }
+
+  /** SPEC-12 B: the list's filters and branch scope as CSV (max 10k rows). */
+  @RequirePermission('customers.read')
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="optex-customers.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export customers as CSV (same filters as the list)' })
+  @ApiOkResponse({ description: 'text/csv' })
+  export(@CurrentUser() user: AuthUser, @Query() query: AdminCustomersQueryDto): Promise<string> {
+    return this.customers.exportForAdminCsv(query, user.branchId ?? undefined);
   }
 
   @RequirePermission('customers.write')

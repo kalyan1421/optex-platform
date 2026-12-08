@@ -27,7 +27,7 @@ export default function SimilarProducts({ products }) {
           <Link href={`/product/${p.slug}`}>
             <div className="relative mx-[0.8px] mt-[0.8px] h-[288.4px] w-[288.4px] overflow-hidden rounded-t-[32px] bg-[#F5F5F5]">
               <Image
-                src={getProductImageUrl(p)}
+                src={getProductImageUrl(p, undefined, '400')}
                 alt={p.name}
                 fill
                 sizes="288px"

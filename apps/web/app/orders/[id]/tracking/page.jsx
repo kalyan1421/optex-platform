@@ -579,7 +579,7 @@ export default function OrderTrackingPage() {
                             {item.product?.images?.[0] && (
                               <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#f8f9fa]">
                                 <Image
-                                  src={getProductImageUrl(item.product)}
+                                  src={getProductImageUrl(item.product, undefined, '200')}
                                   alt={item.product?.name ?? 'Product'}
                                   fill
                                   sizes="48px"

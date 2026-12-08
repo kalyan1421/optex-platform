@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { DatePicker } from '../ui/date-picker';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '../../lib/api';
+import { ExportCsvButton } from './ExportCsvButton';
 import type { AppointmentStatus as ApiAppointmentStatus, AuditLogEntry } from '@optex/api-client';
 import { Input } from '../ui/input';
 import { useCurrentUser } from '@/lib/user-context';
@@ -479,9 +480,15 @@ export function Appointments() {
             Manage eye test, frame fitting, and consultation bookings
           </p>
         </div>
-        <Button variant="outline" asChild>
-          <Link href="/appointments/settings">Slot settings</Link>
-        </Button>
+        <div className="flex gap-2">
+          <ExportCsvButton
+            name="optex-appointments"
+            fetchCsv={() => api.dataTools.appointmentsCsv(activeQuery)}
+          />
+          <Button variant="outline" asChild>
+            <Link href="/appointments/settings">Slot settings</Link>
+          </Button>
+        </div>
       </div>
 
       {/* Summary cards */}

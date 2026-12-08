@@ -234,6 +234,8 @@ import {
   type EngagementApi,
 } from './engagement';
 // end SPEC-12 D
+// SPEC-12 B
+import { createDataToolsApi, type DataToolsApi } from './data-tools';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -405,6 +407,9 @@ export interface ApiClient {
   issuedPrescriptions: IssuedPrescriptionsApi;
   /** Wave 4 ops & finance: refunds, purchase orders, weekly digest setting. */
   ops: OpsApi;
+  // SPEC-12 B
+  /** Admin data tools: CSV exports, product CSV import. */
+  dataTools: DataToolsApi;
   /** Wave 4: editable policy text (public read). */
   content: ContentApi;
   /** R5 follow-ups: consultation types, optometrist patterns and leave (`clinic.manage`). */
@@ -1172,6 +1177,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     clinic: createClinicApi(request),
     issuedPrescriptions: createIssuedPrescriptionsApi(request),
     ops: createOpsApi(request),
+    // SPEC-12 B
+    dataTools: createDataToolsApi(request),
     content: createContentApi(request),
     clinicSettings: createClinicSettingsApi(request),
     bookingOptions: createBookingOptionsApi(request),

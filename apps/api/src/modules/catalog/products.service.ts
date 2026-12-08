@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { escapeForPostgrestFilter } from '../../common/postgrest';
 import { assertImageUpload } from '../../common/image-upload';
+import { makeImageVariants } from '../../common/image-resize';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -16,6 +17,12 @@ const PRODUCT_IMAGES_BUCKET = 'product-images';
 
 /** Full-text config matching the generated `search_tsv` column. */
 const TSV_CONFIG = 'simple';
+
+/**
+ * `products.image_variants` (migration 0099): per main image URL, the URL of
+ * each size — `original`, `1200`, `800`, `400`, `200`.
+ */
+export type ImageVariants = Record<string, Record<string, string>>;
 
 /** Shape of an uploaded multipart file (subset of Express.Multer.File). */
 export interface UploadedImage {
@@ -443,34 +450,58 @@ export class ProductsService {
     // Confirm the product exists and grab its current images.
     const { data: existing, error: fetchError } = await this.supabase.client
       .from('products')
-      .select('id, images')
+      .select('id, images, image_variants')
       .eq('id', id)
       .maybeSingle();
 
     if (fetchError) throw toHttpException(fetchError);
     if (!existing) throw new NotFoundException(`Product "${id}" not found`);
 
-    const objectPath = `${id}/${Date.now()}-${this.randomToken()}.${image.extension}`;
+    // SPEC-12 B: WebP copies at 1200/800/400/200 px. Resized before anything
+    // is uploaded, so an unreadable image fails without leaving objects behind.
+    const variants = await makeImageVariants(file.buffer);
 
-    const { error: uploadError } = await this.supabase.client.storage
-      .from(PRODUCT_IMAGES_BUCKET)
-      .upload(objectPath, file.buffer, {
+    const stem = `${id}/${Date.now()}-${this.randomToken()}`;
+    const bucket = this.supabase.client.storage.from(PRODUCT_IMAGES_BUCKET);
+    const uploads: { path: string; body: Buffer; contentType: string; key: string }[] = [
+      // The original is kept as uploaded (re-crops, future sizes).
+      {
+        path: `${stem}.${image.extension}`,
+        body: file.buffer,
         contentType: image.mime,
+        key: 'original',
+      },
+      ...variants.map((v) => ({
+        path: `${stem}-${v.width}.webp`,
+        body: v.buffer,
+        contentType: 'image/webp',
+        key: String(v.width),
+      })),
+    ];
+
+    const sizes: Record<string, string> = {};
+    for (const u of uploads) {
+      const { error: uploadError } = await bucket.upload(u.path, u.body, {
+        contentType: u.contentType,
         upsert: false,
       });
+      if (uploadError) {
+        // Best effort: do not leave half a set of sizes in the public bucket.
+        const done = uploads.filter((x) => sizes[x.key]).map((x) => x.path);
+        if (done.length) await bucket.remove(done).catch(() => undefined);
+        throw toHttpException(uploadError);
+      }
+      sizes[u.key] = bucket.getPublicUrl(u.path).data.publicUrl;
+    }
 
-    if (uploadError) throw toHttpException(uploadError);
-
-    const {
-      data: { publicUrl },
-    } = this.supabase.client.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(objectPath);
-
-    const currentImages = ((existing as { images: string[] | null }).images ?? []) as string[];
-    const nextImages = [...currentImages, publicUrl];
+    const publicUrl = sizes['1200'];
+    const row = existing as { images: string[] | null; image_variants: ImageVariants | null };
+    const nextImages = [...(row.images ?? []), publicUrl];
+    const nextVariants: ImageVariants = { ...(row.image_variants ?? {}), [publicUrl]: sizes };
 
     const { data: updated, error: updateError } = await this.supabase.client
       .from('products')
-      .update({ images: nextImages })
+      .update({ images: nextImages, image_variants: nextVariants })
       .eq('id', id)
       .select('*')
       .single();
@@ -482,7 +513,7 @@ export class ProductsService {
       action: 'products.image_upload',
       resourceType: 'products',
       resourceId: id,
-      metadata: { url: publicUrl },
+      metadata: { url: publicUrl, sizes },
     });
     return { url: publicUrl, product: updated as ProductRow };
   }

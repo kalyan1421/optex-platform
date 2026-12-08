@@ -27,3 +27,5 @@ export * from './content-closures';
 export * from './messaging';
 // SPEC-12 D
 export * from './engagement';
+// SPEC-12 B
+export * from './data-tools';

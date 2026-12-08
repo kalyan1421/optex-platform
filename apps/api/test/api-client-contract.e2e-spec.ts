@@ -58,6 +58,8 @@ describe('@optex/api-client contract (e2e)', () => {
   const OVERRIDES: Record<string, unknown[]> = {
     'prescriptions.upload': [new Blob(['x']), {}],
     'admin.products.uploadImage': ['probe-id', new Blob(['x'])],
+    // SPEC-12 B
+    'dataTools.importProducts': [new Blob(['sku\n']), { dryRun: true }],
   };
 
   beforeAll(async () => {

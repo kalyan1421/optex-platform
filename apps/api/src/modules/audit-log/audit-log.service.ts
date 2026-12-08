@@ -1,8 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { csvDocument } from '../../common/csv';
+import { toHttpException } from '../../common/supabase-error';
 import type { AuthUser } from '../../auth/auth-user';
 import type { AdminAuditLogQueryDto } from './dto/admin-audit-log-query.dto';
 import type { AuditLogEntryDto, PaginatedAuditLog } from './dto/audit-log-entry.dto';
+
+/** SPEC-12 B: cap on one audit-log CSV export. */
+const AUDIT_EXPORT_MAX_ROWS = 10_000;
 
 /** Fields `record()` accepts for one entry. */
 export interface RecordAuditEntryInput {
@@ -66,20 +71,64 @@ export class AuditLogService {
     }
   }
 
-  async listForAdmin(query: AdminAuditLogQueryDto): Promise<PaginatedAuditLog> {
-    const page = query.page ?? 1;
-    const pageSize = query.pageSize ?? 50;
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
+  /**
+   * SPEC-12 B: the viewer's filters as CSV, newest first, max 10k rows. The
+   * JSON columns are written as compact JSON text.
+   */
+  async exportForAdminCsv(query: AdminAuditLogQueryDto): Promise<string> {
+    const rows: AuditLogEntryDto[] = [];
+    const chunk = 1000;
+    for (let offset = 0; offset < AUDIT_EXPORT_MAX_ROWS; offset += chunk) {
+      const { data, error } = await this.adminQuery(query, false).range(
+        offset,
+        Math.min(offset + chunk, AUDIT_EXPORT_MAX_ROWS) - 1,
+      );
+      if (error) throw toHttpException(error);
+      const page = (data ?? []) as AuditLogEntryDto[];
+      rows.push(...page);
+      if (page.length < chunk) break;
+    }
+    const json = (v: unknown) => (v === null || v === undefined ? '' : JSON.stringify(v));
+    return csvDocument(
+      [
+        'created_at',
+        'action',
+        'resource_type',
+        'resource_id',
+        'actor_user_id',
+        'actor_role',
+        'branch_id',
+        'metadata',
+        'before',
+        'after',
+        'id',
+      ],
+      rows.map((r) => [
+        r.created_at,
+        r.action,
+        r.resource_type,
+        r.resource_id,
+        r.actor_user_id,
+        r.actor_role,
+        r.branch_id,
+        json(r.metadata),
+        json(r.before),
+        json(r.after),
+        r.id,
+      ]),
+    );
+  }
 
+  /** Shared filter builder for the viewer and the export (not async: a builder is a thenable). */
+  private adminQuery(query: AdminAuditLogQueryDto, withCount: boolean) {
     let builder = this.supabase.client
       .from('audit_log')
       .select(
         'id, actor_user_id, actor_role, action, resource_type, resource_id, branch_id, before, after, metadata, created_at',
-        { count: 'exact' },
+        withCount ? { count: 'exact' } : undefined,
       )
       .order('created_at', { ascending: false })
-      .range(from, to);
+      .order('id', { ascending: true });
 
     if (query.resourceType) builder = builder.eq('resource_type', query.resourceType);
     if (query.resourceId) builder = builder.eq('resource_id', query.resourceId);
@@ -87,6 +136,16 @@ export class AuditLogService {
     if (query.branchId) builder = builder.eq('branch_id', query.branchId);
     if (query.from) builder = builder.gte('created_at', query.from);
     if (query.to) builder = builder.lte('created_at', query.to);
+    return builder;
+  }
+
+  async listForAdmin(query: AdminAuditLogQueryDto): Promise<PaginatedAuditLog> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const builder = this.adminQuery(query, true).range(from, to);
 
     const { data, error, count } = await builder;
     if (error) {

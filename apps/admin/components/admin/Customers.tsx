@@ -15,6 +15,7 @@ import {
 import { Skeleton } from '../ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { ExportCsvButton } from './ExportCsvButton';
 import { useCurrentUser } from '@/lib/user-context';
 import { LoadError, Pager, errorMessage, toastError } from '@/lib/feedback';
 
@@ -197,9 +198,22 @@ export function Customers() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Customers</h2>
-        <p className="mt-1 text-gray-500">View and manage registered customer accounts</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Customers</h2>
+          <p className="mt-1 text-gray-500">View and manage registered customer accounts</p>
+        </div>
+        <ExportCsvButton
+          name="optex-customers"
+          fetchCsv={() =>
+            api.dataTools.customersCsv({
+              search: debouncedSearch || undefined,
+              status: statusFilter === 'all' ? undefined : statusFilter,
+              sort,
+              sortDir,
+            })
+          }
+        />
       </div>
 
       <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />

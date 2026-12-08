@@ -46,7 +46,7 @@ function ProductCard({ product }) {
         <WishlistToggle productId={product.id} className="absolute left-3 top-3 z-10 h-8 w-8" />
         <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
           <Image
-            src={getProductImageUrl(product)}
+            src={getProductImageUrl(product, undefined, '400')}
             alt={product.name}
             fill
             sizes="(min-width: 1024px) 22vw, 45vw"

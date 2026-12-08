@@ -56,6 +56,12 @@ export class CreateProductDto {
   @IsOptional()
   frame_shape?: string;
 
+  @ApiPropertyOptional({ description: 'Frame colour (migration 0099)' })
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  colour?: string;
+
   @ApiPropertyOptional({ description: 'Gender (men, women, unisex, kids)' })
   @IsString()
   @IsOptional()

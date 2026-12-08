@@ -39,7 +39,7 @@ export default function FeaturedProductsGrid({ products }) {
               style={{ borderRadius: '31px 31px 0 0' }}
             >
               <Image
-                src={getProductImageUrl(product)}
+                src={getProductImageUrl(product, undefined, '400')}
                 alt={product.name}
                 fill
                 sizes="(min-width: 1024px) 289px, 45vw"

@@ -213,7 +213,7 @@ export default function SearchAutocomplete({
                     }`}
                   >
                     <Image
-                      src={getProductImageUrl(product)}
+                      src={getProductImageUrl(product, undefined, '200')}
                       alt=""
                       width={44}
                       height={44}

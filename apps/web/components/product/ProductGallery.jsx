@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
-import { resolveImageUrl } from '@/lib/product-image';
+import { productImageVariant, resolveImageUrl } from '@/lib/product-image';
 
 export default function ProductGallery({ product }) {
   const images = useMemo(() => {
@@ -35,7 +35,7 @@ export default function ProductGallery({ product }) {
             className={`relative h-[102.9px] w-[102.9px] flex-shrink-0 snap-center rounded-[16px] border-[0.8px] bg-[#F5F5F5] p-[0.8px] transition-opacity ${selectedIndex === index ? 'border-brand-blue opacity-100' : 'border-[#D4D4D4] opacity-60 hover:opacity-100'}`}
           >
             <Image
-              src={resolveImageUrl(image)}
+              src={resolveImageUrl(productImageVariant(product, image, '200'))}
               alt={`${product.name} thumbnail ${index + 1}`}
               fill
               sizes="103px"

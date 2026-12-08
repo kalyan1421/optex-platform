@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { toHttpException } from '../../common/supabase-error';
+import { csvDocument, type CsvCell } from '../../common/csv';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { DASHBOARD_RANGE_DAYS, DashboardQueryDto, DashboardRange } from './dto/dashboard-query.dto';
 import { AnalyticsQueryDto } from './dto/analytics-query.dto';
@@ -99,12 +100,22 @@ export class AdminMetricsService {
    * dashboard chart (MISSING_FEATURES A-4).
    */
   async dashboard(query: DashboardQueryDto): Promise<DashboardResponse> {
-    const range = query.range ?? DashboardRange.Last30Days;
-    const days = DASHBOARD_RANGE_DAYS[range];
-    const to = new Date();
-    const from = new Date(to.getTime() - days * MS_PER_DAY);
-    const fromIso = from.toISOString();
-    const toIso = to.toISOString();
+    // SPEC-12 B: an explicit from/to wins over the preset and follows the
+    // analytics endpoint's rules (inclusive `to`, max 366 days).
+    const custom = Boolean(query.from || query.to);
+    const range: DashboardResponse['range'] = custom
+      ? 'custom'
+      : (query.range ?? DashboardRange.Last30Days);
+    let fromIso: string;
+    let toIso: string;
+    if (custom) {
+      ({ fromIso, toIso } = this.resolveAnalyticsRange({ from: query.from, to: query.to }));
+    } else {
+      const days = DASHBOARD_RANGE_DAYS[range as DashboardRange];
+      const to = new Date();
+      fromIso = new Date(to.getTime() - days * MS_PER_DAY).toISOString();
+      toIso = to.toISOString();
+    }
 
     const [paidOrders, customerCount, recentOrders, topProducts, snapshot] = await Promise.all([
       this.fetchPaidOrderRevenue(fromIso, toIso),
@@ -165,6 +176,74 @@ export class AdminMetricsService {
       orderVolumeByDay,
       revenueByCategory,
     };
+  }
+
+  /**
+   * SPEC-12 B: the analytics report for the selected range as one CSV. The
+   * report has four blocks of different shapes, so the file is long-format:
+   * a `section` column says which block a row belongs to and each block fills
+   * only the columns that apply to it.
+   */
+  async analyticsCsv(query: AnalyticsQueryDto): Promise<string> {
+    const report = await this.analytics(query);
+    const rows: CsvCell[][] = [
+      ['range', 'from', report.from, null, null, null, null, null],
+      ['range', 'to', report.to, null, null, null, null, null],
+      [
+        'summary',
+        'total',
+        null,
+        null,
+        report.summary.orderCount,
+        report.summary.unitsSold,
+        report.summary.totalRevenueKes,
+        null,
+      ],
+      [
+        'summary',
+        'average_order_value',
+        null,
+        null,
+        null,
+        null,
+        report.summary.averageOrderValueKes,
+        null,
+      ],
+      ...report.orderVolumeByDay.map((d): CsvCell[] => [
+        'orders_by_day',
+        d.date,
+        null,
+        null,
+        d.orders,
+        null,
+        d.revenueKes,
+        null,
+      ]),
+      ...report.topProducts.map((p): CsvCell[] => [
+        'top_products',
+        p.productId,
+        p.name,
+        p.sku,
+        null,
+        p.units,
+        p.revenueKes,
+        null,
+      ]),
+      ...report.revenueByCategory.map((c): CsvCell[] => [
+        'revenue_by_category',
+        c.categoryId,
+        c.categoryName,
+        null,
+        null,
+        c.units,
+        c.revenueKes,
+        c.growthPct,
+      ]),
+    ];
+    return csvDocument(
+      ['section', 'key', 'name', 'sku', 'orders', 'units', 'revenue_kes', 'growth_pct'],
+      rows,
+    );
   }
 
   // ───────────────────────── fetch helpers ──────────────────────────────────
