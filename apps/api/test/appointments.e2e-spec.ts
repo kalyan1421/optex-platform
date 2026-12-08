@@ -49,10 +49,25 @@ describe('Appointments (e2e)', () => {
     return { token: data.session!.access_token, email, id: data.user!.id };
   }
 
-  /** A future YYYY-MM-DD, far enough out that "today" edge cases never apply. */
+  /**
+   * Full-day, all-branch closures (public holidays seeded by 0087), loaded in
+   * beforeAll. futureDate skips them so a test never lands on, say, Jamhuri
+   * Day or Christmas, where the slots endpoint rightly offers nothing.
+   */
+  const closedDays = new Set<string>();
+
+  /**
+   * The n-th open day from today, as YYYY-MM-DD: far enough out that "today"
+   * edge cases never apply. Each test uses its own n, and skipping closures
+   * keeps distinct n mapped to distinct dates.
+   */
   function futureDate(daysAhead: number): string {
-    const d = new Date(Date.now() + daysAhead * 24 * 3600_000);
-    return d.toISOString().slice(0, 10);
+    let open = 0;
+    for (let i = 1; ; i++) {
+      const day = new Date(Date.now() + i * 24 * 3600_000).toISOString().slice(0, 10);
+      if (closedDays.has(day)) continue;
+      if (++open === daysAhead) return day;
+    }
   }
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -71,6 +86,14 @@ describe('Appointments (e2e)', () => {
       process.env.SUPABASE_SERVICE_ROLE_KEY as string,
       { auth: { persistSession: false } },
     );
+
+    const { data: closures, error: closuresError } = await db
+      .from('branch_closures')
+      .select('closed_on')
+      .is('branch_id', null)
+      .is('start_time', null);
+    if (closuresError) throw closuresError;
+    for (const c of closures ?? []) closedDays.add(c.closed_on as string);
 
     const primary = await newAccount();
     token = primary.token;
