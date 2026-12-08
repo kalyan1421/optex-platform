@@ -213,6 +213,8 @@ import type {
   ProductReportResponse,
 } from './reports-types';
 import { createOpsApi, type OpsApi } from './ops';
+// SPEC-12 C
+import { createFinanceApi, type FinanceApi } from './finance';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -392,6 +394,9 @@ export interface ApiClient {
   bookingOptions: BookingOptionsApi;
   /** R5 follow-ups: the customer's health-data consent. */
   consents: ConsentsApi;
+  // SPEC-12 C
+  /** Branch costs, branch P&L (`finance.costs`) and clinic utilisation (`reports.read`). */
+  finance: FinanceApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -1140,6 +1145,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     clinicSettings: createClinicSettingsApi(request),
     bookingOptions: createBookingOptionsApi(request),
     consents: createConsentsApi(request),
+    // SPEC-12 C
+    finance: createFinanceApi(request),
   };
 }
 

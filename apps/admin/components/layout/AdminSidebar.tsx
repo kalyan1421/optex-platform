@@ -24,6 +24,9 @@ import {
   PackageSearch,
   Trophy,
   Stethoscope,
+  Landmark,
+  Wallet,
+  Activity,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -32,7 +35,7 @@ import { createBrowserSupabase } from '@optex/db/browser';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/user-context';
-import { ROUTE_PERMISSIONS } from '@/lib/route-permissions';
+import { permissionForRoute } from '@/lib/route-permissions';
 
 /**
  * Each `item.id` is looked up in `lib/route-permissions.ts`'s
@@ -53,6 +56,10 @@ const navGroups = [
     items: [
       { id: 'reports/products', label: 'Product Analysis', icon: PackageSearch },
       { id: 'reports/branches', label: 'Branch Ranking', icon: Trophy },
+      // SPEC-12 C
+      { id: 'reports/pnl', label: 'Branch P&L', icon: Landmark },
+      { id: 'reports/branch-costs', label: 'Branch Costs', icon: Wallet },
+      { id: 'reports/clinic-utilisation', label: 'Clinic Utilisation', icon: Activity },
     ],
   },
   {
@@ -163,8 +170,9 @@ export default function AdminSidebar() {
           // "not held" — the sidebar starts empty and fills in once
           // `/auth/me` resolves, rather than flashing every item first.
           const visibleItems = group.items.filter((item) => {
-            // Nested items (`reports/products`) are gated by their top segment.
-            const permission = ROUTE_PERMISSIONS[item.id.split('/')[0]];
+            // Nested items (`reports/products`) are gated by their top segment
+            // unless the map names the nested route itself (`reports/pnl`).
+            const permission = permissionForRoute('/' + item.id);
             return !permission || hasPermission(permission);
           });
           if (visibleItems.length === 0) return null;
