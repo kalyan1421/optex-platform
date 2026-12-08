@@ -213,6 +213,18 @@ import type {
   ProductReportResponse,
 } from './reports-types';
 import { createOpsApi, type OpsApi } from './ops';
+// SPEC-12 D
+import {
+  createAdminNewsletterApi,
+  createAdminSupportContactApi,
+  createAdminTestimonialsApi,
+  createEngagementApi,
+  type AdminNewsletterApi,
+  type AdminSupportContactApi,
+  type AdminTestimonialsApi,
+  type EngagementApi,
+} from './engagement';
+// end SPEC-12 D
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -392,6 +404,10 @@ export interface ApiClient {
   bookingOptions: BookingOptionsApi;
   /** R5 follow-ups: the customer's health-data consent. */
   consents: ConsentsApi;
+  // SPEC-12 D
+  /** Testimonials, newsletter sign-up/unsubscribe, support contact (public). */
+  engagement: EngagementApi;
+  // end SPEC-12 D
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -746,6 +762,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     delivery: createAdminDeliveryApi(request),
     closures: createAdminClosuresApi(request),
     contentBlocks: createAdminContentBlocksApi(request),
+    // SPEC-12 D
+    testimonials: createAdminTestimonialsApi(request),
+    newsletter: createAdminNewsletterApi(request),
+    supportContact: createAdminSupportContactApi(request),
+    // end SPEC-12 D
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1140,6 +1161,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     clinicSettings: createClinicSettingsApi(request),
     bookingOptions: createBookingOptionsApi(request),
     consents: createConsentsApi(request),
+    // SPEC-12 D
+    engagement: createEngagementApi(request),
+    // end SPEC-12 D
   };
 }
 
@@ -1399,6 +1423,14 @@ export interface AdminApi {
   closures: AdminClosuresApi;
   /** Wave 4: editable policy text (`content.write`). */
   contentBlocks: AdminContentBlocksApi;
+  // SPEC-12 D
+  /** Storefront testimonials (`content.write`). */
+  testimonials: AdminTestimonialsApi;
+  /** Newsletter subscribers + CSV (`newsletter.read`). */
+  newsletter: AdminNewsletterApi;
+  /** WhatsApp support number (`content.write`). */
+  supportContact: AdminSupportContactApi;
+  // end SPEC-12 D
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;
