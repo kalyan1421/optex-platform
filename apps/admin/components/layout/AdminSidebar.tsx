@@ -24,6 +24,10 @@ import {
   PackageSearch,
   Trophy,
   Stethoscope,
+  // SPEC-12 D
+  Quote,
+  Mail,
+  MessageCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -79,6 +83,9 @@ const navGroups = [
     items: [
       { id: 'reviews', label: 'Reviews', icon: Star },
       { id: 'promotions', label: 'Promotions', icon: Tag },
+      // SPEC-12 D
+      { id: 'content/testimonials', label: 'Testimonials', icon: Quote },
+      { id: 'newsletter', label: 'Newsletter', icon: Mail },
     ],
   },
   {
@@ -90,9 +97,24 @@ const navGroups = [
       { id: 'audit-log', label: 'Audit Log', icon: ScrollText },
       { id: 'lenses-delivery', label: 'Lenses & Delivery', icon: Glasses },
       { id: 'content', label: 'Policy Pages', icon: BookOpenText },
+      // SPEC-12 D
+      { id: 'content/support', label: 'Support Contact', icon: MessageCircle },
     ],
   },
 ];
+
+/** Every item's href, to find the most specific match for the active state. */
+const ALL_HREFS = navGroups.flatMap((g) => g.items.map((i) => '/' + i.id));
+
+/**
+ * True when `href` is the longest nav href that `pathname` sits under, so
+ * `/content/testimonials` highlights Testimonials and not Policy Pages too.
+ */
+function isActiveHref(pathname: string, href: string): boolean {
+  const matches = (h: string) => pathname === h || pathname.startsWith(h + '/');
+  if (!matches(href)) return false;
+  return !ALL_HREFS.some((h) => h.length > href.length && matches(h));
+}
 
 export default function AdminSidebar() {
   const pathname = usePathname();
@@ -178,7 +200,7 @@ export default function AdminSidebar() {
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
                   const href = '/' + item.id;
-                  const isActive = pathname === href || pathname.startsWith(href + '/');
+                  const isActive = isActiveHref(pathname, href);
                   const badgeCount =
                     item.badge === 'lowStock'
                       ? lowStockCount

@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { publicApi } from '@/lib/api-server';
+import WhatsAppButton from '@/components/support/WhatsAppButton';
+import { loadWhatsappNumber } from '@/lib/support-server';
+import { productWhatsappMessage } from '@/lib/whatsapp';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
 import ProductPurchasePanel from '@/components/product/ProductPurchasePanel';
@@ -134,7 +137,10 @@ export default async function Page(props) {
     notFound();
   }
 
-  const { related, reviewsData } = await loadExtras(product.id);
+  const [{ related, reviewsData }, whatsappNumber] = await Promise.all([
+    loadExtras(product.id),
+    loadWhatsappNumber(),
+  ]);
   const similar = related.slice(0, 3);
   const { reviews, aggregate } = reviewsData;
   const mainImage = getProductImageUrl(product);
@@ -190,6 +196,8 @@ export default async function Page(props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      {/* SPEC-12 D: WhatsApp with the product name prefilled (hidden when unset). */}
+      <WhatsAppButton number={whatsappNumber} message={productWhatsappMessage(product.name)} />
       <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px]">
         {/* Breadcrumb */}
         <div className="mx-auto mb-[38px] flex w-full max-w-[1240px] items-center gap-[8px]">

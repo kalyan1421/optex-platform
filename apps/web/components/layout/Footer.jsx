@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import React from 'react';
 import CookieSettingsLink from '@/components/consent/CookieSettingsLink';
+import NewsletterForm from './NewsletterForm';
 
 /** Footer columns — every entry is a real page. */
 const COLUMNS = [
@@ -281,35 +282,16 @@ const Footer = () => {
                 margin: 0,
               }}
             >
-              Offers, eye-care tips and new collections by email — launching soon. In the meantime,
-              get in touch with any question.
+              Offers, eye-care tips and new collections by email. Unsubscribe any time; see our{' '}
+              <Link href="/privacy" className="underline hover:text-white">
+                privacy policy
+              </Link>
+              .
             </p>
           </div>
 
-          {/* No newsletter service exists yet, so nothing here submits or
-              pretends to subscribe anyone. */}
-          <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-end lg:w-[447.01px]">
-            <span
-              className="rounded-[32px] border border-white/20 px-[20px] py-[12px] text-white/70"
-              style={{ fontFamily: 'var(--font-montserrat), sans-serif', fontSize: '14px' }}
-            >
-              Newsletter coming soon
-            </span>
-            <Link
-              href="/contact"
-              className="flex items-center justify-center bg-[#E53935] text-white transition-transform hover:scale-105 active:scale-95"
-              style={{
-                width: '135.01px',
-                height: '46.6px',
-                borderRadius: '32px',
-                fontFamily: 'var(--font-poppins), sans-serif',
-                fontWeight: 600,
-                fontSize: '14px',
-              }}
-            >
-              Contact Us
-            </Link>
-          </div>
+          {/* SPEC-12 D: POST /api/newsletter (collect only for now). */}
+          <NewsletterForm />
         </div>
 
         {/* ROW 3: Copyright & Socials */}
