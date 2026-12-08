@@ -8,6 +8,7 @@ import { resolveImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import CancelOrder from '@/components/orders/CancelOrder';
+import RescheduleAppointment from '@/components/appointments/RescheduleAppointment';
 import { api } from '@/lib/api';
 import ProfileDetailsForm from '@/components/profile/ProfileDetailsForm';
 import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
@@ -1038,7 +1039,7 @@ export default function Page() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
                             <span
                               className={`inline-flex items-center rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${APPT_STATUS_STYLES[appt.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
                             >
@@ -1047,6 +1048,15 @@ export default function Page() {
                               />
                               {statusLabel(appt.status)}
                             </span>
+                            {/* SPEC-12 D: move it with the booking slot picker. */}
+                            <RescheduleAppointment
+                              appointment={appt}
+                              onRescheduled={(updated) =>
+                                setAppointments((prev) =>
+                                  prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)),
+                                )
+                              }
+                            />
                             <button
                               type="button"
                               onClick={() => handleCancelAppointment(appt.id)}

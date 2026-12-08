@@ -46,6 +46,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { LensesModule } from './modules/lenses/lenses.module';
+import { EngagementModule } from './modules/engagement/engagement.module';
 import { ContentModule } from './modules/content/content.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -166,6 +167,8 @@ import { SupabaseService } from './supabase/supabase.service';
     ContentModule,
     MessagingModule,
     ConsentsModule,
+    // SPEC-12 D: testimonials, newsletter, WhatsApp support number (0102-0103)
+    EngagementModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

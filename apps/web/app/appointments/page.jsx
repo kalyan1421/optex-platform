@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
+import SlotPicker, { useAvailableSlots } from '@/components/appointments/SlotPicker';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -147,31 +148,6 @@ const APPT_TYPES = [
   },
 ];
 
-/**
- * Render a 24h `HH:MM` slot returned by `GET /appointments/slots` as a
- * 12-hour display label. The slot grid itself comes from the API — it is
- * derived from the branch's opening hours for that weekday, minus times
- * already taken. Never generate candidate slots on the client: the server
- * is the only thing that knows a branch's hours or what is already booked.
- */
-function formatSlotLabel(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const suffix = h < 12 ? 'AM' : 'PM';
-  const displayH = h > 12 ? h - 12 : h === 0 ? 12 : h;
-  return `${displayH}:${String(m).padStart(2, '0')} ${suffix}`;
-}
-
-function todayString() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Nairobi',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
 function formatApptDate(dateStr, timeStr) {
   if (!dateStr || !timeStr) return '';
   const dt = new Date(`${dateStr}T${timeStr}:00+03:00`);
@@ -279,12 +255,14 @@ export default function Page() {
   const [time, setTime] = useState('');
   const [stepNotes, setStepNotes] = useState('');
 
-  // Real availability for the selected branch + date, from the API.
-  const [slots, setSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [slotsError, setSlotsError] = useState('');
-  /** Holiday / closure reason from the slots endpoint (migration 0087). */
-  const [closedReason, setClosedReason] = useState('');
+  // Real availability for the selected branch + date, from the API (shared
+  // with the profile's Reschedule dialog).
+  const availability = useAvailableSlots({
+    branchId: selectedBranch?.id,
+    date,
+    optometristId,
+  });
+  const { slots, loading: slotsLoading } = availability;
 
   // Step 3
   const [contactName, setContactName] = useState('');
@@ -378,52 +356,16 @@ export default function Page() {
   }, [user]);
 
   /**
-   * Load real availability whenever the branch or date changes.
-   *
-   * The server derives the slot grid from the branch's opening hours for that
-   * weekday and removes times already taken, so a slot shown here is a slot
-   * that can actually be booked. A stale in-flight response must never
-   * overwrite a newer one, hence the `cancelled` guard.
+   * Keep the chosen time only while it is still offered, so the customer
+   * cannot submit a time that has gone (or a time from another date).
    */
   useEffect(() => {
     if (!selectedBranch || !date) {
-      setSlots([]);
       setTime('');
-      setClosedReason('');
       return;
     }
-
-    let cancelled = false;
-    setSlotsLoading(true);
-    setSlotsError('');
-    setClosedReason('');
-
-    api.appointments
-      .slots({ branchId: selectedBranch.id, date, optometristId: optometristId || undefined })
-      .then((res) => {
-        if (cancelled) return;
-        const available = res.slots ?? [];
-        setSlots(available);
-        setClosedReason(res.closedReason ?? '');
-        // Keep the current choice only if it survived; otherwise clear it so
-        // the customer cannot submit a time that is no longer offered.
-        setTime((current) => (available.includes(current) ? current : ''));
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('slots lookup failed:', err);
-        setSlots([]);
-        setTime('');
-        setSlotsError('Could not load available times. Please try again.');
-      })
-      .finally(() => {
-        if (!cancelled) setSlotsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedBranch, date, optometristId]);
+    if (!slotsLoading) setTime((current) => (slots.includes(current) ? current : ''));
+  }, [selectedBranch, date, slots, slotsLoading]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -498,18 +440,8 @@ export default function Page() {
           ? `${err.message} Please pick another time${optometristId ? ' or choose "Any available"' : ''}.`
           : err?.message || 'Failed to book appointment. Please try again.',
       );
-      if (selectedBranch && date) {
-        api.appointments
-          .slots({ branchId: selectedBranch.id, date, optometristId: optometristId || undefined })
-          .then((res) => {
-            const available = res.slots ?? [];
-            setSlots(available);
-            setTime((current) => (available.includes(current) ? current : ''));
-          })
-          .catch(() => {
-            /* the error above is already shown */
-          });
-      }
+      // The effect above clears the time if it is no longer offered.
+      void availability.refresh();
     } finally {
       setSubmitting(false);
     }
@@ -522,8 +454,6 @@ export default function Page() {
     setOptometristId('');
     setDate('');
     setTime('');
-    setSlots([]);
-    setSlotsError('');
     setStepNotes('');
     setContactPhone('');
     setNotes('');
@@ -841,64 +771,15 @@ export default function Page() {
             )}
 
             {/* Date and time */}
-            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="appointment-date"
-                  className="text-brand-blue mb-1.5 block text-[13px] font-medium"
-                >
-                  Preferred Date
-                </label>
-                <input
-                  id="appointment-date"
-                  type="date"
-                  min={todayString()}
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="focus:border-brand-blue w-full rounded-xl border border-transparent bg-[#f3f4f6] px-4 py-3 text-[14px] text-gray-800 outline-none transition-colors focus:bg-white"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="appointment-time"
-                  className="text-brand-blue mb-1.5 block text-[13px] font-medium"
-                >
-                  Available Time
-                </label>
-                <select
-                  id="appointment-time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  disabled={!date || slotsLoading || slots.length === 0}
-                  className="focus:border-brand-blue w-full rounded-xl border border-transparent bg-[#f3f4f6] px-4 py-3 text-[14px] text-gray-800 outline-none transition-colors focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {!date && <option value="">Select a date first</option>}
-                  {date && slotsLoading && <option value="">Loading available times…</option>}
-                  {date && !slotsLoading && slots.length === 0 && (
-                    <option value="">No times available on this date</option>
-                  )}
-                  {date && !slotsLoading && slots.length > 0 && (
-                    <>
-                      <option value="">Select a time</option>
-                      {slots.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {formatSlotLabel(slot)}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-                {slotsError && <p className="mt-1.5 text-[12px] text-[#E53935]">{slotsError}</p>}
-                {date && !slotsLoading && !slotsError && slots.length === 0 && (
-                  <p
-                    className={`mt-1.5 text-[12px] ${closedReason ? 'font-semibold text-[#E53935]' : 'text-gray-500'}`}
-                  >
-                    {closedReason
-                      ? `Closed: ${closedReason}. Please pick another day.`
-                      : 'This branch is closed or fully booked on that date. Try another day.'}
-                  </p>
-                )}
-              </div>
+            <div className="mb-6">
+              <SlotPicker
+                idPrefix="appointment"
+                date={date}
+                onDateChange={setDate}
+                time={time}
+                onTimeChange={setTime}
+                availability={availability}
+              />
             </div>
 
             {/* Notes */}

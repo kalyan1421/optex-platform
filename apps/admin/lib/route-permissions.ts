@@ -33,7 +33,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   'audit-log': 'audit_log.read',
   // Wave 3: lens options + delivery fee editor (migration 0058).
   'lenses-delivery': 'settings.write',
-  // Wave 4: editable policy text (migration 0088).
+  // Wave 4: editable policy text (migration 0088). SPEC-12 D adds
+  // /content/testimonials and /content/support (WhatsApp) under the same gate.
   content: 'content.write',
   // SPEC-12 C: nested routes with their own permission. `permissionForRoute`
   // matches `segment/sub` before the top segment, so these override `reports`.
@@ -43,6 +44,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   // permissions, so they are matched before the top segment.
   'notifications/templates': 'notifications.templates',
   'notifications/broadcast': 'notifications.broadcast',
+  // SPEC-12 D: newsletter subscribers + CSV export (migration 0103).
+  newsletter: 'newsletter.read',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

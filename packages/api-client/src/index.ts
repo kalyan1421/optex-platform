@@ -25,3 +25,5 @@ export * from './finance';
 export * from './content-closures';
 // SPEC-12 E
 export * from './messaging';
+// SPEC-12 D
+export * from './engagement';

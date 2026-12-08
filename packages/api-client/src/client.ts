@@ -222,6 +222,18 @@ import {
   type AdminNotificationTemplatesApi,
   type AdminPushBroadcastsApi,
 } from './messaging';
+// SPEC-12 D
+import {
+  createAdminNewsletterApi,
+  createAdminSupportContactApi,
+  createAdminTestimonialsApi,
+  createEngagementApi,
+  type AdminNewsletterApi,
+  type AdminSupportContactApi,
+  type AdminTestimonialsApi,
+  type EngagementApi,
+} from './engagement';
+// end SPEC-12 D
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -404,6 +416,10 @@ export interface ApiClient {
   // SPEC-12 C
   /** Branch costs, branch P&L (`finance.costs`) and clinic utilisation (`reports.read`). */
   finance: FinanceApi;
+  // SPEC-12 D
+  /** Testimonials, newsletter sign-up/unsubscribe, support contact (public). */
+  engagement: EngagementApi;
+  // end SPEC-12 D
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -761,6 +777,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     // SPEC-12 E
     notificationTemplates: createAdminNotificationTemplatesApi(request),
     pushBroadcasts: createAdminPushBroadcastsApi(request),
+    // SPEC-12 D
+    testimonials: createAdminTestimonialsApi(request),
+    newsletter: createAdminNewsletterApi(request),
+    supportContact: createAdminSupportContactApi(request),
+    // end SPEC-12 D
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1157,6 +1178,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     consents: createConsentsApi(request),
     // SPEC-12 C
     finance: createFinanceApi(request),
+    // SPEC-12 D
+    engagement: createEngagementApi(request),
+    // end SPEC-12 D
   };
 }
 
@@ -1421,6 +1445,14 @@ export interface AdminApi {
   notificationTemplates: AdminNotificationTemplatesApi;
   /** Push broadcast (`notifications.broadcast`). */
   pushBroadcasts: AdminPushBroadcastsApi;
+  // SPEC-12 D
+  /** Storefront testimonials (`content.write`). */
+  testimonials: AdminTestimonialsApi;
+  /** Newsletter subscribers + CSV (`newsletter.read`). */
+  newsletter: AdminNewsletterApi;
+  /** WhatsApp support number (`content.write`). */
+  supportContact: AdminSupportContactApi;
+  // end SPEC-12 D
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;

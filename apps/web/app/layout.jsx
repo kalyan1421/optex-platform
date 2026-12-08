@@ -7,6 +7,8 @@ import { WishlistProvider } from '@/context/WishlistContext';
 import MainLayout from '@/components/layout/MainLayout';
 import CompareTray from '@/components/compare/CompareTray';
 import CookieConsent from '@/components/consent/CookieConsent';
+import WhatsAppButton from '@/components/support/WhatsAppButton';
+import { loadWhatsappNumber } from '@/lib/support-server';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { siteUrl } from '@/lib/site-url';
 import { BUSINESS } from '@/lib/business';
@@ -61,8 +63,10 @@ export const viewport = {
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
   const origin = siteUrl();
+  // SPEC-12 D: null (unset or unreachable) hides the WhatsApp button.
+  const whatsappNumber = await loadWhatsappNumber();
   return (
     <html lang="en" className={`${montserrat.variable} ${poppins.variable}`}>
       <head>
@@ -114,6 +118,7 @@ export default function RootLayout({ children }) {
               <CompareProvider>
                 <MainLayout>{children}</MainLayout>
                 <CompareTray />
+                <WhatsAppButton number={whatsappNumber} global />
               </CompareProvider>
             </WishlistProvider>
           </CartProvider>
