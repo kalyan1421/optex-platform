@@ -122,21 +122,32 @@ describe('Clinic (e2e)', () => {
       .eq('active', true)
       .limit(1)
       .single();
-    const { data: appt } = await db
-      .from('appointments')
-      .insert({
-        customer_id: customerId,
-        branch_id: branchId,
-        type: 'eye_test',
-        // Midday today in Nairobi: the queue is today's diary (Nairobi), and
-        // "an hour from now" falls on tomorrow when the suite runs after 23:00.
-        scheduled_at: `${new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' })}T09:00:00.000Z`,
-        status: 'confirmed',
-        consultation_type_id: type!.id,
-      })
-      .select('id')
-      .single();
-    appointmentId = appt!.id;
+    // Today in Nairobi: the queue is today's diary, and "an hour from now"
+    // falls on tomorrow when the suite runs after 23:00. This suite's rows are
+    // kept (see afterAll), so a fixed time fills its slot after a few runs:
+    // walk today's half-hour slots (UTC 03:00 = 06:00 Nairobi) until one has room.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+    const base = Date.parse(`${today}T03:00:00.000Z`);
+    let appt: { id: string } | null = null;
+    let lastError: unknown = null;
+    for (let i = 0; i < 36 && !appt; i++) {
+      const { data, error } = await db
+        .from('appointments')
+        .insert({
+          customer_id: customerId,
+          branch_id: branchId,
+          type: 'eye_test',
+          scheduled_at: new Date(base + i * 30 * 60_000).toISOString(),
+          status: 'confirmed',
+          consultation_type_id: type!.id,
+        })
+        .select('id')
+        .single<{ id: string }>();
+      appt = data;
+      lastError = error;
+    }
+    if (!appt) throw lastError ?? new Error('no free slot today for the clinic fixture');
+    appointmentId = appt.id;
   });
 
   afterAll(async () => {
