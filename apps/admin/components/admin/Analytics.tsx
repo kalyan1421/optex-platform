@@ -18,6 +18,7 @@ import {
 } from 'recharts';
 import { formatKes } from '@optex/ui';
 import { api } from '../../lib/api';
+import { ExportCsvButton } from './ExportCsvButton';
 import { LoadError, errorMessage } from '@/lib/feedback';
 import { CancellationReasons } from './analytics/CancellationReasons';
 import { Button } from '../ui/button';
@@ -78,9 +79,8 @@ export function Analytics() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  // `GET /admin/analytics` takes inclusive `from`/`to` (max 366 days);
-  // `GET /admin/dashboard` (payment-method split) only takes 7d/30d/90d, so a
-  // custom range uses the 90-day split and says so.
+  // `GET /admin/analytics` takes inclusive `from`/`to` (max 366 days), and
+  // since SPEC-12 B so does `GET /admin/dashboard` (payment-method split).
   const [preset, setPreset] = useState<RangePreset>('30d');
   const [customFrom, setCustomFrom] = useState(daysAgo(30));
   const [customTo, setCustomTo] = useState(isoDay(new Date()));
@@ -88,7 +88,6 @@ export function Analytics() {
 
   const from = preset === 'custom' ? customFrom : daysAgo(PRESET_DAYS[preset]);
   const to = preset === 'custom' ? customTo : isoDay(new Date());
-  const dashRange: '7d' | '30d' | '90d' = preset === 'custom' ? '90d' : preset;
   const customInvalid = preset === 'custom' && (!customFrom || !customTo || customFrom > customTo);
 
   useEffect(() => {
@@ -101,7 +100,10 @@ export function Analytics() {
     // breakdown; the analytics endpoint carries the 90-day series, the top
     // products and revenue-by-category (with a growth-vs-prior-window
     // comparison).
-    Promise.all([api.admin.dashboard({ range: dashRange }), api.admin.analytics({ from, to })])
+    Promise.all([
+      api.admin.dashboard(preset === 'custom' ? { from, to } : { range: preset }),
+      api.admin.analytics({ from, to }),
+    ])
       .then(([dash, an]) => {
         if (cancelled) return;
         setRangeLabel(
@@ -139,7 +141,7 @@ export function Analytics() {
     return () => {
       cancelled = true;
     };
-  }, [from, to, dashRange, customInvalid, reloadKey]);
+  }, [from, to, preset, customInvalid, reloadKey]);
 
   const ytdKPIs = [
     {
@@ -224,6 +226,10 @@ export function Analytics() {
               />
             </>
           )}
+          <ExportCsvButton
+            name="optex-analytics"
+            fetchCsv={() => api.dataTools.analyticsCsv({ from, to })}
+          />
         </div>
       </div>
 

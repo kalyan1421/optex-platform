@@ -153,7 +153,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                   className="relative block h-full w-full cursor-pointer"
                 >
                   <Image
-                    src={getProductImageUrl(product)}
+                    src={getProductImageUrl(product, undefined, '400')}
                     alt={product.name}
                     fill
                     sizes="(min-width: 1024px) 242px, (min-width: 640px) 45vw, 90vw"

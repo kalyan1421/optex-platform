@@ -11,6 +11,7 @@ import {
 import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
 import { sanitizeSearchTerm } from '../../common/search-term';
 import { toHttpException } from '../../common/supabase-error';
+import { csvDocument } from '../../common/csv';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -44,6 +45,31 @@ import {
   type AppointmentStatus,
   type AppointmentType,
 } from './dto/appointment.dto';
+
+/** SPEC-12 B: cap on one admin CSV export (same as the orders export). */
+const ADMIN_EXPORT_MAX_ROWS = 10_000;
+
+/**
+ * PostgREST returns an embedded to-one join as either an object or a
+ * single-element array depending on how it infers the relationship. Against
+ * the current schema both resolve to objects, so this is defensive — but the
+ * admin panel reads `row.customer?.full_name`, which is `undefined` on the
+ * array shape and would silently render every real booking as "Guest".
+ */
+function normalizeAdminAppointmentRows(data: unknown): AdminAppointmentDto[] {
+  type RawEmbed<T> = T | T[] | null;
+  type RawAdminAppointmentRow = Omit<AdminAppointmentDto, 'customer' | 'branch'> & {
+    customer: RawEmbed<NonNullable<AdminAppointmentDto['customer']>>;
+    branch: RawEmbed<NonNullable<AdminAppointmentDto['branch']>>;
+  };
+  const unwrap = <T>(embed: RawEmbed<T>): T | null =>
+    Array.isArray(embed) ? (embed[0] ?? null) : embed;
+  return ((data ?? []) as RawAdminAppointmentRow[]).map((row) => ({
+    ...row,
+    customer: unwrap(row.customer),
+    branch: unwrap(row.branch),
+  }));
+}
 
 /** Columns selected from `appointments`. Mirrors the schema exactly. */
 const APPOINTMENT_COLUMNS =
@@ -384,9 +410,95 @@ export class AppointmentsService {
       query.sortDir,
     );
 
+    const built = await this.adminAppointmentsQuery(query, user, sort, true);
+    if (!built) return paginated([], page, pageSize, 0);
+    const q = built.q;
+
+    const { data, error, count } = await q.range(from, to);
+    if (error) {
+      this.logger.error(`Failed to list appointments (admin): ${error.message}`);
+      throw new InternalServerErrorException('Failed to list appointments');
+    }
+
+    const rows = normalizeAdminAppointmentRows(data);
+    return paginated(rows, page, pageSize, count);
+  }
+
+  /**
+   * SPEC-12 B: the admin list's filters and branch scope as CSV (max 10k
+   * rows), so an export can never show a row the list would not.
+   */
+  async exportForAdminCsv(query: AdminAppointmentQueryDto, user: AuthUser): Promise<string> {
+    const sort = resolveSort(
+      query.sort,
+      { scheduled_at: 'scheduled_at', created_at: 'created_at', status: 'status' },
+      'scheduled_at',
+      query.sortDir,
+    );
+    const rows: AdminAppointmentDto[] = [];
+    const chunk = 1000;
+    for (let offset = 0; offset < ADMIN_EXPORT_MAX_ROWS; offset += chunk) {
+      // A fresh builder per chunk: `.range()` mutates the builder it is called on.
+      const built = await this.adminAppointmentsQuery(query, user, sort, false);
+      if (!built) break;
+      const { data, error } = await built.q.range(
+        offset,
+        Math.min(offset + chunk, ADMIN_EXPORT_MAX_ROWS) - 1,
+      );
+      if (error) throw toHttpException(error);
+      const page = normalizeAdminAppointmentRows(data);
+      rows.push(...page);
+      if (page.length < chunk) break;
+    }
+    return csvDocument(
+      [
+        'scheduled_at',
+        'status',
+        'type',
+        'branch',
+        'contact_name',
+        'contact_phone',
+        'customer_name',
+        'customer_email',
+        'customer_phone',
+        'notes',
+        'checked_in_at',
+        'created_at',
+        'appointment_id',
+      ],
+      rows.map((r) => [
+        r.scheduled_at,
+        r.status,
+        r.type,
+        r.branch?.name,
+        r.contact_name,
+        r.contact_phone,
+        r.customer?.full_name,
+        r.customer?.email,
+        r.customer?.phone,
+        r.notes,
+        r.checked_in_at,
+        r.created_at,
+        r.id,
+      ]),
+    );
+  }
+
+  /**
+   * Shared filter builder for the admin list and export. Returns the builder
+   * wrapped in an object (a PostgREST builder is a thenable, so returning it
+   * bare from an async function would run it), or null when the search
+   * reduced to nothing and the answer is an empty set.
+   */
+  private async adminAppointmentsQuery(
+    query: AdminAppointmentQueryDto,
+    user: AuthUser,
+    sort: { column: string; ascending: boolean },
+    withCount: boolean,
+  ) {
     let q = this.supabase.client
       .from('appointments')
-      .select(ADMIN_APPOINTMENT_COLUMNS, { count: 'exact' })
+      .select(ADMIN_APPOINTMENT_COLUMNS, withCount ? { count: 'exact' } : undefined)
       .order(sort.column, { ascending: sort.ascending })
       .order('id', { ascending: true });
 
@@ -410,43 +522,14 @@ export class AppointmentsService {
     // Search: contact name/phone on the booking, or the linked customer's
     // name/email/phone (resolved first — PostgREST cannot OR across an embed).
     const term = sanitizeSearchTerm(query.search);
-    if (query.search?.trim() && !term) return paginated([], page, pageSize, 0);
+    if (query.search?.trim() && !term) return null;
     if (term) {
       const clauses = [`contact_name.ilike.*${term}*`, `contact_phone.ilike.*${term}*`];
       const customerIds = await this.searchCustomerIds(term);
       if (customerIds.length > 0) clauses.push(`customer_id.in.(${customerIds.join(',')})`);
       q = q.or(clauses.join(','));
     }
-
-    const { data, error, count } = await q.range(from, to);
-    if (error) {
-      this.logger.error(`Failed to list appointments (admin): ${error.message}`);
-      throw new InternalServerErrorException('Failed to list appointments');
-    }
-
-    // PostgREST returns an embedded to-one join as either an object or a
-    // single-element array depending on how it infers the relationship. Against
-    // the current schema both of these resolve to objects, so this is defensive
-    // rather than a live fix — but the admin panel reads
-    // `row.customer?.full_name`, which is `undefined` on the array shape and
-    // would silently render every real booking as "Guest". Adding a second FK
-    // to `customers` is enough to flip the inference, so normalise both shapes
-    // here, the same way reviews and inventory already do.
-    type RawEmbed<T> = T | T[] | null;
-    type RawAdminAppointmentRow = Omit<AdminAppointmentDto, 'customer' | 'branch'> & {
-      customer: RawEmbed<NonNullable<AdminAppointmentDto['customer']>>;
-      branch: RawEmbed<NonNullable<AdminAppointmentDto['branch']>>;
-    };
-
-    const unwrap = <T>(embed: RawEmbed<T>): T | null =>
-      Array.isArray(embed) ? (embed[0] ?? null) : embed;
-
-    const rows = ((data ?? []) as unknown as RawAdminAppointmentRow[]).map((row) => ({
-      ...row,
-      customer: unwrap(row.customer),
-      branch: unwrap(row.branch),
-    }));
-    return paginated(rows, page, pageSize, count);
+    return { q };
   }
 
   /** Customer ids whose name, email or phone matches `term` (max 200). */

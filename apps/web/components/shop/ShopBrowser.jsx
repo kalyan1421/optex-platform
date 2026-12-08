@@ -212,7 +212,7 @@ export default function ShopBrowser({ products, categories }) {
                       className="relative block h-full w-full overflow-hidden"
                     >
                       <Image
-                        src={getProductImageUrl(product)}
+                        src={getProductImageUrl(product, undefined, '400')}
                         alt={product.name}
                         fill
                         sizes="(min-width: 1024px) 22vw, 45vw"

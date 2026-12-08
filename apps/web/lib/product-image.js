@@ -50,7 +50,27 @@ export function resolveImageUrl(img, fallback = PRODUCT_PLACEHOLDER) {
   return `${base}/storage/v1/object/public/product-images${img}`;
 }
 
-/** Resolve a product's first catalogue image to a displayable URL. */
-export function getProductImageUrl(product, fallback = PRODUCT_PLACEHOLDER) {
-  return resolveImageUrl(product?.images?.[0], fallback);
+/**
+ * SPEC-12 B: an uploaded image's resized WebP copy. Uploads since migration
+ * 0099 store the 1200 px copy in `images[]` and every size in
+ * `product.image_variants[mainUrl]` (`1200`, `800`, `400`, `200`). Anything
+ * without an entry (the owner frames under /products/, seed images) is
+ * returned as it is.
+ *
+ * @param {object} product
+ * @param {string | null | undefined} img  one entry of `product.images`
+ * @param {'1200' | '800' | '400' | '200'} [size]  omit for the main image
+ */
+export function productImageVariant(product, img, size) {
+  if (!img || !size) return img;
+  return product?.image_variants?.[img]?.[size] ?? img;
+}
+
+/**
+ * Resolve a product's first catalogue image to a displayable URL. Pass a
+ * `size` where the slot is small: `'400'` for cards, `'200'` for thumbnails.
+ */
+export function getProductImageUrl(product, fallback = PRODUCT_PLACEHOLDER, size) {
+  const first = product?.images?.[0];
+  return resolveImageUrl(productImageVariant(product, first, size), fallback);
 }

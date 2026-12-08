@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Header, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../../auth/decorators';
 import { AdminMetricsService } from './admin-metrics.service';
@@ -39,5 +39,17 @@ export class AdminMetricsController {
   @ApiOkResponse({ description: 'Analytics report for the requested date range' })
   analytics(@Query() query: AnalyticsQueryDto): Promise<AnalyticsResponse> {
     return this.metrics.analytics(query);
+  }
+
+  /** SPEC-12 B: the analytics report for the same range as CSV. */
+  @RequirePermission('analytics.read')
+  @Get('analytics/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="optex-analytics.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Analytics report as CSV (same range as the report)' })
+  @ApiOkResponse({ description: 'text/csv' })
+  analyticsExport(@Query() query: AnalyticsQueryDto): Promise<string> {
+    return this.metrics.analyticsCsv(query);
   }
 }

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 import { Skeleton } from '../ui/skeleton';
 import { TableSkeleton } from '../ui/table-skeleton';
 import {
@@ -71,12 +72,24 @@ function statusLabel(s: string) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** `YYYY-MM-DD` in local time. */
+function isoDay(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-KE', { day: '2-digit', month: 'short' });
 }
 
 export function Dashboard() {
-  const [period, setPeriod] = useState<'7D' | '30D' | '90D'>('7D');
+  const [period, setPeriod] = useState<'7D' | '30D' | '90D' | 'Custom'>('7D');
+  // SPEC-12 B: a custom from/to next to the presets (inclusive, max 366 days).
+  const [customFrom, setCustomFrom] = useState(() =>
+    isoDay(new Date(Date.now() - 30 * 86_400_000)),
+  );
+  const [customTo, setCustomTo] = useState(() => isoDay(new Date()));
+  const customInvalid = period === 'Custom' && (!customFrom || !customTo || customFrom > customTo);
   const [stats, setStats] = useState<DashboardResponse | null>(null);
   const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
@@ -92,12 +105,17 @@ export function Dashboard() {
   // the payment-method breakdown together, so the four parallel Supabase reads
   // this replaced are now a single round-trip.
   useEffect(() => {
+    if (customInvalid) return;
     let cancelled = false;
     setChartLoading(true);
     setLoadError(null);
 
     api.admin
-      .dashboard({ range: period.toLowerCase() as '7d' | '30d' | '90d' })
+      .dashboard(
+        period === 'Custom'
+          ? { from: customFrom, to: customTo }
+          : { range: period.toLowerCase() as '7d' | '30d' | '90d' },
+      )
       .then((d) => {
         if (cancelled) return;
         setStats(d);
@@ -129,7 +147,7 @@ export function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [period, reloadKey]);
+  }, [period, customFrom, customTo, customInvalid, reloadKey]);
 
   // Low-stock count (wave 3) — only for roles that can open the inventory.
   const { ready, hasPermission } = useCurrentUser();
@@ -253,22 +271,50 @@ export function Dashboard() {
                 <CardTitle>Revenue Overview</CardTitle>
                 <CardDescription>Daily revenue (KES) + order count</CardDescription>
               </div>
-              <div className="flex gap-1">
-                {(['7D', '30D', '90D'] as const).map((p) => (
-                  <Button
-                    key={p}
-                    variant={period === p ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setPeriod(p)}
-                    className={period === p ? 'bg-[#141776] hover:bg-[#0f1258]' : ''}
-                  >
-                    {p}
-                  </Button>
-                ))}
+              <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex gap-1" role="group" aria-label="Date range">
+                  {(['7D', '30D', '90D', 'Custom'] as const).map((p) => (
+                    <Button
+                      key={p}
+                      variant={period === p ? 'default' : 'outline'}
+                      size="sm"
+                      aria-pressed={period === p}
+                      onClick={() => setPeriod(p)}
+                      className={period === p ? 'bg-[#141776] hover:bg-[#0f1258]' : ''}
+                    >
+                      {p}
+                    </Button>
+                  ))}
+                </div>
+                {period === 'Custom' && (
+                  <>
+                    <Input
+                      type="date"
+                      aria-label="From date"
+                      value={customFrom}
+                      max={customTo || undefined}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="h-8 w-36"
+                    />
+                    <Input
+                      type="date"
+                      aria-label="To date"
+                      value={customTo}
+                      min={customFrom || undefined}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="h-8 w-36"
+                    />
+                  </>
+                )}
               </div>
             </div>
           </CardHeader>
           <CardContent>
+            {customInvalid && (
+              <p className="mb-2 text-sm text-amber-700">
+                Pick a start date on or before the end date.
+              </p>
+            )}
             {chartLoading ? (
               <Skeleton className="h-[280px] w-full" />
             ) : (

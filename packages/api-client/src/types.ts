@@ -87,6 +87,11 @@ export interface Product {
   /** Number of approved reviews. Maintained alongside `rating_avg`. */
   rating_count: number;
   created_at: string;
+  // SPEC-12 B
+  /** Frame colour (migration 0099). */
+  colour?: string | null;
+  /** Resized copies per main image URL (migration 0099); see `ProductImageVariants`. */
+  image_variants?: Record<string, Record<string, string>>;
   [key: string]: unknown;
 }
 
@@ -1446,6 +1451,11 @@ export type DashboardRange = '7d' | '30d' | '90d';
 /** Query for `GET /admin/dashboard` (`DashboardQueryDto`). */
 export interface DashboardQuery {
   range?: DashboardRange;
+  // SPEC-12 B
+  /** Custom window start (ISO-8601). With `to`, overrides `range`; the response says `range: 'custom'`. */
+  from?: string;
+  /** Custom window end, inclusive (ISO-8601). */
+  to?: string;
 }
 
 /** A single high-level KPI tile (`DashboardKpis`). */

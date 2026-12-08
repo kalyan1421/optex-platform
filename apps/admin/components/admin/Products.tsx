@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../ui/textarea';
 import { Switch } from '../ui/switch';
 import { api } from '../../lib/api';
+import { ProductImportDialog } from './ProductImportDialog';
 import { useCurrentUser } from '@/lib/user-context';
 import { resolveProductImage } from '@/lib/product-image';
 import { LoadError, errorMessage } from '@/lib/feedback';
@@ -674,6 +675,7 @@ export function Products() {
   const canWrite = hasPermission('products.write');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -847,12 +849,24 @@ export function Products() {
           <p className="mt-1 text-gray-500">Manage your product catalog</p>
         </div>
         {canWrite && (
-          <Button onClick={() => setAddOpen(true)} className="bg-[#141776] hover:bg-[#0f1258]">
-            <Plus className="mr-2 h-4 w-4" />
-            Add Product
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />
+              Import CSV
+            </Button>
+            <Button onClick={() => setAddOpen(true)} className="bg-[#141776] hover:bg-[#0f1258]">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Product
+            </Button>
+          </div>
         )}
       </div>
+
+      <ProductImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={() => setReloadKey((k) => k + 1)}
+      />
 
       <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 

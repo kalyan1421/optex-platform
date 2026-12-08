@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { api } from '@/lib/api';
+import { ExportCsvButton } from './ExportCsvButton';
 import { Input } from '../ui/input';
 import { LoadError, errorMessage } from '@/lib/feedback';
 import type { AdminStaff, AuditLogEntry } from '@optex/api-client';
@@ -130,11 +131,24 @@ export function AuditLog() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Audit Log</h2>
-        <p className="mt-1 text-gray-500">
-          Every privileged action, retained indefinitely. Read-only.
-        </p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Audit Log</h2>
+          <p className="mt-1 text-gray-500">
+            Every privileged action, retained indefinitely. Read-only.
+          </p>
+        </div>
+        <ExportCsvButton
+          name="optex-audit-log"
+          fetchCsv={() =>
+            api.dataTools.auditLogCsv({
+              resourceType: resourceType === ALL_RESOURCE_TYPES ? undefined : resourceType,
+              actorUserId: actor === ALL_ACTORS ? undefined : actor,
+              from: fromDate ? startOfDayIso(fromDate) : undefined,
+              to: toDate ? endOfDayIso(toDate) : undefined,
+            })
+          }
+        />
       </div>
 
       <Card>

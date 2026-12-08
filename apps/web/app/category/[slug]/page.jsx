@@ -203,7 +203,7 @@ export default async function CategoryPage(props) {
 // ── Product Card ──────────────────────────────────────────────────────────────
 
 function ProductCard({ product }) {
-  const image = getProductImageUrl(product);
+  const image = getProductImageUrl(product, undefined, '400');
 
   return (
     <div className="group flex flex-col rounded-[25px] border border-[#ddd] bg-white p-2.5 transition-all duration-500 hover:-translate-y-0.5 hover:shadow-xl">

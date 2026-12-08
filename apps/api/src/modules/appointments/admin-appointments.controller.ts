@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -40,6 +40,18 @@ export class AdminAppointmentsController {
     @CurrentUser() user: AuthUser,
   ): Promise<Paginated<AdminAppointmentDto>> {
     return this.appointments.listForAdmin(query, user);
+  }
+
+  /** SPEC-12 B: the list's filters and branch scope as CSV (max 10k rows). */
+  @RequirePermission('appointments.read')
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="optex-appointments.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export appointments as CSV (same filters as the list)' })
+  @ApiOkResponse({ description: 'text/csv' })
+  export(@Query() query: AdminAppointmentQueryDto, @CurrentUser() user: AuthUser): Promise<string> {
+    return this.appointments.exportForAdminCsv(query, user);
   }
 
   @RequirePermission('appointments.write')
