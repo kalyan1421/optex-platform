@@ -20,4 +20,6 @@ export * from './lenses';
 export * from './reports-types';
 export * from './clinic';
 export * from './ops';
+// SPEC-12 C
+export * from './finance';
 export * from './content-closures';

@@ -35,6 +35,10 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   'lenses-delivery': 'settings.write',
   // Wave 4: editable policy text (migration 0088).
   content: 'content.write',
+  // SPEC-12 C: nested routes with their own permission. `permissionForRoute`
+  // matches `segment/sub` before the top segment, so these override `reports`.
+  'reports/pnl': 'finance.costs',
+  'reports/branch-costs': 'finance.costs',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */
@@ -43,10 +47,16 @@ export function routeSegment(pathname: string): string | null {
   return segment ?? null;
 }
 
-/** The permission required for a pathname, or `null` if the route isn't in the map (public/unknown). */
+/**
+ * The permission required for a pathname, or `null` if the route isn't in the
+ * map (public/unknown). A two-segment entry (`reports/pnl`) wins over the top
+ * segment's (`reports`).
+ */
 export function permissionForRoute(pathname: string): string | null {
-  const segment = routeSegment(pathname);
-  return segment ? (ROUTE_PERMISSIONS[segment] ?? null) : null;
+  const parts = pathname.split('/').filter(Boolean);
+  if (parts.length === 0) return null;
+  const nested = parts.length > 1 ? ROUTE_PERMISSIONS[`${parts[0]}/${parts[1]}`] : undefined;
+  return nested ?? ROUTE_PERMISSIONS[parts[0]] ?? null;
 }
 
 /** The first route (in this object's declared order) a permission set can reach. */
