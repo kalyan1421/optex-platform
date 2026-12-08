@@ -479,6 +479,9 @@ export interface AdminOrderDetail extends OrderDetail {
   prescription: AdminOrderPrescription | null;
   /** Wave 4: manual refunds recorded against the order, oldest first. */
   refunds: AdminOrderRefund[];
+  // SPEC-12 A
+  /** Every status the order entered, oldest first, with who moved it. */
+  statusHistory: AdminOrderStatusHistoryEntry[];
 }
 
 /** One manual refund on the admin order detail (Optex does not refund automatically). */
@@ -540,6 +543,9 @@ export interface TrackingStage {
   label: string;
   completed: boolean;
   current: boolean;
+  // SPEC-12 A
+  /** When the order first reached this stage; null if not reached (or skipped). */
+  at: string | null;
 }
 
 /** Tracking timeline for an order (`OrderTrackingView`). */
@@ -550,7 +556,38 @@ export interface OrderTracking {
   paymentStatus: string;
   cancelled: boolean;
   stages: TrackingStage[];
+  // SPEC-12 A
+  /** Every status the order entered, oldest first. */
+  history: OrderStatusHistoryEntry[];
 }
+
+// SPEC-12 A — order status history (migration 0098)
+
+/** One status an order entered (`GET /orders/:id/tracking` → `history`). */
+export interface OrderStatusHistoryEntry {
+  status: string;
+  at: string;
+}
+
+/** Who moved an order to a status. */
+export type OrderStatusActorType = 'customer' | 'staff' | 'system';
+
+/** One history row on the admin order detail (`GET /admin/orders/:id` → `statusHistory`). */
+export interface AdminOrderStatusHistoryEntry {
+  id: string;
+  /** null for the order's first status (set at checkout). */
+  fromStatus: string | null;
+  status: string;
+  at: string;
+  actorType: OrderStatusActorType;
+  /** Auth user id of the customer or staff member; null for system. */
+  actorId: string | null;
+  /** Staff member's name, when the actor is staff and is in the directory. */
+  actorName: string | null;
+  note: string | null;
+}
+
+// end SPEC-12 A
 
 /** Query for `GET /orders` (`ListOrdersQueryDto`). */
 export interface ListOrdersQuery {

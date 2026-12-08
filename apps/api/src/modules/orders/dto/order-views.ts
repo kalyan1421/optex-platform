@@ -114,6 +114,23 @@ export interface AdminOrderDetailView extends OrderDetailView {
   prescription: AdminOrderPrescriptionView | null;
   /** Wave 4: manual refunds recorded against the order, oldest first. */
   refunds: AdminOrderRefundView[];
+  /** SPEC-12 A: every status the order entered, oldest first, with who moved it. */
+  statusHistory: AdminOrderStatusHistoryView[];
+}
+
+/** SPEC-12 A: one `order_status_history` row for the admin order page. */
+export interface AdminOrderStatusHistoryView {
+  id: string;
+  /** null for the order's first status (set at checkout). */
+  fromStatus: string | null;
+  status: string;
+  at: string;
+  actorType: 'customer' | 'staff' | 'system';
+  /** Auth user id of the customer or staff member; null for system. */
+  actorId: string | null;
+  /** Staff member's name from the staff directory, when the actor is staff. */
+  actorName: string | null;
+  note: string | null;
 }
 
 /** One manual refund (0091). Optex does not refund automatically. */
@@ -182,6 +199,18 @@ export interface TrackingStageView {
   completed: boolean;
   /** true if this is the order's current stage. */
   current: boolean;
+  /**
+   * SPEC-12 A: when the order first reached this stage, from
+   * `order_status_history`. null for a stage not reached yet, and for one the
+   * order skipped — never an invented date.
+   */
+  at: string | null;
+}
+
+/** SPEC-12 A: one status the order entered (`GET /orders/:id/tracking`). */
+export interface OrderStatusHistoryEntryView {
+  status: string;
+  at: string;
 }
 
 /** Tracking timeline for an order (`GET /orders/:id/tracking`). */
@@ -192,4 +221,6 @@ export interface OrderTrackingView {
   paymentStatus: string;
   cancelled: boolean;
   stages: TrackingStageView[];
+  /** SPEC-12 A: every status the order entered, oldest first. */
+  history: OrderStatusHistoryEntryView[];
 }
