@@ -169,6 +169,7 @@ describe('PROMO_CODES_ENABLED', () => {
       {} as never,
       { settingsRow: async () => DEFAULT_DELIVERY_SETTINGS } as never,
       {} as never,
+      {} as never, // SPEC-12 F DeliveryService (unused on these paths)
     );
     await expect(
       orders.checkout('auth-1', {

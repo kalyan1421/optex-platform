@@ -222,10 +222,9 @@ class _SourceStep extends ConsumerWidget {
 ///
 /// Both sources refused is the only combination with genuinely no path
 /// forward inside the app, so that is the case that gets the route out to
-/// Settings. On iOS that is a real button. On Android there is no URL scheme
-/// for the app's settings page and this slice cannot add the package that
-/// would provide one, so the customer gets exact written directions instead —
-/// worse, but honest, and still a way through.
+/// Settings: a real "Open settings" button on both platforms
+/// (`permission_handler`). If the OS refuses to open it, the customer gets
+/// exact written directions instead — still a way through.
 class _PermissionHelp extends StatelessWidget {
   const _PermissionHelp({required this.block});
 
@@ -262,10 +261,10 @@ class _OpenSettingsButton extends StatefulWidget {
 }
 
 class _OpenSettingsButtonState extends State<_OpenSettingsButton> {
-  /// Set when the settings page could not be opened, which is always the case
-  /// on Android. Written directions replace the button rather than sitting
-  /// underneath a button that does nothing.
-  bool _showManualSteps = !Platform.isIOS;
+  /// Set when the settings page could not be opened. Written directions
+  /// replace the button rather than sitting underneath a button that does
+  /// nothing.
+  bool _showManualSteps = false;
 
   Future<void> _open() async {
     final bool ok = await openAppSettingsPage();

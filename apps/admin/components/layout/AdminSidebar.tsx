@@ -33,6 +33,7 @@ import {
   Quote,
   Mail,
   MessageCircle,
+  Truck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -108,6 +109,8 @@ const navGroups = [
       { id: 'staff', label: 'Staff', icon: UserCog },
       { id: 'audit-log', label: 'Audit Log', icon: ScrollText },
       { id: 'lenses-delivery', label: 'Lenses & Delivery', icon: Glasses },
+      // SPEC-12 F
+      { id: 'settings/delivery', label: 'Delivery Zones', icon: Truck },
       { id: 'content', label: 'Policy Pages', icon: BookOpenText },
       // SPEC-12 D
       { id: 'content/support', label: 'Support Contact', icon: MessageCircle },

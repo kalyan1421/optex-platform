@@ -29,3 +29,5 @@ export * from './messaging';
 export * from './engagement';
 // SPEC-12 B
 export * from './data-tools';
+// SPEC-12 F
+export * from './delivery-zones';

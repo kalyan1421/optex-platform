@@ -167,6 +167,60 @@ class ShippingDetails {
   }
 }
 
+/// How the order is fulfilled (`OrderDetailView.delivery`, SPEC-12 F).
+///
+/// Absent on an API older than migration 0106: [OrderDelivery.fromJson]
+/// returns null and the screens show what they showed before.
+class OrderDelivery {
+  const OrderDelivery({
+    required this.option,
+    this.zoneName,
+    this.stationName,
+    this.stationAddress,
+    this.stationProvider,
+    this.sameDay = false,
+  });
+
+  /// `delivery` (home), `pickup` (branch) or `station` (pickup station).
+  final String option;
+  final String? zoneName;
+  final String? stationName;
+  final String? stationAddress;
+  final String? stationProvider;
+  final bool sameDay;
+
+  bool get isStation => option == 'station' && stationName != null;
+
+  /// One line for the order detail and receipt, or null when there is
+  /// nothing beyond the address to say.
+  String? get summary {
+    if (isStation) {
+      final StringBuffer b = StringBuffer('Pickup station: $stationName');
+      if (stationAddress != null) b.write(', $stationAddress');
+      if (stationProvider != null) b.write(' ($stationProvider)');
+      return b.toString();
+    }
+    if (sameDay) return 'Same-day delivery';
+    return null;
+  }
+
+  static OrderDelivery? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    String? str(Object? v) =>
+        v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final Object? zone = raw['zone'];
+    final Object? station = raw['pickupStation'];
+    return OrderDelivery(
+      option: str(raw['option']) ?? 'delivery',
+      zoneName: zone is Map ? str(zone['name']) : null,
+      stationName: station is Map ? str(station['name']) : null,
+      stationAddress: station is Map ? str(station['address']) : null,
+      stationProvider: station is Map ? str(station['provider']) : null,
+      sameDay: raw['sameDay'] == true,
+    );
+  }
+}
+
 /// Compact order row from `GET /orders` (`OrderSummaryView`).
 class OrderSummary {
   const OrderSummary({
@@ -270,6 +324,8 @@ class OrderDetail extends OrderSummary {
     this.promoCode,
     this.shipping,
     this.notes,
+    this.paymentReference,
+    this.delivery,
   });
 
   final num subtotalKes;
@@ -279,6 +335,12 @@ class OrderDetail extends OrderSummary {
   final ShippingDetails? shipping;
   final String? notes;
   final List<OrderItem> items;
+
+  /// Proof of payment once paid (M-Pesa receipt, Pesapal code, `COD-…`).
+  final String? paymentReference;
+
+  /// Pickup station / same-day choice (SPEC-12 F); null on older APIs.
+  final OrderDelivery? delivery;
 
   factory OrderDetail.fromJson(Map<String, dynamic> json) {
     final List<OrderItem> items =
@@ -305,6 +367,10 @@ class OrderDetail extends OrderSummary {
       promoCode: json['promoCode'] as String?,
       shipping: ShippingDetails.fromJson(json['shipping']),
       notes: json['notes'] as String?,
+      paymentReference: json['paymentReference'] is String
+          ? json['paymentReference'] as String
+          : null,
+      delivery: OrderDelivery.fromJson(json['delivery']),
       items: items,
     );
   }

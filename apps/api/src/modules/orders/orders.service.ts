@@ -23,6 +23,7 @@ import {
 import { CartService } from '../cart/cart.service';
 import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
 import { LensesService } from '../lenses/lenses.service';
+import { DeliveryService } from '../delivery/delivery.service';
 import type { ClientChannel } from '../../common/client-info';
 import {
   isUnknownColumnError,
@@ -54,6 +55,7 @@ import {
   AdminOrderStatusHistoryView,
   AdminOrderSummaryView,
   CheckoutResultView,
+  OrderDeliveryView,
   OrderDetailView,
   OrderItemView,
   OrderPaymentTransactionView,
@@ -217,6 +219,7 @@ export class OrdersService {
     private readonly cart: CartService,
     private readonly lenses: LensesService,
     private readonly templates: NotificationTemplatesService,
+    private readonly delivery: DeliveryService,
   ) {}
 
   /** C8: cash on delivery offered unless `COD_ENABLED` is exactly 'false'. */
@@ -233,16 +236,20 @@ export class OrdersService {
   private async assertWithinCodLimit(
     authUserId: string,
     deliveryOption: CheckoutDeliveryOption,
+    choice: { county: string | null; stationId: string | null; sameDay: boolean },
   ): Promise<void> {
     const max = this.config.get('COD_MAX_KES', { infer: true });
     if (!max) return;
     const cart = await this.cart.getCart(authUserId);
-    // Same fee rule place_order applies (0059 `delivery_fee_kes`).
-    const shipping = computeDeliveryFee(
-      await this.lenses.settingsRow(),
-      Number(cart.subtotalKes ?? 0),
-      deliveryOption,
-    );
+    // Same fee place_order charges: SPEC-12 F `delivery_quote()` (0107), which
+    // equals 0059's `delivery_fee_kes` when no zone applies.
+    const { feeKes: shipping } = await this.delivery.quote({
+      subtotalKes: Number(cart.subtotalKes ?? 0),
+      option: deliveryOption,
+      county: choice.county,
+      stationId: choice.stationId,
+      sameDay: choice.sameDay,
+    });
     const total = round2(Number(cart.totalKes ?? 0) + shipping);
     if (total > max) {
       throw new BadRequestException({
@@ -307,7 +314,24 @@ export class OrdersService {
     if (deliveryOption === CheckoutDeliveryOption.PICKUP) {
       computeDeliveryFee(await this.lenses.settingsRow(), 0, 'pickup');
     }
-    if (isCod) await this.assertWithinCodLimit(authUserId, deliveryOption);
+    // SPEC-12 F: a station only with the station option, same-day only with
+    // home delivery. place_order (delivery_quote) re-checks both and prices them.
+    const stationId =
+      deliveryOption === CheckoutDeliveryOption.STATION ? (dto.pickupStationId ?? null) : null;
+    const sameDay = dto.sameDay === true;
+    if (sameDay && deliveryOption !== CheckoutDeliveryOption.DELIVERY) {
+      throw new BadRequestException({
+        code: 'SAME_DAY_UNAVAILABLE',
+        message: 'Same-day delivery is only available for home delivery.',
+      });
+    }
+    if (isCod) {
+      await this.assertWithinCodLimit(authUserId, deliveryOption, {
+        county: dto.shippingAddress.county ?? null,
+        stationId,
+        sameDay,
+      });
+    }
     const shipping = {
       name: dto.shippingAddress.name,
       phone: dto.shippingAddress.phone,
@@ -329,6 +353,9 @@ export class OrdersService {
       p_shipping: shipping,
       p_delivery_option: deliveryOption,
       p_promo_code: promoCode,
+      // SPEC-12 F (0107): sent only when a station or same-day was chosen, so
+      // a plain checkout makes exactly the call it always did.
+      ...(stationId || sameDay ? { p_delivery: { stationId, sameDay } } : {}),
     });
     if (error) {
       throw this.checkoutError(error);
@@ -544,6 +571,9 @@ export class OrdersService {
         id, order_number, status, payment_status, payment_method,
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes, refunded_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id,
+        same_day_delivery,
+        delivery_zone:delivery_zones ( id, name ),
+        pickup_station:pickup_stations ( id, name, address, provider ),
         order_items (
           id, product_id, quantity, unit_price_kes, lens_option, lens_selection, lens_price_kes,
           product:products ( id, slug, name, brand, images )
@@ -1281,7 +1311,9 @@ export class OrdersService {
         id, order_number, status, payment_status, payment_method,
         subtotal_kes, discount_kes, vat_kes, shipping_kes, total_kes, refunded_kes,
         promo_code, shipping, notes, payment_reference, created_at, customer_id, branch_id,
-        mpesa_ref, pesapal_id,
+        mpesa_ref, pesapal_id, same_day_delivery,
+        delivery_zone:delivery_zones ( id, name ),
+        pickup_station:pickup_stations ( id, name, address, provider ),
         customer:customers!customer_id ( id, email, full_name, phone ),
         branch:branches ( id, name ),
         order_items (
@@ -1383,6 +1415,7 @@ export class OrdersService {
       shipping: row.shipping ?? null,
       notes: row.notes ?? null,
       paymentReference: row.payment_status === 'paid' ? (row.payment_reference ?? null) : null,
+      delivery: toDeliveryView(row),
       itemCount,
       createdAt: row.created_at,
       expiresAt: orderExpiresAt(row, this.paymentTtlMinutes),
@@ -1530,6 +1563,10 @@ interface OrderDetailRow {
   payment_reference: string | null;
   created_at: string;
   customer_id: string;
+  /** SPEC-12 F (0106). Optional so a row read without them still maps. */
+  same_day_delivery?: boolean | null;
+  delivery_zone?: { id: string; name: string } | null;
+  pickup_station?: { id: string; name: string; address: string; provider: string } | null;
   order_items: Array<{
     id: string;
     product_id: string;
@@ -1546,4 +1583,28 @@ interface OrderDetailRow {
       images: string[] | null;
     } | null;
   }> | null;
+}
+
+/**
+ * SPEC-12 F: how the order is fulfilled. The option is what checkout recorded
+ * in `shipping.deliveryOption` (orders before it existed are home delivery);
+ * zone, station and same-day are the columns `place_order` stored (0107).
+ */
+function toDeliveryView(row: OrderDetailRow): OrderDeliveryView {
+  const recorded = (row.shipping as { deliveryOption?: unknown } | null)?.deliveryOption;
+  const option: OrderDeliveryView['option'] =
+    recorded === 'pickup' || recorded === 'station' ? recorded : 'delivery';
+  return {
+    option: row.pickup_station ? 'station' : option,
+    zone: row.delivery_zone ? { id: row.delivery_zone.id, name: row.delivery_zone.name } : null,
+    pickupStation: row.pickup_station
+      ? {
+          id: row.pickup_station.id,
+          name: row.pickup_station.name,
+          address: row.pickup_station.address,
+          provider: row.pickup_station.provider,
+        }
+      : null,
+    sameDay: row.same_day_delivery === true,
+  };
 }

@@ -200,6 +200,7 @@ describe('OrdersService (review #2, #6)', () => {
       {} as never,
       { settingsRow: async () => DEFAULT_DELIVERY_SETTINGS } as never,
       {} as never,
+      {} as never, // SPEC-12 F DeliveryService (unused on these paths)
     );
     return { db, svc };
   }

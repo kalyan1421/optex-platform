@@ -12,6 +12,7 @@ import { getProductImageUrl } from '@/lib/product-image';
 import CancelOrder from '@/components/orders/CancelOrder';
 import BuyAgainButton from '@/components/orders/BuyAgainButton';
 import { api } from '@/lib/api';
+import { describeOrderDelivery } from '@/lib/delivery';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
 
@@ -221,6 +222,8 @@ export default function OrderTrackingPage() {
           created_at: detail.createdAt,
           reached_at: firstReached(tracking?.history),
           shipping: detail.shipping,
+          // SPEC-12 F: pickup station / same-day line, or null.
+          delivery_note: describeOrderDelivery(detail.delivery),
           order_items: (detail.items ?? []).map((item) => ({
             id: item.id,
             quantity: item.quantity,
@@ -654,6 +657,9 @@ export default function OrderTrackingPage() {
                 )}
                 {shippingAddr.city && (
                   <p className="text-[14px] font-medium text-gray-600">{shippingAddr.city}</p>
+                )}
+                {order.delivery_note && (
+                  <p className="text-[14px] font-bold text-[#141776]">{order.delivery_note}</p>
                 )}
                 {shippingAddr.phone && (
                   <p className="mt-4 border-t border-gray-100 pt-4 text-[13px] text-gray-400">

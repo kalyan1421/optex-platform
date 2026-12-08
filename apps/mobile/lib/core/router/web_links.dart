@@ -6,6 +6,7 @@ import 'routes.dart';
 /// The storefront and the app grew separate path vocabularies: the web has
 /// `/profile`, `/order-confirmation/<id>`, `/orders/<id>/receipt` and
 /// `/branch-locator`; the app has `/account`, `/orders/<id>` and `/branches`.
+/// (`/orders/<id>/receipt` exists in both since SPEC-12 F.)
 /// When the OS hands the app a verified `https://<storefront>/...` link it
 /// arrives in the web's vocabulary, so it has to be mapped before go_router sees
 /// it — otherwise a shared "my order" link opens the app on the 404 page.
@@ -67,9 +68,7 @@ String? appRouteForPath(String path, {String query = ''}) {
     ['orders', final String id] => Routes.orderDetailOf(id),
     ['orders', final String id, 'tracking'] => Routes.orderTrackingOf(id),
     ['orders', final String id, 'confirmation'] => Routes.orderDetailOf(id),
-    // The storefront's printable receipt has no app screen; the order detail
-    // carries the same lines and totals.
-    ['orders', final String id, 'receipt'] => Routes.orderDetailOf(id),
+    ['orders', final String id, 'receipt'] => Routes.orderReceiptOf(id),
     // The storefront's post-checkout page. In the app the confirmation screen
     // belongs to the checkout flow, so a link opens the order itself.
     ['order-confirmation', final String id] => Routes.orderDetailOf(id),

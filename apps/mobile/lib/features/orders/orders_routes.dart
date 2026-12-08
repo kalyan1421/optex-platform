@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/routes.dart';
 import '../../core/widgets/async_views.dart';
 import 'ui/order_detail_screen.dart';
+import 'ui/order_receipt_screen.dart';
 import 'ui/order_tracking_screen.dart';
 import 'ui/orders_screen.dart';
 
@@ -43,6 +44,15 @@ List<RouteBase> ordersRoutes() => <RouteBase>[
       return id == null
           ? const _MissingOrder()
           : OrderTrackingScreen(orderId: id);
+    },
+  ),
+  GoRoute(
+    path: Routes.orderReceipt,
+    builder: (BuildContext context, GoRouterState state) {
+      final String? id = _orderId(state);
+      return id == null
+          ? const _MissingOrder()
+          : OrderReceiptScreen(orderId: id);
     },
   ),
 ];

@@ -140,7 +140,8 @@ describe('HealthController.ready probes resolve_payment_attention (0096)', () =>
   it('reports 0096 missing when PostgREST does not know the function', async () => {
     const db = healthDb({ code: 'PGRST202', message: 'Could not find the function' });
     const res = await new HealthController(db as never).ready();
-    expect(res.missingMigrations).toEqual(['0096']);
+    // Every function probe fails in this fake, so 0107's (SPEC-12 F) is listed too.
+    expect(res.missingMigrations).toEqual(['0096', '0107']);
     expect(db.rpc).toHaveBeenCalledWith('resolve_payment_attention', expect.any(Object));
   });
 

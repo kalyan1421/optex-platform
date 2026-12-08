@@ -78,7 +78,19 @@ export interface OrderDetailView extends OrderSummaryView {
    * `MOCK…` in test mode.
    */
   paymentReference: string | null;
+  /** SPEC-12 F: delivery option, zone, pickup station and same-day choice. */
+  delivery: OrderDeliveryView;
   items: OrderItemView[];
+}
+
+/** SPEC-12 F: how an order is fulfilled (migrations 0106–0107). */
+export interface OrderDeliveryView {
+  /** `delivery` = home delivery, `pickup` = branch pickup, `station` = courier pickup station. */
+  option: 'delivery' | 'pickup' | 'station';
+  /** The zone whose fee priced the order; null for the flat fee or branch pickup. */
+  zone: { id: string; name: string } | null;
+  pickupStation: { id: string; name: string; address: string; provider: string } | null;
+  sameDay: boolean;
 }
 
 /** Admin list row: an order summary plus the customer's contact details. */

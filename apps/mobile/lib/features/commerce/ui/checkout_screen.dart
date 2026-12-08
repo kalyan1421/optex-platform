@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../domain/cart.dart';
 import '../domain/checkout_draft.dart';
+import '../domain/delivery_options.dart';
 import '../domain/order.dart';
 import '../domain/payment_attempt.dart';
 import '../state/cart_providers.dart';
@@ -19,6 +20,7 @@ import '../state/checkout_providers.dart';
 import '../state/payment_providers.dart';
 import 'pesapal_webview_screen.dart';
 import 'widgets/delivery_quote_card.dart';
+import 'widgets/zone_delivery_card.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/payment_method_picker.dart';
 import 'widgets/payment_panel.dart';
@@ -92,12 +94,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     if (address == null) {
       if (form?.isMissingBranch ?? false) {
         _snack('Choose the branch you want to collect from.');
+      } else if (form?.isMissingStation ?? false) {
+        _snack('Choose the pickup station you want to collect from.');
       }
       return;
     }
+    final CheckoutState current = ref.read(checkoutControllerProvider);
+    final DeliveryOptions options =
+        ref.read(deliveryOptionsProvider).value ?? DeliveryOptions.none;
+    // Same-day goes out only while the address's zone still offers it, so a
+    // county edit after ticking it cannot send a choice the server refuses.
+    final bool sameDay =
+        current.delivery == DeliveryOption.delivery &&
+        current.sameDay &&
+        options.sameDayOfferedFor(address.county);
     final Order? order = await ref
         .read(checkoutControllerProvider.notifier)
-        .placeOrder(address);
+        .placeOrder(
+          address,
+          pickupStationId: form?.selectedStationId,
+          sameDay: sameDay,
+        );
     if (order == null || !mounted) return;
     final String? savedId = form?.selectedAddressId;
     if (savedId != null) {
@@ -406,6 +423,22 @@ class _FormStage extends ConsumerWidget {
         ?.fullName;
     final PaymentsConfig config =
         ref.watch(paymentsConfigProvider).value ?? PaymentsConfig.fallback;
+    // SPEC-12 F. Loading or failed reads as "no zones": today's checkout.
+    final DeliveryOptions zones =
+        ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
+    final bool pickupInStore = cart.delivery?.pickupInStore ?? true;
+    final bool stationsOffered = zones.hasStations;
+    if ((checkout.delivery == DeliveryOption.station && !stationsOffered) ||
+        (checkout.delivery == DeliveryOption.pickup && !pickupInStore)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => controller.selectDelivery(DeliveryOption.delivery),
+      );
+    }
+    final bool zonePriced =
+        zones.hasZones &&
+        (checkout.delivery == DeliveryOption.station ||
+            (checkout.delivery == DeliveryOption.delivery &&
+                zones.zoneForCounty(checkout.county) != null));
     // COD first when the server offers it (contract C8).
     final List<PaymentMethodOption> options =
         PaymentMethodOption.forWireMethods(config.methods);
@@ -449,19 +482,37 @@ class _FormStage extends ConsumerWidget {
         SegmentedButton<DeliveryOption>(
           segments: <ButtonSegment<DeliveryOption>>[
             for (final DeliveryOption option in DeliveryOption.values)
-              // Store pickup can be switched off in the admin panel.
-              if (option != DeliveryOption.pickup ||
-                  (cart.delivery?.pickupInStore ?? true))
+              // Store pickup can be switched off in the admin panel; the
+              // station option exists only when stations are configured.
+              if ((option != DeliveryOption.pickup || pickupInStore) &&
+                  (option != DeliveryOption.station || stationsOffered))
                 ButtonSegment<DeliveryOption>(
                   value: option,
-                  label: Text(option.label),
+                  label: Text(
+                    stationsOffered && option == DeliveryOption.pickup
+                        ? 'Branch'
+                        : stationsOffered && option == DeliveryOption.delivery
+                        ? 'Deliver'
+                        : option.label,
+                  ),
                 ),
           ],
           selected: <DeliveryOption>{checkout.delivery},
           onSelectionChanged: (Set<DeliveryOption> selection) =>
               controller.selectDelivery(selection.first),
         ),
-        if (cart.delivery != null) ...<Widget>[
+        if (zonePriced) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          ZoneDeliveryCard(
+            options: zones,
+            option: checkout.delivery,
+            subtotalKes: cart.subtotalKes,
+            county: checkout.county,
+            stationId: checkout.stationId,
+            sameDay: checkout.sameDay,
+            onSameDayChanged: controller.setSameDay,
+          ),
+        ] else if (cart.delivery != null) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           DeliveryQuoteCard(
             quote: cart.delivery!,
@@ -473,6 +524,9 @@ class _FormStage extends ConsumerWidget {
           key: formKey,
           delivery: checkout.delivery,
           initialName: customerName,
+          stations: zones.stations,
+          onCountyChanged: controller.setCounty,
+          onStationChanged: controller.selectStation,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text('Payment', style: theme.textTheme.titleMedium),

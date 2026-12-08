@@ -8,6 +8,7 @@ import '../../../core/providers.dart';
 import '../data/checkout_repository.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/customer_error_copy.dart';
+import '../domain/delivery_options.dart';
 import '../domain/order.dart';
 import 'cart_providers.dart';
 import 'payment_providers.dart';
@@ -70,6 +71,13 @@ final FutureProvider<List<PickupBranch>> pickupBranchesProvider =
       (Ref ref) => ref.watch(checkoutRepositoryProvider).pickupBranches(),
     );
 
+/// Delivery zones and pickup stations (SPEC-12 F). Never fails: an error
+/// reads as [DeliveryOptions.none], so checkout behaves as it always did.
+final FutureProvider<DeliveryOptions> deliveryOptionsProvider =
+    FutureProvider<DeliveryOptions>(
+      (Ref ref) => ref.watch(checkoutRepositoryProvider).deliveryOptions(),
+    );
+
 /// Checkout as the customer sees it: a form, then an order, then a payment.
 class CheckoutState {
   const CheckoutState({
@@ -80,9 +88,22 @@ class CheckoutState {
     this.error,
     this.stockRejection,
     this.notice,
+    this.sameDay = false,
+    this.county = '',
+    this.stationId,
   });
 
   final DeliveryOption delivery;
+
+  /// Same-day ticked (home delivery only; sent only while the zone offers it).
+  final bool sameDay;
+
+  /// The county typed in the form, for the zone fee display. Display only:
+  /// the server reads the county from the shipping address it is sent.
+  final String county;
+
+  /// The pickup station chosen in the form, for the fee display.
+  final String? stationId;
   final PaymentMethodOption method;
 
   /// The order, once `POST /checkout` has succeeded.
@@ -122,10 +143,16 @@ class CheckoutState {
     String? error,
     String? stockRejection,
     String? notice,
+    bool? sameDay,
+    String? county,
+    String? stationId,
     bool clearOrder = false,
     bool clearMessages = false,
   }) => CheckoutState(
     delivery: delivery ?? this.delivery,
+    sameDay: sameDay ?? this.sameDay,
+    county: county ?? this.county,
+    stationId: stationId ?? this.stationId,
     method: method ?? this.method,
     order: clearOrder ? null : (order ?? this.order),
     placing: placing ?? this.placing,
@@ -157,6 +184,21 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(delivery: option);
   }
 
+  void setSameDay(bool value) {
+    if (state.isLocked) return;
+    state = state.copyWith(sameDay: value);
+  }
+
+  void selectStation(String stationId) {
+    if (state.isLocked) return;
+    state = state.copyWith(stationId: stationId);
+  }
+
+  void setCounty(String county) {
+    if (state.isLocked || county == state.county) return;
+    state = state.copyWith(county: county);
+  }
+
   /// Switches the rail. Legal at any time, including after the order exists:
   /// `assertPayable` only checks that the order is unpaid and still
   /// `pending_payment`, not which method it was created with, and a successful
@@ -172,7 +214,11 @@ class CheckoutController extends Notifier<CheckoutState> {
   /// return is the whole safety property: every caller (first attempt, retry
   /// after a timeout, switch from M-Pesa to Pesapal) funnels through here, and
   /// only the first one reaches `POST /checkout`.
-  Future<Order?> placeOrder(ShippingAddress address) async {
+  Future<Order?> placeOrder(
+    ShippingAddress address, {
+    String? pickupStationId,
+    bool sameDay = false,
+  }) async {
     final Order? existing = state.order;
     if (existing != null) return existing;
     if (state.placing) return null;
@@ -183,6 +229,8 @@ class CheckoutController extends Notifier<CheckoutState> {
         method: state.method,
         address: address,
         delivery: state.delivery,
+        pickupStationId: pickupStationId,
+        sameDay: sameDay,
         // Sent from the cart's applied promo because `place_order` does not
         // read the cart's stored code — it only applies what checkout passes.
         // Omitting it is how the web checkout once billed the undiscounted
@@ -227,6 +275,9 @@ class CheckoutController extends Notifier<CheckoutState> {
       // genuinely gone: `copyWith` reads null as "leave it alone".
       state = CheckoutState(
         delivery: state.delivery,
+        sameDay: state.sameDay,
+        county: state.county,
+        stationId: state.stationId,
         method: state.method,
         order: fresh,
         notice: fresh.awaitsPayment

@@ -13,6 +13,7 @@ enum LegalPage {
   returns('Returns & refunds', '/returns'),
   delivery('Delivery information', '/delivery'),
   warranty('Warranty', '/warranty'),
+  faq('Frequently asked questions', '/faq'),
   accountDeletion('Delete your account (web)', '/account-deletion');
 
   const LegalPage(this.label, this.path);
@@ -37,6 +38,8 @@ Future<void> openWebPage(Uri uri) async {
   } catch (_) {
     // Fall through to the message below.
   }
-  showAppMessage("Couldn't open ${uri.host}. Check your connection.",
-      isError: true);
+  showAppMessage(
+    "Couldn't open ${uri.host}. Check your connection.",
+    isError: true,
+  );
 }

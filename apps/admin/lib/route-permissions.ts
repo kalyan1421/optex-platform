@@ -46,6 +46,8 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   'notifications/broadcast': 'notifications.broadcast',
   // SPEC-12 D: newsletter subscribers + CSV export (migration 0103).
   newsletter: 'newsletter.read',
+  // SPEC-12 F: /settings/delivery (delivery zones + pickup stations, 0106).
+  settings: 'settings.write',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

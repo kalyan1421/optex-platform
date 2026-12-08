@@ -47,6 +47,7 @@ import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { LensesModule } from './modules/lenses/lenses.module';
 import { EngagementModule } from './modules/engagement/engagement.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
 import { ContentModule } from './modules/content/content.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -169,6 +170,8 @@ import { SupabaseService } from './supabase/supabase.service';
     ConsentsModule,
     // SPEC-12 D: testimonials, newsletter, WhatsApp support number (0102-0103)
     EngagementModule,
+    // SPEC-12 F: delivery zones + pickup stations (0106–0107)
+    DeliveryModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorize.

@@ -22,11 +22,8 @@ AddToCartIntent intentFor(
   lens: lens,
 );
 
-/// Runs the commerce slice's handler, if one has been registered.
-///
-/// TODO(commerce): when `addToCartHandlerProvider` is overridden this becomes
-/// a real mutation. Until then it reports plainly that the cart is not wired
-/// up, which is the whole of this slice's cart responsibility.
+/// Runs the commerce slice's handler (wired in `main.dart`). Without one
+/// (tests, previews) it reports plainly that the cart is not wired up.
 Future<void> performAddToCart(
   BuildContext context,
   WidgetRef ref,

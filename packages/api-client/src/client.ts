@@ -198,6 +198,13 @@ import {
   type AdminLensOptionsApi,
   type LensesApi,
 } from './lenses';
+// SPEC-12 F
+import {
+  createAdminDeliveryZonesApi,
+  createDeliveryApi,
+  type AdminDeliveryZonesApi,
+  type DeliveryApi,
+} from './delivery-zones';
 import {
   createAdminClosuresApi,
   createAdminContentBlocksApi,
@@ -425,6 +432,9 @@ export interface ApiClient {
   /** Testimonials, newsletter sign-up/unsubscribe, support contact (public). */
   engagement: EngagementApi;
   // end SPEC-12 D
+  // SPEC-12 F
+  /** Delivery zones and pickup stations offered at checkout (public). */
+  delivery: DeliveryApi;
 }
 
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
@@ -777,6 +787,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   const admin: AdminApi = {
     lensOptions: createAdminLensOptionsApi(request),
     delivery: createAdminDeliveryApi(request),
+    // SPEC-12 F
+    deliveryZones: createAdminDeliveryZonesApi(request),
     closures: createAdminClosuresApi(request),
     contentBlocks: createAdminContentBlocksApi(request),
     // SPEC-12 E
@@ -1188,6 +1200,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     // SPEC-12 D
     engagement: createEngagementApi(request),
     // end SPEC-12 D
+    // SPEC-12 F
+    delivery: createDeliveryApi(request),
   };
 }
 
@@ -1443,6 +1457,9 @@ export interface AdminApi {
   lensOptions: AdminLensOptionsApi;
   /** Delivery settings editor — `settings.write`. */
   delivery: AdminDeliveryApi;
+  // SPEC-12 F
+  /** Delivery zones and pickup stations — `settings.write`. */
+  deliveryZones: AdminDeliveryZonesApi;
   /** Wave 4: public holidays / closures (`appointments.read` / `.settings`). */
   closures: AdminClosuresApi;
   /** Wave 4: editable policy text (`content.write`). */

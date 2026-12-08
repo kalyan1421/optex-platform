@@ -39,6 +39,7 @@ import type {
   AdminOrderDetail,
   AdminOrderStatusHistoryEntry,
   AdminOrderSummary,
+  OrderDelivery,
   AuditLogEntry,
   OrderStatus,
 } from '@optex/api-client';
@@ -115,6 +116,19 @@ const paymentColors: Record<string, string> = {
 };
 
 const TH = 'px-3 py-3 text-left text-sm font-medium text-gray-700';
+
+/**
+ * SPEC-12 F: one line for the order's delivery choice. `delivery` is optional
+ * here so a detail from an API without it still renders.
+ */
+function deliveryMethodLabel(delivery: OrderDelivery | null | undefined): string {
+  if (!delivery) return 'Home delivery';
+  if (delivery.option === 'pickup') return 'Branch pickup';
+  const s = delivery.pickupStation;
+  if (s) return `Pickup station: ${s.name}, ${s.address} (${s.provider})`;
+  const zone = delivery.zone ? ` · ${delivery.zone.name} zone` : '';
+  return delivery.sameDay ? `Same-day delivery${zone}` : `Home delivery${zone}`;
+}
 
 /** Shipping jsonb persisted at checkout ({ name, phone, address, city, ... }). */
 type ShippingJSON = {
@@ -810,6 +824,13 @@ export function Orders() {
                     ]
                       .filter(Boolean)
                       .join(', ') || '—'}
+                  </p>
+                </div>
+                {/* SPEC-12 F: how the order is fulfilled. */}
+                <div className="col-span-2">
+                  <p className="text-xs text-gray-500">Delivery Method</p>
+                  <p className="font-medium" data-testid="order-delivery-method">
+                    {deliveryMethodLabel(detail?.delivery)}
                   </p>
                 </div>
               </div>

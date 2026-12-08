@@ -9,6 +9,7 @@ import { describeLens } from '@/lib/lenses';
 import { useAuth } from '@/context/AuthContext';
 import { BUSINESS } from '@/lib/business';
 import { paymentState } from '@/lib/payments';
+import { describeOrderDelivery } from '@/lib/delivery';
 
 const METHOD = { mpesa: 'M-Pesa', pesapal: 'Pesapal (card/mobile)', cod: 'Cash on delivery' };
 const STATE_LABEL = {
@@ -118,6 +119,10 @@ export default function ReceiptPage() {
             {shipping.address ? <p>{shipping.address}</p> : null}
             {shipping.city || shipping.county ? (
               <p>{[shipping.city, shipping.county].filter(Boolean).join(', ')}</p>
+            ) : null}
+            {/* SPEC-12 F: pickup station or same-day choice. */}
+            {describeOrderDelivery(order.delivery) ? (
+              <p className="mt-1 font-semibold">{describeOrderDelivery(order.delivery)}</p>
             ) : null}
           </div>
           <div>
