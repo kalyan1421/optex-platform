@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../domain/checkout_draft.dart';
+import '../domain/delivery_options.dart';
 import '../domain/order.dart';
 
 /// `POST /checkout` plus the order read-back it needs.
@@ -30,6 +31,8 @@ class CheckoutRepository {
     required ShippingAddress address,
     required DeliveryOption delivery,
     String? promoCode,
+    String? pickupStationId,
+    bool sameDay = false,
   }) async {
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
       '/checkout',
@@ -37,6 +40,11 @@ class CheckoutRepository {
         'paymentMethod': method.wire,
         'deliveryOption': delivery.wire,
         'shippingAddress': address.toJson(),
+        // SPEC-12 F: the station picks the zone; same-day only for home
+        // delivery. The server re-checks both (zone, cutoff) and prices them.
+        if (delivery == DeliveryOption.station && pickupStationId != null)
+          'pickupStationId': pickupStationId,
+        if (delivery == DeliveryOption.delivery && sameDay) 'sameDay': true,
         if (promoCode != null && promoCode.trim().isNotEmpty)
           'promoCode': promoCode.trim(),
       },
@@ -52,6 +60,20 @@ class CheckoutRepository {
       '/orders/$orderId',
     );
     return Order.fromJson(json);
+  }
+
+  /// Delivery zones and pickup stations (`GET /delivery/options`, public).
+  /// Any failure reads as "no zones", which is today's flat-fee checkout.
+  Future<DeliveryOptions> deliveryOptions() async {
+    try {
+      final dynamic json = await _api.get<dynamic>(
+        '/delivery/options',
+        auth: false,
+      );
+      return DeliveryOptions.fromJson(json);
+    } on Object {
+      return DeliveryOptions.none;
+    }
   }
 
   /// Active branches, for the collect-from-a-branch option.

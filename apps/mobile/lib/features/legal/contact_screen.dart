@@ -6,6 +6,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_spacing.dart';
 import '../account/ui/widgets/validators.dart';
+import '../support/whatsapp.dart';
 
 /// `POST /contact` (public, 5/hour per caller). Forwards to the shop's inbox.
 class ContactRepository {
@@ -127,10 +128,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Message sent',
-                      style: theme.textTheme.titleLarge,
-                    ),
+                    Text('Message sent', style: theme.textTheme.titleLarge),
                     const SizedBox(height: AppSpacing.sm),
                     const Text(
                       "Thanks — we'll reply by email as soon as we can.",
@@ -145,6 +143,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 children: <Widget>[
+                  // SPEC-12 F: hidden unless the shop's WhatsApp number is set.
+                  const WhatsAppButton(),
                   if (_error != null) ...<Widget>[
                     Text(
                       _error!,
@@ -159,8 +159,9 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     enabled: !_sending,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(labelText: 'Your name'),
-                    validator: (String? v) =>
-                        (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
+                    validator: (String? v) => (v == null || v.trim().isEmpty)
+                        ? 'Enter your name'
+                        : null,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   TextFormField(

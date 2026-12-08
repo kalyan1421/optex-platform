@@ -1,11 +1,13 @@
-/// Delivery vs. branch pickup (`CheckoutDeliveryOption`).
+/// Home delivery, branch pickup, or a pickup station (`CheckoutDeliveryOption`).
 ///
-/// The fee is the server's: `place_order` charges a flat KES 300 for delivery
-/// and nothing for pickup. It is not mirrored here, because a second copy of a
-/// price is a second thing to be wrong.
+/// The fee is the server's: `place_order` prices it (flat fee, or the
+/// delivery zone's fee since SPEC-12 F). `delivery_options.dart` mirrors the
+/// rule for display only. [station] is offered only when the server lists
+/// active pickup stations.
 enum DeliveryOption {
   delivery('delivery', 'Deliver to me'),
-  pickup('pickup', 'Collect from a branch');
+  pickup('pickup', 'Collect from a branch'),
+  station('station', 'Pickup station');
 
   const DeliveryOption(this.wire, this.label);
 

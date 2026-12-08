@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/checkout_draft.dart';
+import '../../domain/delivery_options.dart';
 import '../../state/checkout_providers.dart';
 
 /// Where the order is going, and who is receiving it.
@@ -20,9 +21,22 @@ class ShippingAddressForm extends ConsumerStatefulWidget {
     required this.delivery,
     this.enabled = true,
     this.initialName,
+    this.stations = const <PickupStation>[],
+    this.onCountyChanged,
+    this.onStationChanged,
   });
 
   final DeliveryOption delivery;
+
+  /// Active pickup stations (SPEC-12 F), for [DeliveryOption.station].
+  final List<PickupStation> stations;
+
+  /// Called as the county changes, so checkout can show the zone's fee and
+  /// whether same-day is on offer.
+  final ValueChanged<String>? onCountyChanged;
+
+  /// Called when a pickup station is chosen (it picks the zone and fee).
+  final ValueChanged<String>? onStationChanged;
 
   /// False once the order exists — the address is recorded on it server-side
   /// and cannot be changed without placing a different order.
@@ -48,16 +62,21 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   String? _selectedAddressId;
   String? _selectedStreet;
   PickupBranch? _branch;
+  PickupStation? _station;
   bool _prefilled = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialName != null) _name.text = widget.initialName!;
+    _county.addListener(_countyChanged);
   }
+
+  void _countyChanged() => widget.onCountyChanged?.call(_county.text);
 
   @override
   void dispose() {
+    _county.removeListener(_countyChanged);
     _name.dispose();
     _phone.dispose();
     _address.dispose();
@@ -76,6 +95,10 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   String? get selectedAddressId =>
       _address.text == _selectedStreet ? _selectedAddressId : null;
 
+  /// The pickup station chosen, when [DeliveryOption.station] is selected.
+  String? get selectedStationId =>
+      widget.delivery == DeliveryOption.station ? _station?.id : null;
+
   /// Validates and returns the payload, or null when something is missing.
   ///
   /// For pickup this is the branch's address under the customer's name — the
@@ -83,6 +106,15 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   /// wherever it was placed.
   ShippingAddress? read() {
     if (!(_formKey.currentState?.validate() ?? false)) return null;
+
+    if (widget.delivery == DeliveryOption.station) {
+      final PickupStation? station = _station;
+      if (station == null) return null;
+      return station.toShipping(
+        name: _name.text.trim(),
+        phone: _phone.text.trim(),
+      );
+    }
 
     if (widget.delivery == DeliveryOption.pickup) {
       final PickupBranch? branch = _branch;
@@ -108,6 +140,10 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
   bool get isMissingBranch =>
       widget.delivery == DeliveryOption.pickup && _branch == null;
 
+  /// True when a pickup station is selected as the option but none is chosen.
+  bool get isMissingStation =>
+      widget.delivery == DeliveryOption.station && _station == null;
+
   void _applySaved(SavedAddress saved) {
     setState(() {
       _selectedAddressId = saved.id;
@@ -123,7 +159,10 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isPickup = widget.delivery == DeliveryOption.pickup;
+    final bool isBranch = widget.delivery == DeliveryOption.pickup;
+    final bool isStation = widget.delivery == DeliveryOption.station;
+    // Both collect options take a name and phone, not a street address.
+    final bool isPickup = isBranch || isStation;
     final AsyncValue<List<SavedAddress>> saved = ref.watch(
       savedAddressesProvider,
     );
@@ -167,7 +206,37 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
                     ),
               orElse: () => const SizedBox.shrink(),
             ),
-          if (isPickup) ...<Widget>[
+          if (isStation) ...<Widget>[
+            DropdownButtonFormField<String>(
+              key: const Key('checkout-station-picker'),
+              initialValue: _station?.id,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Pickup station'),
+              items: <DropdownMenuItem<String>>[
+                for (final PickupStation s in widget.stations)
+                  DropdownMenuItem<String>(
+                    value: s.id,
+                    child: Text(s.label, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: widget.enabled
+                  ? (String? id) {
+                      if (id == null) return;
+                      setState(
+                        () => _station = widget.stations.firstWhere(
+                          (PickupStation s) => s.id == id,
+                        ),
+                      );
+                      // The station picks the zone; let checkout re-price.
+                      widget.onStationChanged?.call(id);
+                    }
+                  : null,
+              validator: (String? id) =>
+                  id == null ? 'Choose a pickup station.' : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (isBranch) ...<Widget>[
             _BranchPicker(
               selected: _branch,
               enabled: widget.enabled,

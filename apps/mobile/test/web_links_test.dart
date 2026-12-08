@@ -24,7 +24,7 @@ void main() {
       '/orders': Routes.orders,
       '/orders/abc': '/orders/abc',
       '/orders/abc/tracking': '/orders/abc/tracking',
-      '/orders/abc/receipt': '/orders/abc',
+      '/orders/abc/receipt': '/orders/abc/receipt',
       '/order-confirmation/abc': '/orders/abc',
       '/appointments': Routes.appointments,
       '/appointments/book': Routes.appointmentBooking,

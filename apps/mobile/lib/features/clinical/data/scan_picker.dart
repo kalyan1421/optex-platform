@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../../../core/theme/app_colors.dart';
 import '../domain/scan_file.dart';
@@ -244,22 +244,12 @@ class ScanPicker {
 /// telling the customer where to go by hand — the honest failure, not a
 /// pretend-success.
 ///
-/// iOS has a documented URL for this (`app-settings:`, i.e.
-/// `UIApplication.openSettingsURLString`) and `url_launcher` can open it.
-/// Android has no equivalent scheme: reaching the per-app settings screen needs
-/// an `ACTION_APPLICATION_DETAILS_SETTINGS` intent with the package name, which
-/// means a platform channel or a package such as `permission_handler` /
-/// `app_settings`. Neither is in `pubspec.yaml` and this slice may not add one,
-/// so Android returns false here and the UI falls back to written directions.
-///
-/// TODO(core): if `permission_handler` is ever added for another feature, route
-/// this through its `openAppSettings()` and drop the platform split.
+/// `permission_handler`'s `openAppSettings()` sends Android to the per-app
+/// details screen (`ACTION_APPLICATION_DETAILS_SETTINGS`) and iOS to
+/// `UIApplication.openSettingsURLString`, so both platforms take one path.
 Future<bool> openAppSettingsPage() async {
-  if (!Platform.isIOS) return false;
-  final Uri uri = Uri.parse('app-settings:');
   try {
-    if (!await canLaunchUrl(uri)) return false;
-    return await launchUrl(uri);
+    return await ph.openAppSettings();
   } catch (_) {
     return false;
   }

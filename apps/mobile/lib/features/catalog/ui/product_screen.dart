@@ -11,6 +11,7 @@ import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
 import '../domain/lens_option.dart';
 import '../../compare/ui/widgets/compare_toggle.dart';
+import '../../support/whatsapp.dart';
 import '../../try_on/ui/widgets/try_on_button.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
@@ -175,6 +176,12 @@ class _Details extends StatelessWidget {
               StockNotice(product: product),
               const SizedBox(height: AppSpacing.md),
               TryOnButton(slug: product.slug),
+              // SPEC-12 F: hidden unless the shop's WhatsApp number is set.
+              WhatsAppButton(
+                label: 'Ask about this frame on WhatsApp',
+                message:
+                    'Hello OPTEX, I have a question about ${product.name}.',
+              ),
               LensPicker(
                 choice: lens,
                 onChanged: onLensChanged,

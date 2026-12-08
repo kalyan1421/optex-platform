@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdfx/pdfx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_spacing.dart';
@@ -97,7 +101,11 @@ class _PrescriptionViewerState extends ConsumerState<_PrescriptionViewer> {
         data: (SignedDownload link) {
           _seenUrls.add(link.url);
           return widget.prescription.isPdf
-              ? _PdfHandoff(link: link, onRefresh: _refresh)
+              ? _PdfView(
+                  key: ValueKey<String>(link.url),
+                  link: link,
+                  onRefresh: _refresh,
+                )
               : _ImageView(link: link, onRefresh: _refresh);
         },
       ),
@@ -152,19 +160,84 @@ class _ImageView extends StatelessWidget {
   }
 }
 
-/// PDFs open outside the app, and the customer is told so before it happens.
+/// Renders a PDF prescription in-process (SPEC-12 F).
 ///
-/// There is no PDF renderer in `pubspec.yaml` and this slice may not add one,
-/// so the only way to show a PDF prescription today is to hand the signed URL
-/// to the system browser. That is a real weakening of rule 2 above — the
-/// browser may keep its own copy in its download folder or cache, outside
-/// anything OPTEX controls — so it is an explicit, explained choice rather
-/// than a silent one, and images (the overwhelmingly common case for a phone
-/// upload) never take this path.
-///
-/// TODO(core): adding `pdfx` or `syncfusion_flutter_pdfviewer` to the app's
-/// dependencies would let this render in-process like the image path does, and
-/// close the gap properly.
+/// The signed URL is fetched into memory and handed to `pdfx`, so rule 2 above
+/// still holds: nothing is written to disk. If the download or the render
+/// fails (an expired link, a damaged file), it falls back to [_PdfHandoff].
+class _PdfView extends StatefulWidget {
+  const _PdfView({super.key, required this.link, required this.onRefresh});
+
+  final SignedDownload link;
+  final VoidCallback onRefresh;
+
+  @override
+  State<_PdfView> createState() => _PdfViewState();
+}
+
+class _PdfViewState extends State<_PdfView> {
+  PdfControllerPinch? _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final Response<List<int>> res = await Dio().get<List<int>>(
+        widget.link.url,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final List<int>? bytes = res.data;
+      if (bytes == null || bytes.isEmpty) throw StateError('empty file');
+      final PdfControllerPinch controller = PdfControllerPinch(
+        document: PdfDocument.openData(Uint8List.fromList(bytes)),
+      );
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) {
+      return _PdfHandoff(link: widget.link, onRefresh: widget.onRefresh);
+    }
+    final PdfControllerPinch? controller = _controller;
+    if (controller == null) return const AppLoading(label: 'Loading PDF');
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: PdfViewPinch(
+            controller: controller,
+            onDocumentError: (Object _) {
+              if (mounted) setState(() => _failed = true);
+            },
+          ),
+        ),
+        _ExpiryFooter(link: widget.link),
+      ],
+    );
+  }
+}
+
+/// Fallback when the PDF cannot be shown in the app: hand the signed URL to
+/// the system browser, and tell the customer so before it happens (the
+/// browser may keep its own copy, outside anything OPTEX controls).
 class _PdfHandoff extends StatelessWidget {
   const _PdfHandoff({required this.link, required this.onRefresh});
 
@@ -211,7 +284,7 @@ class _PdfHandoff extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'OPTEX cannot display PDFs yet, so it will open in your browser. '
+            'This PDF could not be shown in the app, so it will open in your browser. '
             'Your browser may keep a copy — close the tab when you are done.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(

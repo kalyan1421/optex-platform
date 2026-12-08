@@ -35,27 +35,15 @@ class AddToCartIntent {
 /// surfaces `e.message` in a snackbar and does not interpret it further.
 typedef AddToCartHandler = Future<void> Function(AddToCartIntent intent);
 
-/// TODO(commerce): override this provider with the real cart mutation.
+/// The cart mutation behind every add-to-cart affordance.
 ///
 /// The catalog owns the *button* — where it appears, whether stock allows it,
 /// what the intent contains — and nothing else. Cart state, the signed-out
-/// redirect (SPEC-11 P0-3: "add-to-cart while signed out routes to sign-in,
-/// then completes the original add"), quantity bounds from
-/// `0034_cart_qty_bounds.sql` and server totals all belong to the commerce
-/// slice and are not implemented here.
+/// redirect, quantity bounds and server totals belong to the commerce slice.
 ///
-/// Wiring is one override at integration time:
-///
-/// ```dart
-/// ProviderScope(
-///   overrides: <Override>[
-///     addToCartHandlerProvider.overrideWith((Ref ref) => ref.read(cartControllerProvider.notifier).add),
-///   ],
-///   child: const OptexApp(),
-/// )
-/// ```
-///
-/// Until that lands the provider yields null, and every add-to-cart affordance
-/// says so plainly instead of pretending to work.
+/// `main.dart` overrides this with `buildAddToCartHandler`
+/// (`integration/cart_bridge.dart`). The null default only remains for tests
+/// and previews that run without the commerce slice; the button then says so
+/// plainly instead of pretending to work.
 final Provider<AddToCartHandler?> addToCartHandlerProvider =
     Provider<AddToCartHandler?>((Ref ref) => null);

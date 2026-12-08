@@ -36,6 +36,8 @@ class Routes {
   static String orderDetailOf(String id) => '/orders/$id';
   static const String orderTracking = '/orders/:id/tracking';
   static String orderTrackingOf(String id) => '/orders/$id/tracking';
+  static const String orderReceipt = '/orders/:id/receipt';
+  static String orderReceiptOf(String id) => '/orders/$id/receipt';
 
   // Account
   static const String profile = '/account/profile';

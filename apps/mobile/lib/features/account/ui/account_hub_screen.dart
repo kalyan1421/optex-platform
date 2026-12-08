@@ -115,6 +115,8 @@ class AccountHubScreen extends ConsumerWidget {
               _HubTile(
                 icon: page == LegalPage.accountDeletion
                     ? Icons.delete_outline_rounded
+                    : page == LegalPage.faq
+                    ? Icons.help_outline_rounded
                     : Icons.article_outlined,
                 title: page.label,
                 trailing: Icons.open_in_new_rounded,

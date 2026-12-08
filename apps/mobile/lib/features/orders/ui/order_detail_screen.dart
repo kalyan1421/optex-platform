@@ -166,7 +166,7 @@ class _Body extends StatelessWidget {
         SectionCard(
           title: 'Delivery details',
           icon: Icons.location_on_outlined,
-          child: _Delivery(shipping: order.shipping),
+          child: _Delivery(shipping: order.shipping, delivery: order.delivery),
         ),
 
         if (order.notes != null && order.notes!.trim().isNotEmpty) ...<Widget>[
@@ -186,6 +186,13 @@ class _Body extends StatelessWidget {
           onPressed: () => context.push(Routes.orderTrackingOf(order.id)),
           icon: const Icon(Icons.timeline_rounded),
           label: const Text('Track this order'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          key: const Key('order-detail-receipt'),
+          onPressed: () => context.push(Routes.orderReceiptOf(order.id)),
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('View receipt'),
         ),
         if (order.items.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
@@ -348,9 +355,10 @@ class _ItemRow extends StatelessWidget {
 }
 
 class _Delivery extends StatelessWidget {
-  const _Delivery({required this.shipping});
+  const _Delivery({required this.shipping, this.delivery});
 
   final ShippingDetails? shipping;
+  final OrderDelivery? delivery;
 
   @override
   Widget build(BuildContext context) {
@@ -367,9 +375,21 @@ class _Delivery extends StatelessWidget {
       );
     }
 
+    final String? summary = delivery?.summary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (summary != null) ...<Widget>[
+          Text(
+            summary,
+            key: const Key('order-detail-delivery-choice'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         if (details.name != null)
           Text(
             details.name!,
