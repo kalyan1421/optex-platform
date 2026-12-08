@@ -202,6 +202,31 @@ describe('OrdersService (review #2, #6)', () => {
   }
 
   it('adminUpdateStatus answers 409 ORDER_STATE_CHANGED when the order moved underneath', async () => {
+    const { db, svc } = service(() => ({
+      data: { id: 'o1', status: 'pending_payment', notes: null, customer_id: 'c1' },
+      error: null,
+    }));
+    // SPEC-12 A: the conditional write is `admin_set_order_status` (0098);
+    // false means the expiry cron cancelled it meanwhile.
+    db.client.rpc.mockResolvedValue({ data: false, error: null });
+    await expect(
+      svc.adminUpdateStatus('o1', { status: 'received' } as never, { id: 'staff' } as never),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ code: 'ORDER_STATE_CHANGED' }),
+    });
+    expect(db.client.rpc).toHaveBeenCalledWith(
+      'admin_set_order_status',
+      expect.objectContaining({
+        p_order_id: 'o1',
+        p_expected: 'pending_payment',
+        p_next: 'received',
+        p_actor_id: 'staff',
+      }),
+    );
+  });
+
+  it('adminUpdateStatus falls back to the conditional update before migration 0098', async () => {
     const { db, svc } = service((chain) =>
       chain.calls.some(([m]) => m === 'update')
         ? { data: [], error: null } // the expiry cron cancelled it meanwhile
@@ -210,6 +235,10 @@ describe('OrdersService (review #2, #6)', () => {
             error: null,
           },
     );
+    db.client.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function' },
+    });
     await expect(
       svc.adminUpdateStatus('o1', { status: 'received' } as never, { id: 'staff' } as never),
     ).rejects.toMatchObject({

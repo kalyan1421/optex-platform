@@ -117,6 +117,7 @@ class _Body extends StatelessWidget {
             icon: Icons.cancel_outlined,
             title: 'Order cancelled',
             body:
+                '${tracking.cancelledAt != null ? 'Cancelled ${formatStageStamp(tracking.cancelledAt!)}. ' : ''}'
                 'This order was cancelled, so no delivery stages apply. '
                 'Please contact your branch if you have questions.',
           ),

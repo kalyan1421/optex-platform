@@ -128,6 +128,31 @@ function getActiveStageIndex(status) {
   }
 }
 
+// SPEC-12 A: which `order_status` value marks each storefront stage. "Order
+// Placed" is the order's own created_at; the rest come from the status history
+// the tracking endpoint returns. A stage with no recorded time shows no date.
+const STAGE_STATUS = {
+  payment_confirmed: 'received',
+  processing: 'processing',
+  dispatched: 'dispatched',
+  delivered: 'delivered',
+};
+
+/** First time the order entered each status, from `tracking.history`. */
+function firstReached(history) {
+  const out = {};
+  for (const entry of history ?? []) {
+    if (entry?.status && entry.at && !(entry.status in out)) out[entry.status] = entry.at;
+  }
+  return out;
+}
+
+function stageDate(stageKey, order) {
+  if (stageKey === 'order_placed') return order.created_at ?? null;
+  const status = STAGE_STATUS[stageKey];
+  return (status && order.reached_at?.[status]) || null;
+}
+
 const PAYMENT_STATUS_STYLES = {
   paid: 'bg-green-50 text-green-700 border-green-200',
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
@@ -177,9 +202,12 @@ export default function OrderTrackingPage() {
     if (!userId || !orderId) return;
 
     let cancelled = false;
-    api.orders
-      .get(orderId)
-      .then((detail) => {
+    Promise.all([
+      api.orders.get(orderId),
+      // Dates only: the page still renders (without stage dates) if this fails.
+      api.orders.tracking(orderId).catch(() => null),
+    ])
+      .then(([detail, tracking]) => {
         if (cancelled) return;
         setOrder({
           id: detail.id,
@@ -191,7 +219,7 @@ export default function OrderTrackingPage() {
           total_kes: detail.totalKes,
           refunded_kes: Number(detail.refundedKes ?? 0),
           created_at: detail.createdAt,
-          updated_at: detail.createdAt,
+          reached_at: firstReached(tracking?.history),
           shipping: detail.shipping,
           order_items: (detail.items ?? []).map((item) => ({
             id: item.id,
@@ -385,6 +413,11 @@ export default function OrderTrackingPage() {
             </div>
             <div>
               <h3 className="mb-1 text-[16px] font-black text-red-700">Order Cancelled</h3>
+              {order.reached_at?.cancelled && (
+                <p className="mb-1 text-[12px] font-medium text-red-600">
+                  {formatDate(order.reached_at.cancelled)}
+                </p>
+              )}
               <p className="text-[13px] text-red-500">
                 This order has been cancelled. If you have any questions, please contact us.
               </p>
@@ -444,6 +477,11 @@ export default function OrderTrackingPage() {
                     >
                       {stage.label}
                     </span>
+                    {reached && stageDate(stage.key, order) && (
+                      <span className="text-center text-[11px] font-medium leading-tight text-gray-500">
+                        {formatDate(stageDate(stage.key, order))}
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -485,6 +523,11 @@ export default function OrderTrackingPage() {
                       >
                         {stage.label}
                       </span>
+                      {reached && stageDate(stage.key, order) && (
+                        <span className="mt-0.5 block text-[12px] font-medium text-gray-500">
+                          {formatDate(stageDate(stage.key, order))}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

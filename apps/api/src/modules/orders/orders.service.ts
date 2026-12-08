@@ -24,7 +24,17 @@ import { CartService } from '../cart/cart.service';
 import { computeDeliveryFee, snapshotToView } from '../lenses/lens-pricing';
 import { LensesService } from '../lenses/lenses.service';
 import type { ClientChannel } from '../../common/client-info';
-import { isUnknownColumnError, toHttpException } from '../../common/supabase-error';
+import {
+  isUnknownColumnError,
+  isUnknownFunctionError,
+  toHttpException,
+} from '../../common/supabase-error';
+import {
+  firstReachedAt,
+  sortHistory,
+  toCustomerHistory,
+  type StatusHistoryRow,
+} from './status-history';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
@@ -39,6 +49,7 @@ import {
   AdminOrderDetailView,
   AdminOrderPrescriptionView,
   AdminOrderRefundView,
+  AdminOrderStatusHistoryView,
   AdminOrderSummaryView,
   CheckoutResultView,
   OrderDetailView,
@@ -596,12 +607,20 @@ export class OrdersService {
     const cancelled = row.status === OrderStatus.CANCELLED;
     const currentIndex = cancelled ? -1 : (STATUS_TO_STAGE_INDEX[row.status] ?? -1);
 
-    const stages: TrackingStageView[] = TRACKING_STAGES.map((stage, idx) => ({
-      key: stage.key,
-      label: stage.label,
-      completed: !cancelled && idx <= currentIndex,
-      current: !cancelled && idx === currentIndex,
-    }));
+    // SPEC-12 A: real per-stage dates from order_status_history.
+    const historyRows = await this.loadStatusHistory(row.id);
+    const reachedAt = firstReachedAt(historyRows);
+
+    const stages: TrackingStageView[] = TRACKING_STAGES.map((stage, idx) => {
+      const completed = !cancelled && idx <= currentIndex;
+      return {
+        key: stage.key,
+        label: stage.label,
+        completed,
+        current: !cancelled && idx === currentIndex,
+        at: completed ? (reachedAt[stage.key] ?? null) : null,
+      };
+    });
 
     return {
       orderId: row.id,
@@ -610,7 +629,60 @@ export class OrdersService {
       paymentStatus: row.payment_status,
       cancelled,
       stages,
+      history: toCustomerHistory(historyRows),
     };
+  }
+
+  /**
+   * SPEC-12 A: the order's `order_status_history` rows (migration 0098). Best
+   * effort: if the table is missing (API deployed before the migration) or the
+   * read fails, tracking still answers, just without dates.
+   */
+  private async loadStatusHistory(orderId: string): Promise<StatusHistoryRow[]> {
+    const { data, error } = await this.supabase.client
+      .from('order_status_history')
+      .select('id, from_status, to_status, changed_at, actor_type, actor_id, note')
+      .eq('order_id', orderId)
+      .order('changed_at', { ascending: true })
+      .limit(200);
+    if (error) {
+      this.logger.warn(`Could not load status history for order ${orderId}: ${error.message}`);
+      return [];
+    }
+    return (data ?? []) as StatusHistoryRow[];
+  }
+
+  /** SPEC-12 A: history for the admin order page, with staff names resolved. */
+  private async lookupStatusHistory(orderId: string): Promise<AdminOrderStatusHistoryView[]> {
+    const rows = sortHistory(await this.loadStatusHistory(orderId));
+    const staffIds = [
+      ...new Set(
+        rows.filter((r) => r.actor_type === 'staff' && r.actor_id).map((r) => r.actor_id!),
+      ),
+    ];
+    const names = new Map<string, string>();
+    if (staffIds.length > 0) {
+      const { data, error } = await this.supabase.client
+        .from('staff_users')
+        .select('auth_user_id, full_name')
+        .in('auth_user_id', staffIds);
+      if (error) {
+        this.logger.warn(`Could not resolve staff names for order ${orderId}: ${error.message}`);
+      }
+      for (const s of (data ?? []) as { auth_user_id: string; full_name: string }[]) {
+        names.set(s.auth_user_id, s.full_name);
+      }
+    }
+    return rows.map((r) => ({
+      id: r.id,
+      fromStatus: r.from_status,
+      status: r.to_status,
+      at: r.changed_at,
+      actorType: r.actor_type,
+      actorId: r.actor_id,
+      actorName: r.actor_type === 'staff' && r.actor_id ? (names.get(r.actor_id) ?? null) : null,
+      note: r.note,
+    }));
   }
 
   // ─── Admin ────────────────────────────────────────────────────────────────
@@ -851,14 +923,15 @@ export class OrdersService {
     // Conditional on the status we validated the transition against: the
     // expiry cron (or a concurrent cancel) may have moved the order since the
     // read above, and an unconditional write would resurrect it.
-    const { data: updatedRows, error: updateError } = await this.supabase.client
-      .from('orders')
-      .update({ status: nextStatus, notes: mergedNotes })
-      .eq('id', orderId)
-      .eq('status', currentStatus)
-      .select('id');
-    if (updateError) throw toHttpException(updateError);
-    if (!updatedRows || updatedRows.length === 0) {
+    const updated = await this.writeAdminStatus(
+      orderId,
+      currentStatus,
+      nextStatus,
+      mergedNotes,
+      user.id,
+      dto.note?.trim() || null,
+    );
+    if (!updated) {
       throw new ConflictException({
         code: 'ORDER_STATE_CHANGED',
         message: 'This order changed while you were editing it. Reload and try again.',
@@ -895,6 +968,43 @@ export class OrdersService {
     }
 
     return detail;
+  }
+
+  /**
+   * SPEC-12 A: the conditional status write, through `admin_set_order_status`
+   * (0098) so the history trigger records the staff member as the actor.
+   * Falls back to the plain conditional update when the function is missing
+   * (API deployed before the migration). Returns false when the order is no
+   * longer at `expected`.
+   */
+  private async writeAdminStatus(
+    orderId: string,
+    expected: OrderStatus,
+    next: OrderStatus,
+    notes: string | null,
+    actorId: string,
+    note: string | null,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.client.rpc('admin_set_order_status', {
+      p_order_id: orderId,
+      p_expected: expected,
+      p_next: next,
+      p_notes: notes,
+      p_actor_id: actorId,
+      p_note: note,
+    });
+    if (!error) return data === true;
+    if (!isUnknownFunctionError(error)) throw toHttpException(error);
+
+    this.logger.warn('admin_set_order_status is missing (migration 0098 not applied?).');
+    const { data: rows, error: updateError } = await this.supabase.client
+      .from('orders')
+      .update({ status: next, notes })
+      .eq('id', orderId)
+      .eq('status', expected)
+      .select('id');
+    if (updateError) throw toHttpException(updateError);
+    return (rows ?? []).length > 0;
   }
 
   /**
@@ -1001,14 +1111,24 @@ export class OrdersService {
       user,
     );
 
-    const [mpesaTransaction, pesapalTransaction, prescription, refunds] = await Promise.all([
-      mpesaRef ? this.lookupMpesaTransaction(mpesaRef) : Promise.resolve(null),
-      pesapalId ? this.lookupPesapalTransaction(pesapalId) : Promise.resolve(null),
-      this.lookupOrderPrescription(detail.id),
-      this.lookupRefunds(detail.id),
-    ]);
+    const [mpesaTransaction, pesapalTransaction, prescription, refunds, statusHistory] =
+      await Promise.all([
+        mpesaRef ? this.lookupMpesaTransaction(mpesaRef) : Promise.resolve(null),
+        pesapalId ? this.lookupPesapalTransaction(pesapalId) : Promise.resolve(null),
+        this.lookupOrderPrescription(detail.id),
+        this.lookupRefunds(detail.id),
+        this.lookupStatusHistory(detail.id),
+      ]);
 
-    return { ...detail, branch, mpesaTransaction, pesapalTransaction, prescription, refunds };
+    return {
+      ...detail,
+      branch,
+      mpesaTransaction,
+      pesapalTransaction,
+      prescription,
+      refunds,
+      statusHistory,
+    };
   }
 
   /**
