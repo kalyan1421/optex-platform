@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotificationLogService } from '../notifications/notification-log.service';
-import { DeviceTokensRepository } from './device-tokens.repository';
+import { type DeviceRef, DeviceTokensRepository } from './device-tokens.repository';
 import { FcmService, type FcmSendResult } from './fcm.service';
 import { type PushContent, isPermanentTokenFailure, isSenderProblem } from './fcm-message';
 
@@ -11,6 +11,21 @@ export interface PushOutcome {
 }
 
 const NONE: PushOutcome = { attempted: 0, delivered: 0 };
+
+/** SPEC-12 E: who a broadcast goes to, and how it is recorded. */
+export interface BroadcastOptions {
+  /** Only the customers of this branch. Omitted: every app user. */
+  branchId?: string | null;
+  /** `notification_log.recipient`. Default `broadcast:<category>`. */
+  recipient?: string;
+  /** Write the log row even when no device was attempted (admin broadcasts). */
+  alwaysLog?: boolean;
+}
+
+/** What a broadcast achieved, and why it stopped early if it did. */
+export interface BroadcastOutcome extends PushOutcome {
+  error: string | null;
+}
 
 /** Devices fetched per page of a broadcast. */
 const BROADCAST_PAGE = 500;
@@ -40,6 +55,11 @@ export class PushService {
     private readonly fcm: FcmService,
     private readonly log: NotificationLogService,
   ) {}
+
+  /** False when FCM credentials are not set: every send is a no-op. */
+  isConfigured(): boolean {
+    return this.fcm.isConfigured();
+  }
 
   /** Sends to every live device of one customer that has not muted the category. */
   async pushToCustomer(customerId: string, content: PushContent): Promise<PushOutcome> {
@@ -76,8 +96,9 @@ export class PushService {
    * to everyone. Walks the table in pages and stops early if the SENDER is in
    * trouble, rather than hammering an unavailable FCM across every token.
    */
-  async broadcast(content: PushContent): Promise<PushOutcome> {
-    if (!this.fcm.isConfigured()) return NONE;
+  async broadcast(content: PushContent, opts: BroadcastOptions = {}): Promise<BroadcastOutcome> {
+    if (!this.fcm.isConfigured()) return { ...NONE, error: 'FCM is not configured' };
+    const branchId = opts.branchId ?? null;
 
     let attempted = 0;
     let delivered = 0;
@@ -86,7 +107,9 @@ export class PushService {
     try {
       let after: string | null = null;
       for (;;) {
-        const page = await this.devices.activePage(content.category, after, BROADCAST_PAGE);
+        const page: DeviceRef[] = branchId
+          ? await this.devices.branchPage(content.category, branchId, after, BROADCAST_PAGE)
+          : await this.devices.activePage(content.category, after, BROADCAST_PAGE);
         if (page.length === 0) break;
         after = page[page.length - 1].id;
 
@@ -126,9 +149,9 @@ export class PushService {
       this.logger.error(`Broadcast failed part-way: ${stoppedBecause}`);
     }
 
-    if (attempted > 0 || stoppedBecause) {
+    if (attempted > 0 || stoppedBecause || opts.alwaysLog) {
       await this.log.recordPush({
-        recipient: `broadcast:${content.category}`,
+        recipient: opts.recipient ?? `broadcast:${content.category}`,
         subject: content.title,
         body: content.body,
         attempted,
@@ -137,7 +160,11 @@ export class PushService {
       });
     }
     this.logger.log(`Broadcast "${content.category}": ${delivered}/${attempted} devices reached.`);
-    return { attempted, delivered };
+    return {
+      attempted,
+      delivered,
+      error: stoppedBecause ? `stopped early: ${stoppedBecause}` : null,
+    };
   }
 
   /**

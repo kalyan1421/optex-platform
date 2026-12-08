@@ -81,6 +81,7 @@ describe('PaymentsService.creditOrder (review #1, #4)', () => {
       {} as never,
       {} as never,
       { get: () => undefined } as never,
+      {} as never,
     );
     const credit = (ref = 'RCPT1') =>
       (
@@ -167,6 +168,7 @@ describe('PaymentsService.adminResolveAttention (review #12)', () => {
       {} as never,
       { record: jest.fn() } as never,
       { get: () => undefined } as never,
+      {} as never,
     );
     await expect(
       svc.adminResolveAttention(
@@ -197,6 +199,7 @@ describe('OrdersService (review #2, #6)', () => {
       { get: () => undefined } as never,
       {} as never,
       { settingsRow: async () => DEFAULT_DELIVERY_SETTINGS } as never,
+      {} as never,
     );
     return { db, svc };
   }

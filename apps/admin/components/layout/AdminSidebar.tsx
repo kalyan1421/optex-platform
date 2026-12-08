@@ -27,6 +27,8 @@ import {
   Landmark,
   Wallet,
   Activity,
+  MessageSquareText,
+  Megaphone,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -86,6 +88,9 @@ const navGroups = [
     items: [
       { id: 'reviews', label: 'Reviews', icon: Star },
       { id: 'promotions', label: 'Promotions', icon: Tag },
+      // SPEC-12 E
+      { id: 'notifications/broadcast', label: 'Push Broadcast', icon: Megaphone },
+      { id: 'notifications/templates', label: 'Message Templates', icon: MessageSquareText },
     ],
   },
   {

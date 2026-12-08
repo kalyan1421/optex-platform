@@ -17,6 +17,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { EmailService } from '../notifications/email.service';
 import { SmsService } from '../notifications/sms.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 
 /**
  * Customer-requested order cancellation — SPEC-06.
@@ -90,6 +91,7 @@ export class CancellationService {
     private readonly sms: SmsService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: CustomerNotificationsService,
+    private readonly templates: NotificationTemplatesService,
   ) {}
 
   private get db() {
@@ -756,40 +758,32 @@ export class CancellationService {
       } | null;
       const orderNumber = (data as { order_number: string }).order_number;
 
-      let subject: string;
-      let body: string;
-      if (outcome === 'approved') {
-        subject = `Your Optex order ${orderNumber} has been cancelled`;
-        body = `Order ${orderNumber} has been cancelled as you requested.`;
-      } else if (outcome === 'direct') {
-        subject = `Your Optex order ${orderNumber} has been cancelled`;
-        body = `Order ${orderNumber} has been cancelled.${
-          declineReason ? ` ${declineReason}` : ''
-        } Please call your branch if you have any questions.`;
-      } else {
-        subject = `About your cancellation request — ${orderNumber}`;
-        body = `We could not cancel order ${orderNumber}.${
-          declineReason ? ` ${declineReason}` : ''
-        } Please call your branch if you would like to discuss it.`;
-      }
+      // SPEC-12 E: text from the `order.cancellation.<outcome>` templates.
+      const key = `order.cancellation.${outcome}`;
+      const vars = {
+        order_number: orderNumber,
+        reason: outcome !== 'approved' && declineReason ? ` ${declineReason}` : '',
+      };
 
       if (customer?.email) {
+        const msg = await this.templates.render(key, 'email', vars);
         await this.email.sendEmail({
           to: customer.email,
-          subject,
-          html: `<p>${body}</p>`,
-          text: body,
+          subject: msg.subject ?? '',
+          html: msg.body,
+          text: msg.text ?? undefined,
         });
       }
       if (customer?.phone) {
-        await this.sms.sendSms(customer.phone, `Optex: ${body}`);
+        const msg = await this.templates.render(key, 'sms', vars);
+        await this.sms.sendSms(customer.phone, msg.body);
       }
       if (customer?.id) {
-        void this.notifications.notify(
+        void this.notifications.notifyTemplate(
           customer.id,
           'order',
-          subject,
-          body,
+          key,
+          vars,
           `/orders/${orderId}/tracking`,
         );
       }

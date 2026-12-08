@@ -3,6 +3,7 @@ import { ContactController } from './contact.controller';
 import { EmailService } from './email.service';
 import { NotificationLogService } from './notification-log.service';
 import { SmsService } from './sms.service';
+import { NotificationTemplatesService } from './templates/notification-templates.service';
 
 /**
  * Cross-cutting notifications module.
@@ -14,11 +15,14 @@ import { SmsService } from './sms.service';
  * `NotificationLogService` is exported too — not for sending, which still goes
  * through the two channel services, but so the retry sweep in CronModule can
  * pull due rows (F-06).
+ *
+ * `NotificationTemplatesService` (SPEC-12 E) renders the editable text every
+ * sender uses, with the built-in text as fallback.
  */
 @Global()
 @Module({
   controllers: [ContactController],
-  providers: [SmsService, EmailService, NotificationLogService],
-  exports: [SmsService, EmailService, NotificationLogService],
+  providers: [SmsService, EmailService, NotificationLogService, NotificationTemplatesService],
+  exports: [SmsService, EmailService, NotificationLogService, NotificationTemplatesService],
 })
 export class NotificationsModule {}

@@ -39,6 +39,10 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   // matches `segment/sub` before the top segment, so these override `reports`.
   'reports/pnl': 'finance.costs',
   'reports/branch-costs': 'finance.costs',
+  // SPEC-12 E: messaging. Two-segment keys: the two pages need different
+  // permissions, so they are matched before the top segment.
+  'notifications/templates': 'notifications.templates',
+  'notifications/broadcast': 'notifications.broadcast',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */

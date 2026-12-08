@@ -15,6 +15,7 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { SmsService } from '../notifications/sms.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import { ConsentsService } from '../consents/consents.service';
 import type { AuthUser } from '../../auth/auth-user';
 import type { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -58,37 +59,21 @@ const APPOINTMENT_COLUMNS =
 const ADMIN_APPOINTMENT_COLUMNS = `${APPOINTMENT_COLUMNS}, customer:customers(full_name, email, phone), branch:branches(name)`;
 
 /**
- * In-app notification copy for an admin-driven status change
- * (`updateForAdmin`). `pending` is absent — nothing reaches it from that
- * path (it's only the just-booked default); `cancelled`/`rescheduled` here
- * cover the admin panel's own Confirm/Reschedule/Cancel actions, distinct
- * from the customer's own `cancelOwn`/`rescheduleOwn`, which send their own
- * copy directly.
+ * Statuses an admin-driven change (`updateForAdmin`) tells the customer about,
+ * in-app and by push, with the `appointment.status.<status>` template
+ * (SPEC-12 E). `pending` is absent — nothing reaches it from that path (it's
+ * only the just-booked default); `cancelled`/`rescheduled` here cover the admin
+ * panel's own Confirm/Reschedule/Cancel actions, distinct from the customer's
+ * own `cancelOwn`/`rescheduleOwn`, which use `appointment.cancelled` /
+ * `appointment.rescheduled`.
  */
-const APPOINTMENT_STATUS_NOTIFICATION_COPY: Partial<
-  Record<AppointmentStatus, { title: string; body: string }>
-> = {
-  confirmed: {
-    title: 'Appointment confirmed',
-    body: 'Your appointment has been confirmed.',
-  },
-  rescheduled: {
-    title: 'Appointment rescheduled',
-    body: 'Your appointment time has changed — check the new date and time.',
-  },
-  cancelled: {
-    title: 'Appointment cancelled',
-    body: 'Your appointment has been cancelled by the branch.',
-  },
-  no_show: {
-    title: 'We missed you',
-    body: 'You were marked as not attending your appointment. Book a new time whenever suits you.',
-  },
-  completed: {
-    title: 'Appointment completed',
-    body: 'Your appointment has been marked complete. Thanks for visiting Optex.',
-  },
-};
+const NOTIFIED_APPOINTMENT_STATUSES: ReadonlySet<AppointmentStatus> = new Set<AppointmentStatus>([
+  'confirmed',
+  'rescheduled',
+  'cancelled',
+  'no_show',
+  'completed',
+]);
 
 /**
  * Africa/Nairobi has a fixed +03:00 offset year-round (no DST). All wall-clock
@@ -134,6 +119,7 @@ export class AppointmentsService {
     private readonly sms: SmsService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: CustomerNotificationsService,
+    private readonly templates: NotificationTemplatesService,
     @Optional() private readonly consents?: ConsentsService,
   ) {}
 
@@ -260,11 +246,11 @@ export class AppointmentsService {
     }
 
     await this.sendConfirmationSms(customerId, dto.branchId, dto.date, dto.time);
-    void this.notifications.notify(
+    void this.notifications.notifyTemplate(
       customerId,
       'appointment',
-      'Appointment booked',
-      `Your appointment is booked for ${dto.date} at ${dto.time}.`,
+      'appointment.booked',
+      { date: dto.date, time: dto.time },
       '/appointments',
     );
 
@@ -306,11 +292,11 @@ export class AppointmentsService {
     }
 
     const updated = await this.applyUpdate(id, { status: 'cancelled' });
-    void this.notifications.notify(
+    void this.notifications.notifyTemplate(
       customerId,
       'appointment',
-      'Appointment cancelled',
-      `Your appointment has been cancelled.`,
+      'appointment.cancelled',
+      {},
       '/appointments',
     );
     return updated;
@@ -349,11 +335,11 @@ export class AppointmentsService {
       scheduled_at: this.toUtcIso(dto.date, dto.time),
       status: 'rescheduled',
     });
-    void this.notifications.notify(
+    void this.notifications.notifyTemplate(
       customerId,
       'appointment',
-      'Appointment rescheduled',
-      `Your appointment has been moved to ${dto.date} at ${dto.time}.`,
+      'appointment.rescheduled',
+      { date: dto.date, time: dto.time },
       '/appointments',
     );
     return updated;
@@ -517,13 +503,12 @@ export class AppointmentsService {
     });
 
     if (updated.status !== existing.status && existing.customer_id) {
-      const copy = APPOINTMENT_STATUS_NOTIFICATION_COPY[updated.status];
-      if (copy) {
-        void this.notifications.notify(
+      if (NOTIFIED_APPOINTMENT_STATUSES.has(updated.status)) {
+        void this.notifications.notifyTemplate(
           existing.customer_id,
           'appointment',
-          copy.title,
-          copy.body,
+          `appointment.status.${updated.status}`,
+          {},
           '/appointments',
         );
       }
@@ -950,10 +935,8 @@ export class AppointmentsService {
       const phone = data?.phone?.trim();
       if (!phone) return;
 
-      await this.sms.sendSms(
-        phone,
-        `Your Optex Opticians appointment is booked for ${date} at ${time}. We look forward to seeing you.`,
-      );
+      const msg = await this.templates.render('appointment.booked', 'sms', { date, time });
+      await this.sms.sendSms(phone, msg.body);
     } catch (err) {
       // Never let a notification failure roll back a successful booking.
       this.logger.warn(`Confirmation SMS skipped: ${(err as Error).message}`);

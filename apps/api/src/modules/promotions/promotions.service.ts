@@ -13,6 +13,7 @@ import type { AdminPromoCodesQueryDto } from './dto/admin-promo-codes-query.dto'
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import type { AuthUser } from '../../auth/auth-user';
 import { CreatePromoBannerDto } from './dto/create-promo-banner.dto';
 import { CreatePromoCodeDto } from './dto/create-promo-code.dto';
@@ -64,6 +65,7 @@ export class PromotionsService {
     private readonly auditLog: AuditLogService,
     private readonly config: ConfigService<Env, true>,
     private readonly notifications: CustomerNotificationsService,
+    private readonly templates: NotificationTemplatesService,
   ) {}
 
   /**
@@ -454,15 +456,20 @@ export class PromotionsService {
 
   /** Fans out a new/reactivated banner to every customer's notification feed. */
   private async notifyOffer(banner: PromoBannerRow): Promise<void> {
-    const title = banner.headline?.trim() || 'New offer at Optex';
-    await this.notifications.notifyAllCustomers(
-      'offer',
-      title,
-      banner.headline?.trim()
-        ? `${banner.headline.trim()} — check it out.`
-        : 'A new offer is live at Optex.',
-      banner.target_url ?? '/shop',
-    );
+    const headline = banner.headline?.trim();
+    const link = banner.target_url ?? '/shop';
+    if (!headline) {
+      // No headline to put in the `offer.new` template: fixed generic text.
+      await this.notifications.notifyAllCustomers(
+        'offer',
+        'New offer at Optex',
+        'A new offer is live at Optex.',
+        link,
+      );
+      return;
+    }
+    const msg = await this.templates.render('offer.new', 'push', { headline });
+    await this.notifications.notifyAllCustomers('offer', msg.subject ?? headline, msg.body, link);
   }
 
   /** Delete a promo banner by id. */

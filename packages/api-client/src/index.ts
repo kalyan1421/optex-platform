@@ -23,3 +23,5 @@ export * from './ops';
 // SPEC-12 C
 export * from './finance';
 export * from './content-closures';
+// SPEC-12 E
+export * from './messaging';
