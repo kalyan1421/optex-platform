@@ -128,7 +128,9 @@ describe('Clinic (e2e)', () => {
         customer_id: customerId,
         branch_id: branchId,
         type: 'eye_test',
-        scheduled_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        // Midday today in Nairobi: the queue is today's diary (Nairobi), and
+        // "an hour from now" falls on tomorrow when the suite runs after 23:00.
+        scheduled_at: `${new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' })}T09:00:00.000Z`,
         status: 'confirmed',
         consultation_type_id: type!.id,
       })
