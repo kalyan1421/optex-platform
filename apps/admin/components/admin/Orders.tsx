@@ -37,6 +37,7 @@ import type {
   CancellationReasonCode,
   AdminListOrdersQuery,
   AdminOrderDetail,
+  AdminOrderStatusHistoryEntry,
   AdminOrderSummary,
   AuditLogEntry,
   OrderStatus,
@@ -160,6 +161,13 @@ function formatDateTime(iso: string) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/** SPEC-12 A: who moved the order, for the status history list. */
+function historyActorLabel(entry: AdminOrderStatusHistoryEntry): string {
+  if (entry.actorType === 'staff') return entry.actorName ? `Staff: ${entry.actorName}` : 'Staff';
+  if (entry.actorType === 'customer') return 'Customer';
+  return 'System';
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -328,13 +336,25 @@ export function Orders() {
     };
   }, [filterKey, reloadKey]);
 
-  const refreshTimeline = useCallback((orderId: string) => {
+  const refreshTimeline = useCallback((orderId: string, withStatusHistory = true) => {
     // Best-effort: only Super Admin holds `audit_log.read`. Others get a 403
     // here, which just leaves `timeline` null — the section doesn't render.
     void api.admin.auditLog
       .list({ resourceType: 'orders', resourceId: orderId })
       .then((res) => setTimeline(res.data))
       .catch(() => {});
+    // SPEC-12 A: after a mutation, re-read the status history (the mutation
+    // responses carry the plain detail, without it). Best-effort too.
+    if (withStatusHistory) {
+      void api.admin.orders
+        .get(orderId)
+        .then((fresh) =>
+          setDetail((prev) =>
+            prev && prev.id === orderId ? { ...prev, statusHistory: fresh.statusHistory } : prev,
+          ),
+        )
+        .catch(() => {});
+    }
   }, []);
 
   function openOrder(order: AdminOrderSummary) {
@@ -363,7 +383,7 @@ export function Orders() {
         setDetailLoading(false);
       }
     })();
-    refreshTimeline(order.id);
+    refreshTimeline(order.id, false);
   }
 
   const isUnpaid = (o: AdminOrderSummary) =>
@@ -501,6 +521,11 @@ export function Orders() {
 
   const count = (key: string) => statusCounts?.[key];
   const statusIndex = (s: string) => STATUS_TIMELINE.indexOf(s as OrderStatus);
+  // SPEC-12 A: when the order first entered each status.
+  const reachedAt: Record<string, string> = {};
+  for (const entry of detail?.statusHistory ?? []) {
+    if (!(entry.status in reachedAt)) reachedAt[entry.status] = entry.at;
+  }
   const nextOptions = selected ? (NEXT_STATUSES[selected.status as OrderStatus] ?? []) : [];
 
   const detailShipping = (detail?.shipping as ShippingJSON | null) ?? null;
@@ -1057,6 +1082,11 @@ export function Orders() {
                             >
                               {STATUS_LABELS[s]}
                             </span>
+                            {done && reachedAt[s] && (
+                              <span className="text-center text-[10px] text-gray-400">
+                                {formatDateTime(reachedAt[s])}
+                              </span>
+                            )}
                           </div>
                           {i < STATUS_TIMELINE.length - 1 && (
                             <div
@@ -1067,6 +1097,39 @@ export function Orders() {
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* SPEC-12 A — status history: every status the order entered, when, and who. */}
+              {detail?.statusHistory && detail.statusHistory.length > 0 && (
+                <div className="border-t pt-4" data-testid="order-status-history">
+                  <p className="mb-3 font-medium">Status history</p>
+                  <ol className="space-y-3">
+                    {detail.statusHistory.map((entry) => (
+                      <li key={entry.id} className="flex items-start gap-3 text-sm">
+                        <div
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${entry.status === 'cancelled' ? 'bg-red-500' : 'bg-[#141776]'}`}
+                        />
+                        <div>
+                          <p className="text-gray-700">
+                            <span className="font-medium">
+                              {STATUS_LABELS[entry.status] ?? entry.status}
+                            </span>
+                            {entry.fromStatus && (
+                              <span className="text-gray-400">
+                                {' '}
+                                (from {STATUS_LABELS[entry.fromStatus] ?? entry.fromStatus})
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {formatDateTime(entry.at)} · {historyActorLabel(entry)}
+                          </p>
+                          {entry.note && <p className="text-xs text-gray-500">“{entry.note}”</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               )}
 

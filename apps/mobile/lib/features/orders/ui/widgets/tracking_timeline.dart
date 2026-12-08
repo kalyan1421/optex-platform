@@ -127,37 +127,56 @@ class _TimelineRow extends StatelessWidget {
                 top: AppSpacing.xs,
                 bottom: isLast ? 0 : AppSpacing.lg,
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      stage.label.isEmpty ? 'Stage $position' : stage.label,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: reached ? FontWeight.w700 : FontWeight.w500,
-                        color: reached ? theme.colorScheme.onSurface : idle,
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          stage.label.isEmpty ? 'Stage $position' : stage.label,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: reached
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: reached ? theme.colorScheme.onSurface : idle,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (stage.current && !dimmed) ...<Widget>[
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Now',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: active,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (stage.current && !dimmed) ...<Widget>[
-                    const SizedBox(width: AppSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: active.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                  // SPEC-12 A: the real time this stage was reached, if known.
+                  if (reached && stage.at != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        'Now',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: active,
-                          fontWeight: FontWeight.w700,
+                        formatStageStamp(stage.at!),
+                        key: ValueKey<String>('stage-at-${stage.key}'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
                         ),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
