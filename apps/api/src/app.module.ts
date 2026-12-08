@@ -47,6 +47,7 @@ import { StaffModule } from './modules/staff/staff.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { LensesModule } from './modules/lenses/lenses.module';
 import { ContentModule } from './modules/content/content.module';
+import { MessagingModule } from './modules/messaging/messaging.module';
 import { SupabaseModule } from './supabase/supabase.module';
 import { SupabaseService } from './supabase/supabase.service';
 
@@ -163,6 +164,7 @@ import { SupabaseService } from './supabase/supabase.service';
     OpsModule,
     // Wave 4: editable policy text (content_blocks, 0088)
     ContentModule,
+    MessagingModule,
     ConsentsModule,
   ],
   providers: [

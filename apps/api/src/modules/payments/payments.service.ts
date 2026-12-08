@@ -20,6 +20,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthUser } from '../../auth/auth-user';
 import { EmailService } from '../notifications/email.service';
 import { SmsService } from '../notifications/sms.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import {
   MpesaPushOutcomeUnknownException,
   MpesaService,
@@ -193,6 +194,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly sms: SmsService,
     private readonly auditLog: AuditLogService,
     private readonly config: ConfigService<Env, true>,
+    private readonly templates: NotificationTemplatesService,
   ) {}
 
   private get db() {
@@ -1700,22 +1702,26 @@ export class PaymentsService implements OnModuleInit {
         .maybeSingle();
       const contact = customer as { email: string | null; phone: string | null } | null;
 
-      const summary = `Order ${order.order_number} • KES ${Number(order.total_kes).toFixed(2)}`;
-      const providerLabel = provider === 'mpesa' ? 'M-Pesa' : 'Pesapal';
+      // SPEC-12 E: text from the `payment.received` templates.
+      const vars = {
+        order_number: order.order_number,
+        total: Number(order.total_kes).toFixed(2),
+        provider: provider === 'mpesa' ? 'M-Pesa' : 'Pesapal',
+        reference,
+      };
 
       if (contact?.email) {
+        const msg = await this.templates.render('payment.received', 'email', vars);
         await this.email.sendEmail({
           to: contact.email,
-          subject: `Optex payment received — ${order.order_number}`,
-          text: `Payment confirmed via ${providerLabel}. ${summary}. Ref: ${reference}. Your order is now being processed. Asante!`,
-          html: `<h2>Payment received</h2><p>${summary}</p><p>Method: ${providerLabel}<br/>Reference: <strong>${reference}</strong></p><p>Your order is now being processed.</p>`,
+          subject: msg.subject ?? '',
+          html: msg.body,
+          text: msg.text ?? undefined,
         });
       }
       if (contact?.phone) {
-        await this.sms.sendSms(
-          contact.phone,
-          `Optex: payment received for ${summary} via ${providerLabel}. Ref ${reference}. Your order is being processed. Asante!`,
-        );
+        const msg = await this.templates.render('payment.received', 'sms', vars);
+        await this.sms.sendSms(contact.phone, msg.body);
       }
     } catch (e) {
       this.logger.warn(

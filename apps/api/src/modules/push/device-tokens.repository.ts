@@ -114,6 +114,27 @@ export class DeviceTokensRepository {
   }
 
   /**
+   * SPEC-12 E: one page of the live, unmuted devices of the customers of a
+   * branch (an order fulfilled by it or an appointment at it), via
+   * `broadcast_device_page` (migration 0105). Same keyset order as `activePage`.
+   */
+  async branchPage(
+    category: NotificationCategory,
+    branchId: string,
+    afterId: string | null,
+    limit: number,
+  ): Promise<DeviceRef[]> {
+    const { data, error } = await this.db.rpc('broadcast_device_page', {
+      p_category: category,
+      p_branch_id: branchId,
+      p_after: afterId,
+      p_limit: limit,
+    });
+    if (error) throw new Error(`broadcast_device_page failed: ${error.message}`);
+    return ((data ?? []) as DeviceRef[]).map((r) => ({ id: r.id, token: r.token }));
+  }
+
+  /**
    * Marks tokens FCM has reported dead. Kept, not deleted — see the migration.
    * Only ever called for a permanent, token-specific failure.
    */

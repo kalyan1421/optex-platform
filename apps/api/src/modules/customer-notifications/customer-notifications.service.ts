@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import { PushService } from '../push/push.service';
 import type { NotificationCategory, NotificationQueryDto } from './dto/notification-query.dto';
 
@@ -53,7 +54,29 @@ export class CustomerNotificationsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly push: PushService,
+    private readonly templates: NotificationTemplatesService,
   ) {}
+
+  /**
+   * SPEC-12 E: `notify()` with the title and body taken from the `push`
+   * template `key` (editable in the admin panel; built-in text as fallback).
+   * Never throws, like `notify()`.
+   */
+  async notifyTemplate(
+    customerId: string,
+    category: NotificationCategory,
+    key: string,
+    vars: Record<string, string | number | null | undefined>,
+    link?: string,
+  ): Promise<void> {
+    try {
+      const msg = await this.templates.render(key, 'push', vars);
+      if (!msg.body) return;
+      await this.notify(customerId, category, msg.subject ?? '', msg.body, link);
+    } catch (err) {
+      this.logger.error(`Templated notification ${key} failed: ${(err as Error).message}`);
+    }
+  }
 
   async notify(
     customerId: string,

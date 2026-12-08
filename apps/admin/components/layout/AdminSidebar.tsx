@@ -24,6 +24,8 @@ import {
   PackageSearch,
   Trophy,
   Stethoscope,
+  MessageSquareText,
+  Megaphone,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -79,6 +81,9 @@ const navGroups = [
     items: [
       { id: 'reviews', label: 'Reviews', icon: Star },
       { id: 'promotions', label: 'Promotions', icon: Tag },
+      // SPEC-12 E
+      { id: 'notifications/broadcast', label: 'Push Broadcast', icon: Megaphone },
+      { id: 'notifications/templates', label: 'Message Templates', icon: MessageSquareText },
     ],
   },
   {
@@ -163,8 +168,10 @@ export default function AdminSidebar() {
           // "not held" — the sidebar starts empty and fills in once
           // `/auth/me` resolves, rather than flashing every item first.
           const visibleItems = group.items.filter((item) => {
-            // Nested items (`reports/products`) are gated by their top segment.
-            const permission = ROUTE_PERMISSIONS[item.id.split('/')[0]];
+            // Nested items (`reports/products`) are gated by their own entry when
+            // they have one (`notifications/broadcast`), else by their top segment.
+            const permission =
+              ROUTE_PERMISSIONS[item.id] ?? ROUTE_PERMISSIONS[item.id.split('/')[0]];
             return !permission || hasPermission(permission);
           });
           if (visibleItems.length === 0) return null;

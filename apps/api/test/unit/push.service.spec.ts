@@ -22,6 +22,7 @@ interface Harness {
   send: jest.Mock;
   activeTokens: jest.Mock;
   activePage: jest.Mock;
+  branchPage: jest.Mock;
   disable: jest.Mock;
   recordPush: jest.Mock;
 }
@@ -42,15 +43,20 @@ function harness(opts: {
     return next.map((token, i) => ({ id: `${token}-id${i}`, token }));
   });
 
+  const branchPage = jest.fn(async () => {
+    const next = pages.shift() ?? [];
+    return next.map((token, i) => ({ id: `${token}-bid${i}`, token }));
+  });
+
   const disable = jest.fn(async () => undefined);
   const recordPush = jest.fn(async () => undefined);
 
   const service = new PushService(
-    { activeTokens, activePage, disable } as never,
+    { activeTokens, activePage, branchPage, disable } as never,
     { isConfigured: () => opts.configured ?? true, send } as never,
     { recordPush } as never,
   );
-  return { service, send, activeTokens, activePage, disable, recordPush };
+  return { service, send, activeTokens, activePage, branchPage, disable, recordPush };
 }
 
 describe('PushService', () => {
@@ -210,7 +216,10 @@ describe('PushService', () => {
 
     it('does nothing when FCM is not configured', async () => {
       const h = harness({ configured: false, pages: [['a']] });
-      await expect(h.service.broadcast(CONTENT)).resolves.toEqual({ attempted: 0, delivered: 0 });
+      await expect(h.service.broadcast(CONTENT)).resolves.toMatchObject({
+        attempted: 0,
+        delivered: 0,
+      });
       expect(h.activePage).not.toHaveBeenCalled();
     });
 
@@ -219,7 +228,7 @@ describe('PushService', () => {
 
       const outcome = await h.service.broadcast({ ...CONTENT, category: 'offer' });
 
-      expect(outcome).toEqual({ attempted: 5, delivered: 5 });
+      expect(outcome).toMatchObject({ attempted: 5, delivered: 5 });
       expect(h.send).toHaveBeenCalledTimes(5);
       expect(h.recordPush).toHaveBeenCalledTimes(1);
       expect(h.recordPush).toHaveBeenCalledWith(
@@ -274,7 +283,7 @@ describe('PushService', () => {
 
       const outcome = await h.service.broadcast(CONTENT);
 
-      expect(outcome).toEqual({ attempted: 4, delivered: 2 });
+      expect(outcome).toMatchObject({ attempted: 4, delivered: 2 });
       expect(h.disable).toHaveBeenNthCalledWith(1, ['dead1']);
       expect(h.disable).toHaveBeenNthCalledWith(2, ['dead2']);
     });
@@ -298,7 +307,7 @@ describe('PushService', () => {
 
       const outcome = await h.service.broadcast(CONTENT);
 
-      expect(outcome).toEqual({ attempted: 5, delivered: 0 });
+      expect(outcome).toMatchObject({ attempted: 5, delivered: 0 });
       // One page tried, none after it.
       expect(h.activePage).toHaveBeenCalledTimes(1);
       expect(h.send).toHaveBeenCalledTimes(5);
@@ -324,7 +333,7 @@ describe('PushService', () => {
 
       const outcome = await h.service.broadcast(CONTENT);
 
-      expect(outcome).toEqual({ attempted: 8, delivered: 7 });
+      expect(outcome).toMatchObject({ attempted: 8, delivered: 7 });
     });
 
     it('survives the token source failing part-way, keeping what it already sent', async () => {
@@ -337,7 +346,7 @@ describe('PushService', () => {
 
       const outcome = await h.service.broadcast(CONTENT);
 
-      expect(outcome).toEqual({ attempted: 3, delivered: 3 });
+      expect(outcome).toMatchObject({ attempted: 3, delivered: 3 });
       expect(h.recordPush).toHaveBeenCalledWith(
         expect.objectContaining({ error: expect.stringContaining('db down') }),
       );
@@ -345,8 +354,44 @@ describe('PushService', () => {
 
     it('records nothing when there was nobody to send to', async () => {
       const h = harness({ pages: [] });
-      await expect(h.service.broadcast(CONTENT)).resolves.toEqual({ attempted: 0, delivered: 0 });
+      await expect(h.service.broadcast(CONTENT)).resolves.toMatchObject({
+        attempted: 0,
+        delivered: 0,
+      });
       expect(h.recordPush).not.toHaveBeenCalled();
+    });
+  });
+
+  // SPEC-12 E: admin broadcasts.
+  describe('broadcast options', () => {
+    it('pages a branch audience through branchPage, honouring the category', async () => {
+      const h = harness({ pages: [['a', 'b']] });
+      const outcome = await h.service.broadcast(
+        { ...CONTENT, category: 'offer' },
+        { branchId: 'br-1', recipient: 'broadcast:x1' },
+      );
+      expect(outcome).toEqual({ attempted: 2, delivered: 2, error: null });
+      expect(h.activePage).not.toHaveBeenCalled();
+      expect(h.branchPage).toHaveBeenCalledWith('offer', 'br-1', null, expect.any(Number));
+      expect(h.recordPush).toHaveBeenCalledWith(
+        expect.objectContaining({ recipient: 'broadcast:x1', attempted: 2, delivered: 2 }),
+      );
+    });
+
+    it('logs even an empty audience when asked to', async () => {
+      const h = harness({ pages: [] });
+      await h.service.broadcast(CONTENT, { alwaysLog: true, recipient: 'broadcast:x2' });
+      expect(h.recordPush).toHaveBeenCalledWith(
+        expect.objectContaining({ recipient: 'broadcast:x2', attempted: 0, delivered: 0 }),
+      );
+    });
+
+    it('reports when FCM is not configured', async () => {
+      const h = harness({ configured: false });
+      expect(h.service.isConfigured()).toBe(false);
+      await expect(h.service.broadcast(CONTENT)).resolves.toMatchObject({
+        error: 'FCM is not configured',
+      });
     });
   });
 });

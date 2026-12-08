@@ -213,6 +213,13 @@ import type {
   ProductReportResponse,
 } from './reports-types';
 import { createOpsApi, type OpsApi } from './ops';
+// SPEC-12 E
+import {
+  createAdminNotificationTemplatesApi,
+  createAdminPushBroadcastsApi,
+  type AdminNotificationTemplatesApi,
+  type AdminPushBroadcastsApi,
+} from './messaging';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errors
@@ -746,6 +753,9 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     delivery: createAdminDeliveryApi(request),
     closures: createAdminClosuresApi(request),
     contentBlocks: createAdminContentBlocksApi(request),
+    // SPEC-12 E
+    notificationTemplates: createAdminNotificationTemplatesApi(request),
+    pushBroadcasts: createAdminPushBroadcastsApi(request),
     orders: {
       list: (query) =>
         request<PaginatedOrders<AdminOrderSummary>>('/admin/orders', {
@@ -1399,6 +1409,11 @@ export interface AdminApi {
   closures: AdminClosuresApi;
   /** Wave 4: editable policy text (`content.write`). */
   contentBlocks: AdminContentBlocksApi;
+  // SPEC-12 E
+  /** Editable SMS/email/push text (`notifications.templates`). */
+  notificationTemplates: AdminNotificationTemplatesApi;
+  /** Push broadcast (`notifications.broadcast`). */
+  pushBroadcasts: AdminPushBroadcastsApi;
   orders: {
     /** `GET /admin/orders` */
     list: (query?: AdminListOrdersQuery) => Promise<PaginatedOrders<AdminOrderSummary>>;

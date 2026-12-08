@@ -35,6 +35,10 @@ export const ROUTE_PERMISSIONS: Record<string, string> = {
   'lenses-delivery': 'settings.write',
   // Wave 4: editable policy text (migration 0088).
   content: 'content.write',
+  // SPEC-12 E: messaging. Two-segment keys: the two pages need different
+  // permissions, so they are matched before the top segment.
+  'notifications/templates': 'notifications.templates',
+  'notifications/broadcast': 'notifications.broadcast',
 };
 
 /** The route segment a pathname like `/inventory/foo` starts with, or `null` for `/`. */
@@ -45,7 +49,12 @@ export function routeSegment(pathname: string): string | null {
 
 /** The permission required for a pathname, or `null` if the route isn't in the map (public/unknown). */
 export function permissionForRoute(pathname: string): string | null {
-  const segment = routeSegment(pathname);
+  const parts = pathname.split('/').filter(Boolean);
+  if (parts.length >= 2) {
+    const nested = ROUTE_PERMISSIONS[`${parts[0]}/${parts[1]}`];
+    if (nested) return nested;
+  }
+  const segment = parts[0];
   return segment ? (ROUTE_PERMISSIONS[segment] ?? null) : null;
 }
 

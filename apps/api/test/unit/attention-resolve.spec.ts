@@ -48,6 +48,7 @@ function build(rpcResult: { data: unknown; error: unknown }) {
     {} as never,
     auditLog as never,
     { get: () => undefined } as never,
+    {} as never,
   );
   jest.spyOn(service, 'adminPaymentsNeedingAttention').mockResolvedValue({
     paidAndCancelled: [{ orderId: ORDER }],

@@ -30,6 +30,8 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { EmailService } from '../notifications/email.service';
 import { SmsService } from '../notifications/sms.service';
+import { escapeHtml } from '../notifications/templates/template-render';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import { CheckoutDeliveryOption, CheckoutDto, CheckoutPaymentMethod } from './dto/checkout.dto';
 import { OrderStatus } from './dto/admin-list-orders-query.dto';
 import { AdminOrderStatusDto } from './dto/admin-order-status.dto';
@@ -75,35 +77,19 @@ const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /**
- * In-app notification copy per status reached via `adminUpdateStatus`.
+ * Statuses reached via `adminUpdateStatus` that tell the customer in-app and by
+ * push, using the `order.status.<status>` template (SPEC-12 E).
  * `pending_payment` and `cancelled` are absent: the former is covered by
  * checkout's own "order placed" notification, and cancellation always
  * flows through `CancellationService` instead (see the comment above
  * `STATUS_TRANSITIONS`), which sends its own.
  */
-const ORDER_STATUS_NOTIFICATION_COPY: Partial<
-  Record<
-    OrderStatus,
-    { title: (orderNumber: string) => string; body: (orderNumber: string) => string }
-  >
-> = {
-  [OrderStatus.RECEIVED]: {
-    title: (n) => `Payment received for order ${n}`,
-    body: (n) => `We've received payment for order ${n} and it's queued for processing.`,
-  },
-  [OrderStatus.PROCESSING]: {
-    title: (n) => `Order ${n} is being processed`,
-    body: (n) => `Order ${n} is now being prepared.`,
-  },
-  [OrderStatus.DISPATCHED]: {
-    title: (n) => `Order ${n} has been dispatched`,
-    body: (n) => `Order ${n} is on its way to you.`,
-  },
-  [OrderStatus.DELIVERED]: {
-    title: (n) => `Order ${n} delivered`,
-    body: (n) => `Order ${n} has been delivered. Enjoy!`,
-  },
-};
+const NOTIFIED_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  OrderStatus.RECEIVED,
+  OrderStatus.PROCESSING,
+  OrderStatus.DISPATCHED,
+  OrderStatus.DELIVERED,
+]);
 
 /** Ordered fulfilment stages for the tracking timeline (excludes cancelled). */
 const TRACKING_STAGES: { key: TrackingStageView['key']; label: string }[] = [
@@ -219,6 +205,7 @@ export class OrdersService {
     private readonly config: ConfigService<Env, true>,
     private readonly cart: CartService,
     private readonly lenses: LensesService,
+    private readonly templates: NotificationTemplatesService,
   ) {}
 
   /** C8: cash on delivery offered unless `COD_ENABLED` is exactly 'false'. */
@@ -377,11 +364,11 @@ export class OrdersService {
 
     // ── Best-effort confirmation notifications (never block / fail checkout) ──
     void this.sendOrderConfirmation(detail, customer);
-    void this.notifications.notify(
+    void this.notifications.notifyTemplate(
       customer.id,
       'order',
-      `Order ${detail.orderNumber} placed`,
-      `We've received your order ${detail.orderNumber}. We'll update you as it's processed.`,
+      'order.placed',
+      { order_number: detail.orderNumber },
       `/orders/${orderId}/tracking`,
     );
 
@@ -882,14 +869,13 @@ export class OrdersService {
       void this.sendStatusUpdate(detail, contact);
     }
 
-    const copy = ORDER_STATUS_NOTIFICATION_COPY[nextStatus];
-    if (copy && nextStatus !== currentStatus) {
+    if (NOTIFIED_ORDER_STATUSES.has(nextStatus) && nextStatus !== currentStatus) {
       const customerId = (current as { customer_id: string }).customer_id;
-      void this.notifications.notify(
+      void this.notifications.notifyTemplate(
         customerId,
         'order',
-        copy.title(detail.orderNumber),
-        copy.body(detail.orderNumber),
+        `order.status.${nextStatus}`,
+        { order_number: detail.orderNumber },
         `/orders/${orderId}/tracking`,
       );
     }
@@ -1311,22 +1297,29 @@ export class OrdersService {
   ): Promise<void> {
     const shipping = order.shipping as { phone?: string } | null;
     const phone = customer.phone ?? shipping?.phone ?? null;
-    const summaryLine = `Order ${order.orderNumber} • KES ${order.totalKes.toFixed(2)}`;
+    const vars = {
+      order_number: order.orderNumber,
+      total: order.totalKes.toFixed(2),
+      items_rows: this.buildItemRowsHtml(order),
+      subtotal: order.subtotalKes.toFixed(2),
+      discount: order.discountKes.toFixed(2),
+      vat: order.vatKes.toFixed(2),
+      shipping: order.shippingKes.toFixed(2),
+    };
 
     try {
       if (customer.email) {
+        const msg = await this.templates.render('order.confirmation', 'email', vars);
         await this.email.sendEmail({
           to: customer.email,
-          subject: `Optex order confirmation — ${order.orderNumber}`,
-          html: this.buildConfirmationHtml(order),
-          text: `Thank you for your order. ${summaryLine}. Status: ${order.status}.`,
+          subject: msg.subject ?? '',
+          html: msg.body,
+          text: msg.text ?? undefined,
         });
       }
       if (phone) {
-        await this.sms.sendSms(
-          phone,
-          `Optex: ${summaryLine} received. We'll keep you posted. Asante!`,
-        );
+        const msg = await this.templates.render('order.confirmation', 'sms', vars);
+        await this.sms.sendSms(phone, msg.body);
       }
     } catch (e) {
       this.logger.warn(
@@ -1344,17 +1337,22 @@ export class OrdersService {
     const shipping = order.shipping as { phone?: string } | null;
     const phone = contact?.phone ?? shipping?.phone ?? null;
     const verb = order.status === OrderStatus.DELIVERED ? 'delivered' : 'dispatched';
+    const key = `order.status.${verb}`;
+    const vars = { order_number: order.orderNumber };
 
     try {
       if (contact?.email) {
+        const msg = await this.templates.render(key, 'email', vars);
         await this.email.sendEmail({
           to: contact.email,
-          subject: `Optex order ${order.orderNumber} ${verb}`,
-          text: `Good news — your order ${order.orderNumber} has been ${verb}.`,
+          subject: msg.subject ?? '',
+          html: msg.body,
+          text: msg.text ?? undefined,
         });
       }
       if (phone) {
-        await this.sms.sendSms(phone, `Optex: your order ${order.orderNumber} has been ${verb}.`);
+        const msg = await this.templates.render(key, 'sms', vars);
+        await this.sms.sendSms(phone, msg.body);
       }
     } catch (e) {
       this.logger.warn(
@@ -1363,27 +1361,17 @@ export class OrdersService {
     }
   }
 
-  /** Minimal HTML body for the confirmation email. */
-  private buildConfirmationHtml(order: OrderDetailView): string {
-    const rows = order.items
+  /**
+   * The item rows of the confirmation email's table (the `items_rows` template
+   * variable). Built here because it repeats per item; every value is escaped.
+   */
+  private buildItemRowsHtml(order: OrderDetailView): string {
+    return order.items
       .map(
         (i) =>
-          `<tr><td>${i.product?.name ?? i.productId}</td><td>${i.quantity}</td><td>KES ${i.lineTotalKes.toFixed(2)}</td></tr>`,
+          `<tr><td>${escapeHtml(i.product?.name ?? i.productId)}</td><td>${i.quantity}</td><td>KES ${i.lineTotalKes.toFixed(2)}</td></tr>`,
       )
       .join('');
-    return `
-      <h2>Thank you for your order</h2>
-      <p>Order number: <strong>${order.orderNumber}</strong></p>
-      <table>
-        <thead><tr><th>Item</th><th>Qty</th><th>Total</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <p>Subtotal: KES ${order.subtotalKes.toFixed(2)}<br/>
-         Discount: KES ${order.discountKes.toFixed(2)}<br/>
-         VAT (16%): KES ${order.vatKes.toFixed(2)}<br/>
-         Shipping: KES ${order.shippingKes.toFixed(2)}<br/>
-         <strong>Total: KES ${order.totalKes.toFixed(2)}</strong></p>
-    `;
   }
 }
 

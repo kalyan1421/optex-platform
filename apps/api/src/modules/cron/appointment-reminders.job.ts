@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CustomerNotificationsService } from '../customer-notifications/customer-notifications.service';
 import { SmsService } from '../notifications/sms.service';
+import { NotificationTemplatesService } from '../notifications/templates/notification-templates.service';
 import { CronLeaseService } from './cron-lease.service';
 
 /** A reminder the database has claimed for us and already flagged as sent. */
@@ -85,6 +86,7 @@ export class AppointmentRemindersJob {
     private readonly sms: SmsService,
     private readonly lease: CronLeaseService,
     private readonly notifications: CustomerNotificationsService,
+    private readonly templates: NotificationTemplatesService,
   ) {}
 
   private get db() {
@@ -145,7 +147,9 @@ export class AppointmentRemindersJob {
       }
 
       try {
-        const result = await this.sms.sendSms(phone, this.buildMessage(bucket, appt), {
+        const vars = this.reminderVars(bucket, appt);
+        const message = await this.templates.render('appointment.reminder', 'sms', vars);
+        const result = await this.sms.sendSms(phone, message.body, {
           // Survives a same-window retry from any other path, and makes the
           // notification_log row identifiable when someone asks whether a given
           // customer was actually reminded.
@@ -156,12 +160,11 @@ export class AppointmentRemindersJob {
         if (result.ok) sent += 1;
 
         if (appt.customer_id) {
-          const lead = bucket === '24h' ? 'tomorrow' : 'in about an hour';
-          void this.notifications.notify(
+          void this.notifications.notifyTemplate(
             appt.customer_id,
             'appointment',
-            'Appointment reminder',
-            `Your appointment is ${lead} (${this.formatNairobi(appt.scheduled_at)} EAT).`,
+            'appointment.reminder',
+            vars,
             '/appointments',
           );
         }
@@ -177,15 +180,13 @@ export class AppointmentRemindersJob {
     return sent;
   }
 
-  /** Composes the reminder copy for a bucket. */
-  private buildMessage(bucket: Bucket, appt: ClaimedReminderRow): string {
-    const who = appt.contact_name?.trim() ? `${appt.contact_name.trim()}, ` : '';
-    const when = this.formatNairobi(appt.scheduled_at);
-    const lead = bucket === '24h' ? 'tomorrow' : 'in about an hour';
-    return (
-      `${who}reminder: your Optex Opticians appointment is ${lead} ` +
-      `(${when} EAT). Reply or call us to reschedule. Asante!`
-    );
+  /** Variables for the `appointment.reminder` templates (SPEC-12 E). */
+  private reminderVars(bucket: Bucket, appt: ClaimedReminderRow): Record<string, string> {
+    return {
+      greeting: appt.contact_name?.trim() ? `${appt.contact_name.trim()}, ` : '',
+      when: this.formatNairobi(appt.scheduled_at),
+      lead: bucket === '24h' ? 'tomorrow' : 'in about an hour',
+    };
   }
 
   /**

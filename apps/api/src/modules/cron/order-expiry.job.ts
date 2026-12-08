@@ -105,12 +105,11 @@ export class OrderExpiryJob {
 
         expired += 1;
         if (order.customer_id) {
-          void this.notifications.notify(
+          void this.notifications.notifyTemplate(
             order.customer_id,
             'order',
-            `Order ${order.order_number} cancelled`,
-            `We didn't receive payment for order ${order.order_number} within ${ttl} minutes, ` +
-              'so it has been cancelled and the items released. You can place it again any time.',
+            'order.expired',
+            { order_number: order.order_number, ttl_minutes: ttl },
             `/orders/${order.id}/tracking`,
           );
         }

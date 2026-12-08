@@ -80,6 +80,7 @@ describe('PaymentsService mock gate and config (C2/C8/C9)', () => {
       {} as never,
       {} as never,
       { get: (key: string) => env[key] } as never,
+      {} as never,
     );
 
   it('answers 404 to mockComplete unless PAYMENTS_MODE=mock', async () => {
@@ -446,7 +447,7 @@ describe('OrderExpiryJob.expireDue (C5)', () => {
     const job = new OrderExpiryJob(
       { client: { from, rpc } } as never,
       { adminReconcileImpl: jest.fn() } as never,
-      { notify } as never,
+      { notifyTemplate: notify } as never,
       { claim: async () => true } as never,
       { get: () => 60 } as never,
     );
@@ -476,8 +477,8 @@ describe('OrderExpiryJob.expireDue (C5)', () => {
     expect(notify).toHaveBeenCalledWith(
       'c1',
       'order',
-      'Order OPX-1 cancelled',
-      expect.any(String),
+      'order.expired',
+      { order_number: 'OPX-1', ttl_minutes: 60 },
       '/orders/o1/tracking',
     );
   });

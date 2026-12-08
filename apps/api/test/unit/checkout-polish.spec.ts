@@ -138,6 +138,7 @@ describe('PROMO_CODES_ENABLED', () => {
       {} as never,
       {} as never,
       { get: (key: string) => env[key] } as never,
+      {} as never,
     );
 
   it('GET /payments/config reports promoCodes (default false)', () => {
@@ -167,6 +168,7 @@ describe('PROMO_CODES_ENABLED', () => {
       { get: () => undefined } as never,
       {} as never,
       { settingsRow: async () => DEFAULT_DELIVERY_SETTINGS } as never,
+      {} as never,
     );
     await expect(
       orders.checkout('auth-1', {

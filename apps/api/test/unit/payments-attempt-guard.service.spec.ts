@@ -125,6 +125,7 @@ function harness(claim: (call: number) => RpcResult): Harness {
     {} as never,
     {} as never,
     { get: () => undefined } as never,
+    {} as never,
   );
 
   return {
