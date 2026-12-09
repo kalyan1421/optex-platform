@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 
 /// Renders one `AsyncValue` inside a fixed-height strip, with all three
@@ -95,11 +96,7 @@ class InlineSectionError extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(
-            Icons.error_outline_rounded,
-            size: 18,
-            color: theme.colorScheme.error,
-          ),
+          Icon(AppIcons.warning, size: 18, color: theme.colorScheme.error),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(

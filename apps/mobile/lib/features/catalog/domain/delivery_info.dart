@@ -34,7 +34,7 @@ class DeliveryInfo {
     return DeliveryInfo(
       flatFeeKes: asNumOrNull(json['flatFeeKes']),
       freeOverKes: asNumOrNull(json['freeOverKes']),
-      pickupInStore: json['pickupInStore'] != false,
+      pickupInStore: json['pickupInStore'] == true,
       hasZones: zones is List && zones.isNotEmpty,
     );
   }
