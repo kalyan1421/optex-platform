@@ -132,7 +132,13 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    /*
+     * `clip`, not `hidden`: `hidden` makes body a scroll container, so focusing
+     * a field (the footer newsletter input) or any scrollIntoView shifted the
+     * whole page sideways by the width of decorative overflow (home hero
+     * images). `clip` hides the same overflow but can never be scrolled.
+     */
+    overflow-x: clip;
   }
 
   a {

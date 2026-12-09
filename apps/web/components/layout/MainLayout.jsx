@@ -36,7 +36,7 @@ export default function MainLayout({ children }) {
         // still deciding what to render (auth check, first fetch). Without it
         // the footer paints near the top and is then pushed down — measured
         // as CLS 0.87 on /profile and 0.1–0.5 on the other signed-in pages.
-        className={`flex w-full flex-1 flex-col transition-all duration-500 ease-in-out ${hideNavFooter ? '' : 'min-h-screen'}${hideNavFooter ? '' : isHomePage ? 'overflow-x-hidden' : isCompactNav ? 'pt-[103px] sm:pt-[107px] lg:pt-[87px]' : 'pt-[124px] sm:pt-[128px] lg:pt-[108px]'}`}
+        className={`flex w-full flex-1 flex-col transition-all duration-500 ease-in-out ${hideNavFooter ? '' : 'min-h-screen'}${hideNavFooter ? '' : isHomePage ? 'overflow-x-clip' : isCompactNav ? 'pt-[103px] sm:pt-[107px] lg:pt-[87px]' : 'pt-[124px] sm:pt-[128px] lg:pt-[108px]'}`}
       >
         {children}
       </main>
