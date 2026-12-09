@@ -808,6 +808,9 @@ class _BranchCardState extends ConsumerState<BranchCard> {
       widget.now,
       closure: closure,
     );
+    final Widget weekHours = _hoursExpanded
+        ? _WeekHours(hours: branch.hours, today: widget.now.weekday)
+        : const SizedBox(width: double.infinity);
 
     final Widget body = Padding(
       padding: EdgeInsets.fromLTRB(
@@ -836,16 +839,17 @@ class _BranchCardState extends ConsumerState<BranchCard> {
             expanded: _hoursExpanded,
             onTap: () => setState(() => _hoursExpanded = !_hoursExpanded),
           ),
-          AnimatedSize(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : AppMotion.medium,
-            curve: AppMotion.enter,
-            alignment: Alignment.topCenter,
-            child: _hoursExpanded
-                ? _WeekHours(hours: branch.hours, today: widget.now.weekday)
-                : const SizedBox(width: double.infinity),
-          ),
+          // AnimatedSize cannot take a zero duration (it re-lays itself out
+          // mid-layout), so reduced motion swaps the hours in directly.
+          if (MediaQuery.disableAnimationsOf(context))
+            weekHours
+          else
+            AnimatedSize(
+              duration: AppMotion.medium,
+              curve: AppMotion.enter,
+              alignment: Alignment.topCenter,
+              child: weekHours,
+            ),
           if (hasAddress) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             _InfoRow(icon: AppIcons.pin, text: branch.address!),
