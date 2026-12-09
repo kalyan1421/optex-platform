@@ -48,6 +48,17 @@ export default async function globalTeardown(): Promise<void> {
     page += 1;
   }
 
+  // Clean up in batches: every id ends up in a PostgREST `.in()` filter, i.e.
+  // in the URL, and past ~100 uuids Kong answers "An invalid response was
+  // received from the upstream server" (seen locally with 185 stale users).
+  for (let i = 0; i < staleIds.length; i += TEARDOWN_BATCH) {
+    await cleanUpUsers(db, staleIds.slice(i, i + TEARDOWN_BATCH));
+  }
+}
+
+const TEARDOWN_BATCH = 40;
+
+async function cleanUpUsers(db: ReturnType<typeof getTestDb>, staleIds: string[]): Promise<void> {
   if (staleIds.length) {
     const { data: staleCustomers, error: customersError } = await db
       .from('customers')
