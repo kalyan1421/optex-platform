@@ -132,6 +132,17 @@ class Cart {
     this.delivery,
   });
 
+  /// What a signed-out visitor has: nothing. Never sent to the server.
+  static const Cart empty = Cart(
+    cartId: '',
+    lines: <CartLine>[],
+    itemCount: 0,
+    subtotalKes: 0,
+    discountKes: 0,
+    vatKes: 0,
+    totalKes: 0,
+  );
+
   final String cartId;
   final List<CartLine> lines;
   final int itemCount;
