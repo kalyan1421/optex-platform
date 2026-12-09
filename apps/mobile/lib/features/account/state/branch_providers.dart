@@ -238,3 +238,26 @@ branchLocatorProvider =
     AsyncNotifierProvider<BranchLocatorController, BranchLocatorState>(
       BranchLocatorController.new,
     );
+
+/// One branch on one Nairobi calendar day.
+typedef BranchDay = ({String branchId, String date});
+
+/// Why a branch is closed on a day (a public holiday or a one-off closure),
+/// or null when nothing closes it.
+///
+/// Asked per card, only for the cards actually built, so opening the locator
+/// does not fan out one request per branch. Cached for the day it was asked
+/// about. A failure reads as "no closure known": this refines the weekly
+/// hours, it must never hide a branch or block the list.
+final branchClosureProvider = FutureProvider.family<String?, BranchDay>((
+  Ref ref,
+  BranchDay key,
+) async {
+  try {
+    return await ref
+        .watch(branchesRepositoryProvider)
+        .closedReasonOn(branchId: key.branchId, date: key.date);
+  } catch (_) {
+    return null;
+  }
+});

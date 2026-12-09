@@ -24,4 +24,25 @@ class BranchesRepository {
         .map(Branch.fromJson)
         .toList(growable: false);
   }
+
+  /// Why the branch is closed on [date] (`YYYY-MM-DD`, Nairobi), or null when
+  /// nothing closes it.
+  ///
+  /// The branch row carries weekly hours only. Public holidays and one-off
+  /// closures (migration 0087) reach customers through the public slots
+  /// endpoint, which names the reason when a closure leaves no slot that day.
+  /// That is the only place the API exposes them, so the locator asks it.
+  Future<String?> closedReasonOn({
+    required String branchId,
+    required String date,
+  }) async {
+    final Map<String, dynamic> json = await _api.get<Map<String, dynamic>>(
+      '/appointments/slots',
+      query: <String, dynamic>{'branchId': branchId, 'date': date},
+      auth: false,
+    );
+    final Object? reason = json['closedReason'];
+    if (reason is! String || reason.trim().isEmpty) return null;
+    return reason.trim();
+  }
 }
