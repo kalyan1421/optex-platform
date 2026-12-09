@@ -32,6 +32,7 @@ class CheckoutRepository {
     required DeliveryOption delivery,
     String? promoCode,
     String? pickupStationId,
+    String? pickupBranchId,
     bool sameDay = false,
   }) async {
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
@@ -44,6 +45,10 @@ class CheckoutRepository {
         // delivery. The server re-checks both (zone, cutoff) and prices them.
         if (delivery == DeliveryOption.station && pickupStationId != null)
           'pickupStationId': pickupStationId,
+        // The branch as an id, so the order records it as a fact rather than
+        // only as the "Collect at …" text in the address.
+        if (delivery == DeliveryOption.pickup && pickupBranchId != null)
+          'pickupBranchId': pickupBranchId,
         if (delivery == DeliveryOption.delivery && sameDay) 'sameDay': true,
         if (promoCode != null && promoCode.trim().isNotEmpty)
           'promoCode': promoCode.trim(),

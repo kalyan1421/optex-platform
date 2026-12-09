@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/cart.dart';
 
 /// Promo code entry, and the applied-promo chip that replaces it.
@@ -75,16 +76,12 @@ class _PromoFieldState extends State<PromoField> {
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: AppColors.success.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: <Widget>[
-            const Icon(
-              Icons.local_offer_outlined,
-              size: 18,
-              color: AppColors.success,
-            ),
+            const Icon(AppIcons.tag, size: 18, color: AppColors.success),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -114,7 +111,10 @@ class _PromoFieldState extends State<PromoField> {
                 textCapitalization: TextCapitalization.characters,
                 textInputAction: TextInputAction.done,
                 enabled: !_submitting && !widget.busy,
-                decoration: const InputDecoration(hintText: 'Promo code'),
+                decoration: const InputDecoration(
+                  hintText: 'Promo code',
+                  prefixIcon: Icon(AppIcons.tag),
+                ),
                 onSubmitted: (_) => _submit(),
               ),
             ),
