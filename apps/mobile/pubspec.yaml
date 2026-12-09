@@ -99,6 +99,20 @@ flutter:
     # Copy of apps/web/lib/tryon-manifest.json; see assets/tryon/README.md.
     - assets/tryon/tryon-manifest.json
 
+  # Phosphor icons (MIT, assets/fonts/phosphor/LICENSE), bundled as fonts
+  # because the phosphor_flutter package does not compile on Flutter 3.47.
+  # Glyph constants: lib/features/ui_kit/phosphor.dart.
+  fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Regular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Fill.ttf
+    - family: PhosphorLight
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Light.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

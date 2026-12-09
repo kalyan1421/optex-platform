@@ -12,6 +12,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/app_messenger.dart';
 import 'features/catalog/state/add_to_cart.dart';
 import 'features/engagement/ui/engagement_host.dart';
+import 'features/ui_kit/launch_splash.dart';
 import 'integration/cart_bridge.dart';
 
 Future<void> main() async {
@@ -77,7 +78,9 @@ class OptexApp extends ConsumerWidget {
       // version gate. Mounted here rather than per-screen so nothing can ship
       // a route that quietly opts out of them.
       builder: (BuildContext context, Widget? child) => CartBridge(
-        child: EngagementHost(child: child ?? const SizedBox.shrink()),
+        child: EngagementHost(
+          child: LaunchSplash(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }
