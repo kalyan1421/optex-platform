@@ -100,7 +100,7 @@ class _CategorySheetBody extends ConsumerWidget {
               children: <Widget>[
                 for (final String g in data.genders)
                   PillChip(
-                    label: g,
+                    label: CatalogStrings.facetLabel(g),
                     selected: false,
                     onTap: () => _go(
                       context,

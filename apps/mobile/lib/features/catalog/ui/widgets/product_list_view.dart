@@ -374,7 +374,7 @@ class _QuickFilters extends ConsumerWidget {
     final List<QuickFilter> options = <QuickFilter>[
       for (final String g in facets.genders)
         QuickFilter(
-          label: g,
+          label: CatalogStrings.facetLabel(g),
           isOn: (ProductFilters f) => f.gender == g,
           toggle: (ProductFilters f) =>
               f.copyWith(gender: f.gender == g ? null : g),

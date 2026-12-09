@@ -17,6 +17,14 @@ class CatalogStrings {
 
   // ── Home ─────────────────────────────────────────────────────────────────
   static String greetingFor(String firstName) => 'Hi, $firstName';
+
+  /// A catalogue value (gender, material, shape) as a label. Stored values are
+  /// often lower case ("women", "unisex"); labels start with a capital.
+  static String facetLabel(String value) {
+    final String v = value.trim();
+    return v.isEmpty ? v : '${v[0].toUpperCase()}${v.substring(1)}';
+  }
+
   static const String greetingSignedOut = 'Karibu to Optex';
   static const String greetingSubSignedIn = 'What are we looking for today?';
   static const String greetingSubSignedOut =

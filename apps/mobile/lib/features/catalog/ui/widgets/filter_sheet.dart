@@ -262,7 +262,9 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
         return _OptionList<String?>(
           title: facet.label,
           options: <String?>[null, ...data.genders],
-          labelOf: (String? v) => v ?? CatalogStrings.filterAny,
+          labelOf: (String? v) => v == null
+              ? CatalogStrings.filterAny
+              : CatalogStrings.facetLabel(v),
           isSelected: (String? v) => _draft.gender == v,
           onSelected: (String? v) => _set(_draft.copyWith(gender: v)),
           footer: note,

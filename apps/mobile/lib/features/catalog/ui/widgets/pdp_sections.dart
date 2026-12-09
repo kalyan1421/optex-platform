@@ -516,7 +516,10 @@ class ProductDetailsTable extends StatelessWidget {
       if (product.frameMaterial != null)
         (CatalogStrings.detailMaterial, product.frameMaterial!),
       if (product.gender != null)
-        (CatalogStrings.detailGender, product.gender!),
+        (
+          CatalogStrings.detailGender,
+          CatalogStrings.facetLabel(product.gender!),
+        ),
       if (product.sku.isNotEmpty) (CatalogStrings.detailSku, product.sku),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();

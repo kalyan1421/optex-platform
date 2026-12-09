@@ -8,6 +8,8 @@ import '../../../../core/providers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../account/domain/profile.dart';
+import '../../../account/state/account_providers.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
@@ -29,9 +31,7 @@ class HomeAvatar extends ConsumerWidget {
     final AuthState auth = ref.watch(authControllerProvider);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool signedIn = auth.isAuthenticated;
-    final String initials = signedIn
-        ? initialsOf(auth.user?.fullName ?? auth.user?.displayName)
-        : '';
+    final String initials = signedIn ? initialsOf(customerName(ref, auth)) : '';
 
     return Semantics(
       button: true,
@@ -69,6 +69,27 @@ class HomeAvatar extends ConsumerWidget {
 
 /// "Hi, Wanjiru" and one line under it. Location-free: the app does not know
 /// where the customer is and does not pretend to.
+/// The customer's name as they gave it: the profile's full name once it has
+/// loaded, otherwise what the session carries. The session's display name
+/// falls back to the email's local part, which reads badly in a greeting, so
+/// it comes last.
+String? customerName(WidgetRef ref, AuthState auth) {
+  final MeProfile? profile = ref.watch(profileProvider).value;
+  for (final String? candidate in <String?>[
+    profile?.fullName,
+    auth.user?.fullName,
+    auth.user?.displayName,
+  ]) {
+    if (candidate != null && candidate.trim().isNotEmpty) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+String _capitalised(String word) =>
+    word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}';
+
 class HomeGreeting extends ConsumerWidget {
   const HomeGreeting({super.key});
 
@@ -76,9 +97,10 @@ class HomeGreeting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AuthState auth = ref.watch(authControllerProvider);
     final ThemeData theme = Theme.of(context);
-    final String? name = auth.isAuthenticated
-        ? auth.user?.displayName.split(' ').first
-        : null;
+    final String? full = auth.isAuthenticated ? customerName(ref, auth) : null;
+    final String? name = full == null || full.isEmpty
+        ? null
+        : _capitalised(full.split(' ').first);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
