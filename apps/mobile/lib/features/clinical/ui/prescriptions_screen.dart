@@ -28,8 +28,8 @@ class PrescriptionsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My prescriptions')),
-      floatingActionButton: async.hasValue
+      appBar: AppBar(title: const Text('Uploaded prescriptions')),
+      floatingActionButton: (async.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () => context.push(Routes.prescriptionUpload),
               icon: const Icon(Icons.add_a_photo_outlined),

@@ -23,7 +23,7 @@ class AddressesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Delivery addresses')),
-      floatingActionButton: addresses.hasValue
+      floatingActionButton: (addresses.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () =>
                   _add(context, ref, isFirst: addresses.value!.isEmpty),

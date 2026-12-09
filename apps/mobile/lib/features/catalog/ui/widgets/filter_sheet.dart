@@ -21,6 +21,7 @@ Future<ProductFilters?> showProductFilterSheet(
 }) {
   return showModalBottomSheet<ProductFilters>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (BuildContext context) =>

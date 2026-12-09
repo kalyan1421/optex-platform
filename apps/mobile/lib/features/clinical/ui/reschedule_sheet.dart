@@ -19,6 +19,8 @@ Future<void> openRescheduleSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
+    // Above the shell's tab bar, which otherwise covers the confirm button.
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (BuildContext _) => _RescheduleSheet(appointment: appointment),

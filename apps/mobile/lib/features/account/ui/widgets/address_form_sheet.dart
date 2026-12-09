@@ -19,6 +19,7 @@ Future<AddressInput?> showAddressFormSheet(
 }) {
   return showModalBottomSheet<AddressInput>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (BuildContext ctx) =>

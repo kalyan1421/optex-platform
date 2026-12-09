@@ -21,7 +21,7 @@ class SettingsScreen extends ConsumerWidget {
     final AsyncValue<PushState> push = ref.watch(pushControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(title: const Text('Notification settings')),
       body: push.when(
         loading: () => const AppLoading(),
         error: (Object error, StackTrace _) => AppErrorView(

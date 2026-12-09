@@ -175,6 +175,7 @@ class _RequestActionState extends ConsumerState<_RequestAction> {
     final CancellationOutcome? outcome =
         await showModalBottomSheet<CancellationOutcome>(
           context: context,
+          useRootNavigator: true,
           isScrollControlled: true,
           useSafeArea: true,
           builder: (BuildContext sheetContext) =>

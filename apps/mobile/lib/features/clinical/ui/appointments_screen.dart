@@ -23,7 +23,7 @@ class AppointmentsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('My appointments')),
-      floatingActionButton: async.hasValue
+      floatingActionButton: (async.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () => context.push(Routes.appointmentBooking),
               icon: const Icon(Icons.event_available_outlined),

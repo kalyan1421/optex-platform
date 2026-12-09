@@ -51,6 +51,7 @@ Future<void> maybeAskForPush(
 
   final bool? yes = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
     builder: (BuildContext context) {
       final ThemeData theme = Theme.of(context);

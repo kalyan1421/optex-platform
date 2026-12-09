@@ -40,6 +40,7 @@ class ProductReviewsSection extends ConsumerWidget {
     }
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (BuildContext context) => _WriteReviewSheet(product: product),

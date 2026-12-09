@@ -37,6 +37,7 @@ LensChoice? lensChoiceFromSummary(LensSummary? lens, List<LensOption> options) {
 Future<String?> showChangeLensesSheet(BuildContext context, CartLine line) =>
     showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

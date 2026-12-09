@@ -100,6 +100,7 @@ class BranchLocatorScreen extends ConsumerWidget {
 void _showBranchSheet(BuildContext context, BranchDistance entry) {
   showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (BuildContext sheetContext) => SafeArea(
