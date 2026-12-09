@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
+import '../../core/router/routes.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/app_messenger.dart';
+import '../account/ui/widgets/auth_scaffold.dart';
 import '../account/ui/widgets/validators.dart';
 import '../clinical/data/contact_profile_repository.dart';
 import '../clinical/state/clinical_providers.dart';
-import '../support/whatsapp.dart';
 import '../support/fallback_back.dart';
-import '../../core/router/routes.dart';
+import '../support/whatsapp.dart';
+import '../ui_kit/phosphor.dart';
+import '../ui_kit/ui_kit.dart';
+import 'legal_links.dart';
 
 /// `POST /contact` (public, 5/hour per caller). Forwards to the shop's inbox.
 class ContactRepository {
@@ -142,113 +150,279 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
         leading: fallbackBack(context, Routes.home),
         title: const Text('Contact us'),
       ),
-      body: _sent
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        child: _sent
+            ? _Sent(onDone: () => context.go(Routes.home))
+            : Form(
+                key: _form,
+                child: ListView(
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   children: <Widget>[
-                    Icon(
-                      Icons.mark_email_read_outlined,
-                      size: 56,
-                      color: theme.colorScheme.primary,
+                    FadeSlideIn(
+                      child: Text(
+                        'Questions about an order, your lenses or an eye '
+                        'test? We are happy to help.',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text('Message sent', style: theme.textTheme.titleLarge),
+                    const FadeSlideIn(index: 1, child: _QuickContacts()),
+                    const SizedBox(height: AppSpacing.lg),
+                    const SectionTitle(
+                      title: 'Send us a message',
+                      subtitle: 'We reply by email.',
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (_error != null) FormErrorBanner(message: _error!),
+                    TextFormField(
+                      controller: _name,
+                      enabled: !_sending,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Your name',
+                        prefixIcon: Icon(AppIcons.user),
+                      ),
+                      validator: (String? v) => (v == null || v.trim().isEmpty)
+                          ? 'Enter your name'
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _email,
+                      enabled: !_sending,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
+                      ),
+                      validator: Validators.email,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _phone,
+                      enabled: !_sending,
+                      keyboardType: TextInputType.phone,
+                      // The phone pad has no Return key: a tap elsewhere
+                      // closes it.
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      decoration: const InputDecoration(
+                        labelText: 'Phone (optional)',
+                        prefixIcon: Icon(AppIcons.phone),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _subject,
+                      enabled: !_sending,
+                      maxLength: 200,
+                      decoration: const InputDecoration(
+                        labelText: 'Subject (optional)',
+                        prefixIcon: Icon(AppIcons.tag),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm),
-                    const Text(
-                      "Thanks — we'll reply by email as soon as we can.",
-                      textAlign: TextAlign.center,
+                    TextFormField(
+                      controller: _message,
+                      enabled: !_sending,
+                      minLines: 4,
+                      maxLines: 8,
+                      maxLength: 5000,
+                      decoration: const InputDecoration(
+                        labelText: 'How can we help?',
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (String? v) => (v == null || v.trim().isEmpty)
+                          ? 'Write a message'
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton.icon(
+                      key: const Key('contact-send'),
+                      onPressed: _sending ? null : _send,
+                      icon: _sending
+                          ? SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.colorScheme.onPrimary,
+                              ),
+                            )
+                          : const Icon(
+                              PhosphorIconsRegular.paperPlaneTilt,
+                              size: 18,
+                            ),
+                      label: const Text('Send message'),
                     ),
                   ],
                 ),
               ),
-            )
-          : Form(
-              key: _form,
-              child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                children: <Widget>[
-                  // SPEC-12 F: hidden unless the shop's WhatsApp number is set.
-                  const WhatsAppButton(),
-                  const SizedBox(height: AppSpacing.md),
-                  if (_error != null) ...<Widget>[
-                    Text(
-                      _error!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  TextFormField(
-                    controller: _name,
-                    enabled: !_sending,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Your name'),
-                    validator: (String? v) => (v == null || v.trim().isEmpty)
-                        ? 'Enter your name'
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _email,
-                    enabled: !_sending,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: Validators.email,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _phone,
-                    enabled: !_sending,
-                    keyboardType: TextInputType.phone,
-                    // The phone pad has no Return key: a tap elsewhere closes it.
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    decoration: const InputDecoration(
-                      labelText: 'Phone (optional)',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _subject,
-                    enabled: !_sending,
-                    maxLength: 200,
-                    decoration: const InputDecoration(
-                      labelText: 'Subject (optional)',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextFormField(
-                    controller: _message,
-                    enabled: !_sending,
-                    minLines: 4,
-                    maxLines: 8,
-                    maxLength: 5000,
-                    decoration: const InputDecoration(
-                      labelText: 'How can we help?',
-                      alignLabelWithHint: true,
-                    ),
-                    validator: (String? v) => (v == null || v.trim().isEmpty)
-                        ? 'Write a message'
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: _sending ? null : _send,
-                    child: _sending
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Send message'),
-                  ),
-                ],
-              ),
+      ),
+    );
+  }
+}
+
+/// WhatsApp (once the shop has set a number), questions and answers, and
+/// the branch finder, as three small cards.
+class _QuickContacts extends ConsumerWidget {
+  const _QuickContacts();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String? digits = ref.watch(whatsappNumberProvider).value;
+    final List<Widget> cards = <Widget>[
+      if (digits != null)
+        _QuickCard(
+          key: const Key('contact-whatsapp'),
+          icon: AppIcons.whatsapp,
+          label: 'WhatsApp',
+          onTap: () => _launch(
+            whatsappUri(digits, text: 'Hello Optex, I have a question.'),
+          ),
+        ),
+      _QuickCard(
+        icon: PhosphorIconsRegular.question,
+        label: 'FAQs',
+        onTap: () => openWebPage(LegalPage.faq.uri),
+      ),
+      _QuickCard(
+        icon: AppIcons.branches,
+        label: 'Visit a branch',
+        onTap: () => context.go(Routes.branches),
+      ),
+    ];
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < cards.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.sm),
+            Expanded(child: cards[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _launch(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Fall through to the message below.
+    }
+    showAppMessage("Couldn't open WhatsApp.", isError: true);
+  }
+}
+
+class _QuickCard extends StatelessWidget {
+  const _QuickCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return PressScale(
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: theme.dividerColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: AppSpacing.md,
+              horizontal: AppSpacing.xs,
             ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(icon, size: 26, color: theme.colorScheme.primary),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Sent extends StatelessWidget {
+  const _Sent({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: FadeSlideIn(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 88,
+                height: 88,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  PhosphorIconsLight.envelopeOpen,
+                  size: 44,
+                  color: AppColors.success,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'Message sent',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                "Thanks — we'll reply by email as soon as we can.",
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton(
+                onPressed: onDone,
+                child: const Text('Back to home'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
