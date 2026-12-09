@@ -126,11 +126,12 @@ void main() {
         ),
       ),
     );
+    // Each line by name; only the line with lenses carries a lens chip, and
+    // the chip names the lenses without repeating their price.
+    expect(find.text('Aviator'), findsOneWidget);
+    expect(find.text('Round'), findsOneWidget);
     expect(find.byKey(const Key('order-card-lens')), findsOneWidget);
-    expect(
-      find.textContaining('Aviator: Single vision + Anti-glare'),
-      findsOneWidget,
-    );
+    expect(find.text('Single vision + Anti-glare'), findsOneWidget);
   });
 
   group('Change lenses seeding', () {

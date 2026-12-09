@@ -1,9 +1,9 @@
-/// Shared presentation for the orders slice: status colours, chips, section
-/// cards, thumbnails and date formatting.
+/// Shared presentation for the orders slice: status colours and lines, chips,
+/// section cards, thumbnails and date formatting.
 ///
-/// Turning `dispatched` into "Dispatched" and a colour is *presentation of* a
+/// Turning `dispatched` into "On its way" and a colour is *presentation of* a
 /// server value, not inference about it — the app never decides what an order's
-/// status is, only how it looks. Unknown values fall through to a neutral chip
+/// status is, only how it looks. Unknown values fall through to a neutral style
 /// with the raw value humanised, so a status added server-side renders sensibly
 /// on an old build instead of showing nothing.
 library;
@@ -13,8 +13,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../catalog/domain/catalog_image.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../catalog/domain/catalog_image.dart';
+import '../../../commerce/domain/lens_summary.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 
 /// `pending_payment` -> `Pending payment`.
 String humanizeStatus(String raw) {
@@ -44,18 +47,47 @@ String formatOrderDateTime(DateTime? when) => when == null
     ? 'Date unavailable'
     : DateFormat('d MMM y, HH:mm').format(when);
 
+/// "December 2026" — the heading over a month of order history.
+String formatOrderMonth(DateTime? when) =>
+    when == null ? 'Earlier' : DateFormat('MMMM y').format(when);
+
+/// The lens names on a line without the price — "Single vision + Anti-glare".
+/// The price is already inside the line total, so repeating it in a chip
+/// beside the total reads as an extra charge.
+String lensNames(LensSummary lens) => <String>[
+  lens.visionName,
+  ...lens.coatings.map((({String name, num priceKes}) c) => c.name),
+].where((String s) => s.trim().isNotEmpty).join(' + ');
+
+/// The one plain sentence that says where an order is, for a status strip.
+String orderStatusLine(String status) => switch (status) {
+  'pending_payment' => 'Waiting for your payment',
+  'received' => 'We have your order',
+  'processing' => 'Getting your order ready',
+  'dispatched' => 'On its way',
+  'delivered' => 'Delivered',
+  'cancelled' => 'Cancelled',
+  final String other => humanizeStatus(other),
+};
+
 /// Colour + icon for an `order_status` value.
 ({Color color, IconData icon}) orderStatusStyle(
   String status,
   ColorScheme scheme,
 ) => switch (status) {
-  'pending_payment' => (color: AppColors.warning, icon: Icons.schedule_rounded),
-  'received' => (color: AppColors.info, icon: Icons.inventory_2_outlined),
-  'processing' => (color: AppColors.info, icon: Icons.autorenew_rounded),
-  'dispatched' => (color: scheme.primary, icon: Icons.local_shipping_outlined),
-  'delivered' => (color: AppColors.success, icon: Icons.task_alt_rounded),
-  'cancelled' => (color: AppColors.danger, icon: Icons.cancel_outlined),
-  _ => (color: scheme.outline, icon: Icons.help_outline_rounded),
+  'pending_payment' => (
+    color: AppColors.warning,
+    icon: PhosphorIconsRegular.hourglassMedium,
+  ),
+  'received' => (color: AppColors.info, icon: PhosphorIconsRegular.package),
+  'processing' => (color: AppColors.info, icon: PhosphorIconsRegular.wrench),
+  'dispatched' => (color: scheme.primary, icon: PhosphorIconsRegular.truck),
+  'delivered' => (
+    color: AppColors.success,
+    icon: PhosphorIconsRegular.checkCircle,
+  ),
+  'cancelled' => (color: AppColors.danger, icon: PhosphorIconsRegular.xCircle),
+  _ => (color: scheme.outline, icon: PhosphorIconsRegular.info),
 };
 
 /// Colour + icon for a `payment_status` value.
@@ -63,12 +95,24 @@ String formatOrderDateTime(DateTime? when) => when == null
   String status,
   ColorScheme scheme,
 ) => switch (status) {
-  'paid' => (color: AppColors.success, icon: Icons.verified_outlined),
-  'pending' => (color: AppColors.warning, icon: Icons.schedule_rounded),
-  'failed' => (color: AppColors.danger, icon: Icons.error_outline_rounded),
-  'refunded' => (color: AppColors.info, icon: Icons.undo_rounded),
-  'partially_refunded' => (color: AppColors.info, icon: Icons.undo_rounded),
-  _ => (color: scheme.outline, icon: Icons.help_outline_rounded),
+  'paid' => (color: AppColors.success, icon: PhosphorIconsRegular.sealCheck),
+  'pending' => (
+    color: AppColors.warning,
+    icon: PhosphorIconsRegular.hourglassMedium,
+  ),
+  'failed' => (
+    color: AppColors.danger,
+    icon: PhosphorIconsRegular.warningCircle,
+  ),
+  'refunded' => (
+    color: AppColors.info,
+    icon: PhosphorIconsRegular.arrowCounterClockwise,
+  ),
+  'partially_refunded' => (
+    color: AppColors.info,
+    icon: PhosphorIconsRegular.arrowCounterClockwise,
+  ),
+  _ => (color: scheme.outline, icon: PhosphorIconsRegular.info),
 };
 
 /// A small tinted pill. Kept flat and bordered rather than filled so several
@@ -102,8 +146,7 @@ class StatusChip extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -112,7 +155,9 @@ class StatusChip extends StatelessWidget {
             Icon(icon, size: dense ? 12 : 14, color: color),
             const SizedBox(width: AppSpacing.xs),
           ],
-          Text(label, style: style),
+          Flexible(
+            child: Text(label, style: style, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
     );
@@ -167,6 +212,101 @@ class PaymentStatusChip extends StatelessWidget {
   }
 }
 
+/// A tinted band that says where an order is: icon, colour and one plain line,
+/// with an optional second line under it (a date, a deadline).
+class StatusStrip extends StatelessWidget {
+  const StatusStrip({
+    super.key,
+    required this.status,
+    this.detail,
+    this.trailing,
+  });
+
+  final String status;
+  final String? detail;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ({Color color, IconData icon}) style = orderStatusStyle(
+      status,
+      theme.colorScheme,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm + AppSpacing.xs,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: style.color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(style.icon, size: 20, color: style.color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  orderStatusLine(status),
+                  key: const Key('order-status-line'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: style.color,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (detail != null)
+                  Text(
+                    detail!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A white card with a hairline border, the shape every block on the order
+/// screens sits in.
+class OrderPanel extends StatelessWidget {
+  const OrderPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpacing.md),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// A titled card. Every block on the detail and tracking screens uses one, so
 /// they line up without each screen re-inventing padding.
 class SectionCard extends StatelessWidget {
@@ -186,33 +326,30 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                if (icon != null) ...<Widget>[
-                  Icon(icon, size: 18, color: theme.colorScheme.outline),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+    return OrderPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              if (icon != null) ...<Widget>[
+                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            child,
-          ],
-        ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+          child,
+        ],
       ),
     );
   }
@@ -239,12 +376,12 @@ class DetailRow extends StatelessWidget {
     final TextStyle? labelStyle = emphasised
         ? theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)
         : theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           );
     final TextStyle? valueStyle = emphasised
         ? theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: valueColor ?? theme.colorScheme.primary,
+            color: valueColor ?? theme.colorScheme.onSurface,
           )
         : theme.textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -258,7 +395,9 @@ class DetailRow extends StatelessWidget {
         children: <Widget>[
           Expanded(child: Text(label, style: labelStyle)),
           const SizedBox(width: AppSpacing.md),
-          Text(value, style: valueStyle, textAlign: TextAlign.right),
+          Flexible(
+            child: Text(value, style: valueStyle, textAlign: TextAlign.right),
+          ),
         ],
       ),
     );
@@ -267,9 +406,8 @@ class DetailRow extends StatelessWidget {
 
 /// Product thumbnail with its own loading and failure states.
 ///
-/// `GET /orders` carries no product image (see `orders_routes.dart`), so the
-/// history list passes null and gets the fallback glyph; the detail screen has
-/// real URLs.
+/// The history list gets one real image per order (the first line's), so it
+/// passes the item count as [badge]; the detail screen has a URL per line.
 class ProductThumb extends StatelessWidget {
   const ProductThumb({super.key, this.imageUrl, this.size = 56, this.badge});
 
@@ -277,18 +415,18 @@ class ProductThumb extends StatelessWidget {
   final double size;
 
   /// Rendered over the bottom-right corner — the history list uses it for the
-  /// item count it has instead of thumbnails.
+  /// number of items behind the one picture it has.
   final String? badge;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final BorderRadius radius = BorderRadius.circular(10);
+    final BorderRadius radius = BorderRadius.circular(AppRadius.md);
     final String? url = resolveProductImageUrl(imageUrl);
 
     final Widget fallback = Icon(
-      Icons.visibility_outlined,
-      size: size * 0.42,
+      PhosphorIconsLight.eyeglasses,
+      size: size * 0.46,
       color: theme.colorScheme.outline,
     );
 
@@ -296,6 +434,7 @@ class ProductThumb extends StatelessWidget {
       width: size,
       height: size,
       child: Stack(
+        clipBehavior: Clip.none,
         children: <Widget>[
           Positioned.fill(
             child: DecoratedBox(
@@ -315,16 +454,10 @@ class ProductThumb extends StatelessWidget {
                         memCacheWidth:
                             (size * MediaQuery.devicePixelRatioOf(context))
                                 .ceil(),
-                        fit: BoxFit.cover,
-                        placeholder: (BuildContext c, String _) => Center(
-                          child: SizedBox(
-                            width: size * 0.3,
-                            height: size * 0.3,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          ),
-                        ),
+                        fit: BoxFit.contain,
+                        fadeInDuration: AppMotion.medium,
+                        placeholder: (BuildContext c, String _) =>
+                            Center(child: fallback),
                         errorWidget: (BuildContext c, String _, Object _) =>
                             Center(child: fallback),
                       ),
@@ -333,16 +466,22 @@ class ProductThumb extends StatelessWidget {
           ),
           if (badge != null)
             Positioned(
-              right: 0,
-              bottom: 0,
+              right: -4,
+              bottom: -4,
               child: Container(
+                constraints: const BoxConstraints(minWidth: 20),
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: theme.colorScheme.surface,
+                    width: 2,
+                  ),
                 ),
                 child: Text(
                   badge!,
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onPrimary,
                     fontWeight: FontWeight.w700,
@@ -350,6 +489,90 @@ class ProductThumb extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small muted icon + text pair: "Paid with M-Pesa", "Same-day delivery".
+class MetaLine extends StatelessWidget {
+  const MetaLine({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.color,
+    this.bold = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color tone = color ?? theme.colorScheme.onSurfaceVariant;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 16, color: tone),
+        ),
+        const SizedBox(width: AppSpacing.xs + 2),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: tone,
+              fontWeight: bold ? FontWeight.w600 : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A small tinted pill naming a line's lenses. Unlike a plain tag it gives
+/// way to the space it has: a long lens name ends in an ellipsis instead of
+/// pushing past the edge of a narrow card.
+class LensChip extends StatelessWidget {
+  const LensChip({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(AppIcons.power, size: 13, color: scheme.primary),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: scheme.primary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
     );

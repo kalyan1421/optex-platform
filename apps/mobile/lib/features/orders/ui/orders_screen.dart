@@ -8,17 +8,19 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/order_card.dart';
-import '../../support/fallback_back.dart';
+import 'widgets/order_chrome.dart';
 
-/// Order history — `Routes.orders`.
+/// The Orders tab — `Routes.orders`.
 ///
-/// Paginated and pull-to-refresh. The three required states are all here, and
-/// all three are scrollable so the refresh gesture works even when the list is
-/// empty or the first load failed: a user whose connection dropped should be
-/// able to pull rather than hunt for a button.
+/// History grouped under month headings, newest first, paginated and
+/// pull-to-refresh. Every state is scrollable so the refresh gesture works
+/// even when the list is empty or the first load failed: someone whose
+/// connection dropped should be able to pull rather than hunt for a button.
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
 
@@ -30,7 +32,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   final ScrollController _scroll = ScrollController();
 
   /// How close to the bottom the next page starts loading. Roughly two cards,
-  /// so the spinner is usually already gone by the time it would be seen.
+  /// so the footer spinner is usually gone by the time it would be seen.
   static const double _loadMoreThreshold = 400;
 
   @override
@@ -64,34 +66,38 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     final Widget body;
     if (data != null && data.isEmpty) {
-      body = _Centered(
-        child: AppEmptyState(
+      body = _Pullable(
+        child: AnimatedEmptyState(
+          art: EmptyArt.orders,
           title: 'No orders yet',
           message:
-              'When you buy frames or lenses from Optex, your orders and '
-              'their delivery status show up here.',
-          icon: Icons.receipt_long_outlined,
+              'When you order frames or lenses, you can follow each one '
+              'here, from our workshop to your door.',
           action: FilledButton.icon(
             onPressed: () => context.go(Routes.shop),
-            icon: const Icon(Icons.storefront_outlined),
-            label: const Text('Start shopping'),
+            icon: const Icon(AppIcons.eyeglasses),
+            label: const Text('Browse frames'),
           ),
         ),
       );
     } else if (data != null) {
       body = _OrdersList(feed: data, controller: _scroll);
     } else if (feed.error != null) {
-      body = _Centered(
+      body = _Pullable(
         child: AppErrorView(error: feed.error!, onRetry: _refresh),
       );
     } else {
-      body = const _Centered(child: AppLoading(label: 'Loading your orders…'));
+      body = const OrdersSkeleton();
     }
 
     return Scaffold(
       appBar: AppBar(
-        leading: fallbackBack(context, Routes.account),
-        title: const Text('My orders'),
+        leading: fallbackBack(context, Routes.home),
+        title: const Text('Your orders'),
+        actions: const <Widget>[
+          HeaderActions(),
+          SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(onRefresh: _refresh, child: body),
@@ -101,8 +107,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 }
 
 /// Makes a non-scrolling state pullable, so `RefreshIndicator` still fires.
-class _Centered extends StatelessWidget {
-  const _Centered({required this.child});
+class _Pullable extends StatelessWidget {
+  const _Pullable({required this.child});
 
   final Widget child;
 
@@ -119,6 +125,37 @@ class _Centered extends StatelessWidget {
   );
 }
 
+/// One row of the list: a month heading or an order.
+sealed class _Entry {
+  const _Entry();
+}
+
+class _Heading extends _Entry {
+  const _Heading(this.label);
+  final String label;
+}
+
+class _Order extends _Entry {
+  const _Order(this.order);
+  final OrderSummary order;
+}
+
+/// Groups orders (already newest first, as the API sends them) under a
+/// heading for each calendar month they were placed in.
+List<_Entry> _group(List<OrderSummary> orders) {
+  final List<_Entry> out = <_Entry>[];
+  String? current;
+  for (final OrderSummary order in orders) {
+    final String label = formatOrderMonth(order.createdAt);
+    if (label != current) {
+      out.add(_Heading(label));
+      current = label;
+    }
+    out.add(_Order(order));
+  }
+  return out;
+}
+
 class _OrdersList extends StatelessWidget {
   const _OrdersList({required this.feed, required this.controller});
 
@@ -127,27 +164,52 @@ class _OrdersList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
+    final ThemeData theme = Theme.of(context);
+    final List<_Entry> entries = _group(feed.orders);
+
+    return ListView.builder(
       controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      itemCount: feed.orders.length + 1,
-      separatorBuilder: (BuildContext context, int index) =>
-          const SizedBox(height: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      itemCount: entries.length + 1,
       itemBuilder: (BuildContext context, int index) {
-        if (index == feed.orders.length) return _Footer(feed: feed);
-        final OrderSummary order = feed.orders[index];
-        return OrderCard(
-          order: order,
-          onOpen: () => context.push(Routes.orderDetailOf(order.id)),
-          onTrack: () => context.push(Routes.orderTrackingOf(order.id)),
-        );
+        if (index == entries.length) return _Footer(feed: feed);
+        final Widget child = switch (entries[index]) {
+          _Heading(:final String label) => Padding(
+            padding: const EdgeInsets.only(
+              top: AppSpacing.md,
+              bottom: AppSpacing.sm,
+            ),
+            child: Text(
+              label,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          _Order(:final OrderSummary order) => Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: OrderCard(
+              order: order,
+              onOpen: () => context.push(Routes.orderDetailOf(order.id)),
+              onTrack: () => context.push(Routes.orderTrackingOf(order.id)),
+            ),
+          ),
+        };
+        // Only the first screenful arrives with motion; rows built later by
+        // scrolling simply appear.
+        return index < 6 ? FadeSlideIn(index: index, child: child) : child;
       },
     );
   }
 }
 
-/// Paging footer: spinner, retry, end-of-list marker, or nothing.
+/// Paging footer: a small in-place spinner, a retry, or the end-of-list line.
 class _Footer extends ConsumerWidget {
   const _Footer({required this.feed});
 
@@ -166,16 +228,17 @@ class _Footer extends ConsumerWidget {
             Text(
               error is ApiException
                   ? error.message
-                  : 'Could not load more orders.',
+                  : 'We could not load more of your orders.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
+            OutlinedButton.icon(
               onPressed: () => ref.read(ordersFeedProvider.notifier).loadMore(),
-              child: const Text('Try again'),
+              icon: const Icon(AppIcons.refresh, size: 18),
+              label: const Text('Try again'),
             ),
           ],
         ),
@@ -207,6 +270,93 @@ class _Footer extends ConsumerWidget {
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.outline,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The first-load placeholder: a heading and three order-shaped cards.
+class OrdersSkeleton extends StatelessWidget {
+  const OrdersSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      label: 'Loading your orders',
+      liveRegion: true,
+      child: Shimmer(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: <Widget>[
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: ShimmerBox(width: 140, height: 18),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (int i = 0; i < 3; i++)
+              Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: theme.dividerColor),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: 0.6,
+                            child: ShimmerBox(height: 14),
+                          ),
+                        ),
+                        ShimmerBox(width: 72, height: 14),
+                      ],
+                    ),
+                    SizedBox(height: AppSpacing.sm),
+                    FractionallySizedBox(
+                      widthFactor: 0.35,
+                      child: ShimmerBox(height: 10),
+                    ),
+                    SizedBox(height: AppSpacing.md),
+                    ShimmerBox(height: 40, radius: AppRadius.sm),
+                    SizedBox(height: AppSpacing.md),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        ShimmerBox(width: 64, height: 64, radius: AppRadius.md),
+                        SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              FractionallySizedBox(
+                                widthFactor: 0.7,
+                                child: ShimmerBox(height: 12),
+                              ),
+                              SizedBox(height: AppSpacing.sm),
+                              FractionallySizedBox(
+                                widthFactor: 0.5,
+                                child: ShimmerBox(
+                                  height: 18,
+                                  radius: AppRadius.pill,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
