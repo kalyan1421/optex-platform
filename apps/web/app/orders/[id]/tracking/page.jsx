@@ -105,7 +105,10 @@ const MpesaIcon = () => (
 
 const STAGES = [
   { key: 'order_placed', label: 'Order Placed' },
-  { key: 'payment_confirmed', label: 'Payment Confirmed' },
+  // `received` means the shop has the order: paid for online orders, but a
+  // cash-on-delivery order starts here with payment still pending, so the
+  // stage must not claim the payment was confirmed.
+  { key: 'payment_confirmed', label: 'Order Confirmed' },
   { key: 'processing', label: 'Processing' },
   { key: 'dispatched', label: 'Dispatched' },
   { key: 'delivered', label: 'Delivered' },
