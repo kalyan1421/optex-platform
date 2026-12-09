@@ -6,6 +6,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/phosphor.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/social_auth_buttons.dart';
 import 'widgets/validators.dart';
@@ -106,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
                 ),
                 validator: Validators.email,
                 onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -121,13 +122,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  prefixIcon: const Icon(PhosphorIconsRegular.lockSimple),
                   suffixIcon: IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
                     icon: Icon(
                       _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? PhosphorIconsRegular.eye
+                          : PhosphorIconsRegular.eyeSlash,
                     ),
                     tooltip: _obscure ? 'Show password' : 'Hide password',
                   ),
@@ -148,12 +149,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               FilledButton(
                 onPressed: busy ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Text('Sign in'),

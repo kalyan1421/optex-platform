@@ -3,16 +3,18 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/order.dart';
 import 'order_chrome.dart';
 import 'pending_payment_card.dart';
 
-/// One row of order history.
+/// One order in the history list.
 ///
-/// SPEC-11 P0-5: `GET /orders` returns the first line's first product image
-/// (`image`) and each line's lens choice (`lines`), so the tile shows a real
-/// thumbnail with the item count over it, and the lenses per line, without a
-/// detail request per row.
+/// `GET /orders` returns the first line's first product image (`image`) and
+/// each line's name, quantity and lens choice (`lines`), so the card shows a
+/// real thumbnail, the lines and their lenses without a detail request per
+/// row. Nothing else is fetched; nothing is invented to fill the space.
 class OrderCard extends StatelessWidget {
   const OrderCard({
     super.key,
@@ -25,160 +27,203 @@ class OrderCard extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onTrack;
 
+  /// More lines than this collapse into "and 2 more".
+  static const int _maxLines = 2;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final TextStyle? muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final List<OrderSummaryLine> lines = order.lines;
+    final int hidden = lines.length - _maxLines;
+    final bool codDue =
+        order.isCashOnDelivery &&
+        order.paymentStatus != 'paid' &&
+        order.paymentStatus != 'partially_refunded' &&
+        !order.isCancelled;
 
-    return Card(
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  ProductThumb(
-                    imageUrl: order.image,
-                    badge: order.itemCount > 0 ? '${order.itemCount}' : null,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                order.orderNumber.isEmpty
-                                    ? 'Order'
-                                    : order.orderNumber,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+    return PressScale(
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: theme.dividerColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            order.orderNumber.isEmpty
+                                ? 'Order'
+                                : 'Order ${order.orderNumber}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              formatKes(order.totalKes),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '${formatOrderDate(order.createdAt)} · '
-                          '${order.itemCount} ${order.itemCount == 1 ? 'item' : 'items'}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.outline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        for (final OrderSummaryLine line in order.lines)
-                          if (line.lens != null)
-                            Padding(
+                          const SizedBox(height: 2),
+                          Text(
+                            '${formatOrderDate(order.createdAt)} · '
+                            '${order.itemCount} '
+                            '${order.itemCount == 1 ? 'item' : 'items'}',
+                            style: muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      formatKes(order.totalKes),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+                StatusStrip(status: order.status),
+                const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    ProductThumb(
+                      imageUrl: order.image,
+                      size: 64,
+                      badge: order.itemCount > 1 ? '${order.itemCount}' : null,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: lines.isEmpty
+                          ? Padding(
                               padding: const EdgeInsets.only(
                                 top: AppSpacing.xs,
                               ),
                               child: Text(
-                                '${line.name}: ${line.lens!.title}',
-                                key: const Key('order-card-lens'),
-                                style: theme.textTheme.bodySmall,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                order.itemCount == 1
+                                    ? 'One item'
+                                    : '${order.itemCount} items',
+                                style: theme.textTheme.bodyMedium,
                               ),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                for (final OrderSummaryLine line in lines.take(
+                                  _maxLines,
+                                ))
+                                  _LineSummary(line: line),
+                                if (hidden > 0)
+                                  Text('and $hidden more', style: muted),
+                              ],
                             ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.xs,
-                          children: <Widget>[
-                            OrderStatusChip(status: order.status, dense: true),
-                            PaymentStatusChip(
-                              paymentStatus: order.paymentStatus,
-                              dense: true,
-                            ),
-                          ],
-                        ),
-                        if (order.hasRefund) ...<Widget>[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Refunded ${formatKes(order.refundedKes)}',
-                            key: const Key('order-card-refunded'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.info,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                        // Contract C8: an unpaid COD order is not "awaiting
-                        // payment" — say what is due on delivery instead.
-                        if (order.isCashOnDelivery &&
-                            order.paymentStatus != 'paid' &&
-                            order.paymentStatus != 'partially_refunded' &&
-                            !order.isCancelled) ...<Widget>[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Pay ${formatKes(order.totalKes)} on delivery',
-                            key: const Key('order-card-cod-due'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.info,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                        if (order.canPayNow() &&
-                            order.expiresAt != null) ...<Widget>[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            payByLabel(order.expiresAt!),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.warning,
-                            ),
-                          ),
-                        ],
-                      ],
                     ),
+                  ],
+                ),
+                if (order.hasRefund) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  MetaLine(
+                    key: const Key('order-card-refunded'),
+                    icon: PhosphorIconsRegular.arrowCounterClockwise,
+                    text: 'Refunded ${formatKes(order.refundedKes)}',
+                    color: AppColors.info,
+                    bold: true,
                   ),
                 ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: <Widget>[
-                  if (order.discountKes > 0)
+                // Contract C8: an unpaid COD order is not "awaiting payment" —
+                // say what is due on delivery instead.
+                if (codDue) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  MetaLine(
+                    key: const Key('order-card-cod-due'),
+                    icon: PhosphorIconsRegular.money,
+                    text: 'Pay ${formatKes(order.totalKes)} on delivery',
+                    color: AppColors.info,
+                    bold: true,
+                  ),
+                ],
+                if (order.canPayNow()) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+                  PendingPaymentCard(order: order, compact: true),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                const Divider(height: 1),
+                Row(
+                  children: <Widget>[
                     Expanded(
-                      child: Text(
-                        'Discount ${formatKes(order.discountKes)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: PaymentStatusChip(
+                          paymentStatus: order.paymentStatus,
+                          dense: true,
                         ),
                       ),
-                    )
-                  else
-                    const Spacer(),
-                  TextButton.icon(
-                    onPressed: onTrack,
-                    icon: const Icon(Icons.timeline_rounded, size: 18),
-                    label: const Text('Track'),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: theme.colorScheme.outline,
-                  ),
-                ],
-              ),
-            ],
+                    ),
+                    TextButton.icon(
+                      onPressed: onTrack,
+                      icon: const Icon(PhosphorIconsRegular.path, size: 18),
+                      label: const Text('Track'),
+                    ),
+                    Icon(
+                      AppIcons.chevronRight,
+                      size: 18,
+                      color: theme.colorScheme.outline,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Aviator ×2" and, when it had lenses, a chip naming them.
+class _LineSummary extends StatelessWidget {
+  const _LineSummary({required this.line});
+
+  final OrderSummaryLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs + 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            line.quantity > 1 ? '${line.name} ×${line.quantity}' : line.name,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (line.lens != null) ...<Widget>[
+            const SizedBox(height: 3),
+            LensChip(
+              key: const Key('order-card-lens'),
+              label: lensNames(line.lens!),
+            ),
+          ],
+        ],
       ),
     );
   }

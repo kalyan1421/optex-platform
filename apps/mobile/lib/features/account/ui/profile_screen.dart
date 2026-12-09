@@ -7,11 +7,13 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/profile.dart';
 import '../state/account_providers.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/validators.dart';
-import '../../support/fallback_back.dart';
 
 /// View and edit `GET`/`PATCH /me`.
 ///
@@ -28,10 +30,10 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.account),
-        title: const Text('Profile'),
+        title: const Text('Your details'),
       ),
       body: profile.when(
-        loading: () => const AppLoading(label: 'Loading your profile…'),
+        loading: () => const _ProfileSkeleton(),
         error: (Object error, StackTrace _) => AppErrorView(
           error: error,
           onRetry: () => ref.read(profileProvider.notifier).refresh(),
@@ -120,21 +122,33 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
       ),
       children: <Widget>[
+        FadeSlideIn(child: _Identity(profile: widget.profile)),
+        const SizedBox(height: AppSpacing.lg),
         if (_error != null) FormErrorBanner(message: _error!),
         if (!widget.profile.hasProfile)
           Container(
             margin: const EdgeInsets.only(bottom: AppSpacing.md),
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              'Finish setting up your profile so we can reach you about '
-              'orders and appointments.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+              color: theme.colorScheme.primary.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.2),
               ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(AppIcons.info, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Finish setting up your profile so we can reach you about '
+                    'orders and appointments.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
             ),
           ),
         _ReadOnlyField(
@@ -156,7 +170,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 autofillHints: const <String>[AutofillHints.name],
                 decoration: const InputDecoration(
                   labelText: 'Full name',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  prefixIcon: Icon(AppIcons.user),
                 ),
                 validator: Validators.fullName,
                 onChanged: (_) => setState(() {}),
@@ -179,7 +193,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                       'Kenyan mobile number. Used for delivery and '
                       'appointment reminders.',
                   helperMaxLines: 2,
-                  prefixIcon: Icon(Icons.phone_outlined),
+                  prefixIcon: Icon(AppIcons.phone),
                 ),
                 validator: Validators.optionalKenyanPhone,
                 onChanged: (_) => setState(() {}),
@@ -189,12 +203,12 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               FilledButton(
                 onPressed: (!_dirty || _saving) ? null : _save,
                 child: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: theme.colorScheme.onPrimary,
                         ),
                       )
                     : const Text('Save changes'),
@@ -209,10 +223,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         ListTile(
           key: const Key('profile-delete-account'),
           contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            Icons.delete_forever_outlined,
-            color: theme.colorScheme.error,
-          ),
+          leading: Icon(AppIcons.trash, color: theme.colorScheme.error),
           title: Text(
             'Delete account',
             style: theme.textTheme.bodyLarge?.copyWith(
@@ -222,7 +233,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           subtitle: const Text(
             'Permanently remove your account and personal data',
           ),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: const Icon(AppIcons.chevronRight, size: 18),
           onTap: _saving ? null : () => context.push(Routes.deleteAccount),
         ),
       ],
@@ -245,13 +256,98 @@ class _ReadOnlyField extends StatelessWidget {
         labelText: label,
         helperText: helper,
         helperMaxLines: 2,
-        prefixIcon: const Icon(Icons.mail_outline_rounded),
+        prefixIcon: const Icon(PhosphorIconsRegular.envelopeSimple),
         enabled: false,
       ),
       child: Text(
         value,
         style: theme.textTheme.bodyLarge?.copyWith(
           color: theme.colorScheme.outline,
+        ),
+      ),
+    );
+  }
+}
+
+/// Initials and the name as it stands, above the form.
+class _Identity extends StatelessWidget {
+  const _Identity({required this.profile});
+
+  final MeProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Row(
+      children: <Widget>[
+        CircleAvatar(
+          radius: 32,
+          backgroundColor: theme.colorScheme.primary,
+          child: Text(
+            profile.initials,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: theme.colorScheme.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                profile.displayName,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                'How we reach you about orders and visits',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading your details',
+      liveRegion: true,
+      child: const Shimmer(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  ShimmerBox(width: 64, height: 64, radius: AppRadius.pill),
+                  SizedBox(width: AppSpacing.md),
+                  Expanded(child: ShimmerBox(height: 18)),
+                  SizedBox(width: AppSpacing.xxl),
+                ],
+              ),
+              SizedBox(height: AppSpacing.lg),
+              ShimmerBox(height: 56, radius: AppRadius.md),
+              SizedBox(height: AppSpacing.md),
+              ShimmerBox(height: 56, radius: AppRadius.md),
+              SizedBox(height: AppSpacing.md),
+              ShimmerBox(height: 56, radius: AppRadius.md),
+            ],
+          ),
         ),
       ),
     );

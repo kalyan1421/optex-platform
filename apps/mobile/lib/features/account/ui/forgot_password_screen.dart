@@ -6,6 +6,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/validators.dart';
 
@@ -84,13 +86,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Icon(
-                  Icons.open_in_browser_rounded,
+                  PhosphorIconsRegular.arrowSquareOut,
                   size: 20,
                   color: theme.colorScheme.outline,
                 ),
@@ -125,7 +127,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     }
 
     return AuthScaffold(
-        backTo: Routes.login,
+      backTo: Routes.login,
       title: 'Reset your password',
       subtitle:
           'Enter the email on your account and we will send a reset link.',
@@ -146,7 +148,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
                 ),
                 validator: Validators.email,
                 onFieldSubmitted: (_) => _submit(),
@@ -155,12 +157,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               FilledButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Text('Send reset link'),

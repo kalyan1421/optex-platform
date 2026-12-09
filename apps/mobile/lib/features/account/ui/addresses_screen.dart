@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/address.dart';
 import '../state/account_providers.dart';
 import 'widgets/address_form_sheet.dart';
-import '../../support/fallback_back.dart';
-import '../../../core/router/routes.dart';
 
 /// Saved delivery addresses: list, add, edit, delete, set default.
 ///
@@ -22,61 +24,76 @@ class AddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Address>> addresses = ref.watch(addressesProvider);
+    final List<Address>? items = addresses.value;
+
+    final Widget body;
+    if (items != null && items.isEmpty) {
+      body = AnimatedEmptyState(
+        art: EmptyArt.addresses,
+        title: 'No saved addresses',
+        message:
+            'Save where you would like your glasses delivered and checkout '
+            'will fill it in for you.',
+        action: FilledButton.icon(
+          key: const Key('addresses-add-first'),
+          onPressed: () => _add(context, ref, isFirst: true),
+          icon: const Icon(AppIcons.plus),
+          label: const Text('Add an address'),
+        ),
+      );
+    } else if (items != null) {
+      // Default first, so the one checkout uses is the one seen first.
+      final List<Address> sorted = <Address>[
+        ...items.where((Address a) => a.isDefault),
+        ...items.where((Address a) => !a.isDefault),
+      ];
+      body = RefreshIndicator(
+        onRefresh: () => ref.read(addressesProvider.notifier).refresh(),
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          itemCount: sorted.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (BuildContext context, int index) {
+            final Widget card = _AddressCard(
+              key: ValueKey<String>(sorted[index].id),
+              address: sorted[index],
+              others: sorted
+                  .where((Address a) => a.id != sorted[index].id)
+                  .toList(),
+            );
+            return index < 6 ? FadeSlideIn(index: index, child: card) : card;
+          },
+        ),
+      );
+    } else if (addresses.hasError) {
+      body = AppErrorView(
+        error: addresses.error!,
+        onRetry: () => ref.read(addressesProvider.notifier).refresh(),
+      );
+    } else {
+      body = const ShimmerList(
+        count: 3,
+        semanticLabel: 'Loading your addresses',
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.account),
         title: const Text('Delivery addresses'),
       ),
-      floatingActionButton: (addresses.value?.isNotEmpty ?? false)
-          ? FloatingActionButton.extended(
-              onPressed: () =>
-                  _add(context, ref, isFirst: addresses.value!.isEmpty),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add address'),
+      body: SafeArea(bottom: false, child: body),
+      bottomNavigationBar: (items?.isNotEmpty ?? false)
+          ? StickyActionBar(
+              primary: FilledButton.icon(
+                key: const Key('addresses-add'),
+                onPressed: () => _add(context, ref, isFirst: false),
+                icon: const Icon(AppIcons.plus, size: 18),
+                label: const Text('Add a new address'),
+              ),
             )
           : null,
-      body: addresses.when(
-        loading: () => const AppLoading(label: 'Loading your addresses…'),
-        error: (Object error, StackTrace _) => AppErrorView(
-          error: error,
-          onRetry: () => ref.read(addressesProvider.notifier).refresh(),
-        ),
-        data: (List<Address> items) {
-          if (items.isEmpty) {
-            return AppEmptyState(
-              title: 'No saved addresses',
-              message: 'Save one now and checkout will fill it in for you.',
-              icon: Icons.location_off_outlined,
-              action: FilledButton.icon(
-                onPressed: () => _add(context, ref, isFirst: true),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add an address'),
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () => ref.read(addressesProvider.notifier).refresh(),
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.xxl + AppSpacing.xl,
-              ),
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-              itemBuilder: (BuildContext context, int index) => _AddressCard(
-                address: items[index],
-                others: items
-                    .where((Address a) => a.id != items[index].id)
-                    .toList(),
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -101,8 +118,18 @@ class AddressesScreen extends ConsumerWidget {
   }
 }
 
+/// What the actions sheet hands back.
+enum _Action { edit, makeDefault, remove }
+
+IconData _labelIcon(Address address) {
+  final String l = (address.label ?? '').trim().toLowerCase();
+  if (l == 'home') return PhosphorIconsRegular.house;
+  if (l == 'work' || l == 'office') return PhosphorIconsRegular.briefcase;
+  return AppIcons.pin;
+}
+
 class _AddressCard extends ConsumerStatefulWidget {
-  const _AddressCard({required this.address, required this.others});
+  const _AddressCard({super.key, required this.address, required this.others});
 
   final Address address;
 
@@ -133,6 +160,52 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
     }
   }
 
+  Future<void> _openActions() async {
+    final Address address = widget.address;
+    final _Action? action = await showOptexSheet<_Action>(
+      context,
+      title: address.title,
+      scrollable: false,
+      child: Builder(
+        builder: (BuildContext ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _SheetAction(
+              key: const Key('address-action-edit'),
+              icon: AppIcons.edit,
+              label: 'Edit address',
+              onTap: () => Navigator.of(ctx).pop(_Action.edit),
+            ),
+            if (!address.isDefault)
+              _SheetAction(
+                key: const Key('address-action-default'),
+                icon: PhosphorIconsRegular.star,
+                label: 'Use as my default',
+                onTap: () => Navigator.of(ctx).pop(_Action.makeDefault),
+              ),
+            _SheetAction(
+              key: const Key('address-action-remove'),
+              icon: AppIcons.trash,
+              label: 'Remove address',
+              danger: true,
+              onTap: () => Navigator.of(ctx).pop(_Action.remove),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _Action.edit:
+        await _edit();
+      case _Action.makeDefault:
+        await _setDefault();
+      case _Action.remove:
+        await _delete();
+    }
+  }
+
   Future<void> _edit() async {
     final AddressInput? input = await showAddressFormSheet(
       context,
@@ -157,7 +230,16 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
     // there is nothing to promote, and refusing the delete would trap the
     // customer with an address they no longer want.
     if (!address.isDefault || widget.others.isEmpty) {
-      final bool confirmed = await _confirmPlainDelete();
+      final bool confirmed = await showChoiceSheet(
+        context,
+        title: 'Remove this address?',
+        message:
+            '${address.title}, ${address.formatted}.\n\n'
+            'Orders already placed keep their own copy of the address.',
+        secondaryLabel: 'Keep it',
+        primaryLabel: 'Remove',
+        icon: AppIcons.trash,
+      );
       if (!confirmed || !mounted) return;
       await _run(
         () => ref.read(addressesProvider.notifier).remove(address.id),
@@ -166,10 +248,10 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
       return;
     }
 
-    final String? replacementId = await showDialog<String>(
-      context: context,
-      builder: (BuildContext ctx) =>
-          _ChooseReplacementDialog(candidates: widget.others),
+    final String? replacementId = await showOptexSheet<String>(
+      context,
+      title: 'Choose a new default',
+      child: _ChooseReplacement(candidates: widget.others),
     );
     if (replacementId == null || !mounted) return;
 
@@ -181,118 +263,145 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
     );
   }
 
-  Future<bool> _confirmPlainDelete() async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (BuildContext ctx) => AlertDialog(
-            title: const Text('Remove this address?'),
-            content: Text(
-              '${widget.address.title}\n${widget.address.formatted}\n\n'
-              'Orders already placed keep their own copy of the address.',
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Keep'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Remove'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final Address address = widget.address;
+    final TextStyle? muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: address.isDefault
+              ? theme.colorScheme.primary.withValues(alpha: 0.5)
+              : theme.dividerColor,
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm + AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.md,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Icon(
+              _labelIcon(address),
+              size: 22,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    address.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        address.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (address.isDefault)
+                        const TagChip(
+                          key: Key('address-default-tag'),
+                          label: 'Default',
+                          icon: AppIcons.check,
+                        ),
+                    ],
                   ),
                 ),
-                if (address.isDefault)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+                const SizedBox(height: AppSpacing.xs),
+                Text(address.name, style: theme.textTheme.bodyMedium),
+                Text(address.formatted, style: muted),
+                const SizedBox(height: 2),
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      AppIcons.phone,
+                      size: 14,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Default',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(child: Text(address.phone, style: muted)),
+                  ],
+                ),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: AppSpacing.sm),
+                    child: LinearProgressIndicator(minHeight: 2),
                   ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(address.name, style: theme.textTheme.bodyMedium),
-            Text(
-              address.formatted,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+          ),
+          IconButton(
+            key: ValueKey<String>('address-more-${address.id}'),
+            tooltip: 'Address options',
+            onPressed: _busy ? null : _openActions,
+            icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color color = danger
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurface;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 22, color: color),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: color),
+                ),
               ),
-            ),
-            Text(
-              address.phone,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            else
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: <Widget>[
-                  TextButton.icon(
-                    onPressed: _edit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
-                  ),
-                  if (!address.isDefault)
-                    TextButton.icon(
-                      onPressed: _setDefault,
-                      icon: const Icon(Icons.star_border_rounded, size: 18),
-                      label: const Text('Set default'),
-                    ),
-                  TextButton.icon(
-                    onPressed: _delete,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('Remove'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                  ),
-                ],
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -304,84 +413,77 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
 /// There is no "delete anyway" escape: dismissing cancels the delete outright,
 /// which is the point — the choice is *which* address becomes the default, not
 /// *whether* to have one (P0-6).
-class _ChooseReplacementDialog extends StatefulWidget {
-  const _ChooseReplacementDialog({required this.candidates});
+class _ChooseReplacement extends StatefulWidget {
+  const _ChooseReplacement({required this.candidates});
 
   final List<Address> candidates;
 
   @override
-  State<_ChooseReplacementDialog> createState() =>
-      _ChooseReplacementDialogState();
+  State<_ChooseReplacement> createState() => _ChooseReplacementState();
 }
 
-class _ChooseReplacementDialogState extends State<_ChooseReplacementDialog> {
+class _ChooseReplacementState extends State<_ChooseReplacement> {
   String? _selected;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
-    return AlertDialog(
-      title: const Text('Choose a new default'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'This is your default delivery address. Pick which one takes '
-              'over before removing it.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Flexible(
-              // Selection state lives on the RadioGroup ancestor; the tiles
-              // carry only their value. `RadioListTile.groupValue`/`onChanged`
-              // were deprecated after Flutter 3.32.
-              child: RadioGroup<String>(
-                groupValue: _selected,
-                onChanged: (String? value) => setState(() => _selected = value),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: <Widget>[
-                    for (final Address candidate in widget.candidates)
-                      RadioListTile<String>(
-                        value: candidate.id,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          candidate.title,
-                          style: theme.textTheme.bodyMedium,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          candidate.formatted,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.outline,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          'This is your default delivery address. Pick which one takes over '
+          'before removing it.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        // Selection state lives on the RadioGroup ancestor; the tiles carry
+        // only their value. `RadioListTile.groupValue`/`onChanged` were
+        // deprecated after Flutter 3.32.
+        RadioGroup<String>(
+          groupValue: _selected,
+          onChanged: (String? value) => setState(() => _selected = value),
+          child: Column(
+            children: <Widget>[
+              for (final Address candidate in widget.candidates)
+                RadioListTile<String>(
+                  value: candidate.id,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    candidate.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    candidate.formatted,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        const SizedBox(height: AppSpacing.md),
         FilledButton(
+          key: const Key('address-replace-confirm'),
           onPressed: _selected == null
               ? null
               : () => Navigator.of(context).pop(_selected),
-          child: const Text('Set and remove'),
+          child: const Text('Make it default and remove'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
         ),
       ],
     );

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/app_notification.dart';
 import '../domain/deep_link.dart';
 import '../domain/notification_category.dart';
@@ -14,9 +18,8 @@ import '../state/notifications_providers.dart';
 import 'widgets/category_filter_bar.dart';
 import 'widgets/notification_tile.dart';
 import 'widgets/offline_banner.dart';
-import '../../support/fallback_back.dart';
 
-/// The in-app notification centre (SPEC-11 P0-11).
+/// The in-app notification centre (SPEC-11 P0-11), grouped by day.
 ///
 /// Fully backed by `apps/api/src/modules/customer-notifications/`: list with a
 /// category filter, mark-one-read, mark-all-read, and tap-to-deep-link. The
@@ -109,17 +112,40 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     );
     final bool offline = ref.watch(isOfflineProvider);
     final bool hasUnread = (ref.watch(unreadCountProvider).value ?? 0) > 0;
+    final NotificationFeed? data = feed.value;
+
+    final Widget content;
+    if (data != null) {
+      content = _buildList(data);
+    } else if (feed.hasError) {
+      content = AppErrorView(
+        error: feed.error!,
+        onRetry: () => ref.read(notificationsFeedProvider.notifier).refresh(),
+      );
+    } else {
+      content = const ShimmerList(
+        count: 6,
+        semanticLabel: 'Loading your notifications',
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.account),
         title: const Text('Notifications'),
         actions: <Widget>[
-          TextButton(
+          TextButton.icon(
+            key: const Key('notifications-mark-all'),
             // Marking everything read is a write, so it is disabled offline
             // with the reason stated below rather than failing on tap.
             onPressed: (hasUnread && !offline) ? _markAllRead : null,
-            child: const Text('Mark all read'),
+            icon: const Icon(PhosphorIconsRegular.checks, size: 18),
+            label: const Text('Mark all read'),
+          ),
+          IconButton(
+            tooltip: 'Notification settings',
+            onPressed: () => context.push(Routes.settings),
+            icon: const Icon(AppIcons.settings),
           ),
         ],
       ),
@@ -143,17 +169,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ),
             ),
           const Divider(height: 1),
-          Expanded(
-            child: feed.when(
-              loading: () => const AppLoading(label: 'Loading notifications…'),
-              error: (Object error, StackTrace _) => AppErrorView(
-                error: error,
-                onRetry: () =>
-                    ref.read(notificationsFeedProvider.notifier).refresh(),
-              ),
-              data: _buildList,
-            ),
-          ),
+          Expanded(child: content),
         ],
       ),
     );
@@ -161,55 +177,156 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Widget _buildList(NotificationFeed feed) {
     if (feed.items.isEmpty) {
+      final bool filtered = ref.watch(notificationFilterProvider) != null;
       return RefreshIndicator(
         onRefresh: () => ref.read(notificationsFeedProvider.notifier).refresh(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: <Widget>[
-            SizedBox(height: MediaQuery.sizeOf(context).height * 0.15),
-            AppEmptyState(
-              title: ref.watch(notificationFilterProvider) == null
-                  ? 'Nothing yet'
-                  : 'Nothing in this category',
-              message:
-                  'Order updates, appointment reminders and offers will '
-                  'appear here.',
-              icon: Icons.notifications_none_rounded,
-              action: FilledButton(
-                onPressed: () => context.go(Routes.shop),
-                child: const Text('Start shopping'),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) =>
+              SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: AnimatedEmptyState(
+                    art: EmptyArt.notifications,
+                    title: filtered ? 'Nothing in this category' : 'All quiet',
+                    message:
+                        'Order updates, eye test reminders and offers will '
+                        'show up here.',
+                    action: filtered
+                        ? OutlinedButton(
+                            onPressed: () => ref
+                                .read(notificationFilterProvider.notifier)
+                                .select(null),
+                            child: const Text('Show everything'),
+                          )
+                        : FilledButton.icon(
+                            onPressed: () => context.go(Routes.shop),
+                            icon: const Icon(AppIcons.eyeglasses),
+                            label: const Text('Browse frames'),
+                          ),
+                  ),
+                ),
               ),
-            ),
-          ],
         ),
       );
     }
 
+    final List<_Entry> entries = <_Entry>[
+      if (feed.servedFromCache) _Cache(feed.cacheAge),
+      ..._groupByDay(feed.items, DateTime.now()),
+      const _Footer(),
+    ];
+
     return RefreshIndicator(
       onRefresh: () => ref.read(notificationsFeedProvider.notifier).refresh(),
-      child: ListView.separated(
+      child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: feed.items.length + (feed.servedFromCache ? 1 : 0) + 1,
-        separatorBuilder: (BuildContext context, int index) =>
-            const Divider(height: 1),
+        itemCount: entries.length,
         itemBuilder: (BuildContext context, int index) {
-          if (feed.servedFromCache && index == 0) {
-            return _CacheNotice(age: feed.cacheAge);
-          }
-          final int offset = feed.servedFromCache ? 1 : 0;
-          final int itemIndex = index - offset;
-
-          if (itemIndex >= feed.items.length) {
-            return _ListFooter(feed: feed);
-          }
-
-          final AppNotification notification = feed.items[itemIndex];
-          return NotificationTile(
-            notification: notification,
-            onTap: () => _open(notification),
-          );
+          final Widget child = switch (entries[index]) {
+            _Cache(:final Duration? age) => _CacheNotice(age: age),
+            _Day(:final String label) => _DayHeader(label: label),
+            _Item(:final AppNotification notification, :final bool last) =>
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  NotificationTile(
+                    notification: notification,
+                    onTap: () => _open(notification),
+                  ),
+                  if (!last)
+                    const Divider(height: 1, indent: AppSpacing.md + 40),
+                ],
+              ),
+            _Footer() => _ListFooter(feed: feed),
+          };
+          return index < 8 ? FadeSlideIn(index: index, child: child) : child;
         },
+      ),
+    );
+  }
+}
+
+/// One row of the list: the cache notice, a day heading, a notification, or
+/// the paging footer.
+sealed class _Entry {
+  const _Entry();
+}
+
+class _Cache extends _Entry {
+  const _Cache(this.age);
+  final Duration? age;
+}
+
+class _Day extends _Entry {
+  const _Day(this.label);
+  final String label;
+}
+
+class _Item extends _Entry {
+  const _Item(this.notification, {required this.last});
+  final AppNotification notification;
+
+  /// The last notification under its heading: no divider below it.
+  final bool last;
+}
+
+class _Footer extends _Entry {
+  const _Footer();
+}
+
+/// "Today", "Yesterday", then the weekday and date. The server sends newest
+/// first, so a heading is added each time the local calendar day changes.
+List<_Entry> _groupByDay(List<AppNotification> items, DateTime now) {
+  final List<_Entry> out = <_Entry>[];
+  String? current;
+  for (int i = 0; i < items.length; i++) {
+    final String label = notificationDayLabel(items[i].createdAt, now);
+    if (label != current) {
+      out.add(_Day(label));
+      current = label;
+    }
+    final bool last =
+        i == items.length - 1 ||
+        notificationDayLabel(items[i + 1].createdAt, now) != label;
+    out.add(_Item(items[i], last: last));
+  }
+  return out;
+}
+
+/// The heading a notification sits under, in the phone's local time.
+String notificationDayLabel(DateTime at, DateTime now) {
+  final DateTime local = at.toLocal();
+  final DateTime day = DateTime(local.year, local.month, local.day);
+  final DateTime today = DateTime(now.year, now.month, now.day);
+  final int ago = today.difference(day).inDays;
+  if (ago <= 0) return 'Today';
+  if (ago == 1) return 'Yesterday';
+  if (local.year == now.year) return DateFormat('EEEE d MMMM').format(local);
+  return DateFormat('d MMMM y').format(local);
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
       ),
     );
   }
@@ -234,12 +351,29 @@ class _CacheNotice extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Text(
-        'Saved copy$suffix — reconnect to refresh.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.outline,
-        ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            AppIcons.offline,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Saved copy$suffix — reconnect to refresh.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

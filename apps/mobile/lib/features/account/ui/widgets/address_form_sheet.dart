@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/address.dart';
 import 'kenya_counties.dart';
 import 'validators.dart';
@@ -146,7 +148,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(AppIcons.close),
                       tooltip: 'Cancel',
                     ),
                   ],
@@ -171,7 +173,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Label (optional)',
                           hintText: 'Home, Office…',
-                          prefixIcon: Icon(Icons.label_outline_rounded),
+                          prefixIcon: Icon(AppIcons.tag),
                         ),
                         validator: (String? v) =>
                             Validators.optionalMaxLength(v, 'Label', 60),
@@ -183,7 +185,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Recipient name',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
+                          prefixIcon: Icon(AppIcons.user),
                         ),
                         validator: Validators.required(
                           'a recipient name',
@@ -198,7 +200,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Contact phone',
                           hintText: '+254712345678',
-                          prefixIcon: Icon(Icons.phone_outlined),
+                          prefixIcon: Icon(AppIcons.phone),
                         ),
                         validator: Validators.addressPhone,
                       ),
@@ -212,7 +214,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Street, building, estate',
                           hintText: 'Moi Avenue, Bruce House, 4th Floor',
-                          prefixIcon: Icon(Icons.home_outlined),
+                          prefixIcon: Icon(PhosphorIconsRegular.house),
                         ),
                         validator: Validators.required(
                           'a street address',
@@ -226,7 +228,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'City / town',
-                          prefixIcon: Icon(Icons.location_city_outlined),
+                          prefixIcon: Icon(PhosphorIconsRegular.buildings),
                         ),
                         validator: Validators.required(
                           'a city or town',
@@ -239,7 +241,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'County',
-                          prefixIcon: Icon(Icons.map_outlined),
+                          prefixIcon: Icon(AppIcons.map),
                         ),
                         items: <DropdownMenuItem<String>>[
                           for (final String county in kenyaCounties)
@@ -266,7 +268,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Postal code (optional)',
                           hintText: '00100',
-                          prefixIcon: Icon(Icons.markunread_mailbox_outlined),
+                          prefixIcon: Icon(PhosphorIconsRegular.mailbox),
                         ),
                         validator: (String? v) =>
                             Validators.optionalMaxLength(v, 'Postal code', 20),

@@ -4,12 +4,16 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/optex_logo.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/async_view.dart';
 import 'widgets/order_chrome.dart';
-import '../../support/fallback_back.dart';
 
 /// The business block every receipt quotes; same as the storefront's
 /// `apps/web/lib/business.js`.
@@ -98,21 +102,34 @@ class OrderReceiptScreen extends ConsumerWidget {
               builder: (BuildContext ctx) => IconButton(
                 key: const Key('receipt-share'),
                 tooltip: 'Share receipt',
-                icon: const Icon(Icons.ios_share_rounded),
+                icon: const Icon(AppIcons.share),
                 onPressed: () => _share(ctx, order),
               ),
             ),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: SafeArea(
         child: AsyncView<OrderDetail>(
           value: async,
-          loadingLabel: 'Loading your receipt…',
+          loading: const _ReceiptSkeleton(),
           onRetry: () => ref.invalidate(orderDetailProvider(orderId)),
           builder: (BuildContext context, OrderDetail order) =>
               _Receipt(order: order),
         ),
       ),
+      bottomNavigationBar: order == null
+          ? null
+          : Builder(
+              builder: (BuildContext ctx) => StickyActionBar(
+                primary: FilledButton.icon(
+                  key: const Key('receipt-share-button'),
+                  onPressed: () => _share(ctx, order),
+                  icon: const Icon(AppIcons.share, size: 18),
+                  label: const Text('Share receipt'),
+                ),
+              ),
+            ),
     );
   }
 
@@ -139,46 +156,80 @@ class _Receipt extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ShippingDetails? shipping = order.shipping;
+    final BranchPickup? pickup = order.branchPickup;
     final TextStyle? muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.outline,
+      color: theme.colorScheme.onSurfaceVariant,
     );
     final String? deliveryNote = order.delivery?.summary;
+    final String state = receiptPaymentState(order);
+    final Color stateColor = switch (state) {
+      'Paid' => AppColors.success,
+      'Refunded' || 'To be paid on delivery' => AppColors.info,
+      'Cancelled' || 'Payment failed' => AppColors.danger,
+      _ => AppColors.warning,
+    };
 
     return ListView(
       key: const Key('order-receipt'),
       padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+        FadeSlideIn(
+          child: OrderPanel(
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const OptexLogo(height: 28),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            ReceiptBusiness.name,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(ReceiptBusiness.address, style: muted),
+                          Text(ReceiptBusiness.phone, style: muted),
+                          Text(ReceiptBusiness.email, style: muted),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    StatusChip(
+                      label: state,
+                      color: stateColor,
+                      icon: state == 'Paid'
+                          ? PhosphorIconsRegular.sealCheck
+                          : PhosphorIconsRegular.info,
+                    ),
+                  ],
+                ),
+                const _Rule(),
                 Text(
-                  ReceiptBusiness.name,
-                  style: theme.textTheme.titleLarge?.copyWith(
+                  'RECEIPT',
+                  style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
                     color: theme.colorScheme.primary,
                   ),
                 ),
-                Text(ReceiptBusiness.address, style: muted),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '${ReceiptBusiness.phone} · ${ReceiptBusiness.email}',
-                  style: muted,
-                ),
-                const Divider(height: AppSpacing.lg),
-                Text(
-                  'RECEIPT',
+                  'Order ${order.orderNumber}',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text('Order ${order.orderNumber}'),
                 Text(formatOrderDateTime(order.createdAt), style: muted),
-                const Divider(height: AppSpacing.lg),
+                const _Rule(),
                 if (shipping != null) ...<Widget>[
-                  Text('CUSTOMER', style: theme.textTheme.labelSmall),
+                  _Label(pickup != null ? 'COLLECTED BY' : 'DELIVER TO'),
                   if (shipping.name != null)
                     Text(
                       shipping.name!,
@@ -186,7 +237,7 @@ class _Receipt extends StatelessWidget {
                     ),
                   if (shipping.phone != null) Text(shipping.phone!),
                   for (final String line in shipping.addressLines) Text(line),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                 ],
                 if (deliveryNote != null) ...<Widget>[
                   Text(
@@ -194,17 +245,13 @@ class _Receipt extends StatelessWidget {
                     key: const Key('receipt-delivery-choice'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-                Text('PAYMENT', style: theme.textTheme.labelSmall),
+                const _Label('PAYMENT'),
                 Text(paymentMethodLabel(order.paymentMethod)),
-                Text(
-                  receiptPaymentState(order),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
                 if (order.paymentReference != null)
-                  Text('Ref: ${order.paymentReference}'),
-                const Divider(height: AppSpacing.lg),
+                  Text('Ref: ${order.paymentReference}', style: muted),
+                const _Rule(),
                 for (final OrderItem item in order.items)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -215,7 +262,12 @@ class _Receipt extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(item.displayName),
+                              Text(
+                                item.displayName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               Text(
                                 '${item.quantity} × '
                                 '${formatKes(item.unitPriceKes)}',
@@ -229,11 +281,12 @@ class _Receipt extends StatelessWidget {
                             ],
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         Text(formatKes(item.lineTotalKes)),
                       ],
                     ),
                   ),
-                const Divider(height: AppSpacing.lg),
+                const _Rule(),
                 DetailRow(
                   label: 'Subtotal',
                   value: formatKes(order.subtotalKes),
@@ -247,7 +300,7 @@ class _Receipt extends StatelessWidget {
                   ),
                 DetailRow(label: 'VAT (16%)', value: formatKes(order.vatKes)),
                 DetailRow(
-                  label: 'Delivery',
+                  label: pickup != null ? 'Collection' : 'Delivery',
                   value: order.shippingKes > 0
                       ? formatKes(order.shippingKes)
                       : 'Free',
@@ -258,7 +311,13 @@ class _Receipt extends StatelessWidget {
                   value: formatKes(order.totalKes),
                   emphasised: true,
                 ),
-                const SizedBox(height: AppSpacing.md),
+                if (order.hasRefund)
+                  DetailRow(
+                    label: 'Refunded',
+                    value: formatKes(order.refundedKes),
+                    valueColor: AppColors.info,
+                  ),
+                const SizedBox(height: AppSpacing.lg),
                 Text(
                   'All amounts in Kenyan Shillings (KES). Thank you for '
                   'shopping with ${ReceiptBusiness.name}.',
@@ -269,6 +328,76 @@ class _Receipt extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed rule, as on a paper receipt.
+class _Rule extends StatelessWidget {
+  const _Rule();
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = Theme.of(context).dividerColor;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          const double dash = 6;
+          final int count = (constraints.maxWidth / (dash * 2)).floor();
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              for (int i = 0; i < count; i++)
+                SizedBox(
+                  width: dash,
+                  height: 1,
+                  child: ColoredBox(color: color),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ReceiptSkeleton extends StatelessWidget {
+  const _ReceiptSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading your receipt',
+      liveRegion: true,
+      child: const Shimmer(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: ShimmerBox(height: 520, radius: AppRadius.lg),
+        ),
+      ),
     );
   }
 }

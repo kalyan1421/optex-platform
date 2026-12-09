@@ -7,6 +7,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/social_auth_buttons.dart';
 import 'widgets/validators.dart';
@@ -122,7 +124,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 enabled: !busy,
                 decoration: const InputDecoration(
                   labelText: 'Full name',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  prefixIcon: Icon(AppIcons.user),
                 ),
                 validator: Validators.fullName,
               ),
@@ -137,7 +139,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
                 ),
                 validator: Validators.email,
               ),
@@ -151,13 +153,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   helperText: 'At least 8 characters',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  prefixIcon: const Icon(PhosphorIconsRegular.lockSimple),
                   suffixIcon: IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
                     icon: Icon(
                       _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? PhosphorIconsRegular.eye
+                          : PhosphorIconsRegular.eyeSlash,
                     ),
                     tooltip: _obscure ? 'Show password' : 'Hide password',
                   ),
@@ -172,7 +174,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 enabled: !busy,
                 decoration: const InputDecoration(
                   labelText: 'Confirm password',
-                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                  prefixIcon: Icon(PhosphorIconsRegular.lockSimple),
                 ),
                 validator: (String? value) {
                   if ((value ?? '').isEmpty) return 'Re-enter your password';
@@ -185,12 +187,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               FilledButton(
                 onPressed: busy ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Text('Create account'),
@@ -245,7 +247,7 @@ class _CheckYourInbox extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  Icons.mark_email_unread_outlined,
+                  PhosphorIconsLight.envelopeOpen,
                   size: 56,
                   color: theme.colorScheme.primary,
                 ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
 import '../../domain/version_gate.dart';
 
 /// Opens the store listing the served config points at.
@@ -52,7 +53,7 @@ class UpdatePromptCard extends StatelessWidget {
               Row(
                 children: <Widget>[
                   Icon(
-                    Icons.system_update_rounded,
+                    PhosphorIconsLight.arrowCircleUp,
                     size: 20,
                     color: theme.colorScheme.primary,
                   ),
@@ -128,7 +129,7 @@ class UnsupportedVersionScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  Icons.system_update_rounded,
+                  PhosphorIconsLight.arrowCircleUp,
                   size: 56,
                   color: theme.colorScheme.primary,
                 ),
@@ -152,7 +153,7 @@ class UnsupportedVersionScreen extends StatelessWidget {
                 if (decision.storeUrl != null)
                   FilledButton.icon(
                     onPressed: () => openStore(decision.storeUrl),
-                    icon: const Icon(Icons.open_in_new_rounded),
+                    icon: const Icon(PhosphorIconsRegular.arrowSquareOut),
                     label: const Text('Update now'),
                   )
                 else

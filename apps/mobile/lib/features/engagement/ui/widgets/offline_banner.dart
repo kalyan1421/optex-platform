@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
 import '../../state/connectivity_providers.dart';
 
 /// The persistent, non-blocking offline notice (SPEC-11 P0-12).
@@ -52,7 +53,7 @@ class _OfflineStrip extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 const Icon(
-                  Icons.wifi_off_rounded,
+                  PhosphorIconsRegular.wifiSlash,
                   size: 16,
                   color: Colors.white,
                 ),
@@ -94,7 +95,7 @@ class OfflineActionNotice extends StatelessWidget {
     return Row(
       children: <Widget>[
         Icon(
-          Icons.cloud_off_rounded,
+          PhosphorIconsRegular.cloudSlash,
           size: 16,
           color: theme.colorScheme.outline,
         ),

@@ -10,6 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../commerce/state/checkout_providers.dart';
 import '../../../commerce/state/payment_providers.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/order.dart';
 
 /// "Pay by 14:30" — the deadline line for an unpaid order (contract C5).
@@ -30,9 +32,17 @@ String payByLabel(DateTime expiresAt, {DateTime? now}) {
 /// online order with its deadline and a "Pay now" action, or a cash-on-delivery
 /// order with the amount to have ready. Renders nothing otherwise.
 class PendingPaymentCard extends ConsumerStatefulWidget {
-  const PendingPaymentCard({super.key, required this.order});
+  const PendingPaymentCard({
+    super.key,
+    required this.order,
+    this.compact = false,
+  });
 
   final OrderSummary order;
+
+  /// The history list's version: the deadline and the button on one tinted
+  /// band, without the cash-on-delivery block (the card already says that).
+  final bool compact;
 
   @override
   ConsumerState<PendingPaymentCard> createState() => _PendingPaymentCardState();
@@ -75,9 +85,10 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
     if (order.isCashOnDelivery &&
         order.paymentStatus != 'paid' &&
         !order.isCancelled) {
+      if (widget.compact) return const SizedBox.shrink();
       return _Shell(
         tone: AppColors.info,
-        icon: Icons.payments_outlined,
+        icon: PhosphorIconsRegular.money,
         title: 'Pay ${formatKes(order.totalKes)} on delivery',
         detail:
             'Cash on delivery — have the amount ready when your order '
@@ -89,8 +100,9 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
 
     return _Shell(
       tone: AppColors.warning,
-      icon: Icons.schedule_rounded,
-      title: 'Waiting for payment',
+      icon: PhosphorIconsRegular.hourglassMedium,
+      compact: widget.compact,
+      title: widget.compact ? 'Not paid yet' : 'Waiting for your payment',
       detail: order.expiresAt == null
           ? 'This order is not paid yet.'
           : payByLabel(order.expiresAt!),
@@ -119,6 +131,7 @@ class _Shell extends StatelessWidget {
     required this.title,
     required this.detail,
     this.action,
+    this.compact = false,
   });
 
   final Color tone;
@@ -126,16 +139,19 @@ class _Shell extends StatelessWidget {
   final String title;
   final String detail;
   final Widget? action;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(
+        compact ? AppSpacing.sm + AppSpacing.xs : AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.10),
-        border: Border.all(color: tone.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(10),
+        color: tone.withValues(alpha: 0.08),
+        border: Border.all(color: tone.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,11 +160,23 @@ class _Shell extends StatelessWidget {
             children: <Widget>[
               Icon(icon, color: tone, size: 20),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(detail, style: theme.textTheme.bodySmall),
+          Text(
+            detail,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           if (action != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             action!,

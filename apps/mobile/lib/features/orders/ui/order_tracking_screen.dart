@@ -5,13 +5,15 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/order_tracking.dart';
 import '../state/orders_providers.dart';
 import 'widgets/async_view.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/tracking_timeline.dart';
-import '../../support/fallback_back.dart';
 
 /// Order tracking — `Routes.orderTracking` (`/orders/:id/tracking`).
 ///
@@ -46,7 +48,7 @@ class OrderTrackingScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Track order'),
+        title: const Text('Order progress'),
         // Opened cold (a link, or "Track order" after checkout): back goes to
         // their history, not out of the app.
         leading: fallbackBack(context, Routes.orders),
@@ -56,7 +58,7 @@ class OrderTrackingScreen extends ConsumerWidget {
           onRefresh: () => _refresh(ref),
           child: AsyncView<OrderTracking>(
             value: async,
-            loadingLabel: 'Loading tracking…',
+            loading: const _TrackingSkeleton(),
             onRetry: () => ref.invalidate(orderTrackingProvider(orderId)),
             builder: (BuildContext context, OrderTracking tracking) =>
                 _Body(tracking: tracking),
@@ -75,84 +77,147 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    // Newest first: the change someone opens this page to find is the last.
+    final List<OrderStatusHistoryEntry> history = tracking.history.reversed
+        .toList();
+    final DateTime? cancelledAt = tracking.cancelledAt;
+
+    final List<Widget> sections = <Widget>[
+      OrderPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              tracking.orderNumber.isEmpty
+                  ? 'Your order'
+                  : 'Order ${tracking.orderNumber}',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+            StatusStrip(status: tracking.status),
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PaymentStatusChip(paymentStatus: tracking.paymentStatus),
+            ),
+          ],
+        ),
+      ),
+      if (tracking.cancelled)
+        _Banner(
+          color: AppColors.danger,
+          icon: PhosphorIconsRegular.xCircle,
+          title: 'This order was cancelled',
+          body: <String>[
+            if (cancelledAt != null)
+              'Cancelled ${formatStageStamp(cancelledAt)}.',
+            'There is nothing more to track. If you have a question, '
+                'your branch is happy to help.',
+          ].join(' '),
+        )
+      else if (tracking.noStageReached)
+        // The API lights no stage until an order reaches `received`. Saying
+        // so beats an unexplained row of empty circles — and the wording
+        // still comes from the server's own status value.
+        _Banner(
+          color: AppColors.warning,
+          icon: PhosphorIconsRegular.hourglassMedium,
+          title: 'Not started yet',
+          body:
+              'This order is at "${humanizeStatus(tracking.status)}". '
+              'The steps below light up once we have it in hand.',
+        ),
+      SectionCard(
+        title: 'Progress',
+        icon: PhosphorIconsRegular.path,
+        child: TrackingTimeline(
+          stages: tracking.stages,
+          dimmed: tracking.cancelled,
+        ),
+      ),
+      if (history.isNotEmpty)
+        SectionCard(
+          key: const Key('tracking-history'),
+          title: 'Every update',
+          icon: PhosphorIconsRegular.clockCounterClockwise,
+          child: Column(
+            children: <Widget>[
+              for (int i = 0; i < history.length; i++)
+                _HistoryRow(entry: history[i], latest: i == 0),
+            ],
+          ),
+        ),
+      CancellationPanel(orderId: tracking.orderId),
+      OutlinedButton.icon(
+        onPressed: () => context.push(Routes.orderDetailOf(tracking.orderId)),
+        icon: const Icon(AppIcons.receipt, size: 18),
+        label: const Text('View order details'),
+      ),
+    ];
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
       children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  tracking.orderNumber.isEmpty ? 'Order' : tracking.orderNumber,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: <Widget>[
-                    OrderStatusChip(status: tracking.status),
-                    PaymentStatusChip(paymentStatus: tracking.paymentStatus),
-                  ],
-                ),
-              ],
+        for (int i = 0; i < sections.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: AppSpacing.md),
+          i < 3 ? FadeSlideIn(index: i, child: sections[i]) : sections[i],
+        ],
+      ],
+    );
+  }
+}
+
+/// One status change from `order_status_history` (migration 0098), as the
+/// server recorded it: the status and when.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.entry, required this.latest});
+
+  final OrderStatusHistoryEntry entry;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ({Color color, IconData icon}) style = orderStatusStyle(
+      entry.status,
+      theme.colorScheme,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            style.icon,
+            size: 18,
+            color: latest ? style.color : theme.colorScheme.outline,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              orderStatusLine(entry.status),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: latest ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        if (tracking.cancelled) ...<Widget>[
-          _Banner(
-            color: AppColors.danger,
-            icon: Icons.cancel_outlined,
-            title: 'Order cancelled',
-            body:
-                '${tracking.cancelledAt != null ? 'Cancelled ${formatStageStamp(tracking.cancelledAt!)}. ' : ''}'
-                'This order was cancelled, so no delivery stages apply. '
-                'Please contact your branch if you have questions.',
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            formatStageStamp(entry.at),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-        ] else if (tracking.noStageReached) ...<Widget>[
-          // The API lights no stage until an order reaches `received`. Saying
-          // so beats an unexplained row of empty circles — and the wording
-          // still comes from the server's own status value.
-          _Banner(
-            color: AppColors.warning,
-            icon: Icons.schedule_rounded,
-            title: 'Not started yet',
-            body:
-                'This order is at "${humanizeStatus(tracking.status)}". '
-                'The stages below light up once Optex has it in hand.',
-          ),
-          const SizedBox(height: AppSpacing.md),
         ],
-
-        SectionCard(
-          title: 'Progress',
-          icon: Icons.timeline_rounded,
-          child: TrackingTimeline(
-            stages: tracking.stages,
-            dimmed: tracking.cancelled,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        CancellationPanel(orderId: tracking.orderId),
-
-        const SizedBox(height: AppSpacing.lg),
-        OutlinedButton.icon(
-          onPressed: () => context.push(Routes.orderDetailOf(tracking.orderId)),
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('View order details'),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-      ],
+      ),
     );
   }
 }
@@ -178,8 +243,8 @@ class _Banner extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.32)),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,6 +268,41 @@ class _Banner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// First-load placeholder: the header card and four timeline rows.
+class _TrackingSkeleton extends StatelessWidget {
+  const _TrackingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading your order progress',
+      liveRegion: true,
+      child: Shimmer(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: <Widget>[
+            const ShimmerBox(height: 120, radius: AppRadius.lg),
+            const SizedBox(height: AppSpacing.lg),
+            for (int i = 0; i < 4; i++)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.lg),
+                child: Row(
+                  children: <Widget>[
+                    ShimmerBox(width: 28, height: 28, radius: AppRadius.pill),
+                    SizedBox(width: AppSpacing.md),
+                    Expanded(child: ShimmerBox(height: 14)),
+                    SizedBox(width: AppSpacing.xl),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

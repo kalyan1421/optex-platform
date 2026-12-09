@@ -48,6 +48,8 @@ class CategoryFilterBar extends StatelessWidget {
         child: ChoiceChip(
           label: Text(label),
           selected: isSelected,
+          showCheckmark: false,
+          shape: const StadiumBorder(),
           onSelected: (_) => onSelected(value),
         ),
       ),

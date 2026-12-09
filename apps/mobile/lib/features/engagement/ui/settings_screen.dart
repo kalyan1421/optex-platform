@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../data/firebase_bootstrap.dart';
 import '../data/push_service.dart';
 import '../domain/notification_category.dart';
 import '../state/push_providers.dart';
-import '../../support/fallback_back.dart';
-import '../../../core/router/routes.dart';
 
 /// Notification settings (SPEC-11 P0-10's "per-category opt-out in settings").
 ///
@@ -28,7 +30,18 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('Notification settings'),
       ),
       body: push.when(
-        loading: () => const AppLoading(),
+        loading: () => const Shimmer(
+          child: Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              children: <Widget>[
+                ShimmerCard(height: 132),
+                SizedBox(height: AppSpacing.lg),
+                ShimmerCard(height: 220),
+              ],
+            ),
+          ),
+        ),
         error: (Object error, StackTrace _) => AppErrorView(
           error: error,
           onRetry: () => ref.invalidate(pushControllerProvider),
@@ -48,49 +61,59 @@ class _SettingsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
 
+    final List<NotificationCategory> categories = NotificationCategory.values;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
-        _StatusCard(state: state),
+        FadeSlideIn(child: _StatusCard(state: state)),
+        const SizedBox(height: AppSpacing.lg),
+        const SectionTitle(title: 'What to notify me about'),
         const SizedBox(height: AppSpacing.sm),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
-          child: Text(
-            'What to notify me about',
-            style: theme.textTheme.titleSmall,
+        FadeSlideIn(
+          index: 1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < categories.length; i++) ...<Widget>[
+                  if (i > 0) const Divider(height: 1, indent: AppSpacing.md),
+                  SwitchListTile.adaptive(
+                    key: ValueKey<String>('setting-${categories[i].wire}'),
+                    secondary: Icon(
+                      _icon(categories[i]),
+                      color: theme.colorScheme.primary,
+                    ),
+                    title: Text(categories[i].label),
+                    subtitle: Text(_describe(categories[i])),
+                    value: !state.isMuted(categories[i]),
+                    // Switching is meaningful even before permission is
+                    // granted: it records the preference the moment push is
+                    // turned on.
+                    onChanged: (bool enabled) => ref
+                        .read(pushControllerProvider.notifier)
+                        .setMuted(categories[i], !enabled),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
-        for (final NotificationCategory category in NotificationCategory.values)
-          SwitchListTile.adaptive(
-            title: Text(category.label),
-            subtitle: Text(_describe(category)),
-            value: !state.isMuted(category),
-            // Switching is meaningful even before permission is granted: it
-            // records the preference the moment push is turned on.
-            onChanged: (bool enabled) => ref
-                .read(pushControllerProvider.notifier)
-                .setMuted(category, !enabled),
-          ),
-        const Divider(height: AppSpacing.xl),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            'These switches apply to push notifications on this device. Your '
-            'notification centre keeps every update either way.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'These switches apply to push notifications on this device. Your '
+          'notification centre keeps every update either way.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         if (!state.available) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: EdgeInsets.zero,
             child: Text(
               // Honest rather than reassuring: push genuinely does not work in
               // this build, and saying otherwise would send the customer
@@ -106,6 +129,12 @@ class _SettingsBody extends ConsumerWidget {
       ],
     );
   }
+
+  static IconData _icon(NotificationCategory category) => switch (category) {
+    NotificationCategory.order => PhosphorIconsRegular.package,
+    NotificationCategory.appointment => PhosphorIconsRegular.calendarCheck,
+    NotificationCategory.offer => PhosphorIconsRegular.tag,
+  };
 
   static String _describe(NotificationCategory category) => switch (category) {
     NotificationCategory.order =>
@@ -165,80 +194,98 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
 
     final (IconData icon, String title, String body) = switch (state) {
       final PushState s when !s.available => (
-        Icons.cloud_off_rounded,
+        PhosphorIconsRegular.cloudSlash,
         'Push notifications unavailable',
         'This build has no push configuration yet. Everything still reaches '
             'your notification centre, and reminders still go out by SMS.',
       ),
       final PushState s when s.isEnabled => (
-        Icons.notifications_active_rounded,
+        PhosphorIconsRegular.bellRinging,
         'Push notifications are on',
         "You'll get order updates and appointment reminders on this device.",
       ),
       final PushState s when s.permission == PushPermission.permanentlyDenied =>
         (
-          Icons.notifications_off_rounded,
+          PhosphorIconsRegular.bellSlash,
           'Notifications are blocked',
           'Turn them back on in your phone settings for Optex.',
         ),
       _ => (
-        Icons.notifications_none_rounded,
+        PhosphorIconsRegular.bell,
         'Turn on push notifications',
         'Get told when your order ships and before your next appointment.',
       ),
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Icon(icon, size: 20, color: theme.colorScheme.primary),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(title, style: theme.textTheme.titleSmall),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.18),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
                   ),
-                ],
+                  child: Icon(icon, size: 22, color: theme.colorScheme.primary),
+                ),
+                const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              body,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+            if (state.canPrompt) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                onPressed: _requesting ? null : _enable,
+                child: _requesting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Turn on notifications'),
+              ),
+            ],
+            if (!state.available &&
+                FirebaseBootstrap.lastError != null) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                body,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                // Diagnostics, not an apology. Whoever is setting up Firebase
+                // for a build wants to see this rather than guess.
+                'Reason: ${FirebaseBootstrap.lastError}',
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
               ),
-              if (state.canPrompt) ...<Widget>[
-                const SizedBox(height: AppSpacing.md),
-                FilledButton(
-                  onPressed: _requesting ? null : _enable,
-                  child: _requesting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Turn on notifications'),
-                ),
-              ],
-              if (!state.available &&
-                  FirebaseBootstrap.lastError != null) ...<Widget>[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  // Diagnostics, not an apology. Whoever is setting up Firebase
-                  // for a build wants to see this rather than guess.
-                  'Reason: ${FirebaseBootstrap.lastError}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );

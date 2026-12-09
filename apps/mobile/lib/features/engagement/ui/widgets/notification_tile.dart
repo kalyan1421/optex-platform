@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
 import '../../domain/app_notification.dart';
 import '../../domain/notification_category.dart';
 
@@ -31,7 +32,7 @@ class NotificationTile extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
         color: unread
-            ? theme.colorScheme.primary.withValues(alpha: 0.05)
+            ? theme.colorScheme.primary.withValues(alpha: 0.04)
             : Colors.transparent,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -61,10 +62,11 @@ class NotificationTile extends StatelessWidget {
                       if (unread) ...<Widget>[
                         const SizedBox(width: AppSpacing.sm),
                         Container(
+                          key: const Key('notification-unread-dot'),
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.error,
+                            color: theme.colorScheme.secondary,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -75,7 +77,7 @@ class NotificationTile extends StatelessWidget {
                   Text(
                     notification.body,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -119,30 +121,30 @@ class _CategoryAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final (IconData icon, Color tint) = switch (category) {
       NotificationCategory.order => (
-        Icons.local_shipping_outlined,
+        PhosphorIconsRegular.package,
         AppColors.info,
       ),
       NotificationCategory.appointment => (
-        Icons.event_available_outlined,
+        PhosphorIconsRegular.calendarCheck,
         AppColors.success,
       ),
       NotificationCategory.offer => (
-        Icons.local_offer_outlined,
+        PhosphorIconsRegular.tag,
         AppColors.brandRed,
       ),
       // A category this build does not recognise still renders — see
       // NotificationCategory.tryParse.
-      null => (Icons.notifications_none_rounded, AppColors.brandBlue),
+      null => (PhosphorIconsRegular.bell, AppColors.brandBlue),
     };
 
     return Container(
-      width: 36,
-      height: 36,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
+        color: tint.withValues(alpha: 0.10),
+        shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 18, color: tint),
+      child: Icon(icon, size: 20, color: tint),
     );
   }
 }
