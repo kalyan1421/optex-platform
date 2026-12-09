@@ -8,6 +8,7 @@ import '../../../../core/env/app_env.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
 
 /// Google and Apple sign-in, shared by the login and signup screens.
 ///
@@ -40,8 +41,7 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
   _Provider? _busy;
   String? _error;
 
-  bool get _showApple =>
-      AppEnv.appleSignInEnabled && !kIsWeb && Platform.isIOS;
+  bool get _showApple => AppEnv.appleSignInEnabled && !kIsWeb && Platform.isIOS;
 
   Future<void> _run(_Provider provider) async {
     if (_busy != null) return;
@@ -121,15 +121,16 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
         if (googleReady)
           _ProviderButton(
             label: 'Continue with Google',
-            icon: Icons.g_mobiledata_rounded,
+            icon: PhosphorIconsRegular.googleLogo,
             loading: _busy == _Provider.google,
             onPressed: _busy == null ? () => _run(_Provider.google) : null,
           ),
         if (_showApple) ...<Widget>[
-          if (googleReady) const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+          if (googleReady)
+            const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
           _ProviderButton(
             label: 'Continue with Apple',
-            icon: Icons.apple,
+            icon: PhosphorIconsFill.appleLogo,
             loading: _busy == _Provider.apple,
             onPressed: _busy == null ? () => _run(_Provider.apple) : null,
           ),
@@ -162,7 +163,7 @@ class _ProviderButton extends StatelessWidget {
               width: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(icon, size: 22),
+          : Icon(icon, size: 20),
       label: Text(label),
     );
   }

@@ -5,6 +5,8 @@ import '../../../../core/widgets/optex_logo.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../support/fallback_back.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 
 /// Shared chrome for the three auth screens.
 ///
@@ -59,14 +61,14 @@ class AuthScaffold extends StatelessWidget {
                     Text(
                       title,
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       subtitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.outline,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xl),
@@ -87,7 +89,10 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const OptexLogo(height: 44);
+    return const Align(
+      alignment: Alignment.centerLeft,
+      child: FadeSlideIn(child: OptexLogo(height: 44)),
+    );
   }
 }
 
@@ -108,7 +113,7 @@ class FormErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: theme.colorScheme.error.withValues(alpha: 0.4),
         ),
@@ -117,7 +122,7 @@ class FormErrorBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
-            Icons.error_outline_rounded,
+            PhosphorIconsRegular.warningCircle,
             size: 20,
             color: theme.colorScheme.error,
           ),
