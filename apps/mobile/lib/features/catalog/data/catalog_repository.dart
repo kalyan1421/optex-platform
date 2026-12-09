@@ -188,7 +188,12 @@ class CatalogRepository {
         await _cachedGet(
               'categories',
               homeMaxAge,
-              () => _api.get<List<dynamic>>('/categories', auth: false),
+              // Shoppers never see a category with nothing on sale in it.
+              () => _api.get<List<dynamic>>(
+                '/categories',
+                query: <String, dynamic>{'inUse': 'true'},
+                auth: false,
+              ),
             )
             as List<dynamic>;
     return asObjectList(json).map(Category.fromJson).toList(growable: false);

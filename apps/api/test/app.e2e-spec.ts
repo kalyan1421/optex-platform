@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
+import { createClient } from '@supabase/supabase-js';
 import { AppModule } from '../src/app.module';
 
 describe('OPTEX API (e2e)', () => {
@@ -57,6 +58,35 @@ describe('OPTEX API (e2e)', () => {
         .expect((res) => {
           expect(Array.isArray(res.body)).toBe(true);
         });
+    });
+
+    it('inUse=true leaves out a category with no active product', async () => {
+      const db = createClient(
+        process.env.SUPABASE_URL as string,
+        process.env.SUPABASE_SERVICE_ROLE_KEY as string,
+        { auth: { persistSession: false } },
+      );
+      const slug = `e2e-empty-category-${Date.now()}`;
+      const { data: cat, error } = await db
+        .from('categories')
+        .insert({ slug, name: 'E2E Empty Category', sort_order: 999 })
+        .select('id')
+        .single();
+      if (error) throw error;
+      try {
+        const all = await request(app.getHttpServer()).get('/api/categories').expect(200);
+        const inUse = await request(app.getHttpServer())
+          .get('/api/categories?inUse=true')
+          .expect(200);
+        const slugs = (rows: Array<{ slug: string }>) => rows.map((c) => c.slug);
+        expect(slugs(all.body)).toContain(slug);
+        expect(slugs(inUse.body)).not.toContain(slug);
+        // Embedded products never leak into the response.
+        expect(inUse.body.every((c: Record<string, unknown>) => !('products' in c))).toBe(true);
+        expect(slugs(inUse.body).every((s: string) => slugs(all.body).includes(s))).toBe(true);
+      } finally {
+        await db.from('categories').delete().eq('id', cat.id);
+      }
     });
   });
 

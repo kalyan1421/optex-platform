@@ -50,7 +50,7 @@ async function loadCatalogue() {
     async () => {
       const [products, categories] = await Promise.all([
         api.catalog.listProducts({ limit: 100 }),
-        api.catalog.listCategories(),
+        api.catalog.listCategories({ inUse: true }),
       ]);
       return {
         products: products?.items ?? [],

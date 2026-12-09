@@ -82,7 +82,7 @@ export default async function sitemap() {
     const api = publicApi({ revalidate: 3600, tags: ['catalogue'] });
     const [products, categories] = await Promise.all([
       listAllProducts(api),
-      api.catalog.listCategories(),
+      api.catalog.listCategories({ inUse: true }),
     ]);
 
     catalogueEntries = [

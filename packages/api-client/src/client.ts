@@ -583,7 +583,10 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       }),
     getProduct: (slug) => request<Product>(`/products/${encodeURIComponent(slug)}`),
     getRelatedProducts: (id) => request<Product[]>(`/products/${encodeURIComponent(id)}/related`),
-    listCategories: () => request<Category[]>('/categories'),
+    listCategories: (opts) =>
+      request<Category[]>('/categories', {
+        query: opts?.inUse ? { inUse: 'true' } : undefined,
+      }),
     getCategory: (slug) => request<Category>(`/categories/${encodeURIComponent(slug)}`),
   };
 
@@ -1246,7 +1249,8 @@ export interface CatalogApi {
   /** `GET /products/:id/related` */
   getRelatedProducts: (id: string) => Promise<Product[]>;
   /** `GET /categories` */
-  listCategories: () => Promise<Category[]>;
+  /** `inUse: true` drops categories with no active product (shopper views). */
+  listCategories: (opts?: { inUse?: boolean }) => Promise<Category[]>;
   /** `GET /categories/:slug` */
   getCategory: (slug: string) => Promise<Category>;
 }

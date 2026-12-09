@@ -16,7 +16,11 @@ export default async function FeaturedCollection() {
       () => api.catalog.listProducts({ limit: 100, sort: 'featured' }),
       { items: [] },
     ),
-    readForStaticPage('home:FeaturedCollection', () => api.catalog.listCategories(), []),
+    readForStaticPage(
+      'home:FeaturedCollection',
+      () => api.catalog.listCategories({ inUse: true }),
+      [],
+    ),
   ]);
 
   return (

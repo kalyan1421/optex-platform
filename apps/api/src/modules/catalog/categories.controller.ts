@@ -1,5 +1,5 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators';
 import { CategoriesService, CategoryRow } from './categories.service';
@@ -25,8 +25,13 @@ export class CategoriesController {
   @Get()
   @ApiOperation({ summary: 'List product categories' })
   @ApiOkResponse({ description: 'Categories ordered by sort_order' })
-  list(): Promise<CategoryRow[]> {
-    return this.categories.list();
+  @ApiQuery({
+    name: 'inUse',
+    required: false,
+    description: 'true = only categories with at least one active product',
+  })
+  list(@Query('inUse') inUse?: string): Promise<CategoryRow[]> {
+    return this.categories.list({ inUse: inUse === 'true' || inUse === '1' });
   }
 
   @Throttle({ default: { ttl: 60_000, limit: CATALOGUE_READ_LIMIT } })
