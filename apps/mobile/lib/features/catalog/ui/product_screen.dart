@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
@@ -8,32 +9,33 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../legal/legal_links.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../catalog_strings.dart';
 import '../domain/lens_option.dart';
-import '../../compare/ui/widgets/compare_toggle.dart';
-import '../../support/whatsapp.dart';
-import '../../try_on/ui/widgets/try_on_button.dart';
 import '../domain/product.dart';
 import '../state/catalog_providers.dart';
+import 'lens_flow/lens_flow.dart';
 import 'widgets/add_to_cart_button.dart';
 import 'widgets/async_section.dart';
-import 'widgets/lens_picker.dart';
-import 'widgets/product_image.dart';
+import 'widgets/catalog_sizes.dart';
+import 'widgets/home_sections.dart';
+import 'widgets/pdp_sections.dart';
+import 'widgets/product_card.dart';
 import 'widgets/product_rail.dart';
 import 'widgets/product_reviews.dart';
 import 'widgets/skeleton.dart';
-import 'widgets/wishlist_button.dart';
-import 'widgets/section_header.dart';
-import 'widgets/star_rating.dart';
-import 'widgets/stock_notice.dart';
-import '../../support/fallback_back.dart';
 
-/// `/product/:slug` — the product detail page.
+/// `/product/:slug` — the product page.
 ///
-/// Gallery, price through `formatKes`, `rating_avg` / `rating_count` as
-/// stars, stock state, and related products. A product with zero stock keeps
-/// its page — the customer still wants to see the frame — but the add-to-cart
-/// control is disabled and the reason is stated beside it.
+/// Photos, name, score, price and stock; quick actions (try on, compare,
+/// WhatsApp); delivery and collection from the shop's own settings; a way
+/// to see it at a branch; reviews with a real 5-to-1 breakdown; the details
+/// table; and similar frames. The bar at the foot always shows the price
+/// and leads into the lens chooser, which adds the frame with the chosen
+/// lenses to the bag. A frame with no stock keeps its page, with the
+/// reason stated and the buttons disabled.
 class ProductScreen extends ConsumerStatefulWidget {
   const ProductScreen({super.key, required this.slug});
 
@@ -44,67 +46,152 @@ class ProductScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductScreenState extends ConsumerState<ProductScreen> {
-  int _quantity = 1;
+  final ScrollController _scroll = ScrollController();
+
+  /// Whether the name has scrolled under the app bar, so the bar should
+  /// show it instead.
+  final ValueNotifier<bool> _showTitle = ValueNotifier<bool>(false);
+
   LensChoice? _lens;
+  bool _busy = false;
+
+  /// Scroll offset past which the name is hidden under the app bar: the
+  /// gallery plus the brand line above the name.
+  static const double _titleThreshold = CatalogSizes.gallery + AppSpacing.xl;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      _showTitle.value = _scroll.offset > _titleThreshold;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _showTitle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _share(Product product, BuildContext anchor) async {
+    final String url = webUri(Routes.productOf(product.slug)).toString();
+    final RenderBox? box = anchor.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        text: CatalogStrings.shareText(product.name, url),
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
+
+  Future<void> _chooseLenses(Product product) async {
+    final LensChoice? choice = await showLensFlow(
+      context,
+      product: product,
+      initial: _lens,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _lens = choice);
+    if (!choice.isComplete) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(CatalogStrings.lensIncomplete)),
+      );
+      return;
+    }
+    await _add(product, choice);
+  }
+
+  Future<void> _add(Product product, LensChoice? lens) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final bool added = await addToBag(
+        context,
+        ref,
+        intentFor(product, lens: lens?.toJson()),
+      );
+      if (!added || !mounted) return;
+      await confirmAdded(
+        context,
+        lens == null || lens.vision.isFrameOnly
+            ? CatalogStrings.addedBody(product.name)
+            : CatalogStrings.addedWithLensBody(product.name, lens.vision.name),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final AsyncValue<Product> product = ref.watch(
       productBySlugProvider(widget.slug),
     );
+    final Product? loaded = product.value;
 
     return Scaffold(
       appBar: AppBar(
-        // The product route sits at the root of the Shop tab, so arriving by
-        // `go` (back from sign-in, a deep link, a push notification) leaves
-        // nothing to pop and no arrow at all. Give those a way back to Shop.
+        // The product route can be the first page on its stack (a deep link,
+        // a push notification, back from sign-in); give those a way to Shop.
         leading: fallbackBack(context, Routes.shop),
-        title: Text(
-          product.value?.name ?? CatalogStrings.productTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: ValueListenableBuilder<bool>(
+          valueListenable: _showTitle,
+          builder: (BuildContext context, bool show, Widget? _) =>
+              AnimatedOpacity(
+                opacity: show ? 1 : 0,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppMotion.fast,
+                child: Text(
+                  loaded?.name ?? CatalogStrings.productTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
         ),
         actions: <Widget>[
-          if (product.value != null) CompareToggle(product: product.value!),
-          if (product.value != null) WishlistButton(product: product.value!),
+          if (loaded != null)
+            Builder(
+              builder: (BuildContext anchor) => IconButton(
+                tooltip: CatalogStrings.share,
+                icon: const Icon(AppIcons.share),
+                onPressed: () => _share(loaded, anchor),
+              ),
+            ),
+          const HeaderActions(),
         ],
       ),
       body: product.when(
         loading: () => const ProductDetailSkeleton(),
         error: (Object error, StackTrace _) => _error(error),
-        data: (Product data) => _Details(
-          product: data,
-          quantity: _quantity,
-          onQuantityChanged: (int q) => setState(() => _quantity = q),
-          lens: _lens,
-          onLensChanged: (LensChoice? c) => setState(() => _lens = c),
-        ),
+        data: (Product data) => _Body(product: data, controller: _scroll),
       ),
-      bottomNavigationBar: product.value == null
+      bottomNavigationBar: loaded == null
           ? null
           : _PurchaseBar(
-              product: product.value!,
-              quantity: _quantity,
-              onQuantityChanged: (int q) => setState(() => _quantity = q),
+              product: loaded,
               lens: _lens,
+              busy: _busy,
+              onChooseLenses: () => _chooseLenses(loaded),
+              onAddFrameOnly: () => _add(loaded, null),
             ),
     );
   }
 
   Widget _error(Object error) {
-    // A 404 here is not a fault to retry — the product is gone or was never
+    // A 404 is not a fault to retry — the product is gone or was never
     // active — so it gets a way out instead of a "Try again" that cannot work.
     if (error is ApiException && error.isNotFound) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: AppEmptyState(
-          title: CatalogStrings.productNotFound,
-          message: CatalogStrings.productNotFoundBody,
-          icon: Icons.visibility_off_outlined,
-          action: FilledButton(
-            onPressed: () => context.go(Routes.shop),
-            child: const Text(CatalogStrings.backToShop),
-          ),
+      return AnimatedEmptyState(
+        art: EmptyArt.frames,
+        title: CatalogStrings.productNotFound,
+        message: CatalogStrings.productNotFoundBody,
+        action: FilledButton(
+          onPressed: () => context.go(Routes.shop),
+          child: const Text(CatalogStrings.backToShop),
         ),
       );
     }
@@ -116,260 +203,55 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
   }
 }
 
-class _Details extends StatelessWidget {
-  const _Details({
-    required this.product,
-    required this.quantity,
-    required this.onQuantityChanged,
-    required this.lens,
-    required this.onLensChanged,
-  });
+class _Body extends StatelessWidget {
+  const _Body({required this.product, required this.controller});
 
   final Product product;
-  final int quantity;
-  final ValueChanged<int> onQuantityChanged;
-  final LensChoice? lens;
-  final ValueChanged<LensChoice?> onLensChanged;
+  final ScrollController controller;
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    final List<Widget> sections = <Widget>[
+      ProductHeadline(product: product),
+      ProductActionChips(product: product),
+      ProductFacts(product: product),
+      const DeliveryCard(),
+      const SizedBox(height: AppSpacing.md),
+      PromoCard(
+        icon: AppIcons.branches,
+        title: CatalogStrings.inPersonTitle,
+        body: CatalogStrings.inPersonBody,
+        cta: CatalogStrings.inPersonCta,
+        tone: AppColors.brandDark,
+        // A tab, so `go` rather than stacking it on the product.
+        onTap: () => context.go(Routes.branches),
+      ),
+      ProductReviewsSection(product: product),
+      ProductDetailsTable(product: product),
+      ProductDescription(product: product),
+      _Related(product: product),
+    ];
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-      children: <Widget>[
-        _Gallery(product: product),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return CustomScrollView(
+      controller: controller,
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: ProductGallery(product: product)),
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+          sliver: SliverList.list(
             children: <Widget>[
-              if (product.brand != null)
-                Text(
-                  product.brand!.toUpperCase(),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.brandRed,
-                    letterSpacing: 1.6,
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                product.name,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              StarRating(
-                average: product.ratingAvg,
-                count: product.ratingCount,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                formatKes(product.priceKes),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              StockNotice(product: product),
-              const SizedBox(height: AppSpacing.md),
-              TryOnButton(slug: product.slug),
-              // SPEC-12 F: hidden unless the shop's WhatsApp number is set.
-              WhatsAppButton(
-                label: 'Ask about this frame on WhatsApp',
-                message:
-                    'Hello OPTEX, I have a question about ${product.name}.',
-              ),
-              LensPicker(
-                choice: lens,
-                onChanged: onLensChanged,
-                framePriceKes: product.priceKes,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                CatalogStrings.description,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                product.description ?? CatalogStrings.noDescription,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: product.description == null
-                      ? theme.colorScheme.outline
-                      : null,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                CatalogStrings.details,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _Specs(product: product),
+              for (int i = 0; i < sections.length; i++)
+                FadeSlideIn(index: i, child: sections[i]),
             ],
           ),
         ),
-        ProductReviewsSection(product: product),
-        _Related(product: product),
       ],
     );
   }
 }
 
-/// Swipeable image gallery. Falls back to the placeholder when the product's
-/// `images` array is empty or none of its entries resolve.
-class _Gallery extends StatefulWidget {
-  const _Gallery({required this.product});
-
-  final Product product;
-
-  @override
-  State<_Gallery> createState() => _GalleryState();
-}
-
-class _GalleryState extends State<_Gallery> {
-  static const double _height = 320;
-
-  final PageController _controller = PageController();
-  int _index = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final List<String> urls = widget.product.galleryUrls;
-    final ThemeData theme = Theme.of(context);
-
-    if (urls.isEmpty) {
-      return const SizedBox(
-        height: _height,
-        child: ProductImage(url: null, showLabelOnError: true),
-      );
-    }
-
-    return SizedBox(
-      height: _height,
-      child: Stack(
-        children: <Widget>[
-          PageView.builder(
-            controller: _controller,
-            itemCount: urls.length,
-            onPageChanged: (int i) => setState(() => _index = i),
-            itemBuilder: (BuildContext context, int i) => ProductImage(
-              url: urls[i],
-              padding: AppSpacing.md,
-              showLabelOnError: true,
-            ),
-          ),
-          if (widget.product.isOutOfStock)
-            const Positioned(
-              left: AppSpacing.md,
-              top: AppSpacing.md,
-              child: OutOfStockBadge(),
-            ),
-          if (urls.length > 1)
-            Positioned(
-              right: AppSpacing.md,
-              bottom: AppSpacing.md,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(AppSpacing.md),
-                  border: Border.all(color: theme.dividerColor),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Text(
-                    '${_index + 1}/${urls.length}',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Specs extends StatelessWidget {
-  const _Specs({required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<(String, String)> rows = <(String, String)>[
-      if (product.brand != null) (CatalogStrings.detailBrand, product.brand!),
-      if (product.frameShape != null)
-        (CatalogStrings.detailShape, product.frameShape!),
-      if (product.frameMaterial != null)
-        (CatalogStrings.detailMaterial, product.frameMaterial!),
-      if (product.gender != null)
-        (CatalogStrings.detailGender, product.gender!),
-      if (product.sku.isNotEmpty) (CatalogStrings.detailSku, product.sku),
-    ];
-
-    if (rows.isEmpty) {
-      return Text(
-        CatalogStrings.noDescription,
-        style: Theme.of(context).textTheme.bodySmall,
-      );
-    }
-
-    final ThemeData theme = Theme.of(context);
-    return Column(
-      children: <Widget>[
-        for (final (String label, String value) in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                SizedBox(
-                  width: 110,
-                  child: Text(
-                    label,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    value,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
+/// "You may also like": the API's related frames, minus this one. Left out
+/// entirely when there are none — an empty row adds nothing to the page.
 class _Related extends ConsumerWidget {
   const _Related({required this.product});
 
@@ -377,127 +259,116 @@ class _Related extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<List<Product>> related = ref.watch(
+      relatedProductsProvider(product.id),
+    );
+    final List<Product>? others = related.value
+        ?.where((Product p) => p.id != product.id)
+        .toList();
+    if (!related.isLoading && !related.hasError && (others?.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SectionHeader(title: CatalogStrings.relatedProducts),
-        AsyncSection<List<Product>>(
-          value: ref.watch(relatedProductsProvider(product.id)),
-          height: productRailHeight,
-          loading: const ProductRailSkeleton(),
-          isEmpty: (List<Product> data) => data.isEmpty,
-          empty: const AppEmptyState(
-            title: CatalogStrings.noRelated,
-            message: CatalogStrings.noRelatedBody,
-            icon: Icons.grid_view_rounded,
+        const SectionTitle(title: CatalogStrings.relatedProducts),
+        related.when(
+          skipLoadingOnRefresh: true,
+          loading: () => const ProductRailSkeleton(),
+          error: (Object error, StackTrace _) => InlineSectionError(
+            error: error,
+            onRetry: () => ref.invalidate(relatedProductsProvider(product.id)),
           ),
-          onRetry: () => ref.invalidate(relatedProductsProvider(product.id)),
-          builder: (BuildContext context, List<Product> data) =>
-              ProductRail(products: data),
+          data: (List<Product> _) => ProductRail(products: others!),
         ),
       ],
     );
   }
 }
 
-/// The persistent purchase bar.
-///
-/// One add-to-cart control on the screen, always reachable without scrolling,
-/// and disabled — with the reason visible above it — when the product cannot
-/// be bought.
-class _PurchaseBar extends StatelessWidget {
+/// The bar at the foot of the page: the price so far, then try-on (or
+/// "Add frame only" for a frame the camera cannot draw) and "Choose lenses".
+class _PurchaseBar extends ConsumerWidget {
   const _PurchaseBar({
     required this.product,
-    required this.quantity,
-    required this.onQuantityChanged,
-    this.lens,
+    required this.lens,
+    required this.busy,
+    required this.onChooseLenses,
+    required this.onAddFrameOnly,
   });
 
   final Product product;
-  final int quantity;
-  final ValueChanged<int> onQuantityChanged;
   final LensChoice? lens;
-
-  /// Never offer more than the server says exists. `place_order` would reject
-  /// it anyway (`0020_checkout_stock_enforcement.sql`); refusing here means
-  /// the customer finds out now rather than at the payment screen.
-  int get _max => product.availableStock ?? 10;
+  final bool busy;
+  final VoidCallback onChooseLenses;
+  final VoidCallback onAddFrameOnly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final bool enabled = product.isPurchasable;
+    final bool buyable = product.isPurchasable && !busy;
+    final bool tryOn = canTryOn(ref, product);
+    final LensChoice? chosen = lens;
+    final String? lensLine = chosen == null || chosen.vision.isFrameOnly
+        ? null
+        : chosen.lensPriceKes > 0
+        ? CatalogStrings.lensPrice(formatKes(chosen.lensPriceKes))
+        : CatalogStrings.lensesIncluded;
 
-    return Material(
-      elevation: 8,
-      color: theme.scaffoldBackgroundColor,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: <Widget>[
-              if (enabled) ...<Widget>[
-                _QuantityStepper(
-                  quantity: quantity,
-                  max: _max,
-                  onChanged: onQuantityChanged,
-                ),
-                const SizedBox(width: AppSpacing.md),
-              ],
-              Expanded(
-                child: AddToCartButton(
-                  product: product,
-                  quantity: quantity,
-                  lens: lens?.toJson(),
-                  lensIncomplete: lens != null && !lens!.isComplete,
+    return StickyActionBar(
+      summary: Row(
+        children: <Widget>[
+          Text(
+            CatalogStrings.framePrice(formatKes(product.priceKes)),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (lensLine != null) ...<Widget>[
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                lensLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuantityStepper extends StatelessWidget {
-  const _QuantityStepper({
-    required this.quantity,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final int quantity;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton(
-            onPressed: quantity > 1 ? () => onChanged(quantity - 1) : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.remove_rounded),
-            tooltip: CatalogStrings.decreaseQuantity,
-          ),
-          Text('$quantity', style: theme.textTheme.titleMedium),
-          IconButton(
-            onPressed: quantity < max ? () => onChanged(quantity + 1) : null,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.add_rounded),
-            tooltip: CatalogStrings.increaseQuantity,
-          ),
+            ),
+          ],
         ],
+      ),
+      secondary: tryOn
+          ? OutlinedButton.icon(
+              onPressed: () => context.push(Routes.tryOnOf(product.slug)),
+              icon: const Icon(AppIcons.tryOn, size: CatalogSizes.discIcon),
+              label: const Text(CatalogStrings.tryOn),
+            )
+          : OutlinedButton(
+              onPressed: buyable ? onAddFrameOnly : null,
+              child: const Text(
+                CatalogStrings.addFrameOnly,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+      primary: FilledButton(
+        onPressed: buyable ? onChooseLenses : null,
+        child: busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                product.isPurchasable
+                    ? CatalogStrings.chooseLenses
+                    : CatalogStrings.outOfStock,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
       ),
     );
   }

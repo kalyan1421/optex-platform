@@ -238,5 +238,30 @@ void main() {
       expect(find.text('Brand 2'), findsNothing);
       expect(store.saved, hasLength(1));
     });
+
+    testWidgets('three frames fit a 375pt phone without overflow', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final MemoryCompareStore store = MemoryCompareStore(<CompareItem>[
+        for (final String n in <String>['1', '2', '3'])
+          CompareItem.fromProduct(
+            _product(n, name: 'A Rather Long Frame Name Number $n In Navy'),
+          ),
+      ]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [compareStoreProvider.overrideWithValue(store)],
+          child: const MaterialApp(home: CompareScreen()),
+        ),
+      );
+      for (int i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.text('Brand 3'), findsOneWidget);
+    });
   });
 }

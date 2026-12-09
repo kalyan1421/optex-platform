@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/routes.dart';
+import 'catalog_links.dart';
 import 'ui/category_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/product_screen.dart';
@@ -24,11 +25,11 @@ List<RouteBase> catalogRoutes() => <RouteBase>[
   ),
   GoRoute(
     path: Routes.shop,
-    // `?category=<slug>` opens the shop pre-filtered — what a banner
-    // target or a "see all in this category" link needs, without making
-    // it a different screen from /shop.
+    // `?category=`, `?gender=`, `?shape=` and `?sort=` open the shop
+    // pre-filtered — what a banner target or a "see all" link needs,
+    // without making it a different screen from /shop.
     builder: (BuildContext context, GoRouterState state) =>
-        ShopScreen(initialCategorySlug: state.uri.queryParameters['category']),
+        ShopScreen(preset: ListPreset.fromQuery(state.uri.queryParameters)),
   ),
   GoRoute(
     path: Routes.search,
@@ -37,8 +38,10 @@ List<RouteBase> catalogRoutes() => <RouteBase>[
   ),
   GoRoute(
     path: Routes.category,
-    builder: (BuildContext context, GoRouterState state) =>
-        CategoryScreen(slug: state.pathParameters['slug'] ?? ''),
+    builder: (BuildContext context, GoRouterState state) => CategoryScreen(
+      slug: state.pathParameters['slug'] ?? '',
+      preset: ListPreset.fromQuery(state.uri.queryParameters),
+    ),
   ),
   GoRoute(
     path: Routes.product,

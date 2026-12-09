@@ -6,17 +6,17 @@ import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/widgets/async_views.dart';
 import '../../catalog/ui/widgets/product_image.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/compare_item.dart';
 import '../state/compare_providers.dart';
-import '../../support/fallback_back.dart';
 
 /// Up to three frames side by side.
 ///
-/// A row per attribute and a column per frame, with the label column pinned on
-/// the left. Three columns fit a phone in portrait; the table scrolls
-/// horizontally on anything narrower rather than squashing the photos.
+/// A card per frame across the top, then a row per attribute with the label
+/// column on the left. Three columns fit a phone in portrait; the table
+/// scrolls sideways on anything narrower rather than squashing the photos.
 class CompareScreen extends ConsumerWidget {
   const CompareScreen({super.key});
 
@@ -37,12 +37,12 @@ class CompareScreen extends ConsumerWidget {
         ],
       ),
       body: items.isEmpty
-          ? AppEmptyState(
+          ? AnimatedEmptyState(
+              art: EmptyArt.frames,
               title: 'Nothing to compare yet',
               message:
                   'Tap the compare icon on up to $kMaxCompare frames to see '
                   'them side by side.',
-              icon: Icons.compare_outlined,
               action: FilledButton(
                 onPressed: () => context.go(Routes.shop),
                 child: const Text('Browse frames'),
@@ -53,16 +53,17 @@ class CompareScreen extends ConsumerWidget {
   }
 }
 
-class _CompareTable extends ConsumerWidget {
+class _CompareTable extends StatelessWidget {
   const _CompareTable({required this.items});
 
   final List<CompareItem> items;
 
-  static const double _labelWidth = 92;
+  static const double _labelWidth = 84;
   static const double _minColumnWidth = 120;
+  static const double _maxColumnWidth = 220;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
     final List<(String, String Function(CompareItem))> rows =
@@ -82,12 +83,11 @@ class _CompareTable extends ConsumerWidget {
             constraints.maxWidth - _labelWidth - AppSpacing.md * 2;
         final double columnWidth = (available / items.length).clamp(
           _minColumnWidth,
-          220,
+          _maxColumnWidth,
         );
 
-        Widget cell(Widget child, {Color? color}) => Container(
+        Widget cell(Widget child) => Container(
           width: columnWidth,
-          color: color,
           padding: const EdgeInsets.all(AppSpacing.sm),
           child: child,
         );
@@ -98,7 +98,7 @@ class _CompareTable extends ConsumerWidget {
           child: Text(
             text,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -111,41 +111,65 @@ class _CompareTable extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                // Header: photo, name, remove.
+                // A card per frame: photo, name, remove.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     const SizedBox(width: _labelWidth),
-                    for (final CompareItem item in items)
-                      cell(_Header(item: item)),
+                    for (int i = 0; i < items.length; i++)
+                      cell(
+                        FadeSlideIn(
+                          index: i,
+                          child: _Header(item: items[i]),
+                        ),
+                      ),
                   ],
                 ),
-                const Divider(height: AppSpacing.md),
-                for (int r = 0; r < rows.length; r++)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      label(rows[r].$1),
-                      for (final CompareItem item in items)
-                        cell(
-                          Text(
-                            rows[r].$2(item),
-                            style: _valueStyle(theme, rows[r].$1, item),
-                          ),
-                          color: r.isEven
-                              ? theme.colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.4)
-                              : null,
-                        ),
-                    ],
+                const SizedBox(height: AppSpacing.sm),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: theme.dividerColor),
                   ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (int r = 0; r < rows.length; r++)
+                          ColoredBox(
+                            color: r.isEven
+                                ? theme.colorScheme.surfaceContainerLow
+                                : theme.colorScheme.surface,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                label(rows[r].$1),
+                                for (final CompareItem item in items)
+                                  cell(
+                                    Text(
+                                      rows[r].$2(item),
+                                      style: _valueStyle(
+                                        theme,
+                                        rows[r].$1,
+                                        item,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: <Widget>[
                     const SizedBox(width: _labelWidth),
                     for (final CompareItem item in items)
                       cell(
-                        OutlinedButton(
+                        FilledButton.tonal(
                           onPressed: () =>
                               context.push(Routes.productOf(item.slug)),
                           child: const Text('View'),
@@ -154,12 +178,23 @@ class _CompareTable extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Prices and stock as when you added each frame. '
-                  'Open a frame for the latest.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      AppIcons.info,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Prices and stock as when you added each frame. '
+                      'Open a frame for the latest.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -171,7 +206,12 @@ class _CompareTable extends ConsumerWidget {
 
   static TextStyle? _valueStyle(ThemeData theme, String row, CompareItem item) {
     final TextStyle? base = theme.textTheme.bodyMedium;
-    if (row == 'Price') return base?.copyWith(fontWeight: FontWeight.w700);
+    if (row == 'Price') {
+      return base?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: theme.colorScheme.primary,
+      );
+    }
     if (row == 'Stock') {
       final int? stock = item.availableStock;
       if (stock != null && stock <= 0) {
@@ -196,27 +236,40 @@ class _Header extends ConsumerWidget {
       children: <Widget>[
         Stack(
           children: <Widget>[
-            AspectRatio(
-              aspectRatio: 1,
-              child: InkWell(
-                onTap: () => context.push(Routes.productOf(item.slug)),
-                child: ProductImage(url: item.imageUrl),
+            PressScale(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: ColoredBox(
+                  color: theme.colorScheme.surfaceContainerLow,
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: InkWell(
+                      onTap: () => context.push(Routes.productOf(item.slug)),
+                      child: ProductImage(url: item.imageUrl),
+                    ),
+                  ),
+                ),
               ),
             ),
             Positioned(
-              top: 0,
-              right: 0,
+              top: AppSpacing.xs,
+              right: AppSpacing.xs,
               child: IconButton(
                 tooltip: 'Remove ${item.name}',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded, size: 18),
+                style: IconButton.styleFrom(
+                  backgroundColor: theme.colorScheme.surface.withValues(
+                    alpha: 0.94,
+                  ),
+                ),
+                icon: const Icon(AppIcons.close, size: 16),
                 onPressed: () =>
                     ref.read(compareProvider.notifier).remove(item.id),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           item.name,
           maxLines: 3,

@@ -1,91 +1,81 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
+import 'catalog_sizes.dart';
+import 'product_card.dart';
 import 'product_rail.dart';
 
-/// Placeholder shapes shown while catalogue content loads.
+/// Shimmer placeholders in the shape of catalogue content.
 ///
-/// A skeleton in the shape of the content tells the customer what is coming
-/// and stops the layout jumping when it lands; a centred spinner does
-/// neither. Built by hand on [SkeletonPulse] — no shimmer dependency.
+/// A skeleton the shape of what is coming stops the layout jumping when it
+/// lands. Every group sits under one [Shimmer], so a grid of placeholders
+/// costs one animation, and the ui_kit shimmer already holds still for
+/// reduced motion.
 
-/// Gently pulses its subtree's opacity. One animation per skeleton group,
-/// not per box, so a grid of placeholders costs a single ticker.
-class SkeletonPulse extends StatefulWidget {
-  const SkeletonPulse({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  State<SkeletonPulse> createState() => _SkeletonPulseState();
-}
-
-class _SkeletonPulseState extends State<SkeletonPulse>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Respect "reduce motion": a static placeholder still does the job.
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-      child: widget.child,
-    );
-  }
-}
-
-/// One grey block.
-class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({super.key, this.width, this.height, this.radius = 8});
-
-  final double? width;
-  final double? height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
-/// A product card's silhouette: photo, brand, name, price.
+/// A grid card's silhouette: square photo, tag, two lines, price.
 class ProductCardSkeleton extends StatelessWidget {
   const ProductCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Card(
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      border: Border.all(color: Theme.of(context).dividerColor),
+    ),
     clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(child: SkeletonBox(radius: 0)),
+        AspectRatio(aspectRatio: 1, child: ShimmerBox(radius: 0)),
         Padding(
           padding: EdgeInsets.all(AppSpacing.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SkeletonBox(width: 56, height: 10),
+              ShimmerBox(width: 56, height: 14, radius: AppRadius.pill),
               SizedBox(height: AppSpacing.sm),
-              SkeletonBox(height: 14),
+              ShimmerBox(height: 12),
               SizedBox(height: AppSpacing.xs),
-              SkeletonBox(width: 90, height: 14),
+              ShimmerBox(width: 96, height: 12),
               SizedBox(height: AppSpacing.sm),
-              SkeletonBox(width: 72, height: 18),
+              ShimmerBox(width: 72, height: 16),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A list card's silhouette: wide photo, then three lines.
+class ProductListCardSkeleton extends StatelessWidget {
+  const ProductListCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(color: Theme.of(context).dividerColor),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        AspectRatio(
+          aspectRatio: CatalogSizes.listPhotoAspect,
+          child: ShimmerBox(radius: 0),
+        ),
+        Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ShimmerBox(width: 80, height: 12),
+              SizedBox(height: AppSpacing.sm),
+              ShimmerBox(height: 16),
+              SizedBox(height: AppSpacing.sm),
+              ShimmerBox(width: 110, height: 18),
             ],
           ),
         ),
@@ -101,65 +91,80 @@ class ProductRailSkeleton extends StatelessWidget {
   final int count;
 
   @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: SizedBox(
+      height: productRailHeight(context),
+      child: Shimmer(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          itemCount: count,
+          separatorBuilder: (BuildContext context, int index) =>
+              const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+          itemBuilder: (BuildContext context, int index) => const SizedBox(
+            width: CatalogSizes.railCardWidth,
+            child: ProductCardSkeleton(),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The hero carousel's rounded card.
+class HeroSkeleton extends StatelessWidget {
+  const HeroSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    child: Shimmer(
+      child: ShimmerBox(height: CatalogSizes.hero, radius: AppRadius.lg),
+    ),
+  );
+}
+
+/// The "Shop by need" tiles.
+class NeedTilesSkeleton extends StatelessWidget {
+  const NeedTilesSkeleton({super.key});
+
+  @override
   Widget build(BuildContext context) => SizedBox(
-    height: productRailHeight,
-    child: SkeletonPulse(
+    height: needTilesHeight(context),
+    child: Shimmer(
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        itemCount: count,
+        itemCount: 4,
         separatorBuilder: (BuildContext context, int index) =>
             const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
-        itemBuilder: (BuildContext context, int index) =>
-            const SizedBox(width: 168, child: ProductCardSkeleton()),
-      ),
-    ),
-  );
-}
-
-/// The category chip strip.
-class CategoryStripSkeleton extends StatelessWidget {
-  const CategoryStripSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 64,
-    child: SkeletonPulse(
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + AppSpacing.xs,
+        itemBuilder: (BuildContext context, int index) => const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ShimmerBox(
+              width: CatalogSizes.needTile,
+              height: CatalogSizes.needTile,
+              radius: AppRadius.lg,
+            ),
+            SizedBox(height: AppSpacing.sm),
+            ShimmerBox(width: 80, height: 14),
+          ],
         ),
-        itemCount: 5,
-        separatorBuilder: (BuildContext context, int index) =>
-            const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (BuildContext context, int index) =>
-            const SkeletonBox(width: 96, radius: 20),
       ),
     ),
   );
 }
 
-/// The hero banner.
-class HeroSkeleton extends StatelessWidget {
-  const HeroSkeleton({super.key, required this.height});
+/// Height of the "Shop by need" row: the square photo and one label line.
+double needTilesHeight(BuildContext context) =>
+    CatalogSizes.needTile +
+    AppSpacing.sm +
+    MediaQuery.textScalerOf(context).scale(20);
 
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => SkeletonPulse(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: SkeletonBox(height: height - AppSpacing.md * 2, radius: 12),
-    ),
-  );
-}
-
-/// The product grid's first page. Uses the real grid's delegate so nothing
-/// shifts when the products replace it.
+/// The product grid's first page, as a sliver, at the real grid's geometry.
 class ProductGridSkeleton extends StatelessWidget {
   const ProductGridSkeleton({super.key, required this.gridDelegate});
 
@@ -172,9 +177,26 @@ class ProductGridSkeleton extends StatelessWidget {
       gridDelegate: gridDelegate,
       delegate: SliverChildBuilderDelegate(
         (BuildContext context, int index) =>
-            const SkeletonPulse(child: ProductCardSkeleton()),
+            const Shimmer(child: ProductCardSkeleton()),
         childCount: 6,
       ),
+    ),
+  );
+}
+
+/// The list view's first page, as a sliver.
+class ProductListSkeleton extends StatelessWidget {
+  const ProductListSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    sliver: SliverList.separated(
+      itemCount: 3,
+      separatorBuilder: (BuildContext context, int index) =>
+          const SizedBox(height: AppSpacing.md),
+      itemBuilder: (BuildContext context, int index) =>
+          const Shimmer(child: ProductListCardSkeleton()),
     ),
   );
 }
@@ -184,36 +206,65 @@ class ProductDetailSkeleton extends StatelessWidget {
   const ProductDetailSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const SkeletonPulse(
+  Widget build(BuildContext context) => const Shimmer(
     child: SingleChildScrollView(
       physics: NeverScrollableScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SkeletonBox(height: 320, radius: 0),
+          ShimmerBox(height: CatalogSizes.gallery, radius: 0),
           Padding(
             padding: EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SkeletonBox(width: 80, height: 12),
+                ShimmerBox(width: 80, height: 12),
                 SizedBox(height: AppSpacing.sm),
-                SkeletonBox(height: 24),
+                ShimmerBox(height: 24),
                 SizedBox(height: AppSpacing.sm),
-                SkeletonBox(width: 120, height: 16),
+                ShimmerBox(width: 120, height: 16),
                 SizedBox(height: AppSpacing.md),
-                SkeletonBox(width: 140, height: 28),
+                ShimmerBox(width: 140, height: 28),
                 SizedBox(height: AppSpacing.lg),
-                SkeletonBox(height: 14),
+                ShimmerCard(height: 96),
+                SizedBox(height: AppSpacing.md),
+                ShimmerBox(height: 14),
                 SizedBox(height: AppSpacing.xs),
-                SkeletonBox(height: 14),
-                SizedBox(height: AppSpacing.xs),
-                SkeletonBox(width: 200, height: 14),
+                ShimmerBox(width: 200, height: 14),
               ],
             ),
           ),
         ],
       ),
     ),
+  );
+}
+
+/// One wide card placeholder, for a single card section (delivery, quotes).
+class CardSkeleton extends StatelessWidget {
+  const CardSkeleton({super.key, this.height = 96});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    child: Shimmer(child: ShimmerCard(height: height)),
+  );
+}
+
+/// Grid geometry for a product list [crossAxisExtent] wide: two columns with
+/// card height from [productCardExtent].
+SliverGridDelegate productGridDelegate(
+  BuildContext context,
+  double crossAxisExtent,
+) {
+  const double gap = AppSpacing.sm + AppSpacing.xs;
+  final double cell = (crossAxisExtent - AppSpacing.md * 2 - gap) / 2;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: 2,
+    mainAxisSpacing: gap,
+    crossAxisSpacing: gap,
+    mainAxisExtent: productCardExtent(context, cell),
   );
 }
