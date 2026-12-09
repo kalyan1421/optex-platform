@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
 import '../../domain/payments_config.dart';
 import '../../state/payment_providers.dart';
 
@@ -44,7 +45,11 @@ class TestModeStrip extends StatelessWidget {
         color: AppColors.warning.withValues(alpha: 0.18),
         child: Row(
           children: <Widget>[
-            const Icon(Icons.science_outlined, size: 18, color: AppColors.warning),
+            const Icon(
+              PhosphorIconsRegular.flask,
+              size: 18,
+              color: AppColors.warning,
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

@@ -76,6 +76,7 @@ class Order {
     this.createdAt,
     this.delivery,
     this.expiresAt,
+    this.pickupBranchName,
   });
 
   final String id;
@@ -108,6 +109,10 @@ class Order {
   /// When an unpaid `pending_payment` order is cancelled automatically
   /// (contract C5). Null for every other status, and for older servers.
   final DateTime? expiresAt;
+
+  /// The branch a pickup order is collected from, by name. Null for every
+  /// other delivery option.
+  final String? pickupBranchName;
 
   /// A partial refund (wave 4) leaves the order paid.
   bool get isPaid =>
@@ -171,6 +176,9 @@ class Order {
     notes: json['notes'] as String?,
     shipping: ShippingAddress.fromJson(json['shipping']),
     delivery: ShippingAddress.deliveryFromJson(json['shipping']),
+    pickupBranchName: ShippingAddress.pickupBranchNameFromJson(
+      json['shipping'],
+    ),
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '')?.toLocal(),
     lines: (json['items'] as List<dynamic>? ?? const <dynamic>[])

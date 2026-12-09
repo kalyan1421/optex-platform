@@ -126,6 +126,17 @@ class ShippingAddress {
     return null;
   }
 
+  /// The branch a pickup order is collected from, by name. Read from
+  /// `pickupBranchName`, which the server stores with the branch id; older
+  /// orders only have the branch name in `city` (see
+  /// [PickupBranch.toShipping]).
+  static String? pickupBranchNameFromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    if (raw['deliveryOption'] != DeliveryOption.pickup.wire) return null;
+    final Object? name = raw['pickupBranchName'] ?? raw['city'];
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  }
+
   /// Reads the `shipping` jsonb back off an order. Tolerant: the column also
   /// carries `deliveryOption`, and pickup orders store a branch's address.
   static ShippingAddress? fromJson(dynamic raw) {
@@ -211,38 +222,121 @@ SavedAddress? preferredSavedAddress(
 
 /// A branch a customer can collect from (`GET /branches`).
 ///
-/// Only the fields checkout needs. The branch-locator slice (SPEC-11 P0-7)
-/// owns the full model; duplicating three fields here is cheaper than a
-/// cross-slice dependency on a feature that may not have landed yet.
+/// Only the fields checkout needs. The branch-locator slice owns the full
+/// model; repeating a handful of fields here is cheaper than a cross-slice
+/// dependency on a screen that is being rebuilt in parallel.
 class PickupBranch {
   const PickupBranch({
     required this.id,
     required this.name,
     this.address,
+    this.town,
     this.phone,
+    this.lat,
+    this.lng,
+    this.hours = const <int, ({String open, String close})>{},
   });
 
   final String id;
   final String name;
   final String? address;
+  final String? town;
   final String? phone;
+  final double? lat;
+  final double? lng;
 
-  factory PickupBranch.fromJson(Map<String, dynamic> json) => PickupBranch(
-    id: json['id'] as String? ?? '',
-    name: json['name'] as String? ?? 'Optex branch',
-    address: json['address'] as String?,
-    phone: json['phone'] as String?,
-  );
+  /// Opening hours keyed by `DateTime.weekday` (1 = Monday). A weekday that
+  /// is missing means closed that day, unless the map is empty, which means
+  /// the branch has published no hours at all.
+  final Map<int, ({String open, String close})> hours;
+
+  bool get hasCoordinates => lat != null && lng != null;
+
+  /// "Sarit Centre, Westlands" — whatever of address and town exists.
+  String? get where {
+    final String text = <String?>[address, town]
+        .whereType<String>()
+        .map((String s) => s.trim())
+        .where((String s) => s.isNotEmpty)
+        .toSet()
+        .join(', ');
+    return text.isEmpty ? null : text;
+  }
+
+  /// Today's hours for a picker row: "Open today 09:00–18:00", "Closed
+  /// today", or null when the branch has not published hours.
+  String? todayLabel(DateTime now) {
+    if (hours.isEmpty) return null;
+    final ({String open, String close})? today = hours[now.weekday];
+    if (today == null) return 'Closed today';
+    return 'Open today ${today.open}–${today.close}';
+  }
+
+  static const List<String> _days = <String>[
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+    'sat',
+    'sun',
+  ];
+
+  /// One day's hours. The branches table has carried both `["09:00",
+  /// "18:00"]` and `{open, close}` over its life; either reads.
+  static ({String open, String close})? _day(Object? raw) {
+    String? open;
+    String? close;
+    if (raw is List && raw.length >= 2) {
+      open = raw[0]?.toString();
+      close = raw[1]?.toString();
+    } else if (raw is Map) {
+      open = raw['open']?.toString();
+      close = raw['close']?.toString();
+    }
+    if (open == null || close == null || open.isEmpty || close.isEmpty) {
+      return null;
+    }
+    return (open: open, close: close);
+  }
+
+  static double? _double(Object? v) => switch (v) {
+    final num n => n.toDouble(),
+    final String s => double.tryParse(s),
+    _ => null,
+  };
+
+  factory PickupBranch.fromJson(Map<String, dynamic> json) {
+    final Object? rawHours = json['hours'];
+    final Map<int, ({String open, String close})> hours =
+        <int, ({String open, String close})>{};
+    if (rawHours is Map) {
+      for (int i = 0; i < _days.length; i++) {
+        final ({String open, String close})? day = _day(rawHours[_days[i]]);
+        if (day != null) hours[i + 1] = day;
+      }
+    }
+    return PickupBranch(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? 'Optex branch',
+      address: json['address'] as String?,
+      town: json['town'] as String?,
+      phone: json['phone'] as String?,
+      lat: _double(json['lat']),
+      lng: _double(json['lng']),
+      hours: hours,
+    );
+  }
 
   /// Builds the shipping payload for a pickup order.
   ///
   /// `ShippingAddressDto` is required for both delivery options, so a pickup
-  /// order still records who is collecting and where from. `branches` has no
-  /// city/county columns — only a name and one free-text address — so the
-  /// branch name fills those required fields and the street detail goes in
+  /// order still records who is collecting and where from. The branch name
+  /// fills the required city/county fields and the street detail goes in
   /// `address`, which is where fulfilment reads it. This mirrors the web
   /// checkout exactly; the two must agree or the same order looks different
-  /// depending on where it was placed.
+  /// depending on where it was placed. The branch id travels separately as
+  /// `pickupBranchId`, and the server stores it beside this text.
   ShippingAddress toShipping({required String name, required String phone}) =>
       ShippingAddress(
         name: name,

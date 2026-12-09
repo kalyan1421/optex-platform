@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/checkout_repository.dart';
+import '../domain/branch_choice.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/customer_error_copy.dart';
 import '../domain/delivery_options.dart';
@@ -71,6 +73,34 @@ final FutureProvider<List<PickupBranch>> pickupBranchesProvider =
       (Ref ref) => ref.watch(checkoutRepositoryProvider).pickupBranches(),
     );
 
+/// Where the customer is, for sorting pickup branches by distance — only when
+/// location permission has **already** been granted. Checkout never asks for
+/// it: a permission prompt in the middle of paying is the wrong moment, and
+/// the branch tab is where that question belongs. Null whenever the answer is
+/// not immediately available (not granted, services off, no fix, no plugin).
+final FutureProvider<GeoPoint?> pickupOriginProvider =
+    FutureProvider<GeoPoint?>((Ref ref) async {
+      try {
+        final LocationPermission permission =
+            await Geolocator.checkPermission();
+        if (permission != LocationPermission.whileInUse &&
+            permission != LocationPermission.always) {
+          return null;
+        }
+        final Position fix =
+            await Geolocator.getLastKnownPosition() ??
+            await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.low,
+                timeLimit: Duration(seconds: 5),
+              ),
+            );
+        return (lat: fix.latitude, lng: fix.longitude);
+      } on Object {
+        return null;
+      }
+    });
+
 /// Delivery zones and pickup stations (SPEC-12 F). Never fails: an error
 /// reads as [DeliveryOptions.none], so checkout behaves as it always did.
 final FutureProvider<DeliveryOptions> deliveryOptionsProvider =
@@ -91,6 +121,9 @@ class CheckoutState {
     this.sameDay = false,
     this.county = '',
     this.stationId,
+    this.branch,
+    this.savedAddressId,
+    this.newAddress = false,
   });
 
   final DeliveryOption delivery;
@@ -102,8 +135,19 @@ class CheckoutState {
   /// the server reads the county from the shipping address it is sent.
   final String county;
 
-  /// The pickup station chosen in the form, for the fee display.
+  /// The pickup station chosen, for the fee display and the order.
   final String? stationId;
+
+  /// The branch chosen for collection. Chosen on the bag or at checkout and
+  /// sent as `pickupBranchId`.
+  final PickupBranch? branch;
+
+  /// The saved address the customer picked for delivery. Null means "the
+  /// preferred one" (default, else last used) unless [newAddress] is set.
+  final String? savedAddressId;
+
+  /// The customer chose to type a new address rather than use a saved one.
+  final bool newAddress;
   final PaymentMethodOption method;
 
   /// The order, once `POST /checkout` has succeeded.
@@ -146,6 +190,10 @@ class CheckoutState {
     bool? sameDay,
     String? county,
     String? stationId,
+    PickupBranch? branch,
+    String? savedAddressId,
+    bool? newAddress,
+    bool clearSavedAddress = false,
     bool clearOrder = false,
     bool clearMessages = false,
   }) => CheckoutState(
@@ -153,6 +201,11 @@ class CheckoutState {
     sameDay: sameDay ?? this.sameDay,
     county: county ?? this.county,
     stationId: stationId ?? this.stationId,
+    branch: branch ?? this.branch,
+    savedAddressId: clearSavedAddress
+        ? null
+        : (savedAddressId ?? this.savedAddressId),
+    newAddress: newAddress ?? this.newAddress,
     method: method ?? this.method,
     order: clearOrder ? null : (order ?? this.order),
     placing: placing ?? this.placing,
@@ -194,6 +247,32 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(stationId: stationId);
   }
 
+  /// The branch to collect from (also switches the choice to collection).
+  void chooseBranch(PickupBranch branch) {
+    if (state.isLocked) return;
+    state = state.copyWith(delivery: DeliveryOption.pickup, branch: branch);
+  }
+
+  /// A saved address to deliver to (also switches the choice to delivery).
+  void chooseSavedAddress(String addressId) {
+    if (state.isLocked) return;
+    state = state.copyWith(
+      delivery: DeliveryOption.delivery,
+      savedAddressId: addressId,
+      newAddress: false,
+    );
+  }
+
+  /// Deliver to an address the customer will type at checkout.
+  void useNewAddress() {
+    if (state.isLocked) return;
+    state = state.copyWith(
+      delivery: DeliveryOption.delivery,
+      newAddress: true,
+      clearSavedAddress: true,
+    );
+  }
+
   void setCounty(String county) {
     if (state.isLocked || county == state.county) return;
     state = state.copyWith(county: county);
@@ -217,6 +296,7 @@ class CheckoutController extends Notifier<CheckoutState> {
   Future<Order?> placeOrder(
     ShippingAddress address, {
     String? pickupStationId,
+    String? pickupBranchId,
     bool sameDay = false,
   }) async {
     final Order? existing = state.order;
@@ -230,6 +310,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         address: address,
         delivery: state.delivery,
         pickupStationId: pickupStationId,
+        pickupBranchId: pickupBranchId,
         sameDay: sameDay,
         // Sent from the cart's applied promo because `place_order` does not
         // read the cart's stored code — it only applies what checkout passes.
@@ -278,6 +359,9 @@ class CheckoutController extends Notifier<CheckoutState> {
         sameDay: state.sameDay,
         county: state.county,
         stationId: state.stationId,
+        branch: state.branch,
+        savedAddressId: state.savedAddressId,
+        newAddress: state.newAddress,
         method: state.method,
         order: fresh,
         notice: fresh.awaitsPayment

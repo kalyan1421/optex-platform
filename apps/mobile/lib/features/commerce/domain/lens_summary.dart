@@ -75,6 +75,32 @@ class LensSummary {
     return lensPriceKes > 0 ? '$names (+${formatKes(lensPriceKes)})' : names;
   }
 
+  /// The ids-only `lens` body `POST /cart/items` takes, rebuilt from this
+  /// summary so a removed line can be put back exactly as it was. Null when
+  /// the summary is missing the vision id or an option has been retired —
+  /// re-adding then would not restore the same line, so no undo is offered.
+  Map<String, dynamic>? get selectionJson {
+    final String? vision = visionId;
+    if (vision == null || unavailable) return null;
+    return <String, dynamic>{
+      'visionId': vision,
+      'coatingIds': coatingIds,
+      if (requiresPrescription && prescriptionId != null)
+        'prescriptionId': prescriptionId,
+      if (requiresPrescription && prescriptionId == null)
+        'prescriptionLater': prescriptionLater,
+    };
+  }
+
+  /// The power (prescription) chip on a bag line: "Power: on file", "Power:
+  /// send later", "Power: needed", or null when these lenses need no power.
+  String? get powerStatus {
+    if (!requiresPrescription) return null;
+    if (prescriptionOnFile) return 'Power: on file';
+    if (prescriptionLater) return 'Power: send later';
+    return 'Power: needed';
+  }
+
   /// Prescription status, or null when the lens type needs none.
   String? get prescriptionNote {
     if (!requiresPrescription) return null;

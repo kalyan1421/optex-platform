@@ -7,6 +7,8 @@ import '../../data/payments_repository.dart';
 import '../../domain/checkout_draft.dart';
 import '../../domain/order.dart';
 import '../../domain/payment_attempt.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import 'payment_method_picker.dart';
 
 /// The payment half of checkout, once the order exists.
@@ -79,14 +81,14 @@ class PaymentPanel extends StatelessWidget {
             onSimulate: method == PaymentMethodOption.mpesa ? onSimulate : null,
           ),
           PaymentPhase.success => _Resolved(
-            icon: Icons.check_circle_rounded,
+            icon: AppIcons.checkCircle,
             tone: AppColors.success,
             title: 'Payment confirmed',
             detail:
                 attempt.message ?? 'Thank you — your order is being processed.',
           ),
           PaymentPhase.failed => _Recoverable(
-            icon: Icons.error_outline_rounded,
+            icon: AppIcons.warning,
             tone: theme.colorScheme.error,
             title: 'That payment did not go through',
             // Provider copy: "Request cancelled by user", "Insufficient
@@ -105,7 +107,7 @@ class PaymentPanel extends StatelessWidget {
             onRecheck: onRecheck,
           ),
           PaymentPhase.timedOut => _Recoverable(
-            icon: Icons.hourglass_empty_rounded,
+            icon: PhosphorIconsRegular.hourglassMedium,
             tone: AppColors.warning,
             title: 'Still waiting on confirmation',
             detail:
@@ -144,7 +146,7 @@ class _OrderBanner extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: <Widget>[
@@ -212,7 +214,7 @@ class _MethodStep extends StatelessWidget {
         else
           FilledButton.icon(
             onPressed: onStartPesapal,
-            icon: const Icon(Icons.lock_outline_rounded),
+            icon: const Icon(PhosphorIconsRegular.lockSimple),
             label: const Text('Continue to Pesapal'),
           ),
       ],
@@ -292,7 +294,7 @@ class _MpesaPhoneFieldState extends State<MpesaPhoneField> {
         const SizedBox(height: AppSpacing.md),
         FilledButton.icon(
           onPressed: _submit,
-          icon: const Icon(Icons.phone_iphone_rounded),
+          icon: const Icon(PhosphorIconsRegular.deviceMobile),
           label: Text(widget.label),
         ),
       ],
@@ -510,7 +512,7 @@ class _Recoverable extends StatelessWidget {
                     width: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.refresh_rounded),
+                : const Icon(AppIcons.refresh),
             label: const Text('Check again'),
           ),
         const SizedBox(height: AppSpacing.sm),
@@ -523,7 +525,7 @@ class _Recoverable extends StatelessWidget {
         else
           FilledButton.icon(
             onPressed: onStartPesapal,
-            icon: const Icon(Icons.lock_outline_rounded),
+            icon: const Icon(PhosphorIconsRegular.lockSimple),
             label: const Text('Open Pesapal again'),
           ),
         const SizedBox(height: AppSpacing.md),

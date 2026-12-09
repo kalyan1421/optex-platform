@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 
 /// Minus / quantity / plus.
 ///
@@ -32,20 +33,18 @@ class QuantityStepper extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           _StepButton(
-            icon: quantity <= 1
-                ? Icons.delete_outline_rounded
-                : Icons.remove_rounded,
-            tooltip: quantity <= 1 ? 'Remove from cart' : 'Reduce quantity',
+            icon: quantity <= 1 ? AppIcons.trash : AppIcons.minus,
+            tooltip: quantity <= 1 ? 'Remove from bag' : 'Reduce quantity',
             onPressed: busy ? null : () => onChanged(quantity - 1),
           ),
           SizedBox(
-            width: 40,
+            width: 32,
             child: Center(
               child: busy
                   ? const SizedBox(
@@ -57,7 +56,7 @@ class QuantityStepper extends StatelessWidget {
             ),
           ),
           _StepButton(
-            icon: Icons.add_rounded,
+            icon: AppIcons.plus,
             tooltip: 'Increase quantity',
             onPressed: busy ? null : () => onChanged(quantity + 1),
           ),
