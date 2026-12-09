@@ -5,9 +5,12 @@ import '../../../core/providers.dart';
 import '../../engagement/state/engagement_providers.dart';
 import '../data/catalog_repository.dart';
 import '../domain/category.dart';
+import '../domain/delivery_info.dart';
 import '../domain/product.dart';
+import '../domain/product_filters.dart';
 import '../domain/promo_banner.dart';
 import '../domain/review.dart';
+import '../domain/testimonial.dart';
 
 /// The catalog slice's single dependency on core: the shared `ApiClient`.
 final Provider<CatalogRepository> catalogRepositoryProvider =
@@ -32,24 +35,107 @@ final FutureProvider<List<PromoBanner>> activeBannersProvider =
       (Ref ref) => ref.watch(catalogRepositoryProvider).activeBanners(),
     );
 
-/// Homepage "Featured Products" — the curated eight (migration `0041`).
+/// Homepage "Our picks" — the curated eight (migration `0041`).
+///
+/// Only products actually flagged `is_featured`. The API falls back to the
+/// newest-first list when nothing is pinned, which would make this rail a
+/// copy of "New in" under a label that claims curation; filtering here turns
+/// that fallback into an empty list, and the home screen hides the rail.
 final FutureProvider<List<Product>> featuredProductsProvider =
     FutureProvider<List<Product>>((Ref ref) async {
       final Paginated<Product> page = await ref
           .watch(catalogRepositoryProvider)
           .listProducts(featured: true, limit: 8);
-      return page.items;
+      return curatedOnly(page.items, (Product p) => p.isFeatured);
     });
 
-/// Homepage "Trending Now" — the curated four. Same counts as the storefront
-/// sections these mirror.
+/// Homepage "Trending now" — the curated four, `is_trending` only (see
+/// [featuredProductsProvider] for why the fallback is filtered out).
 final FutureProvider<List<Product>> trendingProductsProvider =
     FutureProvider<List<Product>>((Ref ref) async {
       final Paginated<Product> page = await ref
           .watch(catalogRepositoryProvider)
           .listProducts(trending: true, limit: 4);
+      return curatedOnly(page.items, (Product p) => p.isTrending);
+    });
+
+/// Homepage "New in" — the eight newest active products.
+final FutureProvider<List<Product>> newArrivalsProvider =
+    FutureProvider<List<Product>>((Ref ref) async {
+      final Paginated<Product> page = await ref
+          .watch(catalogRepositoryProvider)
+          .listProducts(limit: 8);
       return page.items;
     });
+
+/// The products of a curated section that really carry the flag.
+List<Product> curatedOnly(
+  List<Product> items,
+  bool Function(Product) flagged,
+) => items.where(flagged).toList(growable: false);
+
+/// A real product photo to stand for a category on the home tiles and in
+/// search, or null when none of its newest products has one.
+///
+/// Categories carry no image column, so the tile borrows the first
+/// photographed frame in the category rather than inventing artwork. Uses
+/// the unfiltered first page, which the repository caches for offline use.
+final categoryCoverProvider = FutureProvider.family<String?, String>((
+  Ref ref,
+  String slug,
+) async {
+  final Paginated<Product> page = await ref
+      .watch(catalogRepositoryProvider)
+      .listProducts(filters: ProductFilters(categorySlug: slug), limit: 6);
+  for (final Product p in page.items) {
+    final String? url = p.primaryImageUrl;
+    if (url != null) return url;
+  }
+  return null;
+});
+
+/// Gender and shape options inside one category, for the category sheet and
+/// the category list's quick filters.
+///
+/// Derived from a sample of the category (the API has no facets endpoint, see
+/// [CatalogFacets]), so an option is only offered when at least one product
+/// in the category has it.
+final categoryFacetsProvider = FutureProvider.family<CatalogFacets, String>((
+  Ref ref,
+  String slug,
+) async {
+  final Paginated<Product> page = await ref
+      .watch(catalogRepositoryProvider)
+      .listProducts(
+        filters: ProductFilters(categorySlug: slug),
+        limit: _facetSampleSize,
+      );
+  return facetsFrom(page);
+});
+
+/// How many products match [ProductFilters], for the filter page's
+/// "Show N results" button. One product is fetched; `total` is the answer.
+final matchCountProvider = FutureProvider.family<int, ProductFilters>((
+  Ref ref,
+  ProductFilters filters,
+) async {
+  final Paginated<Product> page = await ref
+      .watch(catalogRepositoryProvider)
+      .listProducts(filters: filters, limit: 1);
+  return page.total;
+}, isAutoDispose: true);
+
+/// Published customer testimonials for the home screen.
+final FutureProvider<List<Testimonial>> testimonialsProvider =
+    FutureProvider<List<Testimonial>>(
+      (Ref ref) => ref.watch(catalogRepositoryProvider).testimonials(),
+    );
+
+/// The shop's delivery settings, for the product page's delivery card.
+final FutureProvider<DeliveryInfo> deliveryInfoProvider =
+    FutureProvider<DeliveryInfo>(
+      (Ref ref) => ref.watch(catalogRepositoryProvider).deliveryInfo(),
+    );
 
 /// `GET /products/:slug`. Auto-disposed: one entry per product the user opens
 /// would otherwise accumulate for the life of the session.
@@ -142,16 +228,18 @@ final FutureProvider<CatalogFacets> catalogFacetsProvider =
       final Paginated<Product> page = await ref
           .watch(catalogRepositoryProvider)
           .listProducts(limit: _facetSampleSize);
-
-      return CatalogFacets(
-        brands: _distinct(page.items.map((Product p) => p.brand)),
-        shapes: _distinct(page.items.map((Product p) => p.frameShape)),
-        genders: _distinct(page.items.map((Product p) => p.gender)),
-        materials: _distinct(page.items.map((Product p) => p.frameMaterial)),
-        sampleSize: page.items.length,
-        catalogueTotal: page.total,
-      );
+      return facetsFrom(page);
     });
+
+/// The option lists a page of products supports.
+CatalogFacets facetsFrom(Paginated<Product> page) => CatalogFacets(
+  brands: _distinct(page.items.map((Product p) => p.brand)),
+  shapes: _distinct(page.items.map((Product p) => p.frameShape)),
+  genders: _distinct(page.items.map((Product p) => p.gender)),
+  materials: _distinct(page.items.map((Product p) => p.frameMaterial)),
+  sampleSize: page.items.length,
+  catalogueTotal: page.total,
+);
 
 /// Distinct, sorted values, grouped case-insensitively.
 ///

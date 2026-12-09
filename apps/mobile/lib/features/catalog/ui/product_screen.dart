@@ -211,7 +211,7 @@ class _Details extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                CatalogStrings.details,
+                CatalogStrings.productDetails,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -383,7 +383,7 @@ class _Related extends ConsumerWidget {
         const SectionHeader(title: CatalogStrings.relatedProducts),
         AsyncSection<List<Product>>(
           value: ref.watch(relatedProductsProvider(product.id)),
-          height: productRailHeight,
+          height: productRailHeight(context),
           loading: const ProductRailSkeleton(),
           isEmpty: (List<Product> data) => data.isEmpty,
           empty: const AppEmptyState(
@@ -488,14 +488,14 @@ class _QuantityStepper extends StatelessWidget {
             onPressed: quantity > 1 ? () => onChanged(quantity - 1) : null,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.remove_rounded),
-            tooltip: CatalogStrings.decreaseQuantity,
+            tooltip: 'Fewer',
           ),
           Text('$quantity', style: theme.textTheme.titleMedium),
           IconButton(
             onPressed: quantity < max ? () => onChanged(quantity + 1) : null,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add_rounded),
-            tooltip: CatalogStrings.increaseQuantity,
+            tooltip: 'More',
           ),
         ],
       ),

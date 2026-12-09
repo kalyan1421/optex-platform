@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/router/routes.dart';
 import '../../compare/ui/widgets/compare_toggle.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/ui_kit.dart';
+import '../catalog_links.dart';
 import '../catalog_strings.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
@@ -14,11 +16,12 @@ import 'widgets/product_list_view.dart';
 /// auto-disposed: opening a product and coming back finds the same page, the
 /// same filters and the same scroll offset rather than a fresh page one.
 class ShopScreen extends ConsumerStatefulWidget {
-  const ShopScreen({super.key, this.initialCategorySlug});
+  const ShopScreen({super.key, this.preset});
 
-  /// `/shop?category=<slug>`, so a link or a banner can open the shop
-  /// pre-filtered without becoming a different screen.
-  final String? initialCategorySlug;
+  /// Filters carried by the link (`/shop?category=…&shape=…`), so a banner,
+  /// a tile or a "see all" can open the shop already narrowed without being
+  /// a different screen. Null keeps whatever the list had.
+  final ListPreset? preset;
 
   @override
   ConsumerState<ShopScreen> createState() => _ShopScreenState();
@@ -30,15 +33,17 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   @override
   void initState() {
     super.initState();
-    final String? slug = widget.initialCategorySlug;
-    if (slug == null || slug.isEmpty) return;
+    final ListPreset? preset = widget.preset;
+    if (preset == null) return;
 
     // Applied through the controller, not held in the widget, so it survives
     // the same way every other filter does — and so re-entering /shop without
-    // the query parameter does not silently reset it.
+    // a preset does not silently reset it.
     Future<void>.microtask(() {
       if (!mounted) return;
-      ref.read(browseListProvider(_id).notifier).setCategory(slug);
+      ref
+          .read(browseListProvider(_id).notifier)
+          .applyFilters(preset.toFilters());
     });
   }
 
@@ -46,14 +51,11 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.home),
         title: const Text(CatalogStrings.shopTitle),
-        actions: <Widget>[
-          const CompareTrayButton(),
-          IconButton(
-            onPressed: () => context.push(Routes.search),
-            icon: const Icon(Icons.search_rounded),
-            tooltip: CatalogStrings.searchTitle,
-          ),
+        actions: const <Widget>[
+          CompareTrayButton(),
+          HeaderActions(showSearch: true),
         ],
       ),
       body: ProductListView(

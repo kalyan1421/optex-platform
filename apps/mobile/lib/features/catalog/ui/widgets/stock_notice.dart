@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 import '../../domain/product.dart';
 
@@ -46,34 +48,34 @@ class StockNotice extends StatelessWidget {
       return (
         CatalogStrings.unavailableNotice,
         AppColors.danger,
-        Icons.block_outlined,
+        PhosphorIconsRegular.prohibit,
       );
     }
     if (product.isOutOfStock) {
       return (
         CatalogStrings.outOfStockNotice,
         AppColors.danger,
-        Icons.remove_shopping_cart_outlined,
+        PhosphorIconsRegular.xCircle,
       );
     }
     if (product.isLowStock) {
       return (
         CatalogStrings.lowStockNotice(product.availableStock!),
         AppColors.warning,
-        Icons.hourglass_bottom_rounded,
+        PhosphorIconsRegular.hourglassMedium,
       );
     }
     if (product.availableStock == null) {
       return (
         CatalogStrings.stockUnknownNotice,
         theme.colorScheme.outline,
-        Icons.info_outline_rounded,
+        AppIcons.info,
       );
     }
     return (
       CatalogStrings.inStockNotice,
       AppColors.success,
-      Icons.check_circle_outline_rounded,
+      PhosphorIconsRegular.checkCircle,
     );
   }
 }
@@ -87,7 +89,7 @@ class OutOfStockBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.brandDark.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(AppSpacing.sm),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: const Padding(
         padding: EdgeInsets.symmetric(

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 
 /// A product photograph, or an honest stand-in for one.
@@ -38,7 +40,7 @@ class ProductImage extends StatelessWidget {
     if (source == null || source.isEmpty) {
       return _Fallback(
         showLabel: showLabelOnError,
-        icon: Icons.visibility_outlined,
+        icon: PhosphorIconsLight.eyeglasses,
       );
     }
 
@@ -78,7 +80,7 @@ class ProductImage extends StatelessWidget {
       errorWidget: (BuildContext context, String url, Object error) =>
           _Fallback(
             showLabel: showLabelOnError,
-            icon: Icons.image_not_supported_outlined,
+            icon: PhosphorIconsLight.imageBroken,
           ),
     );
   }
@@ -94,23 +96,14 @@ int? decodeWidthFor(double logicalWidth, double devicePixelRatio) {
   return ((px + 63) ~/ 64) * 64;
 }
 
+/// While the photo downloads: the shimmer every other first load uses, not
+/// a spinner per tile.
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
 
   @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return ColoredBox(
-      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      child: const Center(
-        child: SizedBox(
-          width: AppSpacing.lg,
-          height: AppSpacing.lg,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const Shimmer(child: ShimmerBox(radius: 0));
 }
 
 class _Fallback extends StatelessWidget {

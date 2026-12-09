@@ -74,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
           children: <Widget>[
             const _HeroSection(),
             SectionHeader(
-              title: CatalogStrings.shopByCategory,
+              title: CatalogStrings.shopByNeed,
               onSeeAll: () => context.push(Routes.shop),
             ),
             const _CategorySection(),
@@ -85,8 +85,8 @@ class HomeScreen extends ConsumerWidget {
             ),
             const _CuratedRail(section: _CuratedSection.trending),
             SectionHeader(
-              title: CatalogStrings.featuredProducts,
-              subtitle: CatalogStrings.featuredSubtitle,
+              title: CatalogStrings.ourPicks,
+              subtitle: CatalogStrings.ourPicksSubtitle,
               onSeeAll: () => context.push(Routes.shop),
             ),
             const _CuratedRail(section: _CuratedSection.featured),
@@ -120,7 +120,7 @@ class _HeroSection extends ConsumerWidget {
     );
 
     return banners.when(
-      loading: () => const HeroSkeleton(height: heroHeight),
+      loading: () => const HeroSkeleton(),
       // A failed banner request still gets a hero — the page has to open with
       // something — plus one quiet line offering to try again.
       error: (Object error, StackTrace _) => Column(
@@ -147,7 +147,7 @@ class _CategorySection extends ConsumerWidget {
       value: ref.watch(categoriesProvider),
       height: 64,
       stateHeight: 220,
-      loading: const CategoryStripSkeleton(),
+      loading: const NeedTilesSkeleton(),
       isEmpty: (List<Category> data) => data.isEmpty,
       empty: const AppEmptyState(
         title: CatalogStrings.noCategories,
@@ -177,7 +177,7 @@ class _CuratedRail extends ConsumerWidget {
 
     return AsyncSection<List<Product>>(
       value: ref.watch(provider),
-      height: productRailHeight,
+      height: productRailHeight(context),
       loading: const ProductRailSkeleton(),
       isEmpty: (List<Product> data) => data.isEmpty,
       // Reached only when the whole catalogue is empty: the curation flags

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../catalog_strings.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
@@ -120,14 +121,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               key: ValueKey<String>(_committed),
               provider: searchListProvider(ProductListId.search(_committed)),
               storageKey: 'search:$_committed',
-              showToolbar: false,
-              emptyTitle: CatalogStrings.searchNoResults,
-              emptyMessage: CatalogStrings.searchNoResultsBody(_committed),
-              unfilteredEmptyTitle: CatalogStrings.searchNoResults,
-              unfilteredEmptyMessage: CatalogStrings.searchNoResultsBody(
-                _committed,
-              ),
-              emptyIcon: Icons.search_off_rounded,
+              showControls: false,
+              emptyTitle: CatalogStrings.searchNoResults(_committed),
+              emptyMessage: CatalogStrings.searchNoResultsBody,
+              unfilteredEmptyTitle: CatalogStrings.searchNoResults(_committed),
+              unfilteredEmptyMessage: CatalogStrings.searchNoResultsBody,
+              emptyArt: EmptyArt.search,
             ),
     );
   }

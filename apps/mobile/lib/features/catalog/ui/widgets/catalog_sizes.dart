@@ -1,0 +1,77 @@
+import '../../../../core/theme/app_spacing.dart';
+
+/// Named measurements for the catalog's own components.
+///
+/// Spacing still comes from `AppSpacing` and corners from `AppRadius`; these
+/// are the few sizes that belong to one component (a card's text block, a
+/// rail's card width) and would otherwise appear as bare numbers.
+class CatalogSizes {
+  const CatalogSizes._();
+
+  /// Padding inside the small white discs on a card photo (heart, compare):
+  /// a 30-point disc around an 18-point glyph.
+  static const double disc = 6;
+
+  /// Glyph size on those discs and on small pills.
+  static const double discIcon = 18;
+
+  /// Height of a grid card's text block under its square photo: tag row,
+  /// brand, two lines of name and the price. Scaled with the text scale at
+  /// the call site so large text still fits.
+  static const double gridCardDetails = 116;
+
+  /// Width of a card in a horizontal rail: two and a bit fit a phone, which
+  /// says "there is more this way".
+  static const double railCardWidth = 164;
+
+  /// "Shop by need" tile photo, square.
+  static const double needTile = 132;
+
+  /// Product page gallery height.
+  static const double gallery = 340;
+
+  /// Home hero/promotion carousel height.
+  static const double hero = 200;
+
+  /// Width of the left facet rail on the filter page.
+  static const double facetRail = 128;
+
+  /// Width of the accent bar marking the active facet.
+  static const double facetAccent = 3;
+
+  /// Pager dot: resting diameter, and the width of the active pill.
+  static const double dot = 6;
+  static const double dotActive = 18;
+
+  /// Avatar circle in the home header.
+  static const double avatar = 40;
+
+  /// The sticky search pill.
+  static const double searchPill = 48;
+
+  /// Testimonial card width in its rail.
+  static const double testimonialWidth = 280;
+
+  /// Histogram bar thickness on the product page.
+  static const double histogramBar = 6;
+
+  /// Width of the star label column beside each histogram bar.
+  static const double histogramLabel = 28;
+
+  /// Key column of the product details table.
+  static const double detailKey = 120;
+
+  /// Shape facet card: the drawn silhouette's box.
+  static const double shapeGlyphWidth = 64;
+  static const double shapeGlyphHeight = 28;
+
+  /// List-view card photo, width over height.
+  static const double listPhotoAspect = 16 / 10;
+
+  /// Distance from the end of a list at which the next page starts loading:
+  /// roughly two rows, about one request's time on 3G.
+  static const double loadMoreThreshold = 600;
+
+  /// Space reserved under a rail card's photo; see [gridCardDetails].
+  static const double railHeightExtra = AppSpacing.xs;
+}
