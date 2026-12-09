@@ -169,19 +169,25 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
               ],
             ),
           ),
-          Material(
-            elevation: 8,
-            color: theme.scaffoldBackgroundColor,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: FilledButton(
-                onPressed: (_time == null || busy) ? null : _submit,
-                child: Text(
-                  busy
-                      ? 'Moving…'
-                      : _time == null
-                      ? 'Pick a time'
-                      : 'Move to ${formatSlotLabel(_time!)}',
+          SizedBox(
+            width: double.infinity,
+            child: Material(
+              elevation: 8,
+              color: theme.scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: (_time == null || busy) ? null : _submit,
+                    child: Text(
+                      busy
+                          ? 'Moving…'
+                          : _time == null
+                          ? 'Pick a time'
+                          : 'Move to ${formatSlotLabel(_time!)}',
+                    ),
+                  ),
                 ),
               ),
             ),

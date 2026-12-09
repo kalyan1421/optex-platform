@@ -439,6 +439,21 @@ class _FormStage extends ConsumerWidget {
         (checkout.delivery == DeliveryOption.station ||
             (checkout.delivery == DeliveryOption.delivery &&
                 zones.zoneForCounty(checkout.county) != null));
+    // The fee the delivery card above shows, so the summary's total includes
+    // it. Zone-priced choices use the zone rules; otherwise the cart's own
+    // server quote (flat fee, free over the threshold, free collection).
+    final num? deliveryFeeKes = zonePriced
+        ? zones.feeFor(
+            option: checkout.delivery,
+            subtotalKes: cart.subtotalKes,
+            county: checkout.county,
+            stationId: checkout.stationId,
+            sameDay:
+                checkout.sameDay && zones.sameDayOfferedFor(checkout.county),
+          )
+        : checkout.delivery == DeliveryOption.pickup
+        ? 0
+        : cart.delivery?.deliveryFeeKes ?? zones.flatFee(cart.subtotalKes);
     // COD first when the server offers it (contract C8).
     final List<PaymentMethodOption> options =
         PaymentMethodOption.forWireMethods(config.methods);
@@ -452,6 +467,7 @@ class _FormStage extends ConsumerWidget {
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: <Widget>[
         if (checkout.stockRejection != null) ...<Widget>[
           _Banner(
@@ -538,12 +554,8 @@ class _FormStage extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         MoneySummary(
-          rows: cart.summaryRows,
-          footnote: checkout.delivery == DeliveryOption.pickup
-              ? 'Collection is free. The final total is confirmed when the '
-                    'order is placed.'
-              : 'Delivery is added when the order is placed, along with the '
-                    'final total.',
+          rows: cart.checkoutRows(deliveryFeeKes: deliveryFeeKes),
+          footnote: 'The final total is confirmed when the order is placed.',
         ),
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
@@ -563,8 +575,17 @@ class _FormStage extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(
           checkout.method == PaymentMethodOption.cod
-              ? 'You pay the rider (or at the branch) when you receive your '
-                    'order. Nothing is charged now.'
+              ? switch (checkout.delivery) {
+                  DeliveryOption.delivery =>
+                    'You pay the rider when your order arrives. Nothing is '
+                        'charged now.',
+                  DeliveryOption.pickup =>
+                    'You pay at the branch when you collect your order. '
+                        'Nothing is charged now.',
+                  DeliveryOption.station =>
+                    'You pay in cash when you collect your order. Nothing is '
+                        'charged now.',
+                }
               : 'Placing the order does not charge you. You pay on the next '
                     'step.',
           textAlign: TextAlign.center,

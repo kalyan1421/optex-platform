@@ -6,6 +6,8 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_spacing.dart';
 import '../account/ui/widgets/validators.dart';
+import '../clinical/data/contact_profile_repository.dart';
+import '../clinical/state/clinical_providers.dart';
 import '../support/whatsapp.dart';
 
 /// `POST /contact` (public, 5/hour per caller). Forwards to the shop's inbox.
@@ -63,6 +65,26 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     final AuthState auth = ref.read(authControllerProvider);
     _name = TextEditingController(text: auth.user?.fullName ?? '');
     _email = TextEditingController(text: auth.user?.email ?? '');
+    // The session user often carries no name (a restored session returns the
+    // slim auth view), so fill blanks from the profile, the same source the
+    // booking wizard uses. `fireImmediately` delivers an already-cached
+    // profile; a field the customer has typed in is never overwritten.
+    ref.listenManual<AsyncValue<ContactProfile>>(contactProfileProvider, (
+      AsyncValue<ContactProfile>? _,
+      AsyncValue<ContactProfile> next,
+    ) {
+      final ContactProfile? profile = next.value;
+      if (profile == null) return;
+      void fill(TextEditingController c, String? value) {
+        if (c.text.trim().isEmpty && value != null && value.isNotEmpty) {
+          c.text = value;
+        }
+      }
+
+      fill(_name, profile.fullName);
+      fill(_email, profile.email);
+      fill(_phone, profile.phone);
+    }, fireImmediately: true);
   }
 
   @override
@@ -145,6 +167,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                 children: <Widget>[
                   // SPEC-12 F: hidden unless the shop's WhatsApp number is set.
                   const WhatsAppButton(),
+                  const SizedBox(height: AppSpacing.md),
                   if (_error != null) ...<Widget>[
                     Text(
                       _error!,
@@ -176,6 +199,9 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     controller: _phone,
                     enabled: !_sending,
                     keyboardType: TextInputType.phone,
+                    // The phone pad has no Return key: a tap elsewhere closes it.
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     decoration: const InputDecoration(
                       labelText: 'Phone (optional)',
                     ),

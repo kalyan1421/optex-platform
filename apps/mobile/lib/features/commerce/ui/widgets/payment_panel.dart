@@ -76,9 +76,7 @@ class PaymentPanel extends StatelessWidget {
             detail: attempt.message,
             attempt: attempt.attempt,
             onRecheck: attempt.busy ? null : onRecheck,
-            onSimulate: method == PaymentMethodOption.mpesa
-                ? onSimulate
-                : null,
+            onSimulate: method == PaymentMethodOption.mpesa ? onSimulate : null,
           ),
           PaymentPhase.success => _Resolved(
             icon: Icons.check_circle_rounded,
@@ -275,6 +273,8 @@ class _MpesaPhoneFieldState extends State<MpesaPhoneField> {
         TextField(
           controller: _controller,
           keyboardType: TextInputType.phone,
+          // The phone pad has no Return key: a tap elsewhere closes it.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           decoration: InputDecoration(
             labelText: 'M-Pesa number',
             hintText: '07XX XXX XXX',

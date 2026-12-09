@@ -258,6 +258,9 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
             hint: '07XX XXX XXX',
             enabled: widget.enabled,
             keyboardType: TextInputType.phone,
+            textInputAction: isPickup
+                ? TextInputAction.done
+                : TextInputAction.next,
             validator: (String? v) => _length(v, 7, 20, 'a phone number'),
           ),
           if (!isPickup) ...<Widget>[
@@ -287,6 +290,7 @@ class ShippingAddressFormState extends ConsumerState<ShippingAddressForm> {
               label: 'Postal code (optional)',
               enabled: widget.enabled,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
               validator: (String? v) => (v != null && v.trim().length > 20)
                   ? 'Postal code is too long.'
                   : null,
@@ -314,6 +318,7 @@ class _Field extends StatelessWidget {
     this.enabled = true,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
+    this.textInputAction = TextInputAction.next,
   });
 
   final TextEditingController controller;
@@ -322,6 +327,9 @@ class _Field extends StatelessWidget {
   final bool enabled;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
+
+  /// Next by default so Return walks the form; the last field says Done.
+  final TextInputAction textInputAction;
   final String? Function(String?) validator;
 
   @override
@@ -332,6 +340,10 @@ class _Field extends StatelessWidget {
       enabled: enabled,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
+      textInputAction: textInputAction,
+      // The iOS phone and number pads have no Return key, so a tap anywhere
+      // else is the only way to put the keyboard away.
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       validator: validator,
       decoration: InputDecoration(labelText: label, hintText: hint),
     ),

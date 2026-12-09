@@ -608,6 +608,8 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
+          // The phone pad has no Return key: a tap elsewhere closes it.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           onChanged: controller.setContactPhone,
           decoration: const InputDecoration(
             labelText: 'Phone',
@@ -704,47 +706,54 @@ class _BookingBar extends ConsumerWidget {
     );
     final bool last = draft.step == BookingStep.confirm;
 
-    return Material(
-      elevation: 8,
-      color: theme.scaffoldBackgroundColor,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: FilledButton(
-          onPressed: !draft.canAdvance
-              ? null
-              : last
-              ? () async {
-                  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
-                    context,
-                  );
-                  // Health-data consent, once per consent version.
-                  if (!await ensureHealthConsent(context, ref)) return;
-                  final bool ok = await controller.submit();
-                  if (!ok && context.mounted) {
-                    // The controller has already put the reason on screen
-                    // and walked the wizard back where it needs to be; the
-                    // snack bar is only for the case where the step body is
-                    // scrolled past the notice.
-                    final String? error = ref
-                        .read(bookingControllerProvider)
-                        .error;
-                    if (error != null) {
-                      messenger.showSnackBar(SnackBar(content: Text(error)));
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        elevation: 8,
+        color: theme.scaffoldBackgroundColor,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: !draft.canAdvance
+                  ? null
+                  : last
+                  ? () async {
+                      final ScaffoldMessengerState messenger =
+                          ScaffoldMessenger.of(context);
+                      // Health-data consent, once per consent version.
+                      if (!await ensureHealthConsent(context, ref)) return;
+                      final bool ok = await controller.submit();
+                      if (!ok && context.mounted) {
+                        // The controller has already put the reason on screen
+                        // and walked the wizard back where it needs to be; the
+                        // snack bar is only for the case where the step body is
+                        // scrolled past the notice.
+                        final String? error = ref
+                            .read(bookingControllerProvider)
+                            .error;
+                        if (error != null) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(error)),
+                          );
+                        }
+                      }
                     }
-                  }
-                }
-              : controller.next,
-          child: Text(switch (draft.step) {
-            BookingStep.branch => 'Continue',
-            BookingStep.service => 'Continue',
-            BookingStep.date => 'Continue',
-            BookingStep.slot =>
-              draft.time == null
-                  ? 'Pick a time'
-                  : 'Continue with ${formatSlotLabel(draft.time!)}',
-            BookingStep.confirm =>
-              draft.submitting ? 'Booking…' : 'Confirm booking',
-          }),
+                  : controller.next,
+              child: Text(switch (draft.step) {
+                BookingStep.branch => 'Continue',
+                BookingStep.service => 'Continue',
+                BookingStep.date => 'Continue',
+                BookingStep.slot =>
+                  draft.time == null
+                      ? 'Pick a time'
+                      : 'Continue with ${formatSlotLabel(draft.time!)}',
+                BookingStep.confirm =>
+                  draft.submitting ? 'Booking…' : 'Confirm booking',
+              }),
+            ),
+          ),
         ),
       ),
     );

@@ -54,6 +54,12 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // The product route sits at the root of the Shop tab, so arriving by
+        // `go` (back from sign-in, a deep link, a push notification) leaves
+        // nothing to pop and no arrow at all. Give those a way back to Shop.
+        leading: context.canPop()
+            ? null
+            : BackButton(onPressed: () => context.go(Routes.shop)),
         title: Text(
           product.value?.name ?? CatalogStrings.productTitle,
           maxLines: 1,

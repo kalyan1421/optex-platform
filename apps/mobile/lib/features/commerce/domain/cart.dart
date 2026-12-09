@@ -178,6 +178,32 @@ class Cart {
     ),
   ];
 
+  /// The breakdown at checkout, once a delivery choice exists: [summaryRows]
+  /// plus a Delivery row and a total that includes it, so the figure on the
+  /// Place order screen is the figure the order is created at.
+  ///
+  /// [deliveryFeeKes] is the display fee the delivery card shows (it mirrors
+  /// SQL `delivery_quote()`); `place_order` still prices the order itself.
+  /// Null means it cannot be priced yet (a station option with no station
+  /// picked): the total is then labelled as excluding delivery.
+  List<MoneyRow> checkoutRows({required num? deliveryFeeKes}) => <MoneyRow>[
+    ...summaryRows.where((MoneyRow r) => r.emphasis != MoneyRowEmphasis.total),
+    MoneyRow(
+      label: 'Delivery',
+      amountKes: deliveryFeeKes ?? 0,
+      note: deliveryFeeKes == null
+          ? 'Choose a station to see the fee'
+          : deliveryFeeKes == 0
+          ? 'Free'
+          : null,
+    ),
+    MoneyRow(
+      label: deliveryFeeKes == null ? 'Total before delivery' : 'Total',
+      amountKes: totalKes + (deliveryFeeKes ?? 0),
+      emphasis: MoneyRowEmphasis.total,
+    ),
+  ];
+
   factory Cart.fromJson(Map<String, dynamic> json) => Cart(
     cartId: json['cartId'] as String? ?? '',
     lines: (json['items'] as List<dynamic>? ?? const <dynamic>[])
