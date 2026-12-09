@@ -157,6 +157,23 @@ function stageDate(stageKey, order) {
   return (status && order.reached_at?.[status]) || null;
 }
 
+/**
+ * Stage labels from `tracking.stages`, by key. The API words a branch-pickup
+ * order's last two stages "On its way" / "Collected" (`isBranchPickup()` in
+ * apps/api orders.service.ts), so the page takes its labels rather than keeping
+ * a second copy of that rule. Only the stages that share a key with the API's
+ * change: "Order Placed" has no API stage, and the API's `received` maps to
+ * "Order Confirmed", whose wording stays the page's own (see STAGES). If the
+ * tracking call fails, the defaults in STAGES stand.
+ */
+function stageLabels(tracking) {
+  const out = {};
+  for (const stage of tracking?.stages ?? []) {
+    if (stage?.key && typeof stage.label === 'string' && stage.label) out[stage.key] = stage.label;
+  }
+  return out;
+}
+
 const PAYMENT_STATUS_STYLES = {
   paid: 'bg-green-50 text-green-700 border-green-200',
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
@@ -208,7 +225,8 @@ export default function OrderTrackingPage() {
     let cancelled = false;
     Promise.all([
       api.orders.get(orderId),
-      // Dates only: the page still renders (without stage dates) if this fails.
+      // Stage dates and the pickup wording of the stage labels. The page still
+      // renders, with no dates and the default labels, if this fails.
       api.orders.tracking(orderId).catch(() => null),
     ])
       .then(([detail, tracking]) => {
@@ -224,6 +242,7 @@ export default function OrderTrackingPage() {
           refunded_kes: Number(detail.refundedKes ?? 0),
           created_at: detail.createdAt,
           reached_at: firstReached(tracking?.history),
+          stage_labels: stageLabels(tracking),
           shipping: detail.shipping,
           // SPEC-12 F: pickup station / same-day line, or null.
           delivery_note: describeOrderDelivery(detail.delivery),
@@ -304,6 +323,10 @@ export default function OrderTrackingPage() {
 
   const isCancelled = order.status === 'cancelled';
   const activeStageIndex = getActiveStageIndex(order.status);
+  const stages = STAGES.map((stage) => ({
+    ...stage,
+    label: order.stage_labels[stage.key] ?? stage.label,
+  }));
   const orderItems = order.order_items ?? [];
   // The column is `shipping`, not `shipping_address`. Selecting the wrong name
   // made PostgREST reject the whole query, so this page rendered "Order not
@@ -445,7 +468,7 @@ export default function OrderTrackingPage() {
             <div className="relative hidden items-start justify-between sm:flex">
               {/* Connector lines — rendered as absolute background spans */}
               <div className="pointer-events-none absolute left-0 right-0 top-[20px] flex items-center px-[40px]">
-                {STAGES.slice(0, -1).map((_, i) => {
+                {stages.slice(0, -1).map((_, i) => {
                   const lineActive = i < activeStageIndex;
                   return (
                     <div
@@ -458,7 +481,7 @@ export default function OrderTrackingPage() {
                 })}
               </div>
 
-              {STAGES.map((stage, i) => {
+              {stages.map((stage, i) => {
                 const reached = i <= activeStageIndex;
                 const isActive = i === activeStageIndex;
                 return (
@@ -495,9 +518,9 @@ export default function OrderTrackingPage() {
 
             {/* Mobile: vertical timeline */}
             <div className="flex flex-col gap-0 sm:hidden">
-              {STAGES.map((stage, i) => {
+              {stages.map((stage, i) => {
                 const reached = i <= activeStageIndex;
-                const isLast = i === STAGES.length - 1;
+                const isLast = i === stages.length - 1;
                 const lineActive = i < activeStageIndex;
                 return (
                   <div key={stage.key} className="flex items-start gap-4">
