@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,14 +9,18 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../engagement/ui/push_prompt.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/order.dart';
 import '../state/checkout_providers.dart';
 import 'widgets/line_option_chips.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/product_thumbnail.dart';
+import 'widgets/selectable_card.dart';
+import 'widgets/success_mark.dart';
 import 'widgets/test_mode_banner.dart';
-import '../../engagement/ui/push_prompt.dart';
 
 /// The end of checkout.
 ///
@@ -66,13 +71,12 @@ class _OrderConfirmationScreenState
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Order placed'),
           automaticallyImplyLeading: false,
           actions: <Widget>[
             IconButton(
-              tooltip: 'Home',
+              tooltip: 'Close',
               onPressed: () => context.go(Routes.home),
-              icon: const Icon(Icons.home_outlined),
+              icon: const Icon(AppIcons.close),
             ),
           ],
         ),
@@ -81,7 +85,7 @@ class _OrderConfirmationScreenState
             const TestModeBanner(),
             Expanded(
               child: orderAsync.when(
-                loading: () => const AppLoading(label: 'Fetching your order…'),
+                loading: () => const _ConfirmationSkeleton(),
                 error: (Object error, StackTrace stack) => AppErrorView(
                   error: error,
                   onRetry: () =>
@@ -93,12 +97,48 @@ class _OrderConfirmationScreenState
           ],
         ),
         bottomNavigationBar: orderAsync.maybeWhen(
-          data: (Order order) => _Actions(order: order),
+          data: (Order order) => StickyActionBar(
+            secondary: OutlinedButton(
+              key: const Key('confirmation-keep-shopping'),
+              onPressed: () => context.go(Routes.shop),
+              child: const Text('Keep shopping'),
+            ),
+            primary: FilledButton(
+              key: const Key('confirmation-track-order'),
+              onPressed: () => context.go(Routes.orderDetailOf(order.id)),
+              child: const Text('Track order'),
+            ),
+          ),
           orElse: () => null,
         ),
       ),
     );
   }
+}
+
+class _ConfirmationSkeleton extends StatelessWidget {
+  const _ConfirmationSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Fetching your order',
+    liveRegion: true,
+    child: Shimmer(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        children: const <Widget>[
+          Center(child: ShimmerBox(width: 96, height: 96, radius: 48)),
+          SizedBox(height: AppSpacing.lg),
+          ShimmerCard(height: 56),
+          SizedBox(height: AppSpacing.lg),
+          ShimmerCard(height: 160),
+          SizedBox(height: AppSpacing.lg),
+          ShimmerCard(height: 140),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Confirmation extends ConsumerWidget {
@@ -109,98 +149,135 @@ class _Confirmation extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    int entrance = 0;
 
     return RefreshIndicator(
       onRefresh: () async =>
           ref.invalidate(confirmationOrderProvider(order.id)),
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
         children: <Widget>[
           _Header(order: order),
           const SizedBox(height: AppSpacing.lg),
-          _Section(
-            title: 'Items',
-            child: Column(
-              children: <Widget>[
-                for (final OrderLine line in order.lines)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        ProductThumbnail(imageUrl: line.imageUrl, size: 56),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                line.displayName,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              LineOptionChips(option: line.option),
-                              Text(
-                                '${line.quantity} × ${formatKes(line.unitPriceKes)}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.outline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          formatKes(line.lineTotalKes),
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          FadeSlideIn(
+            index: entrance++,
+            child: _OrderNumber(order: order),
           ),
+          if (!order.isCancelled) ...<Widget>[
+            const SizedBox(height: AppSpacing.lg),
+            FadeSlideIn(
+              index: entrance++,
+              child: _NextSteps(order: order),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
-          _Section(
-            title: 'Total',
-            child: MoneySummary(rows: order.summaryRows),
+          FadeSlideIn(
+            index: entrance++,
+            child: _Section(
+              title: 'Your order',
+              child: OutlineCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    for (final OrderLine line in order.lines)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            ProductThumbnail(imageUrl: line.imageUrl, size: 48),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    line.displayName,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  LineOptionChips(option: line.option),
+                                  Text(
+                                    '${line.quantity} × '
+                                    '${formatKes(line.unitPriceKes)}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              formatKes(line.lineTotalKes),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    const Divider(height: AppSpacing.lg),
+                    MoneySummary(rows: order.summaryRows),
+                  ],
+                ),
+              ),
+            ),
           ),
           if (order.shipping != null) ...<Widget>[
             const SizedBox(height: AppSpacing.lg),
-            _Section(
-              title: order.isPickup ? 'Collection' : 'Delivery',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(order.shipping!.name, style: theme.textTheme.bodyMedium),
-                  Text(
-                    order.shipping!.oneLine,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
+            FadeSlideIn(
+              index: entrance++,
+              child: _Section(
+                title:
+                    order.isPickup || order.delivery == DeliveryOption.station
+                    ? 'Collection'
+                    : 'Delivery',
+                child: OutlineCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        order.shipping!.name,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        order.shipping!.oneLine,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        order.shipping!.phone,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    order.shipping!.phone,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );
   }
 }
 
-/// Paid, waiting, or cancelled — stated plainly, from the order's own fields.
+/// Paid, placed for cash, waiting, or cancelled — stated plainly, from the
+/// order's own fields.
 ///
 /// `payment_status` is read rather than inferred from what the app last saw a
 /// payment do: the webhook and the reconciliation cron both credit orders
 /// without the app's involvement, so the order row is the only honest source.
+/// Only a placed or paid order gets the celebration.
 class _Header extends StatelessWidget {
   const _Header({required this.order});
 
@@ -210,65 +287,322 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
-    final (IconData icon, Color tone, String title, String detail)
-    state = switch (order) {
+    final (Widget mark, String title, String detail) state = switch (order) {
       final Order o when o.isCancelled => (
-        Icons.cancel_outlined,
-        theme.colorScheme.error,
+        _StaticMark(
+          icon: PhosphorIconsRegular.xCircle,
+          tone: theme.colorScheme.error,
+        ),
         'Order cancelled',
         'Order ${o.orderNumber} was cancelled. Talk to us if that looks wrong.',
       ),
       final Order o when o.isCashOnDelivery && !o.isPaid => (
-        Icons.check_circle_rounded,
-        AppColors.success,
-        'Order placed — pay ${formatKes(o.totalKes)} on delivery',
-        'Order ${o.orderNumber} is confirmed. Have ${formatKes(o.totalKes)} '
-            "ready when it arrives — we'll let you know as it moves.",
+        const SuccessMark(
+          key: Key('confirmation-success'),
+          burst: SuccessBurst.confetti,
+        ),
+        'Order placed',
+        o.isPickup
+            ? 'Pay ${formatKes(o.totalKes)} at the branch when you collect it.'
+            : 'Have ${formatKes(o.totalKes)} ready when it reaches you — cash '
+                  'or M-Pesa.',
       ),
       final Order o when o.isPaid => (
-        Icons.check_circle_rounded,
-        AppColors.success,
-        'Payment confirmed',
-        "We've received ${formatKes(o.totalKes)} for order ${o.orderNumber}. "
-            "We'll let you know as it moves.",
+        const SuccessMark(
+          key: Key('confirmation-success'),
+          burst: SuccessBurst.confetti,
+        ),
+        'Thank you — it’s paid',
+        'We have received ${formatKes(o.totalKes)} for your order.',
       ),
       final Order o => (
-        Icons.schedule_rounded,
-        AppColors.warning,
+        const _StaticMark(
+          icon: PhosphorIconsRegular.hourglassMedium,
+          tone: AppColors.warning,
+        ),
         'Waiting for payment',
-        'Order ${o.orderNumber} is placed but not paid yet. If you have just '
-            'paid, pull down to refresh — confirmation can take a moment.'
+        'Your order is placed but not paid yet. If you have just paid, pull '
+            'down to refresh — confirmation can take a moment.'
             '${o.expiresAt != null ? ' Unpaid orders are cancelled automatically at ${DateFormat('d MMM, HH:mm').format(o.expiresAt!)}.' : ''}',
       ),
     };
 
-    return Column(
-      children: <Widget>[
-        Icon(state.$1, size: 56, color: state.$2),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          state.$3,
-          style: theme.textTheme.titleLarge,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          state.$4,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.outline,
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        children: <Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          state.$1,
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            state.$2,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          order.isCashOnDelivery && !order.isPaid
-              ? 'Payment: cash on delivery'
-              : 'Paid by ${PaymentMethodOption.labelForWire(order.paymentMethod)}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            state.$3,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StaticMark extends StatelessWidget {
+  const _StaticMark({required this.icon, required this.tone});
+
+  final IconData icon;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 96,
+    height: 96,
+    decoration: BoxDecoration(
+      color: tone.withValues(alpha: 0.12),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(icon, size: 48, color: tone),
+  );
+}
+
+/// "Order OPX-1001" — tap to copy, for the phone call or the counter.
+class _OrderNumber extends StatelessWidget {
+  const _OrderNumber({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return OutlineCard(
+      key: const Key('confirmation-order-number'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(AppIcons.receipt, color: theme.colorScheme.primary),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Order number',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  order.orderNumber,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  order.isCashOnDelivery && !order.isPaid
+                      ? 'Payment: cash on delivery'
+                      : order.isPaid
+                      ? 'Paid by '
+                            '${PaymentMethodOption.labelForWire(order.paymentMethod)}'
+                      : PaymentMethodOption.labelForWire(order.paymentMethod),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Copy order number',
+            icon: const Icon(PhosphorIconsRegular.copy),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: order.orderNumber));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Order number copied.')),
+                );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What happens next, for this order: collection, station or delivery, and
+/// whether money is still owed. No dates — the API does not promise one.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool owesCash = order.isCashOnDelivery && !order.isPaid;
+    final bool unpaidOnline = !order.isPaid && !order.isCashOnDelivery;
+    final bool station = order.delivery == DeliveryOption.station;
+    final String? branch = order.pickupBranchName;
+
+    final List<(IconData, String, String)> steps = <(IconData, String, String)>[
+      if (unpaidOnline)
+        (
+          PhosphorIconsRegular.hourglassMedium,
+          'Finish paying',
+          'We start on your order once the payment is confirmed.',
+        ),
+      (
+        AppIcons.eyeglasses,
+        'We prepare your order',
+        'Our team checks your frame and fits any lenses you chose.',
+      ),
+      if (order.isPickup) ...<(IconData, String, String)>[
+        (
+          AppIcons.notifications,
+          'We tell you when it is ready',
+          'You will get a message as soon as it can be collected.',
+        ),
+        (
+          AppIcons.branches,
+          branch == null
+              ? 'Collect it at the branch'
+              : 'Collect at Optex $branch',
+          owesCash
+              ? 'Bring your order number and pay '
+                    '${formatKes(order.totalKes)} at the counter.'
+              : 'Bring your order number.',
+        ),
+      ] else if (station) ...<(IconData, String, String)>[
+        (
+          AppIcons.notifications,
+          'We tell you when it arrives',
+          'You will get a message when it reaches the pickup station.',
+        ),
+        (
+          PhosphorIconsRegular.package,
+          'Collect it from the station',
+          owesCash
+              ? 'Pay ${formatKes(order.totalKes)} when you collect it.'
+              : 'Bring your order number and your ID.',
+        ),
+      ] else ...<(IconData, String, String)>[
+        (
+          AppIcons.delivery,
+          'We send it to you',
+          'We keep you posted as it moves, right up to your door.',
+        ),
+        (
+          AppIcons.pin,
+          'It reaches you',
+          owesCash
+              ? 'Pay the rider ${formatKes(order.totalKes)} — cash or '
+                    'M-Pesa.'
+              : 'Someone needs to be there to receive it.',
         ),
       ],
+    ];
+
+    return _Section(
+      title: 'What happens next',
+      child: OutlineCard(
+        key: const Key('confirmation-next-steps'),
+        child: Column(
+          children: <Widget>[
+            for (int i = 0; i < steps.length; i++)
+              _Step(
+                icon: steps[i].$1,
+                title: steps[i].$2,
+                detail: steps[i].$3,
+                last: i == steps.length - 1,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.last,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Column(
+            children: <Widget>[
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 18, color: scheme.primary),
+              ),
+              if (!last)
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                    color: theme.dividerColor,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: AppSpacing.xs,
+                bottom: last ? 0 : AppSpacing.md,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -283,48 +617,17 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(title, style: theme.textTheme.titleMedium),
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         child,
       ],
-    );
-  }
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({required this.order});
-
-  final Order order;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: theme.dividerColor)),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => context.go(Routes.shop),
-                child: const Text('Keep shopping'),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: FilledButton(
-                onPressed: () => context.go(Routes.orderTrackingOf(order.id)),
-                child: const Text('Track order'),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
