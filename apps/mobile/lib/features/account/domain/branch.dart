@@ -22,6 +22,12 @@ class DayHours {
   int? get openMinutes => _minutes(open);
   int? get closeMinutes => _minutes(close);
 
+  /// `"9:00 AM"`, or the raw string when it does not parse.
+  String get openDisplay => _format(open) ?? open;
+
+  /// `"6:00 PM"`, or the raw string when it does not parse.
+  String get closeDisplay => _format(close) ?? close;
+
   /// `"9:00 AM – 6:00 PM"`. Falls back to the raw strings if either side does
   /// not parse, which is still more useful than hiding the row.
   String get display {
@@ -77,6 +83,9 @@ class BranchHours {
 
   DayHours? forWeekday(int weekday) => _byWeekday[weekday];
 
+  /// Whether the branch lists hours on [weekday] (1 = Monday, 7 = Sunday).
+  bool opensOn(int weekday) => _byWeekday[weekday] != null;
+
   static String labelFor(int weekday) => _labels[weekday - 1];
 
   /// All seven days in order, so a closed day renders as "Closed" rather than
@@ -110,6 +119,74 @@ class BranchHours {
       if (day != null) out[i + 1] = day;
     }
     return BranchHours(out);
+  }
+}
+
+/// Open, closed, or not knowable from the data we have.
+enum OpenState { open, closed, unknown }
+
+/// What a branch card says about right now: a headline ("Open now") and a
+/// detail ("until 6:00 PM"), worked out from the weekly hours and any closure
+/// known for today.
+class BranchStatus {
+  const BranchStatus(this.state, this.headline, [this.detail]);
+
+  final OpenState state;
+  final String headline;
+  final String? detail;
+
+  /// [now] is Nairobi wall-clock time. [closure] is today's closure reason,
+  /// which overrides the weekly hours.
+  static BranchStatus of(BranchHours hours, DateTime now, {String? closure}) {
+    if (closure != null) {
+      return BranchStatus(OpenState.closed, 'Closed today', closure);
+    }
+    if (hours.isEmpty) {
+      return const BranchStatus(
+        OpenState.unknown,
+        'Hours not listed',
+        'call ahead',
+      );
+    }
+    final DayHours? today = hours.forWeekday(now.weekday);
+    final bool? open = hours.isOpenAt(now);
+    if (open == null) {
+      return BranchStatus(
+        OpenState.unknown,
+        'Today',
+        today?.display ?? 'call ahead',
+      );
+    }
+    if (open) {
+      return BranchStatus(
+        OpenState.open,
+        'Open now',
+        'until ${today!.closeDisplay}',
+      );
+    }
+    final int mins = now.hour * 60 + now.minute;
+    final int? opensAt = today?.openMinutes;
+    if (today != null && opensAt != null && mins < opensAt) {
+      return BranchStatus(
+        OpenState.closed,
+        'Closed now',
+        'opens ${today.openDisplay}',
+      );
+    }
+    for (int ahead = 1; ahead <= 7; ahead++) {
+      final int weekday = (now.weekday - 1 + ahead) % 7 + 1;
+      final DayHours? next = hours.forWeekday(weekday);
+      if (next == null) continue;
+      final String day = ahead == 1
+          ? 'tomorrow'
+          : BranchHours.labelFor(weekday);
+      return BranchStatus(
+        OpenState.closed,
+        today == null ? 'Closed today' : 'Closed now',
+        'opens $day ${next.openDisplay}',
+      );
+    }
+    return const BranchStatus(OpenState.closed, 'Closed now');
   }
 }
 
@@ -178,5 +255,102 @@ class BranchDistance {
     if (d == null) return null;
     if (d < 1000) return '${d.round()} m away';
     return '${(d / 1000).toStringAsFixed(d < 10000 ? 1 : 0)} km away';
+  }
+}
+
+/// What the locator's search box and filter chips currently ask for.
+///
+/// Every option is built from data the API actually returns: the hours map
+/// (open now, open on Sunday) and the branch's town. There is no county on a
+/// branch row, so the area chips are towns.
+class BranchFilter {
+  const BranchFilter({
+    this.query = '',
+    this.openNow = false,
+    this.openSunday = false,
+    this.town,
+  });
+
+  final String query;
+  final bool openNow;
+  final bool openSunday;
+  final String? town;
+
+  bool get isActive =>
+      query.trim().isNotEmpty || openNow || openSunday || town != null;
+
+  BranchFilter copyWith({
+    String? query,
+    bool? openNow,
+    bool? openSunday,
+    String? town,
+    bool clearTown = false,
+  }) => BranchFilter(
+    query: query ?? this.query,
+    openNow: openNow ?? this.openNow,
+    openSunday: openSunday ?? this.openSunday,
+    town: clearTown ? null : (town ?? this.town),
+  );
+
+  /// Narrows [branches], keeping their order (distance or A–Z).
+  ///
+  /// [now] is Nairobi wall-clock time (see `nairobiWallClock`). [closedToday]
+  /// holds the closure reasons already known for today — a branch closed for
+  /// a public holiday is not "open now", whatever its weekly hours say.
+  List<BranchDistance> apply(
+    List<BranchDistance> branches, {
+    required DateTime now,
+    Map<String, String> closedToday = const <String, String>{},
+  }) {
+    final String q = query.trim().toLowerCase();
+    return <BranchDistance>[
+      for (final BranchDistance e in branches)
+        if (_matches(e.branch, q, now, closedToday)) e,
+    ];
+  }
+
+  bool _matches(
+    Branch b,
+    String q,
+    DateTime now,
+    Map<String, String> closedToday,
+  ) {
+    if (q.isNotEmpty) {
+      final String haystack = <String?>[
+        b.name,
+        b.address,
+        b.town,
+      ].whereType<String>().join(' ').toLowerCase();
+      if (!haystack.contains(q)) return false;
+    }
+    if (openNow) {
+      if (closedToday.containsKey(b.id)) return false;
+      if (b.hours.isOpenAt(now) != true) return false;
+    }
+    if (openSunday && !b.hours.opensOn(DateTime.sunday)) return false;
+    if (town != null && (b.town?.trim() ?? '') != town) return false;
+    return true;
+  }
+
+  /// Towns worth offering as chips: at least two distinct ones, sorted.
+  static List<String> townsOf(Iterable<Branch> branches) {
+    final Set<String> towns = <String>{
+      for (final Branch b in branches)
+        if (b.town?.trim().isNotEmpty ?? false) b.town!.trim(),
+    };
+    if (towns.length < 2) return const <String>[];
+    return towns.toList()..sort();
+  }
+
+  /// Whether "Open Sunday" would change anything: some branches open on a
+  /// Sunday and some do not.
+  static bool sundayMatters(Iterable<Branch> branches) {
+    int open = 0;
+    int total = 0;
+    for (final Branch b in branches) {
+      total++;
+      if (b.hours.opensOn(DateTime.sunday)) open++;
+    }
+    return open > 0 && open < total;
   }
 }

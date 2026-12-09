@@ -12,6 +12,8 @@ import '../domain/clinical_json.dart' show parseDecimalCell, parseIntCell;
 import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
 import '../state/prescriptions_providers.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/health_consent_gate.dart';
 
@@ -85,7 +87,7 @@ class _PrescriptionUploadScreenState
         appBar: AppBar(
           title: const Text('Add a prescription'),
           leading: IconButton(
-            icon: const Icon(Icons.close_rounded),
+            icon: const Icon(AppIcons.close),
             onPressed: state.phase == UploadPhase.uploading
                 ? () async {
                     final bool leave = await _confirmLeave(context) ?? false;
@@ -157,26 +159,33 @@ class _SourceStep extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
-        Text(
-          'Send us your prescription',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
+        FadeSlideIn(
+          child: Text(
+            'Send us your prescription',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Lay it flat in good light and fit the whole card in the frame. '
-          'We will check it and add the measurements to your file.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.outline,
+        FadeSlideIn(
+          index: 1,
+          child: Text(
+            'We will check it and add the measurements to your file, ready '
+            'for when you choose lenses.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        const FadeSlideIn(index: 2, child: _PhotoTips()),
         const SizedBox(height: AppSpacing.lg),
 
         if (state.error != null) ...<Widget>[
           InlineNotice(
             message: state.error!,
-            icon: Icons.error_outline_rounded,
+            icon: AppIcons.warning,
             tone: StatusTone.warning,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -187,32 +196,50 @@ class _SourceStep extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
         ],
 
-        _SourceTile(
-          icon: Icons.photo_camera_outlined,
-          title: 'Take a photo',
-          subtitle: cameraBlocked
-              ? 'Camera access is off for OPTEX'
-              : 'Use the camera now',
-          enabled: !busy && !cameraBlocked,
-          onTap: controller.pickFromCamera,
+        FadeSlideIn(
+          index: 3,
+          child: _SourceCard(
+            icon: PhosphorIconsLight.camera,
+            title: 'Take a photo',
+            subtitle: cameraBlocked
+                ? 'Camera access is off for OPTEX'
+                : 'Use the camera now. Best for a paper prescription.',
+            enabled: !busy && !cameraBlocked,
+            emphasised: true,
+            onTap: controller.pickFromCamera,
+          ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        _SourceTile(
-          icon: Icons.photo_library_outlined,
-          title: 'Choose from photos',
-          subtitle: galleryBlocked
-              ? 'Photo access is off for OPTEX'
-              : 'Pick a photo or scan you already have',
-          enabled: !busy && !galleryBlocked,
-          onTap: controller.pickFromGallery,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _SourceTile(
-          icon: Icons.picture_as_pdf_outlined,
-          title: 'Upload a PDF or file',
-          subtitle: 'From Files, Drive or Downloads (PDF, JPG or PNG)',
-          enabled: !busy,
-          onTap: controller.pickFromFiles,
+        const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+        FadeSlideIn(
+          index: 4,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: _SourceCard(
+                    icon: PhosphorIconsLight.images,
+                    title: 'From photos',
+                    subtitle: galleryBlocked
+                        ? 'Photo access is off'
+                        : 'A photo or scan you have',
+                    enabled: !busy && !galleryBlocked,
+                    onTap: controller.pickFromGallery,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+                Expanded(
+                  child: _SourceCard(
+                    icon: PhosphorIconsLight.filePdf,
+                    title: 'From files',
+                    subtitle: 'PDF, JPG or PNG',
+                    enabled: !busy,
+                    onTap: controller.pickFromFiles,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
 
         if (busy) ...<Widget>[
@@ -222,6 +249,54 @@ class _SourceStep extends ConsumerWidget {
 
         const SizedBox(height: AppSpacing.lg),
         const _PrivacyNote(),
+      ],
+    );
+  }
+}
+
+/// Three quick tips for a photo the optician can actually read.
+class _PhotoTips extends StatelessWidget {
+  const _PhotoTips();
+
+  static const List<(IconData, String)> _tips = <(IconData, String)>[
+    (PhosphorIconsRegular.frameCorners, 'Whole card in frame'),
+    (PhosphorIconsRegular.sun, 'Good light'),
+    (PhosphorIconsRegular.handPalm, 'Flat and still'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < _tips.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Column(
+                children: <Widget>[
+                  Icon(_tips[i].$1, size: 20, color: theme.colorScheme.primary),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    _tips[i].$2,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -251,7 +326,7 @@ class _PermissionHelp extends StatelessWidget {
     final bool fatal = block == PermissionBlock.both;
     return InlineNotice(
       tone: fatal ? StatusTone.warning : StatusTone.muted,
-      icon: Icons.lock_outline_rounded,
+      icon: PhosphorIconsRegular.lock,
       message: fatal
           ? 'OPTEX cannot reach $_what, so there is no way to attach a file '
                 'from here. Turn one of them on and come straight back.'
@@ -289,52 +364,121 @@ class _OpenSettingsButtonState extends State<_OpenSettingsButton> {
                   'or Photos.'
             : 'Open your phone Settings, find OPTEX, and allow Camera or Photos.',
         style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: Theme.of(context).colorScheme.outline),
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       );
     }
     return OutlinedButton.icon(
       onPressed: _open,
-      icon: const Icon(Icons.settings_outlined, size: 18),
+      icon: const Icon(AppIcons.settings, size: 18),
       label: const Text('Open settings'),
     );
   }
 }
 
-class _SourceTile extends StatelessWidget {
-  const _SourceTile({
+/// A card for one way to attach a file. The camera card is the emphasised,
+/// full-width one; photos and files sit side by side beneath it.
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.enabled,
     required this.onTap,
+    this.emphasised = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final bool enabled;
+  final bool emphasised;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Card(
-      child: ListTile(
-        enabled: enabled,
-        onTap: enabled ? onTap : null,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        leading: Icon(icon, size: 28, color: theme.colorScheme.primary),
-        title: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+    final ColorScheme scheme = theme.colorScheme;
+    final Widget iconTile = Container(
+      width: emphasised ? 56 : 44,
+      height: emphasised ? 56 : 44,
+      decoration: BoxDecoration(
+        color: emphasised
+            ? scheme.onPrimary.withValues(alpha: 0.16)
+            : scheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Icon(
+        icon,
+        size: emphasised ? 30 : 24,
+        color: emphasised ? scheme.onPrimary : scheme.primary,
+      ),
+    );
+    final TextStyle? titleStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: emphasised ? scheme.onPrimary : null,
+    );
+    final TextStyle? subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: emphasised
+          ? scheme.onPrimary.withValues(alpha: 0.85)
+          : scheme.onSurfaceVariant,
+    );
+
+    final Widget content = emphasised
+        ? Row(
+            children: <Widget>[
+              iconTile,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title, style: titleStyle),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: subtitleStyle),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.chevronRight, size: 18, color: scheme.onPrimary),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              iconTile,
+              const SizedBox(height: AppSpacing.md),
+              Text(title, style: titleStyle),
+              const SizedBox(height: 2),
+              Text(subtitle, style: subtitleStyle),
+            ],
+          );
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: AnimatedOpacity(
+        opacity: enabled ? 1 : 0.45,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppMotion.fast,
+        child: PressScale(
+          child: Material(
+            color: emphasised ? scheme.primary : scheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              side: emphasised
+                  ? BorderSide.none
+                  : BorderSide(color: theme.dividerColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: content,
+              ),
+            ),
           ),
         ),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right_rounded),
       ),
     );
   }
@@ -349,14 +493,18 @@ class _PrivacyNote extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(Icons.shield_outlined, size: 16, color: theme.colorScheme.outline),
+        Icon(
+          AppIcons.shield,
+          size: 16,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             'Prescriptions are stored privately and only your optician can '
             'open them. Photos are shrunk before sending to save your data.',
             style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -401,7 +549,7 @@ class _ConfirmStep extends ConsumerWidget {
                 'Pinch to zoom in and check the numbers are sharp before you '
                 'send it.',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -415,7 +563,7 @@ class _ConfirmStep extends ConsumerWidget {
                       '${scan.readableSize}'
                       '${scan.edited ? ' · edited' : ''}',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.outline,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -424,17 +572,14 @@ class _ConfirmStep extends ConsumerWidget {
                   if (scan.mime.isImage)
                     TextButton.icon(
                       onPressed: uploading ? null : controller.crop,
-                      icon: const Icon(Icons.crop_rotate_rounded, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.crop, size: 18),
                       label: const Text('Crop / rotate'),
                     ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
               if (state.error != null) ...<Widget>[
-                InlineNotice(
-                  message: state.error!,
-                  icon: Icons.error_outline_rounded,
-                ),
+                InlineNotice(message: state.error!, icon: AppIcons.warning),
                 const SizedBox(height: AppSpacing.md),
               ],
               _MeasurementsPanel(
@@ -489,9 +634,9 @@ class _ScanPreview extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Icon(
-                      Icons.picture_as_pdf_outlined,
+                      PhosphorIconsLight.filePdf,
                       size: 48,
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
@@ -545,7 +690,7 @@ class _ConfirmBar extends StatelessWidget {
                     : 'Sending… ${(progress * 100).round()}%'
                           '  ·  ${_kb(state.sent)} of ${_kb(state.total)}',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -557,10 +702,10 @@ class _ConfirmBar extends StatelessWidget {
                     onPressed: onRetake,
                     icon: Icon(
                       state.scan?.fromCamera ?? false
-                          ? Icons.replay_rounded
+                          ? AppIcons.refresh
                           : state.scan?.fromFiles ?? false
-                          ? Icons.folder_open_rounded
-                          : Icons.photo_library_outlined,
+                          ? PhosphorIconsRegular.folderOpen
+                          : PhosphorIconsRegular.images,
                       size: 18,
                     ),
                     label: Text(
@@ -574,7 +719,10 @@ class _ConfirmBar extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: onSend,
-                    icon: const Icon(Icons.send_rounded, size: 18),
+                    icon: const Icon(
+                      PhosphorIconsRegular.paperPlaneTilt,
+                      size: 18,
+                    ),
                     label: Text(uploading ? 'Sending' : 'Send'),
                   ),
                 ),
@@ -676,7 +824,7 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
         subtitle: Text(
           'Speeds things up. Skip it and we will read them off the photo.',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         children: <Widget>[
@@ -802,7 +950,7 @@ class _DoneStep extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Icon(
-            Icons.check_circle_outline_rounded,
+            PhosphorIconsLight.checkCircle,
             size: 64,
             color: theme.colorScheme.primary,
           ),
@@ -820,7 +968,7 @@ class _DoneStep extends ConsumerWidget {
             'your file. You will see it marked reviewed when they have.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -832,7 +980,7 @@ class _DoneStep extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () =>
                 ref.read(prescriptionUploadControllerProvider.notifier).reset(),
-            icon: const Icon(Icons.add_rounded, size: 18),
+            icon: const Icon(AppIcons.plus, size: 18),
             label: const Text('Add another'),
           ),
         ],

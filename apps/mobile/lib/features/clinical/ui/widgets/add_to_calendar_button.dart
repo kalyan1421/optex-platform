@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 
+import '../../../ui_kit/phosphor.dart';
 import '../../data/appointment_calendar.dart';
 import '../../domain/appointment.dart';
 import '../../domain/clinic_branch.dart';
@@ -49,7 +50,7 @@ class AddToCalendarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Icon icon = Icon(Icons.event_rounded, size: 18);
+    const Icon icon = Icon(PhosphorIconsRegular.calendarCheck, size: 18);
     const Text label = Text('Add to calendar');
     return dense
         ? TextButton.icon(

@@ -36,6 +36,15 @@ Map<String, dynamic> _row({
   },
 };
 
+/// Reduced motion, so the looping empty-state art lets pumpAndSettle settle.
+Widget _app(Widget home) => MaterialApp(
+  builder: (BuildContext context, Widget? child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: true),
+    child: child!,
+  ),
+  home: home,
+);
+
 class _FakeRepo extends Fake implements IssuedPrescriptionsRepository {
   _FakeRepo(this.rows);
   final List<IssuedPrescription> rows;
@@ -103,7 +112,7 @@ void main() {
             _FakeRepo(rows),
           ),
         ],
-        child: const MaterialApp(home: IssuedPrescriptionsScreen()),
+        child: _app(const IssuedPrescriptionsScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,7 +131,7 @@ void main() {
             _FakeRepo(const <IssuedPrescription>[]),
           ),
         ],
-        child: const MaterialApp(home: IssuedPrescriptionsScreen()),
+        child: _app(const IssuedPrescriptionsScreen()),
       ),
     );
     await tester.pumpAndSettle();

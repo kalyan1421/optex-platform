@@ -6,6 +6,9 @@ import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../engagement/ui/push_prompt.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../data/contact_profile_repository.dart';
 import '../domain/appointment.dart';
 import '../domain/booking_options.dart';
@@ -18,19 +21,18 @@ import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/health_consent_gate.dart';
 import 'widgets/slot_pickers.dart';
-import '../../engagement/ui/push_prompt.dart';
 
-/// The booking wizard: branch → service → day → time → confirm.
+/// The booking wizard: branch → service → day → time → your details.
 ///
-/// Mirrors the storefront's three-step flow but splits "when" into day and
-/// time. On a phone a date strip and a slot grid cannot share a screen without
-/// one of them becoming unusable, and cramming them together is how customers
-/// end up tapping a date and not noticing the times below changed.
+/// "When" is split into a day and a time. On a phone a date strip and a slot
+/// grid cannot share a screen without one of them becoming cramped, and
+/// cramming them together is how customers tap a date and miss that the times
+/// below changed.
 class AppointmentBookingScreen extends ConsumerStatefulWidget {
   const AppointmentBookingScreen({super.key, this.initialBranchId});
 
-  /// Branch to preselect (the locator's "Book eye test here"). Ignored when
-  /// it is not in the bookable list.
+  /// Branch to preselect (the locator's "Book an eye test here"). Ignored
+  /// when it is not in the bookable list.
   final String? initialBranchId;
 
   @override
@@ -40,6 +42,11 @@ class AppointmentBookingScreen extends ConsumerStatefulWidget {
 
 class _AppointmentBookingScreenState
     extends ConsumerState<AppointmentBookingScreen> {
+  /// Which way the last step change went, so the next step slides in from
+  /// the right side.
+  bool _forward = true;
+  BookingStep? _lastStep;
+
   @override
   void initState() {
     super.initState();
@@ -58,16 +65,21 @@ class _AppointmentBookingScreenState
     // `fireImmediately` is load-bearing, not tidiness: another screen may have
     // already resolved this provider, and a plain listener only fires on
     // *change* — so an already-cached profile would never reach the form and
-    // the customer would retype their own name and number.
+    // the customer would retype their own name and number. The write is
+    // deferred a microtask because an immediate fire lands inside initState,
+    // and Riverpod refuses a provider change while the tree is building.
     ref.listenManual<AsyncValue<ContactProfile>>(contactProfileProvider, (
       AsyncValue<ContactProfile>? _,
       AsyncValue<ContactProfile> next,
     ) {
       final ContactProfile? profile = next.value;
       if (profile == null) return;
-      ref
-          .read(bookingControllerProvider.notifier)
-          .prefill(name: profile.fullName, phone: profile.phone);
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        ref
+            .read(bookingControllerProvider.notifier)
+            .prefill(name: profile.fullName, phone: profile.phone);
+      });
     }, fireImmediately: true);
 
     // In-context push ask, the moment a booking succeeds (once per install).
@@ -128,6 +140,13 @@ class _AppointmentBookingScreenState
       );
     }
 
+    final BookingStep? last = _lastStep;
+    if (last != null && last != draft.step) {
+      _forward = draft.step.index > last.index;
+    }
+    _lastStep = draft.step;
+    final bool still = MediaQuery.disableAnimationsOf(context);
+
     return PopScope(
       // On the first step with nothing under it (opened by link), system back
       // would close the app, so it goes through [_close] instead.
@@ -142,35 +161,76 @@ class _AppointmentBookingScreenState
         appBar: AppBar(
           title: const Text('Book a visit'),
           leading: IconButton(
+            tooltip: draft.step == BookingStep.branch ? 'Close' : 'Back',
             icon: Icon(
-              draft.step == BookingStep.branch
-                  ? Icons.close_rounded
-                  : Icons.arrow_back_rounded,
+              draft.step == BookingStep.branch ? AppIcons.close : AppIcons.back,
             ),
             onPressed: () {
               if (!controller.back()) _close();
             },
           ),
         ),
-        body: SafeArea(
-          child: Column(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: StepProgress(
-                  index: draft.step.index,
-                  total: BookingStep.values.length,
-                  title: draft.step.title,
+        bottomNavigationBar: _BookingBar(draft: draft),
+        body: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: StepProgress(
+                index: draft.step.index,
+                total: BookingStep.values.length,
+                title: draft.step.title,
+                blurb: _blurbFor(draft.step),
+              ),
+            ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: still ? Duration.zero : AppMotion.medium,
+                switchInCurve: AppMotion.enter,
+                switchOutCurve: AppMotion.exit,
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  final bool incoming =
+                      child.key == ValueKey<BookingStep>(draft.step);
+                  final double from = (_forward == incoming) ? 0.08 : -0.08;
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: Offset(from, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                layoutBuilder: (Widget? current, List<Widget> previous) =>
+                    Stack(
+                      alignment: Alignment.topCenter,
+                      children: <Widget>[...previous, ?current],
+                    ),
+                child: KeyedSubtree(
+                  key: ValueKey<BookingStep>(draft.step),
+                  child: _StepBody(draft: draft),
                 ),
               ),
-              Expanded(child: _StepBody(draft: draft)),
-              _BookingBar(draft: draft),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  static String? _blurbFor(BookingStep step) => switch (step) {
+    BookingStep.branch => 'Eye tests at Optex are free at every branch.',
+    BookingStep.service => null,
+    BookingStep.date => 'All times are Nairobi time.',
+    BookingStep.slot => null,
+    BookingStep.confirm => null,
+  };
 }
 
 class _StepBody extends ConsumerWidget {
@@ -188,15 +248,58 @@ class _StepBody extends ConsumerWidget {
   };
 }
 
+/// What has been chosen so far, as small chips at the top of a step — so a
+/// customer three steps in can still see which branch they picked.
+class _ChosenSoFar extends StatelessWidget {
+  const _ChosenSoFar({required this.draft, this.showDay = false});
+
+  final BookingDraft draft;
+  final bool showDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? day = draft.date == null
+        ? null
+        : instantOf(draft.date!, '12:00');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: <Widget>[
+          if (draft.branch != null)
+            InfoChip(icon: AppIcons.branches, label: draft.branch!.name),
+          if (showDay && day != null)
+            InfoChip(icon: AppIcons.calendar, label: formatDayChip(day)),
+        ],
+      ),
+    );
+  }
+}
+
 // ─── Step 1: branch ──────────────────────────────────────────────────────────
 
-class _BranchStep extends ConsumerWidget {
+class _BranchStep extends ConsumerStatefulWidget {
   const _BranchStep({required this.draft});
 
   final BookingDraft draft;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BranchStep> createState() => _BranchStepState();
+}
+
+class _BranchStepState extends ConsumerState<_BranchStep> {
+  String _query = '';
+
+  bool _matches(ClinicBranch b) {
+    final String q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return b.name.toLowerCase().contains(q) ||
+        (b.address?.toLowerCase().contains(q) ?? false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<List<ClinicBranch>> async = ref.watch(
       clinicBranchesProvider,
     );
@@ -205,40 +308,73 @@ class _BranchStep extends ConsumerWidget {
     );
 
     return async.when(
-      loading: () => const AppLoading(label: 'Finding branches'),
+      loading: () => const ClinicalListSkeleton(
+        count: 4,
+        cardHeight: 84,
+        label: 'Finding branches',
+      ),
       error: (Object error, StackTrace _) => AppErrorView(
         error: error,
         onRetry: () => ref.invalidate(clinicBranchesProvider),
       ),
       data: (List<ClinicBranch> branches) {
         if (branches.isEmpty) {
-          return const AppEmptyState(
+          return AnimatedEmptyState(
+            art: EmptyArt.branches,
             title: 'No branches listed',
             message:
                 'We could not load our branches just now. '
                 'Please try again shortly.',
-            icon: Icons.storefront_outlined,
+            action: OutlinedButton(
+              onPressed: () => ref.invalidate(clinicBranchesProvider),
+              child: const Text('Try again'),
+            ),
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          itemCount: branches.length,
-          separatorBuilder: (BuildContext _, int _) =>
-              const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (BuildContext context, int index) {
-            final ClinicBranch branch = branches[index];
-            final bool selected = draft.branch?.id == branch.id;
-            return _SelectableTile(
-              selected: selected,
-              icon: Icons.storefront_outlined,
-              title: branch.name,
-              subtitle: <String?>[
-                branch.address,
-                branch.hoursSummary,
-              ].whereType<String>().join('\n'),
-              onTap: () => controller.selectBranch(branch),
-            );
-          },
+        final List<ClinicBranch> shown = branches.where(_matches).toList();
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          children: <Widget>[
+            if (branches.length > 5) ...<Widget>[
+              TextField(
+                onChanged: (String v) => setState(() => _query = v),
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'Search by branch or street',
+                  prefixIcon: Icon(AppIcons.search, size: 20),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (shown.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.lg),
+                child: AnimatedEmptyState(
+                  art: EmptyArt.search,
+                  title: 'No branch matches that',
+                  message: 'Try a town or a street name.',
+                ),
+              ),
+            for (final ClinicBranch branch in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: SelectableTile(
+                  selected: widget.draft.branch?.id == branch.id,
+                  icon: AppIcons.branches,
+                  title: branch.name,
+                  subtitle: <String?>[
+                    branch.address,
+                    branch.hoursSummary,
+                  ].whereType<String>().join('\n'),
+                  onTap: () => controller.selectBranch(branch),
+                ),
+              ),
+          ],
         );
       },
     );
@@ -258,18 +394,25 @@ class _ServiceStep extends ConsumerWidget {
       bookingControllerProvider.notifier,
     );
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: <Widget>[
+        _ChosenSoFar(draft: draft),
         for (final AppointmentType type in AppointmentType.bookable)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _SelectableTile(
+            child: SelectableTile(
               selected: draft.type == type,
               icon: switch (type) {
-                AppointmentType.eyeTest => Icons.visibility_outlined,
-                AppointmentType.frameFitting => Icons.face_retouching_natural,
-                AppointmentType.consultation => Icons.forum_outlined,
-                AppointmentType.other => Icons.event_outlined,
+                AppointmentType.eyeTest => AppIcons.eyeTest,
+                AppointmentType.frameFitting => AppIcons.eyeglasses,
+                AppointmentType.consultation =>
+                  PhosphorIconsRegular.chatCircleText,
+                AppointmentType.other => AppIcons.calendar,
               },
               title: type.label,
               subtitle: type.blurb,
@@ -307,9 +450,9 @@ class _ConsultationTypePicker extends ConsumerWidget {
         for (final ConsultationTypeOption type in types)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _SelectableTile(
+            child: SelectableTile(
               selected: selectedId == type.id,
-              icon: Icons.schedule_outlined,
+              icon: AppIcons.clock,
               title: type.name,
               subtitle: <String>[
                 if (type.durationMinutes > 0) '${type.durationMinutes} min',
@@ -347,9 +490,9 @@ class _OptometristPicker extends ConsumerWidget {
         const _PickerHeading('Optometrist (optional)'),
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: _SelectableTile(
+          child: SelectableTile(
             selected: draft.optometristId == null,
-            icon: Icons.groups_outlined,
+            icon: PhosphorIconsRegular.usersThree,
             title: 'Any available',
             subtitle: 'Shows every free time at this branch',
             onTap: () => controller.selectOptometrist(null),
@@ -358,9 +501,9 @@ class _OptometristPicker extends ConsumerWidget {
         for (final OptometristOption o in optometrists)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _SelectableTile(
+            child: SelectableTile(
               selected: draft.optometristId == o.id,
-              icon: Icons.person_outline,
+              icon: AppIcons.user,
               title: o.name,
               subtitle: 'Only their free times are shown',
               onTap: () => controller.selectOptometrist(o.id),
@@ -391,7 +534,7 @@ class _PickerHeading extends StatelessWidget {
   }
 }
 
-// ─── Step 3: date ────────────────────────────────────────────────────────────
+// ─── Step 3: day ─────────────────────────────────────────────────────────────
 
 class _DateStep extends ConsumerWidget {
   const _DateStep({required this.draft});
@@ -403,25 +546,22 @@ class _DateStep extends ConsumerWidget {
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,
     );
-    final ThemeData theme = Theme.of(context);
-
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: <Widget>[
-        Text(
-          'All times are Nairobi time.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
+        _ChosenSoFar(draft: draft),
         DateStrip(selected: draft.date, onSelected: controller.selectDate),
       ],
     );
   }
 }
 
-// ─── Step 4: slot ────────────────────────────────────────────────────────────
+// ─── Step 4: time ────────────────────────────────────────────────────────────
 
 class _SlotStep extends ConsumerWidget {
   const _SlotStep({required this.draft});
@@ -437,28 +577,23 @@ class _SlotStep extends ConsumerWidget {
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,
     );
-    final ThemeData theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: <Widget>[
         if (draft.error != null) ...<Widget>[
-          InlineNotice(message: draft.error!, icon: Icons.event_busy_outlined),
+          InlineNotice(
+            message: draft.error!,
+            icon: PhosphorIconsRegular.calendarX,
+          ),
           const SizedBox(height: AppSpacing.md),
         ],
-        Text(
-          formatLongDate(instantOf(date, '00:00') ?? DateTime.now().toUtc()),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          branch.name,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
+        _ChosenSoFar(draft: draft, showDay: true),
         SlotGrid(
           branchId: branch.id,
           date: date,
@@ -466,14 +601,14 @@ class _SlotStep extends ConsumerWidget {
           onSelected: controller.selectTime,
           optometristId: draft.optometristId,
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
         const LiveAvailabilityNote(),
       ],
     );
   }
 }
 
-// ─── Step 5: confirm ─────────────────────────────────────────────────────────
+// ─── Step 5: your details ────────────────────────────────────────────────────
 
 /// Consultation type and optometrist rows for the confirm summary, shown only
 /// when there was a real choice to make.
@@ -503,13 +638,13 @@ List<Widget> _optionRows(WidgetRef ref, BookingDraft draft) {
         value: type.showFee
             ? '${type.name} · ${formatKes(type.feeKes)}'
             : type.name,
-        icon: Icons.schedule_outlined,
+        icon: AppIcons.clock,
       ),
     if (optometrists.isNotEmpty)
       DetailRow(
         label: 'Optometrist',
         value: optometristName,
-        icon: Icons.person_outline,
+        icon: AppIcons.user,
       ),
   ];
 }
@@ -552,45 +687,68 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
     final DateTime? instant = draft.instant;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: <Widget>[
         if (draft.error != null) ...<Widget>[
-          InlineNotice(
-            message: draft.error!,
-            icon: Icons.error_outline_rounded,
-          ),
+          InlineNotice(message: draft.error!, icon: AppIcons.warning),
           const SizedBox(height: AppSpacing.md),
         ],
         ClinicalCard(
           title: 'Your visit',
+          trailing: TextButton(
+            onPressed: () => controller.goTo(BookingStep.branch),
+            child: const Text('Change'),
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              if (instant != null) ...<Widget>[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: <Widget>[
+                    InfoChip(
+                      icon: AppIcons.calendar,
+                      label: formatDayChip(instant),
+                    ),
+                    InfoChip(
+                      icon: AppIcons.clock,
+                      label: formatSlotLabel(draft.time!),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               DetailRow(
                 label: 'Branch',
                 value: draft.branch?.name ?? '—',
-                icon: Icons.place_outlined,
+                icon: AppIcons.pin,
               ),
               DetailRow(
                 label: 'Service',
                 value: draft.type.label,
-                icon: Icons.medical_services_outlined,
+                icon: AppIcons.eyeTest,
               ),
               ..._optionRows(ref, draft),
               DetailRow(
                 label: 'When',
                 value: instant == null
                     ? '—'
-                    : '${formatLongDate(instant)}\n'
-                          '${formatSlotLabel(draft.time!)} (Nairobi time)',
-                icon: Icons.schedule_rounded,
+                    : '${formatLongDate(instant)}, Nairobi time',
+                icon: AppIcons.clock,
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Text(
           'Who is coming in?',
-          style: theme.textTheme.titleSmall?.copyWith(
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -598,15 +756,18 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
         Text(
           'The branch calls this number to confirm.',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.words,
           onChanged: controller.setContactName,
-          decoration: const InputDecoration(labelText: 'Full name'),
+          decoration: const InputDecoration(
+            labelText: 'Full name',
+            prefixIcon: Icon(AppIcons.user, size: 20),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         TextField(
@@ -618,6 +779,7 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
           decoration: const InputDecoration(
             labelText: 'Phone',
             hintText: '+254700123456',
+            prefixIcon: Icon(AppIcons.phone, size: 20),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -631,71 +793,20 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
             alignLabelWithHint: true,
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
         const InlineNotice(
           tone: StatusTone.muted,
-          icon: Icons.sms_outlined,
+          icon: AppIcons.chat,
           message:
               'We will text you to confirm. Bring your current glasses '
               'and any prescription you have.',
         ),
-        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }
 }
 
 // ─── Chrome ──────────────────────────────────────────────────────────────────
-
-class _SelectableTile extends StatelessWidget {
-  const _SelectableTile({
-    required this.selected,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? theme.colorScheme.primary : theme.dividerColor,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        selected: selected,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        leading: Icon(icon, color: theme.colorScheme.primary),
-        title: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: subtitle.isEmpty ? null : Text(subtitle),
-        trailing: Icon(
-          selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
-          color: selected ? theme.colorScheme.primary : null,
-        ),
-      ),
-    );
-  }
-}
 
 class _BookingBar extends ConsumerWidget {
   const _BookingBar({required this.draft});
@@ -704,61 +815,48 @@ class _BookingBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,
     );
     final bool last = draft.step == BookingStep.confirm;
 
-    return SizedBox(
-      width: double.infinity,
-      child: Material(
-        elevation: 8,
-        color: theme.scaffoldBackgroundColor,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: !draft.canAdvance
-                  ? null
-                  : last
-                  ? () async {
-                      final ScaffoldMessengerState messenger =
-                          ScaffoldMessenger.of(context);
-                      // Health-data consent, once per consent version.
-                      if (!await ensureHealthConsent(context, ref)) return;
-                      final bool ok = await controller.submit();
-                      if (!ok && context.mounted) {
-                        // The controller has already put the reason on screen
-                        // and walked the wizard back where it needs to be; the
-                        // snack bar is only for the case where the step body is
-                        // scrolled past the notice.
-                        final String? error = ref
-                            .read(bookingControllerProvider)
-                            .error;
-                        if (error != null) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(error)),
-                          );
-                        }
-                      }
-                    }
-                  : controller.next,
-              child: Text(switch (draft.step) {
-                BookingStep.branch => 'Continue',
-                BookingStep.service => 'Continue',
-                BookingStep.date => 'Continue',
-                BookingStep.slot =>
-                  draft.time == null
-                      ? 'Pick a time'
-                      : 'Continue with ${formatSlotLabel(draft.time!)}',
-                BookingStep.confirm =>
-                  draft.submitting ? 'Booking…' : 'Confirm booking',
-              }),
-            ),
-          ),
-        ),
+    return StickyActionBar(
+      primary: FilledButton(
+        onPressed: !draft.canAdvance
+            ? null
+            : last
+            ? () async {
+                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
+                  context,
+                );
+                // Health-data consent, once per consent version.
+                if (!await ensureHealthConsent(context, ref)) return;
+                final bool ok = await controller.submit();
+                if (!ok && context.mounted) {
+                  // The controller has already put the reason on screen and
+                  // walked the wizard back where it needs to be; the snack bar
+                  // is only for when the step body is scrolled past the notice.
+                  final String? error = ref
+                      .read(bookingControllerProvider)
+                      .error;
+                  if (error != null) {
+                    messenger.showSnackBar(SnackBar(content: Text(error)));
+                  }
+                }
+              }
+            : controller.next,
+        child: Text(switch (draft.step) {
+          BookingStep.branch =>
+            draft.branch == null ? 'Choose a branch' : 'Continue',
+          BookingStep.service => 'Continue',
+          BookingStep.date => draft.date == null ? 'Pick a day' : 'Continue',
+          BookingStep.slot =>
+            draft.time == null
+                ? 'Pick a time'
+                : 'Continue with ${formatSlotLabel(draft.time!)}',
+          BookingStep.confirm =>
+            draft.submitting ? 'Booking…' : 'Confirm booking',
+        }),
       ),
     );
   }
@@ -785,68 +883,132 @@ class _BookedScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: const Text('Booked'),
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: <Widget>[
-            const SizedBox(height: AppSpacing.lg),
-            Icon(
-              Icons.event_available_rounded,
-              size: 64,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
+      bottomNavigationBar: StickyActionBar(
+        secondary: OutlinedButton(
+          onPressed: onBookAnother,
+          child: const Text('Book another'),
+        ),
+        primary: FilledButton(onPressed: onDone, child: const Text('Done')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: <Widget>[
+          const SizedBox(height: AppSpacing.md),
+          const Center(child: _BookedBadge()),
+          const SizedBox(height: AppSpacing.lg),
+          FadeSlideIn(
+            child: Text(
               'Your visit is booked',
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
+              style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          FadeSlideIn(
+            index: 1,
+            child: Text(
               'We will confirm by SMS. You can move or cancel it any time '
               'before the day.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            ClinicalCard(
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FadeSlideIn(
+            index: 2,
+            child: ClinicalCard(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: <Widget>[
+                      InfoChip(
+                        icon: AppIcons.calendar,
+                        label: formatDayChip(appointment.scheduledAt),
+                      ),
+                      InfoChip(
+                        icon: AppIcons.clock,
+                        label: formatSlotLabel(appointment.timeKey),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                   DetailRow(
                     label: 'Branch',
                     value: branch?.name ?? '—',
-                    icon: Icons.place_outlined,
+                    icon: AppIcons.pin,
                   ),
                   DetailRow(
                     label: 'Service',
                     value: appointment.type.label,
-                    icon: Icons.medical_services_outlined,
+                    icon: AppIcons.eyeTest,
                   ),
                   DetailRow(
                     label: 'When',
                     value:
-                        '${formatLongDate(appointment.scheduledAt)}\n'
-                        '${formatSlotLabel(appointment.timeKey)} (Nairobi time)',
-                    icon: Icons.schedule_rounded,
+                        '${formatLongDate(appointment.scheduledAt)}, '
+                        'Nairobi time',
+                    icon: AppIcons.clock,
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: AppSpacing.lg),
-            AddToCalendarButton(appointment: appointment, branch: branch),
-            const SizedBox(height: AppSpacing.sm),
-            FilledButton(onPressed: onDone, child: const Text('Done')),
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
-              onPressed: onBookAnother,
-              child: const Text('Book another visit'),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FadeSlideIn(
+            index: 3,
+            child: AddToCalendarButton(
+              appointment: appointment,
+              branch: branch,
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tick in a ring that pops in once. Appears at rest with reduced motion.
+class _BookedBadge extends StatelessWidget {
+  const _BookedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: still ? 1 : 0.6, end: 1),
+      duration: still ? Duration.zero : AppMotion.slow,
+      curve: AppMotion.emphasized,
+      builder: (BuildContext context, double t, Widget? child) =>
+          Transform.scale(scale: t, child: child),
+      child: Container(
+        width: 96,
+        height: 96,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.primary.withValues(alpha: 0.08),
+        ),
+        child: Center(
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.primary,
+            ),
+            child: Icon(
+              PhosphorIconsRegular.calendarCheck,
+              size: 32,
+              color: scheme.onPrimary,
+            ),
+          ),
         ),
       ),
     );

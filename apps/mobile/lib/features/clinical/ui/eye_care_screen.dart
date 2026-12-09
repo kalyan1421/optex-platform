@@ -12,6 +12,8 @@ import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
 import '../state/eye_care_providers.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/health_consent_gate.dart';
 import 'widgets/eye_care_steps.dart';
@@ -117,14 +119,16 @@ class _EyeCareHome extends ConsumerWidget {
               'Fill this in before you visit and your optometrist reads your '
               'file before you sit down. One record, every branch.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed: onStart,
               icon: Icon(
-                hasDraft ? Icons.edit_note_rounded : Icons.assignment_outlined,
+                hasDraft
+                    ? PhosphorIconsRegular.notePencil
+                    : PhosphorIconsRegular.clipboardText,
               ),
               label: Text(
                 hasDraft ? 'Continue your form' : 'Start your record',
@@ -137,7 +141,7 @@ class _EyeCareHome extends ConsumerWidget {
                 'and only until you close the app.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -150,30 +154,38 @@ class _EyeCareHome extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             async.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: AppLoading(),
+              loading: () => const Shimmer(
+                child: Column(
+                  children: <Widget>[
+                    ShimmerCard(height: 132),
+                    SizedBox(height: AppSpacing.md),
+                    ShimmerCard(height: 132),
+                  ],
+                ),
               ),
               error: (Object error, StackTrace _) => AppErrorView(
                 error: error,
                 onRetry: () => ref.invalidate(eyeRecordsProvider),
               ),
               data: (List<EyeRecord> records) => records.isEmpty
-                  ? const AppEmptyState(
+                  ? const AnimatedEmptyState(
+                      art: EmptyArt.prescriptions,
                       title: 'Nothing on file yet',
                       message:
                           'Once you send your first record it will live '
                           'here, and at every Optex branch.',
-                      icon: Icons.folder_open_outlined,
                     )
                   : Column(
                       children: <Widget>[
-                        for (final EyeRecord record in records)
+                        for (int i = 0; i < records.length; i++)
                           Padding(
                             padding: const EdgeInsets.only(
                               bottom: AppSpacing.md,
                             ),
-                            child: _RecordCard(record: record),
+                            child: FadeSlideIn(
+                              index: i,
+                              child: _RecordCard(record: records[i]),
+                            ),
                           ),
                       ],
                     ),
@@ -207,7 +219,7 @@ class _RecordCard extends StatelessWidget {
           Text(
             'Sent ${formatShortDate(record.createdAt)}',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           if (record.conditions.isNotEmpty) ...<Widget>[
@@ -249,7 +261,7 @@ class _RecordCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             const InlineNotice(
               tone: StatusTone.muted,
-              icon: Icons.place_outlined,
+              icon: AppIcons.pin,
               message:
                   'Not linked to a visit, so no branch holds this record '
                   'yet. Link one next time and the branch team sees it before '
@@ -289,9 +301,7 @@ class _IntakeForm extends ConsumerWidget {
           title: const Text('Your eye record'),
           leading: IconButton(
             icon: Icon(
-              state.step == IntakeStep.about
-                  ? Icons.close_rounded
-                  : Icons.arrow_back_rounded,
+              state.step == IntakeStep.about ? AppIcons.close : AppIcons.back,
             ),
             onPressed: () {
               if (!controller.back()) onExit();
@@ -389,10 +399,7 @@ class _ReviewStep extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       children: <Widget>[
         if (state.submitError != null) ...<Widget>[
-          InlineNotice(
-            message: state.submitError!,
-            icon: Icons.error_outline_rounded,
-          ),
+          InlineNotice(message: state.submitError!, icon: AppIcons.warning),
           const SizedBox(height: AppSpacing.md),
         ],
         ClinicalCard(
@@ -428,7 +435,7 @@ class _ReviewStep extends ConsumerWidget {
                 Text(
                   'Nothing selected.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 )
               else
@@ -482,7 +489,7 @@ class _ReviewStep extends ConsumerWidget {
               : Text(
                   'Left blank — we will test you fresh.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
         ),
@@ -491,7 +498,7 @@ class _ReviewStep extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         const InlineNotice(
           tone: StatusTone.muted,
-          icon: Icons.lock_outline_rounded,
+          icon: PhosphorIconsRegular.lock,
           message:
               'Once sent, this record cannot be edited from the app — it '
               'becomes part of your clinical file. Your optometrist can '
@@ -529,9 +536,17 @@ class _VisitLinkPicker extends ConsumerWidget {
     return ClinicalCard(
       title: 'Which visit is this for?',
       child: async.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-          child: AppLoading(),
+        loading: () => const Shimmer(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Column(
+              children: <Widget>[
+                ShimmerBox(height: 56, radius: AppRadius.md),
+                SizedBox(height: AppSpacing.sm),
+                ShimmerBox(height: 56, radius: AppRadius.md),
+              ],
+            ),
+          ),
         ),
         // A failure to list appointments must not block the submission — the
         // link is optional to the API too.
@@ -539,7 +554,7 @@ class _VisitLinkPicker extends ConsumerWidget {
           'We could not load your appointments. You can still send this '
           'record and mention it at your visit.',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         data: (List<Appointment> all) {
@@ -556,13 +571,13 @@ class _VisitLinkPicker extends ConsumerWidget {
                   'stays on your file — but booking first means the branch '
                   'team can read it before you arrive.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: () => context.push(Routes.appointmentBooking),
-                  icon: const Icon(Icons.event_available_outlined, size: 18),
+                  icon: const Icon(AppIcons.calendar, size: 18),
                   label: const Text('Book an eye test'),
                 ),
               ],
@@ -628,7 +643,7 @@ class _SubmittedScreen extends StatelessWidget {
           children: <Widget>[
             const SizedBox(height: AppSpacing.lg),
             Icon(
-              Icons.verified_outlined,
+              PhosphorIconsLight.sealCheck,
               size: 64,
               color: theme.colorScheme.primary,
             ),
@@ -647,7 +662,7 @@ class _SubmittedScreen extends StatelessWidget {
                   : 'It is on your file at every Optex branch.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
