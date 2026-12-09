@@ -12,15 +12,15 @@ import '../../domain/lens_option.dart';
 /// codes get a neutral glyph rather than a wrong one.
 IconData lensOptionIcon(LensOption option) => switch (option.code) {
   'frame_only' => AppIcons.eyeglasses,
-  'single_vision' => PhosphorIconsRegular.eye,
-  'reading' => PhosphorIconsRegular.bookOpenText,
-  'bifocal' => PhosphorIconsRegular.circleHalf,
-  'progressive' => PhosphorIconsRegular.gradient,
+  'single_vision' => PhosphorIconsLight.eye,
+  'reading' => PhosphorIconsLight.bookOpenText,
+  'bifocal' => PhosphorIconsLight.circleHalf,
+  'progressive' => PhosphorIconsLight.gradient,
   'anti_glare' => AppIcons.sparkle,
-  'blue_light' => PhosphorIconsRegular.monitor,
+  'blue_light' => PhosphorIconsLight.monitor,
   'scratch_resistant' => AppIcons.shield,
-  'photochromic' => PhosphorIconsRegular.sun,
-  _ when option.isCoating => PhosphorIconsRegular.drop,
+  'photochromic' => PhosphorIconsLight.sun,
+  _ when option.isCoating => PhosphorIconsLight.drop,
   _ => AppIcons.eyeglasses,
 };
 
@@ -80,7 +80,7 @@ class LensOptionCard extends StatelessWidget {
       CardControl.check => AnimatedSwitcher(
         duration: duration,
         child: Icon(
-          selected ? AppIcons.checkCircle : PhosphorIconsRegular.circle,
+          selected ? AppIcons.checkCircle : PhosphorIconsLight.circle,
           key: ValueKey<bool>(selected),
           size: 24,
           color: selected ? scheme.primary : scheme.outline,

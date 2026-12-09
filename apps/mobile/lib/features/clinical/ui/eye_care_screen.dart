@@ -127,8 +127,8 @@ class _EyeCareHome extends ConsumerWidget {
               onPressed: onStart,
               icon: Icon(
                 hasDraft
-                    ? PhosphorIconsRegular.notePencil
-                    : PhosphorIconsRegular.clipboardText,
+                    ? PhosphorIconsLight.notePencil
+                    : PhosphorIconsLight.clipboardText,
               ),
               label: Text(
                 hasDraft ? 'Continue your form' : 'Start your record',
@@ -498,7 +498,7 @@ class _ReviewStep extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         const InlineNotice(
           tone: StatusTone.muted,
-          icon: PhosphorIconsRegular.lock,
+          icon: PhosphorIconsLight.lock,
           message:
               'Once sent, this record cannot be edited from the app — it '
               'becomes part of your clinical file. Your optometrist can '

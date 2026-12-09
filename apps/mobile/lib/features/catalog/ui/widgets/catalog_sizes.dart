@@ -33,6 +33,22 @@ class CatalogSizes {
   /// Home hero/promotion carousel height.
   static const double hero = 200;
 
+  /// The full-width home banner: height as a share of the screen width,
+  /// held between a floor (small phones keep room for the copy) and a
+  /// ceiling (tablets do not get a wall of banner).
+  static const double heroAspect = 0.92;
+  static const double heroMin = 320;
+  static const double heroMax = 440;
+
+  /// The rounded promo strip under the banner.
+  static const double promoStrip = 104;
+  static const double promoViewport = 0.84;
+
+  /// Home photo tiles: four to a row, square, with a label under each.
+  static const int tilesPerRow = 4;
+  static const double shapeTileHeight = 132;
+  static const double campaignCard = 196;
+
   /// Width of the left facet rail on the filter page.
   static const double facetRail = 128;
 

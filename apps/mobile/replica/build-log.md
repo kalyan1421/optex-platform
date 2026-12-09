@@ -55,3 +55,26 @@ so no booking was made.
 - API typecheck and admin typecheck: clean. API unit tests: 780 pass.
 - API e2e `orders`, `delivery-zones`, `order-status-history`,
   `order-source`, `prescriptions`: 85 pass.
+
+## Home banners, layout and icons (2026-12-10)
+
+- **Hero.** Full-width carousel, auto-advancing every 5 s, pausing on touch.
+  Uploaded banners (admin → Promotions) replace the drawn ones. Drawn ones
+  use real frame cut-outs and live counts: frames, try-on, eye test, kids
+  (kids only with a kids category and a kids cut-out).
+- **Below it.** Promo strip (delivery terms, branch pickup, power later),
+  four-to-a-row tinted category tiles (a try-on tile fills a gap in the last
+  row), product rows, "Shop by shape" grid (shapes with a cut-out, even
+  count), a dark try-on card, and an eye test / branch pair.
+- **Icons.** Every screen moved to the thin Phosphor Light weight.
+- **Harder than expected.** The delivery figure showed in both the hero and
+  the strip, so the hero dropped it. Cut-out drop shadows read as a stray dot
+  under each frame, so they were removed.
+- **Missing.** Sunglasses has no cut-out, so its tile shows a glyph. No
+  men/women split (the catalogue is mostly unisex). No uploaded banners yet.
+
+## Gates on 2026-12-10
+
+- `flutter analyze`: no issues. `flutter test`: 420 pass. `dart format`: clean.
+- Simulator (iPhone 17 Pro): Home top to bottom, Kids list from its banner,
+  product page.

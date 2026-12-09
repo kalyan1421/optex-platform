@@ -139,7 +139,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
+                  prefixIcon: Icon(PhosphorIconsLight.envelopeSimple),
                 ),
                 validator: Validators.email,
               ),
@@ -153,13 +153,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   helperText: 'At least 8 characters',
-                  prefixIcon: const Icon(PhosphorIconsRegular.lockSimple),
+                  prefixIcon: const Icon(PhosphorIconsLight.lockSimple),
                   suffixIcon: IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
                     icon: Icon(
                       _obscure
-                          ? PhosphorIconsRegular.eye
-                          : PhosphorIconsRegular.eyeSlash,
+                          ? PhosphorIconsLight.eye
+                          : PhosphorIconsLight.eyeSlash,
                     ),
                     tooltip: _obscure ? 'Show password' : 'Hide password',
                   ),
@@ -174,7 +174,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 enabled: !busy,
                 decoration: const InputDecoration(
                   labelText: 'Confirm password',
-                  prefixIcon: Icon(PhosphorIconsRegular.lockSimple),
+                  prefixIcon: Icon(PhosphorIconsLight.lockSimple),
                 ),
                 validator: (String? value) {
                   if ((value ?? '').isEmpty) return 'Re-enter your password';

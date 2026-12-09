@@ -74,7 +74,7 @@ class CancellationPanel extends ConsumerWidget {
 
     return SectionCard(
       title: 'Cancel this order',
-      icon: PhosphorIconsRegular.prohibit,
+      icon: PhosphorIconsLight.prohibit,
       child: content,
     );
   }
@@ -95,7 +95,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.warning,
-          icon: PhosphorIconsRegular.hourglassMedium,
+          icon: PhosphorIconsLight.hourglassMedium,
           title: 'Cancellation requested',
           body:
               'Branch staff are reviewing your request. This order is NOT cancelled '
@@ -109,7 +109,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.danger,
-          icon: PhosphorIconsRegular.xCircle,
+          icon: PhosphorIconsLight.xCircle,
           title: 'Cancellation approved',
           body: 'This order has been cancelled.',
           footnote: request.decidedAt == null
@@ -121,7 +121,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.neutral,
-          icon: PhosphorIconsRegular.minusCircle,
+          icon: PhosphorIconsLight.minusCircle,
           title: 'Cancellation declined',
           body: request.declineReason ?? 'Your cancellation request was declined. Please call your branch to discuss it.',
           footnote: request.decidedAt == null
@@ -215,7 +215,7 @@ class _RequestActionState extends ConsumerState<_RequestAction> {
       children: <Widget>[
         OutlinedButton.icon(
           onPressed: _busy ? null : _open,
-          icon: const Icon(PhosphorIconsRegular.prohibit, size: 18),
+          icon: const Icon(PhosphorIconsLight.prohibit, size: 18),
           label: const Text('Request cancellation'),
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
         ),

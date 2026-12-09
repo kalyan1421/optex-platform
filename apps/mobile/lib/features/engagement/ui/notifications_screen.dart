@@ -140,7 +140,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             // Marking everything read is a write, so it is disabled offline
             // with the reason stated below rather than failing on tap.
             onPressed: (hasUnread && !offline) ? _markAllRead : null,
-            icon: const Icon(PhosphorIconsRegular.checks, size: 18),
+            icon: const Icon(PhosphorIconsLight.checks, size: 18),
             label: const Text('Mark all read'),
           ),
           IconButton(

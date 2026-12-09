@@ -35,6 +35,8 @@ Product fakeProduct(
   bool featured = false,
   bool trending = false,
   String? description,
+  String? categoryId,
+  String? cutout,
 }) => Product.fromJson(<String, dynamic>{
   'id': id,
   'sku': 'SKU-$id',
@@ -55,6 +57,8 @@ Product fakeProduct(
   'rating_avg': rating,
   'rating_count': ratingCount,
   'available_stock': stock,
+  'category_id': categoryId,
+  'try_on_image_url': cutout,
 });
 
 /// An in-memory catalogue. Every call is recorded so a test can check what

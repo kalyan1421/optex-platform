@@ -48,21 +48,21 @@ class StockNotice extends StatelessWidget {
       return (
         CatalogStrings.unavailableNotice,
         AppColors.danger,
-        PhosphorIconsRegular.prohibit,
+        PhosphorIconsLight.prohibit,
       );
     }
     if (product.isOutOfStock) {
       return (
         CatalogStrings.outOfStockNotice,
         AppColors.danger,
-        PhosphorIconsRegular.xCircle,
+        PhosphorIconsLight.xCircle,
       );
     }
     if (product.isLowStock) {
       return (
         CatalogStrings.lowStockNotice(product.availableStock!),
         AppColors.warning,
-        PhosphorIconsRegular.hourglassMedium,
+        PhosphorIconsLight.hourglassMedium,
       );
     }
     if (product.availableStock == null) {
@@ -75,7 +75,7 @@ class StockNotice extends StatelessWidget {
     return (
       CatalogStrings.inStockNotice,
       AppColors.success,
-      PhosphorIconsRegular.checkCircle,
+      PhosphorIconsLight.checkCircle,
     );
   }
 }

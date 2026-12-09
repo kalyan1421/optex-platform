@@ -7,9 +7,9 @@ import 'selectable_card.dart';
 
 /// The icon for a payment rail.
 IconData paymentMethodIcon(PaymentMethodOption option) => switch (option) {
-  PaymentMethodOption.mpesa => PhosphorIconsRegular.deviceMobile,
-  PaymentMethodOption.pesapal => PhosphorIconsRegular.creditCard,
-  PaymentMethodOption.cod => PhosphorIconsRegular.money,
+  PaymentMethodOption.mpesa => PhosphorIconsLight.deviceMobile,
+  PaymentMethodOption.pesapal => PhosphorIconsLight.creditCard,
+  PaymentMethodOption.cod => PhosphorIconsLight.money,
 };
 
 /// Choose a payment rail, as large cards with an icon each.

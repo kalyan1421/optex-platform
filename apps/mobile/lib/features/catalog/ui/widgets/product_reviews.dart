@@ -497,7 +497,7 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
                     onPressed: _busy ? null : () => setState(() => _rating = i),
                     tooltip: CatalogStrings.starTooltip(i),
                     icon: Icon(
-                      i <= _rating ? AppIcons.star : PhosphorIconsRegular.star,
+                      i <= _rating ? AppIcons.star : PhosphorIconsLight.star,
                       size: 36,
                       color: AppColors.warning,
                     ),

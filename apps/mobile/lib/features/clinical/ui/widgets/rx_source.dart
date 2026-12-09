@@ -8,14 +8,14 @@ import '../../../ui_kit/ui_kit.dart';
 /// Where a prescription on file came from.
 enum RxSource {
   /// Signed by an Optex optometrist after an eye test.
-  issued('Issued by Optex', PhosphorIconsRegular.sealCheck),
+  issued('Issued by Optex', PhosphorIconsLight.sealCheck),
 
   /// A photo or PDF the customer sent us.
-  uploaded('Uploaded', PhosphorIconsRegular.uploadSimple),
+  uploaded('Uploaded', PhosphorIconsLight.uploadSimple),
 
   /// Numbers the customer typed in themselves (the eye-health form, or a
   /// record with measurements and no file).
-  typedIn('Typed in', PhosphorIconsRegular.keyboard);
+  typedIn('Typed in', PhosphorIconsLight.keyboard);
 
   const RxSource(this.label, this.icon);
 

@@ -104,7 +104,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             const _Bullets(
-              icon: PhosphorIconsRegular.archive,
+              icon: PhosphorIconsLight.archive,
               title: 'Kept, without your personal details',
               items: <String>[
                 'Past orders and payment records, because tax law requires us to '
@@ -181,7 +181,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             const SizedBox(height: AppSpacing.md),
             TextButton.icon(
               onPressed: () => openWebPage(LegalPage.accountDeletion.uri),
-              icon: const Icon(PhosphorIconsRegular.arrowSquareOut, size: 18),
+              icon: const Icon(PhosphorIconsLight.arrowSquareOut, size: 18),
               label: const Text('Read how account deletion works (web)'),
             ),
           ],

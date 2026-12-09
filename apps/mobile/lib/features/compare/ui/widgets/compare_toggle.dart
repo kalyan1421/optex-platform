@@ -9,7 +9,7 @@ import '../../../ui_kit/ui_kit.dart';
 import '../../state/compare_providers.dart';
 
 /// The compare glyph: two columns side by side.
-const IconData kCompareIcon = PhosphorIconsRegular.columns;
+const IconData kCompareIcon = PhosphorIconsLight.columns;
 const IconData kCompareIconOn = PhosphorIconsFill.columns;
 
 /// Adds [product] to (or takes it out of) the compare tray and says so, with

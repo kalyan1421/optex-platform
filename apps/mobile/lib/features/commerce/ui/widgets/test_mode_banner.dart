@@ -46,7 +46,7 @@ class TestModeStrip extends StatelessWidget {
         child: Row(
           children: <Widget>[
             const Icon(
-              PhosphorIconsRegular.flask,
+              PhosphorIconsLight.flask,
               size: 18,
               color: AppColors.warning,
             ),

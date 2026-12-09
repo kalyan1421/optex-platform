@@ -107,7 +107,7 @@ class PaymentPanel extends StatelessWidget {
             onRecheck: onRecheck,
           ),
           PaymentPhase.timedOut => _Recoverable(
-            icon: PhosphorIconsRegular.hourglassMedium,
+            icon: PhosphorIconsLight.hourglassMedium,
             tone: AppColors.warning,
             title: 'Still waiting on confirmation',
             detail:
@@ -214,7 +214,7 @@ class _MethodStep extends StatelessWidget {
         else
           FilledButton.icon(
             onPressed: onStartPesapal,
-            icon: const Icon(PhosphorIconsRegular.lockSimple),
+            icon: const Icon(PhosphorIconsLight.lockSimple),
             label: const Text('Continue to Pesapal'),
           ),
       ],
@@ -294,7 +294,7 @@ class _MpesaPhoneFieldState extends State<MpesaPhoneField> {
         const SizedBox(height: AppSpacing.md),
         FilledButton.icon(
           onPressed: _submit,
-          icon: const Icon(PhosphorIconsRegular.deviceMobile),
+          icon: const Icon(PhosphorIconsLight.deviceMobile),
           label: Text(widget.label),
         ),
       ],
@@ -525,7 +525,7 @@ class _Recoverable extends StatelessWidget {
         else
           FilledButton.icon(
             onPressed: onStartPesapal,
-            icon: const Icon(PhosphorIconsRegular.lockSimple),
+            icon: const Icon(PhosphorIconsLight.lockSimple),
             label: const Text('Open Pesapal again'),
           ),
         const SizedBox(height: AppSpacing.md),

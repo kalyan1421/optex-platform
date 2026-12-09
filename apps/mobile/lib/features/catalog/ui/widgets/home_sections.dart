@@ -17,8 +17,6 @@ import '../../domain/category.dart';
 import '../../domain/testimonial.dart';
 import '../../state/catalog_providers.dart';
 import 'catalog_sizes.dart';
-import 'category_sheet.dart';
-import 'product_image.dart';
 import 'skeleton.dart';
 import 'star_rating.dart';
 
@@ -256,83 +254,6 @@ class _HomeSearchPillState extends ConsumerState<HomeSearchPill> {
   }
 }
 
-/// "Shop by need": one photo tile per category. The API has no category
-/// images, so each tile borrows the photo of a frame in that category; a
-/// category with no photographed frame shows a plain glyph.
-class NeedTiles extends ConsumerWidget {
-  const NeedTiles({super.key, required this.categories});
-
-  final List<Category> categories;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return SizedBox(
-      height: needTilesHeight(context),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        itemCount: categories.length,
-        separatorBuilder: (BuildContext context, int index) =>
-            const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
-        itemBuilder: (BuildContext context, int index) =>
-            _NeedTile(category: categories[index]),
-      ),
-    );
-  }
-}
-
-class _NeedTile extends ConsumerWidget {
-  const _NeedTile({required this.category});
-
-  final Category category;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
-    final AsyncValue<String?> cover = ref.watch(
-      categoryCoverProvider(category.slug),
-    );
-    return Semantics(
-      button: true,
-      label: category.name,
-      excludeSemantics: true,
-      child: PressScale(
-        child: GestureDetector(
-          onTap: () => showCategorySheet(context, category),
-          child: SizedBox(
-            width: CatalogSizes.needTile,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  child: Container(
-                    width: CatalogSizes.needTile,
-                    height: CatalogSizes.needTile,
-                    color: theme.colorScheme.surfaceContainerLow,
-                    child: cover.isLoading
-                        ? const Shimmer(child: ShimmerBox(radius: 0))
-                        : ProductImage(url: cover.value),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A wide card on the home screen: an icon disc, a title, a line, and an
 /// arrow link. [tone] tints the disc and the card.
 class PromoCard extends StatelessWidget {
@@ -415,7 +336,7 @@ class PromoCard extends StatelessWidget {
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             Icon(
-                              PhosphorIconsRegular.arrowRight,
+                              PhosphorIconsLight.arrowRight,
                               size: 16,
                               color: accent,
                             ),

@@ -562,7 +562,7 @@ class _FormStage extends ConsumerWidget {
         if (checkout.stockRejection != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
           _Banner(
-            icon: PhosphorIconsRegular.package,
+            icon: PhosphorIconsLight.package,
             tone: theme.colorScheme.error,
             // Verbatim from the server. `place_order`'s stock guard raises
             // `insufficient_stock:<product>:<wanted>:<available>` and the API
@@ -869,7 +869,7 @@ class _PlaceOrderBar extends ConsumerWidget {
       summary: Row(
         children: <Widget>[
           Icon(
-            cod ? PhosphorIconsRegular.money : PhosphorIconsRegular.lockSimple,
+            cod ? PhosphorIconsLight.money : PhosphorIconsLight.lockSimple,
             size: 16,
             color: theme.colorScheme.onSurfaceVariant,
           ),

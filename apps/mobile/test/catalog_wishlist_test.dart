@@ -82,9 +82,7 @@ void main() {
     await c.read(wishlistProvider.future);
 
     repo.gate = Completer<void>();
-    final Future<bool> pending = c
-        .read(wishlistProvider.notifier)
-        .toggle('p1');
+    final Future<bool> pending = c.read(wishlistProvider.notifier).toggle('p1');
     expect(c.read(wishlistIdsProvider), contains('p1'));
 
     repo.gate!.complete();

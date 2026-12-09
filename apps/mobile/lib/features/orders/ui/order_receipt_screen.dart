@@ -205,8 +205,8 @@ class _Receipt extends StatelessWidget {
                       label: state,
                       color: stateColor,
                       icon: state == 'Paid'
-                          ? PhosphorIconsRegular.sealCheck
-                          : PhosphorIconsRegular.info,
+                          ? PhosphorIconsLight.sealCheck
+                          : PhosphorIconsLight.info,
                     ),
                   ],
                 ),

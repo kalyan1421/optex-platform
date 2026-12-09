@@ -272,7 +272,7 @@ class _CategoryRow extends StatelessWidget {
       trailing: IconButton(
         tooltip: CatalogStrings.searchFill(category.name),
         icon: Icon(
-          PhosphorIconsRegular.arrowUpLeft,
+          PhosphorIconsLight.arrowUpLeft,
           color: theme.colorScheme.onSurfaceVariant,
         ),
         onPressed: onFill,

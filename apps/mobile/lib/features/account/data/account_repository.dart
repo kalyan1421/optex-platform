@@ -49,8 +49,10 @@ class AccountRepository {
   ///
   /// A 409 with code `OPEN_ORDERS` means an order is still in flight; the
   /// caller explains that rather than showing the raw message.
-  Future<void> deleteAccount() =>
-      _api.post<dynamic>('/me/delete', body: <String, dynamic>{'confirm': true});
+  Future<void> deleteAccount() => _api.post<dynamic>(
+    '/me/delete',
+    body: <String, dynamic>{'confirm': true},
+  );
 
   // ── Addresses ───────────────────────────────────────────────────────────
 

@@ -131,9 +131,9 @@ class _SettingsBody extends ConsumerWidget {
   }
 
   static IconData _icon(NotificationCategory category) => switch (category) {
-    NotificationCategory.order => PhosphorIconsRegular.package,
-    NotificationCategory.appointment => PhosphorIconsRegular.calendarCheck,
-    NotificationCategory.offer => PhosphorIconsRegular.tag,
+    NotificationCategory.order => PhosphorIconsLight.package,
+    NotificationCategory.appointment => PhosphorIconsLight.calendarCheck,
+    NotificationCategory.offer => PhosphorIconsLight.tag,
   };
 
   static String _describe(NotificationCategory category) => switch (category) {
@@ -194,24 +194,24 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
 
     final (IconData icon, String title, String body) = switch (state) {
       final PushState s when !s.available => (
-        PhosphorIconsRegular.cloudSlash,
+        PhosphorIconsLight.cloudSlash,
         'Push notifications unavailable',
         'This build has no push configuration yet. Everything still reaches '
             'your notification centre, and reminders still go out by SMS.',
       ),
       final PushState s when s.isEnabled => (
-        PhosphorIconsRegular.bellRinging,
+        PhosphorIconsLight.bellRinging,
         'Push notifications are on',
         "You'll get order updates and appointment reminders on this device.",
       ),
       final PushState s when s.permission == PushPermission.permanentlyDenied =>
         (
-          PhosphorIconsRegular.bellSlash,
+          PhosphorIconsLight.bellSlash,
           'Notifications are blocked',
           'Turn them back on in your phone settings for Optex.',
         ),
       _ => (
-        PhosphorIconsRegular.bell,
+        PhosphorIconsLight.bell,
         'Turn on push notifications',
         'Get told when your order ships and before your next appointment.',
       ),

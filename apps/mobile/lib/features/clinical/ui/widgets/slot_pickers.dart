@@ -245,9 +245,9 @@ class _DayChip extends StatelessWidget {
 
 /// Which part of the day a slot falls in, for grouping the grid.
 enum DayPart {
-  morning('Morning', PhosphorIconsRegular.sunHorizon),
-  afternoon('Afternoon', PhosphorIconsRegular.sun),
-  evening('Evening', PhosphorIconsRegular.moon);
+  morning('Morning', PhosphorIconsLight.sunHorizon),
+  afternoon('Afternoon', PhosphorIconsLight.sun),
+  evening('Evening', PhosphorIconsLight.moon);
 
   const DayPart(this.label, this.icon);
 

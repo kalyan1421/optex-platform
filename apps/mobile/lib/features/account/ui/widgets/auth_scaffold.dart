@@ -122,7 +122,7 @@ class FormErrorBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
-            PhosphorIconsRegular.warningCircle,
+            PhosphorIconsLight.warningCircle,
             size: 20,
             color: theme.colorScheme.error,
           ),

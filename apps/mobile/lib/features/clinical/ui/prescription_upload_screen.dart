@@ -259,9 +259,9 @@ class _PhotoTips extends StatelessWidget {
   const _PhotoTips();
 
   static const List<(IconData, String)> _tips = <(IconData, String)>[
-    (PhosphorIconsRegular.frameCorners, 'Whole card in frame'),
-    (PhosphorIconsRegular.sun, 'Good light'),
-    (PhosphorIconsRegular.handPalm, 'Flat and still'),
+    (PhosphorIconsLight.frameCorners, 'Whole card in frame'),
+    (PhosphorIconsLight.sun, 'Good light'),
+    (PhosphorIconsLight.handPalm, 'Flat and still'),
   ];
 
   @override
@@ -326,7 +326,7 @@ class _PermissionHelp extends StatelessWidget {
     final bool fatal = block == PermissionBlock.both;
     return InlineNotice(
       tone: fatal ? StatusTone.warning : StatusTone.muted,
-      icon: PhosphorIconsRegular.lock,
+      icon: PhosphorIconsLight.lock,
       message: fatal
           ? 'OPTEX cannot reach $_what, so there is no way to attach a file '
                 'from here. Turn one of them on and come straight back.'
@@ -572,7 +572,7 @@ class _ConfirmStep extends ConsumerWidget {
                   if (scan.mime.isImage)
                     TextButton.icon(
                       onPressed: uploading ? null : controller.crop,
-                      icon: const Icon(PhosphorIconsRegular.crop, size: 18),
+                      icon: const Icon(PhosphorIconsLight.crop, size: 18),
                       label: const Text('Crop / rotate'),
                     ),
                 ],
@@ -704,8 +704,8 @@ class _ConfirmBar extends StatelessWidget {
                       state.scan?.fromCamera ?? false
                           ? AppIcons.refresh
                           : state.scan?.fromFiles ?? false
-                          ? PhosphorIconsRegular.folderOpen
-                          : PhosphorIconsRegular.images,
+                          ? PhosphorIconsLight.folderOpen
+                          : PhosphorIconsLight.images,
                       size: 18,
                     ),
                     label: Text(
@@ -720,7 +720,7 @@ class _ConfirmBar extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onSend,
                     icon: const Icon(
-                      PhosphorIconsRegular.paperPlaneTilt,
+                      PhosphorIconsLight.paperPlaneTilt,
                       size: 18,
                     ),
                     label: Text(uploading ? 'Sending' : 'Send'),

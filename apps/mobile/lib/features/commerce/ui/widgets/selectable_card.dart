@@ -134,7 +134,7 @@ class SelectableCard extends StatelessWidget {
                     child: Icon(
                       selected
                           ? PhosphorIconsFill.checkCircle
-                          : PhosphorIconsRegular.circle,
+                          : PhosphorIconsLight.circle,
                       key: ValueKey<bool>(selected),
                       size: 22,
                       color: selected ? scheme.primary : scheme.outline,

@@ -116,7 +116,7 @@ class _Body extends StatelessWidget {
         title: order.items.length == 1
             ? 'Your item'
             : 'Your items (${order.items.length})',
-        icon: PhosphorIconsRegular.eyeglasses,
+        icon: PhosphorIconsLight.eyeglasses,
         child: order.items.isEmpty
             ? Text(
                 'No line items were returned for this order.',
@@ -140,13 +140,13 @@ class _Body extends StatelessWidget {
       else
         SectionCard(
           title: 'Delivery',
-          icon: PhosphorIconsRegular.truck,
+          icon: PhosphorIconsLight.truck,
           child: _Delivery(shipping: order.shipping, delivery: order.delivery),
         ),
       _BillCard(order: order),
       SectionCard(
         title: 'Payment',
-        icon: PhosphorIconsRegular.creditCard,
+        icon: PhosphorIconsLight.creditCard,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -167,7 +167,7 @@ class _Body extends StatelessWidget {
       if (order.hasRefund)
         SectionCard(
           title: 'Refunds',
-          icon: PhosphorIconsRegular.arrowCounterClockwise,
+          icon: PhosphorIconsLight.arrowCounterClockwise,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -184,7 +184,7 @@ class _Body extends StatelessWidget {
       if (hasNotes)
         SectionCard(
           title: 'Your note',
-          icon: PhosphorIconsRegular.notepad,
+          icon: PhosphorIconsLight.notepad,
           child: Text(order.notes!.trim(), style: theme.textTheme.bodyMedium),
         ),
       CancellationPanel(orderId: order.id),
@@ -349,7 +349,7 @@ class _StatusHero extends ConsumerWidget {
               child: Row(
                 children: <Widget>[
                   Icon(
-                    PhosphorIconsRegular.path,
+                    PhosphorIconsLight.path,
                     size: 20,
                     color: theme.colorScheme.primary,
                   ),
@@ -499,7 +499,7 @@ class _PowerStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
-          onFile ? PhosphorIconsRegular.sealCheck : AppIcons.prescription,
+          onFile ? PhosphorIconsLight.sealCheck : AppIcons.prescription,
           size: 14,
           color: tone,
         ),
@@ -585,7 +585,7 @@ class _PickupCard extends StatelessWidget {
     return SectionCard(
       key: const Key('order-detail-pickup'),
       title: 'Collect from',
-      icon: PhosphorIconsRegular.storefront,
+      icon: PhosphorIconsLight.storefront,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -646,7 +646,7 @@ class _StationCard extends StatelessWidget {
 
     return SectionCard(
       title: 'Pickup station',
-      icon: PhosphorIconsRegular.mapPin,
+      icon: PhosphorIconsLight.mapPin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -709,7 +709,7 @@ class _Delivery extends StatelessWidget {
           TagChip(
             key: const Key('order-detail-delivery-choice'),
             label: summary,
-            icon: PhosphorIconsRegular.lightning,
+            icon: PhosphorIconsLight.lightning,
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
@@ -778,12 +778,12 @@ class _HelpCard extends ConsumerWidget {
               ),
             ),
           _HelpRow(
-            icon: PhosphorIconsRegular.question,
+            icon: PhosphorIconsLight.question,
             label: 'Questions and answers',
             onTap: () => openWebPage(LegalPage.faq.uri),
           ),
           _HelpRow(
-            icon: PhosphorIconsRegular.headset,
+            icon: PhosphorIconsLight.headset,
             label: 'Contact Optex',
             onTap: () => context.push(Routes.contact),
             last: true,

@@ -67,8 +67,7 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
   /// screen can render it before the server's copy arrives. Returns whether
   /// the product is saved afterwards.
   Future<bool> toggle(String productId, {WishlistProduct? preview}) async {
-    final List<WishlistItem> previous =
-        state.value ?? const <WishlistItem>[];
+    final List<WishlistItem> previous = state.value ?? const <WishlistItem>[];
     final bool saved = previous.any(
       (WishlistItem i) => i.productId == productId,
     );

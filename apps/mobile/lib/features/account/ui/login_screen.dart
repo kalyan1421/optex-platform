@@ -107,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
+                  prefixIcon: Icon(PhosphorIconsLight.envelopeSimple),
                 ),
                 validator: Validators.email,
                 onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -122,13 +122,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  prefixIcon: const Icon(PhosphorIconsRegular.lockSimple),
+                  prefixIcon: const Icon(PhosphorIconsLight.lockSimple),
                   suffixIcon: IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
                     icon: Icon(
                       _obscure
-                          ? PhosphorIconsRegular.eye
-                          : PhosphorIconsRegular.eyeSlash,
+                          ? PhosphorIconsLight.eye
+                          : PhosphorIconsLight.eyeSlash,
                     ),
                     tooltip: _obscure ? 'Show password' : 'Hide password',
                   ),

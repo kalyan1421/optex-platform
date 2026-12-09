@@ -208,7 +208,7 @@ class _PdfButtonState extends ConsumerState<_PdfButton> {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: _busy ? null : _open,
-      icon: const Icon(PhosphorIconsRegular.filePdf),
+      icon: const Icon(PhosphorIconsLight.filePdf),
       label: Text(_busy ? 'Preparing PDF…' : 'Download / share PDF'),
     );
   }

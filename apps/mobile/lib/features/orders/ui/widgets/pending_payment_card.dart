@@ -89,7 +89,7 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
       final bool pickup = order is OrderDetail && order.branchPickup != null;
       return _Shell(
         tone: AppColors.info,
-        icon: PhosphorIconsRegular.money,
+        icon: PhosphorIconsLight.money,
         title: pickup
             ? 'Pay ${formatKes(order.totalKes)} when you collect'
             : 'Pay ${formatKes(order.totalKes)} on delivery',
@@ -104,7 +104,7 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
 
     return _Shell(
       tone: AppColors.warning,
-      icon: PhosphorIconsRegular.hourglassMedium,
+      icon: PhosphorIconsLight.hourglassMedium,
       compact: widget.compact,
       title: widget.compact ? 'Not paid yet' : 'Waiting for your payment',
       detail: order.expiresAt == null

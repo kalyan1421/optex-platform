@@ -214,7 +214,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Street, building, estate',
                           hintText: 'Moi Avenue, Bruce House, 4th Floor',
-                          prefixIcon: Icon(PhosphorIconsRegular.house),
+                          prefixIcon: Icon(PhosphorIconsLight.house),
                         ),
                         validator: Validators.required(
                           'a street address',
@@ -228,7 +228,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'City / town',
-                          prefixIcon: Icon(PhosphorIconsRegular.buildings),
+                          prefixIcon: Icon(PhosphorIconsLight.buildings),
                         ),
                         validator: Validators.required(
                           'a city or town',
@@ -268,7 +268,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Postal code (optional)',
                           hintText: '00100',
-                          prefixIcon: Icon(PhosphorIconsRegular.mailbox),
+                          prefixIcon: Icon(PhosphorIconsLight.mailbox),
                         ),
                         validator: (String? v) =>
                             Validators.optionalMaxLength(v, 'Postal code', 20),

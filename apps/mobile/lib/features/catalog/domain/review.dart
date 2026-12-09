@@ -51,9 +51,9 @@ class ProductReviews {
     final Map<String, dynamic> agg = aggregate is Map<String, dynamic>
         ? aggregate
         : const <String, dynamic>{};
-    final List<ProductReview> reviews = asObjectList(
-      json['reviews'],
-    ).map(ProductReview.fromJson).toList(growable: false);
+    final List<ProductReview> reviews = asObjectList(json['reviews'])
+        .map(ProductReview.fromJson)
+        .toList(growable: false);
     return ProductReviews(
       reviews: reviews,
       averageRating: asNumOrNull(agg['averageRating'])?.toDouble(),

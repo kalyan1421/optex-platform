@@ -256,7 +256,7 @@ class _ReadOnlyField extends StatelessWidget {
         labelText: label,
         helperText: helper,
         helperMaxLines: 2,
-        prefixIcon: const Icon(PhosphorIconsRegular.envelopeSimple),
+        prefixIcon: const Icon(PhosphorIconsLight.envelopeSimple),
         enabled: false,
       ),
       child: Text(

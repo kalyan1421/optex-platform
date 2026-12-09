@@ -64,7 +64,7 @@ void _offerEyeTest(BuildContext context) {
           'from the Eye test tab.',
       secondaryLabel: 'Later',
       primaryLabel: 'Book now',
-      icon: PhosphorIconsRegular.calendarPlus,
+      icon: PhosphorIconsLight.calendarPlus,
     );
     if (book && context.mounted) router.push(Routes.appointmentBooking);
   });

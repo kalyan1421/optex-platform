@@ -317,8 +317,8 @@ class _UploadedCard extends StatelessWidget {
                 onPressed: () => openPrescriptionViewer(context, prescription),
                 icon: Icon(
                   prescription.isPdf
-                      ? PhosphorIconsRegular.filePdf
-                      : PhosphorIconsRegular.image,
+                      ? PhosphorIconsLight.filePdf
+                      : PhosphorIconsLight.image,
                   size: 18,
                 ),
                 label: const Text('View file'),

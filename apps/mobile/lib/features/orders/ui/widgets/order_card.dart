@@ -138,7 +138,7 @@ class OrderCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   MetaLine(
                     key: const Key('order-card-refunded'),
-                    icon: PhosphorIconsRegular.arrowCounterClockwise,
+                    icon: PhosphorIconsLight.arrowCounterClockwise,
                     text: 'Refunded ${formatKes(order.refundedKes)}',
                     color: AppColors.info,
                     bold: true,
@@ -150,7 +150,7 @@ class OrderCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   MetaLine(
                     key: const Key('order-card-cod-due'),
-                    icon: PhosphorIconsRegular.money,
+                    icon: PhosphorIconsLight.money,
                     // The list response has no shipping block, so this
                     // wording fits both delivery and branch collection.
                     text: 'Pay ${formatKes(order.totalKes)} when you get it',
@@ -177,7 +177,7 @@ class OrderCard extends StatelessWidget {
                     ),
                     TextButton.icon(
                       onPressed: onTrack,
-                      icon: const Icon(PhosphorIconsRegular.path, size: 18),
+                      icon: const Icon(PhosphorIconsLight.path, size: 18),
                       label: const Text('Track'),
                     ),
                     Icon(

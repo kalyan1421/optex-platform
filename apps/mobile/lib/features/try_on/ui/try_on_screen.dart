@@ -883,9 +883,7 @@ class _TopBar extends ConsumerWidget {
                   ? TryOnStrings.switchToCamera
                   : TryOnStrings.switchToPhoto,
               onPressed: mode.$2,
-              child: Icon(
-                mode.$1 ? AppIcons.camera : PhosphorIconsRegular.image,
-              ),
+              child: Icon(mode.$1 ? AppIcons.camera : PhosphorIconsLight.image),
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
@@ -1427,7 +1425,10 @@ class _FramePanel extends ConsumerWidget {
                       child: FilledButton(
                         onPressed: product.hasError
                             ? null
-                            : () => openRoute(context, Routes.productOf(asset.slug)),
+                            : () => openRoute(
+                                context,
+                                Routes.productOf(asset.slug),
+                              ),
                         child: const Text(
                           TryOnStrings.chooseFrame,
                           maxLines: 1,

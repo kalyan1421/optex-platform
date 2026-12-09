@@ -92,7 +92,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Icon(
-                  PhosphorIconsRegular.arrowSquareOut,
+                  PhosphorIconsLight.arrowSquareOut,
                   size: 20,
                   color: theme.colorScheme.outline,
                 ),
@@ -148,7 +148,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
+                  prefixIcon: Icon(PhosphorIconsLight.envelopeSimple),
                 ),
                 validator: Validators.email,
                 onFieldSubmitted: (_) => _submit(),

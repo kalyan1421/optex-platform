@@ -34,7 +34,7 @@ class AppointmentsScreen extends ConsumerWidget {
           ? StickyActionBar(
               primary: FilledButton.icon(
                 onPressed: () => context.push(Routes.appointmentBooking),
-                icon: const Icon(PhosphorIconsRegular.calendarPlus, size: 18),
+                icon: const Icon(PhosphorIconsLight.calendarPlus, size: 18),
                 label: const Text('Book a visit'),
               ),
             )
@@ -176,7 +176,7 @@ class AppointmentCard extends ConsumerWidget {
   IconData get _typeIcon => switch (appointment.type) {
     AppointmentType.eyeTest => AppIcons.eyeTest,
     AppointmentType.frameFitting => AppIcons.eyeglasses,
-    AppointmentType.consultation => PhosphorIconsRegular.chatCircleText,
+    AppointmentType.consultation => PhosphorIconsLight.chatCircleText,
     AppointmentType.other => AppIcons.calendar,
   };
 

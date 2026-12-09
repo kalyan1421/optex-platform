@@ -90,6 +90,11 @@ class Product {
   /// The first displayable gallery image, or null when there is none.
   String? get primaryImageUrl => galleryUrls.isEmpty ? null : galleryUrls.first;
 
+  /// The try-on cut-out: the frame alone on a transparent background
+  /// (`/products/<slug>/tryon.webp`). Home banners and tiles float it on a
+  /// coloured backdrop, where a white-backed photo would show as a box.
+  String? get cutoutUrl => resolveProductImageUrl(tryOnImageUrl);
+
   /// Every gallery image that actually resolves to a loadable URL.
   List<String> get galleryUrls => images
       .map(resolveProductImageUrl)

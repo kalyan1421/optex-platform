@@ -296,7 +296,7 @@ class _Header extends StatelessWidget {
     final (Widget mark, String title, String detail) state = switch (order) {
       final Order o when o.isCancelled => (
         _StaticMark(
-          icon: PhosphorIconsRegular.xCircle,
+          icon: PhosphorIconsLight.xCircle,
           tone: theme.colorScheme.error,
         ),
         'Order cancelled',
@@ -323,7 +323,7 @@ class _Header extends StatelessWidget {
       ),
       final Order o => (
         const _StaticMark(
-          icon: PhosphorIconsRegular.hourglassMedium,
+          icon: PhosphorIconsLight.hourglassMedium,
           tone: AppColors.warning,
         ),
         'Waiting for payment',
@@ -430,7 +430,7 @@ class _OrderNumber extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Copy order number',
-            icon: const Icon(PhosphorIconsRegular.copy),
+            icon: const Icon(PhosphorIconsLight.copy),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: order.orderNumber));
               if (!context.mounted) return;
@@ -464,7 +464,7 @@ class _NextSteps extends StatelessWidget {
     final List<(IconData, String, String)> steps = <(IconData, String, String)>[
       if (unpaidOnline)
         (
-          PhosphorIconsRegular.hourglassMedium,
+          PhosphorIconsLight.hourglassMedium,
           'Finish paying',
           'We start on your order once the payment is confirmed.',
         ),
@@ -496,7 +496,7 @@ class _NextSteps extends StatelessWidget {
           'You will get a message when it reaches the pickup station.',
         ),
         (
-          PhosphorIconsRegular.package,
+          PhosphorIconsLight.package,
           'Collect it from the station',
           owesCash
               ? 'Pay ${formatKes(order.totalKes)} when you collect it.'

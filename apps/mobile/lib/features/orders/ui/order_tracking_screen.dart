@@ -108,7 +108,7 @@ class _Body extends StatelessWidget {
       if (tracking.cancelled)
         _Banner(
           color: AppColors.danger,
-          icon: PhosphorIconsRegular.xCircle,
+          icon: PhosphorIconsLight.xCircle,
           title: 'This order was cancelled',
           body: <String>[
             if (cancelledAt != null)
@@ -123,7 +123,7 @@ class _Body extends StatelessWidget {
         // still comes from the server's own status value.
         _Banner(
           color: AppColors.warning,
-          icon: PhosphorIconsRegular.hourglassMedium,
+          icon: PhosphorIconsLight.hourglassMedium,
           title: 'Not started yet',
           body:
               'This order is at "${humanizeStatus(tracking.status)}". '
@@ -131,7 +131,7 @@ class _Body extends StatelessWidget {
         ),
       SectionCard(
         title: 'Progress',
-        icon: PhosphorIconsRegular.path,
+        icon: PhosphorIconsLight.path,
         child: TrackingTimeline(
           stages: tracking.stages,
           dimmed: tracking.cancelled,
@@ -141,7 +141,7 @@ class _Body extends StatelessWidget {
         SectionCard(
           key: const Key('tracking-history'),
           title: 'Every update',
-          icon: PhosphorIconsRegular.clockCounterClockwise,
+          icon: PhosphorIconsLight.clockCounterClockwise,
           child: Column(
             children: <Widget>[
               for (int i = 0; i < history.length; i++)

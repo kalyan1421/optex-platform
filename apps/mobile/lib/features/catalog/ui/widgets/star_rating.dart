@@ -83,7 +83,7 @@ class Stars extends StatelessWidget {
               ? AppIcons.star
               : (value >= i - 0.5
                     ? PhosphorIconsFill.starHalf
-                    : PhosphorIconsRegular.star),
+                    : PhosphorIconsLight.star),
           size: size,
           color: AppColors.warning,
         ),

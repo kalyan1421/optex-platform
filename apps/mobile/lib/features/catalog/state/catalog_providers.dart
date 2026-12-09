@@ -68,6 +68,18 @@ final FutureProvider<List<Product>> newArrivalsProvider =
       return page.items;
     });
 
+/// A wider sample of the catalogue for the home campaign sections: the
+/// built-in banners, the category tiles and "Shop by shape". One request, so
+/// those sections agree with each other; `total` is the whole active range.
+final FutureProvider<Paginated<Product>> homeShowcaseProvider =
+    FutureProvider<Paginated<Product>>((Ref ref) {
+      return ref
+          .watch(catalogRepositoryProvider)
+          .listProducts(limit: _showcaseSampleSize);
+    });
+
+const int _showcaseSampleSize = 48;
+
 /// The products of a curated section that really carry the flag.
 List<Product> curatedOnly(
   List<Product> items,

@@ -153,7 +153,7 @@ class UnsupportedVersionScreen extends StatelessWidget {
                 if (decision.storeUrl != null)
                   FilledButton.icon(
                     onPressed: () => openStore(decision.storeUrl),
-                    icon: const Icon(PhosphorIconsRegular.arrowSquareOut),
+                    icon: const Icon(PhosphorIconsLight.arrowSquareOut),
                     label: const Text('Update now'),
                   )
                 else

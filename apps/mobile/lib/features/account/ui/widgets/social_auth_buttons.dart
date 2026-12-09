@@ -121,7 +121,7 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
         if (googleReady)
           _ProviderButton(
             label: 'Continue with Google',
-            icon: PhosphorIconsRegular.googleLogo,
+            icon: PhosphorIconsLight.googleLogo,
             loading: _busy == _Provider.google,
             onPressed: _busy == null ? () => _run(_Provider.google) : null,
           ),

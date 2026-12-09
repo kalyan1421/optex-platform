@@ -338,7 +338,7 @@ class _StationRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: onTap,
-        leading: Icon(PhosphorIconsRegular.package, color: scheme.primary),
+        leading: Icon(PhosphorIconsLight.package, color: scheme.primary),
         title: Text(
           station.provider == null
               ? station.name

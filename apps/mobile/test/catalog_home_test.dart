@@ -118,8 +118,17 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Karibu to Optex'), findsOneWidget);
-    expect(find.text('Shop by need'), findsOneWidget);
+    expect(find.text('Shop by category'), findsOneWidget);
     expect(find.text('Eyeglasses'), findsOneWidget);
+
+    // The full-width banner puts the product rows below the fold.
+    await tester.scrollUntilVisible(
+      find.text('New in'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
+    expect(tester.takeException(), isNull);
     expect(find.text('New in'), findsOneWidget);
     // Nothing in the fake catalogue is flagged, so neither curated row shows.
     expect(find.text('Trending now'), findsNothing);
@@ -148,6 +157,12 @@ void main() {
       ],
     );
     await tester.pumpWidget(routed(repo));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Our picks'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await settle(tester);
 
     // Would throw on the duplicate tag if both rows built a Hero for '1'.

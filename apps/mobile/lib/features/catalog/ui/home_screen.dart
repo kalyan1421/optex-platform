@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../catalog_links.dart';
@@ -11,18 +9,19 @@ import '../catalog_strings.dart';
 import '../domain/category.dart';
 import '../domain/product.dart';
 import '../domain/product_filters.dart';
-import '../domain/promo_banner.dart';
 import '../state/catalog_providers.dart';
 import 'widgets/async_section.dart';
 import 'widgets/banner_carousel.dart';
 import 'widgets/catalog_sizes.dart';
+import 'widgets/home_campaign.dart';
 import 'widgets/home_sections.dart';
 import 'widgets/product_rail.dart';
 import 'widgets/skeleton.dart';
 
-/// The home screen: greeting, a search pill that stays pinned, the banner
-/// carousel, "Shop by need", the product rows, and cards for try-on, eye
-/// tests and branches.
+/// The home screen, in the rhythm of a big eyewear app: greeting and a
+/// pinned search pill, a full-width banner carousel, a rounded promo strip,
+/// photo tiles per category, the product rows, "Shop by shape", a try-on
+/// campaign card, eye test and branch cards, and customer quotes.
 ///
 /// Each section owns its own request and its own three states, so one slow
 /// or failing section leaves the rest of the page usable — a banner outage
@@ -37,6 +36,8 @@ class HomeScreen extends ConsumerWidget {
       ..invalidate(trendingProductsProvider)
       ..invalidate(newArrivalsProvider)
       ..invalidate(featuredProductsProvider)
+      ..invalidate(homeShowcaseProvider)
+      ..invalidate(deliveryInfoProvider)
       ..invalidate(testimonialsProvider);
     await Future.wait<void>(<Future<void>>[
       _settle(ref.read(activeBannersProvider.future)),
@@ -44,6 +45,8 @@ class HomeScreen extends ConsumerWidget {
       _settle(ref.read(trendingProductsProvider.future)),
       _settle(ref.read(newArrivalsProvider.future)),
       _settle(ref.read(featuredProductsProvider.future)),
+      _settle(ref.read(homeShowcaseProvider.future)),
+      _settle(ref.read(deliveryInfoProvider.future)),
       _settle(ref.read(testimonialsProvider.future)),
     ]);
   }
@@ -52,36 +55,13 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final List<Widget> sections = <Widget>[
-      const _HeroSection(),
+      const HomeHero(),
+      const PromoStrip(),
       const _NeedSection(),
       const _ProductSections(),
-      const SizedBox(height: AppSpacing.lg),
-      PromoCard(
-        icon: AppIcons.tryOn,
-        title: CatalogStrings.tryOnPromoTitle,
-        body: CatalogStrings.tryOnPromoBody,
-        cta: CatalogStrings.tryOnPromoCta,
-        onTap: () => context.push(Routes.tryOn),
-      ),
-      const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
-      PromoCard(
-        icon: AppIcons.eyeTest,
-        title: CatalogStrings.eyeTestTitle,
-        body: CatalogStrings.eyeTestBody,
-        cta: CatalogStrings.eyeTestCta,
-        tone: AppColors.success,
-        onTap: () => context.push(Routes.appointmentBooking),
-      ),
-      const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
-      PromoCard(
-        icon: AppIcons.branches,
-        title: CatalogStrings.visitBranchTitle,
-        body: CatalogStrings.visitBranchBody,
-        cta: CatalogStrings.visitBranchCta,
-        tone: AppColors.brandDark,
-        // A tab, so `go` rather than stacking it on Home.
-        onTap: () => context.go(Routes.branches),
-      ),
+      const ShapeGridSection(),
+      const TryOnCampaignCard(),
+      const SpotlightPair(),
       const TestimonialsSection(),
     ];
 
@@ -145,34 +125,6 @@ Future<void> _settle(Future<Object?> future) async {
   }
 }
 
-class _HeroSection extends ConsumerWidget {
-  const _HeroSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<PromoBanner>> banners = ref.watch(
-      activeBannersProvider,
-    );
-
-    return banners.when(
-      loading: () => const HeroSkeleton(),
-      // A failed banner request still gets a hero — the page has to open with
-      // something — plus one quiet line offering to try again.
-      error: (Object error, StackTrace _) => Column(
-        children: <Widget>[
-          const HeroFallback(),
-          InlineSectionError(
-            error: error,
-            onRetry: () => ref.invalidate(activeBannersProvider),
-          ),
-        ],
-      ),
-      data: (List<PromoBanner> data) =>
-          data.isEmpty ? const HeroFallback() : BannerCarousel(banners: data),
-    );
-  }
-}
-
 class _NeedSection extends ConsumerWidget {
   const _NeedSection();
 
@@ -203,7 +155,7 @@ class _NeedSection extends ConsumerWidget {
                     message: CatalogStrings.noCategoriesBody,
                   ),
                 )
-              : NeedTiles(categories: data),
+              : CategoryTiles(categories: data),
         ),
       ],
     );

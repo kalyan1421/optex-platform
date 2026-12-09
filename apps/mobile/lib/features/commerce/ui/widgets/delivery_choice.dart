@@ -71,7 +71,7 @@ DeliveryChoiceSummary deliveryChoiceSummary({
     case DeliveryOption.station:
       final PickupStation? s = options.station(checkout.stationId);
       return (
-        icon: PhosphorIconsRegular.package,
+        icon: PhosphorIconsLight.package,
         label: 'Collect at',
         value: s == null ? 'Choose a pickup station' : s.label,
         address: null,
@@ -119,7 +119,7 @@ class DeliveryModeCards extends StatelessWidget {
           if (stationsOffered)
             (
               DeliveryOption.station,
-              PhosphorIconsRegular.package,
+              PhosphorIconsLight.package,
               'Courier pickup station',
               'Collect from a pickup point in your town',
               null,
@@ -334,7 +334,7 @@ class ChosenStationCard extends StatelessWidget {
       return AddChoiceCard(
         key: const Key('choose-station'),
         label: 'Choose a pickup station',
-        icon: PhosphorIconsRegular.package,
+        icon: PhosphorIconsLight.package,
         onTap: enabled ? onChoose : null,
       );
     }
@@ -343,7 +343,7 @@ class ChosenStationCard extends StatelessWidget {
       key: const Key('chosen-station'),
       child: Row(
         children: <Widget>[
-          Icon(PhosphorIconsRegular.package, color: theme.colorScheme.primary),
+          Icon(PhosphorIconsLight.package, color: theme.colorScheme.primary),
           const SizedBox(width: AppSpacing.md),
           Expanded(child: Text(s.label, style: theme.textTheme.bodyMedium)),
           if (enabled)

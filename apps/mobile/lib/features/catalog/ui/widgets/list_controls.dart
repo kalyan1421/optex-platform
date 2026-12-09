@@ -232,7 +232,7 @@ class ChoiceRow extends StatelessWidget {
                 child: Icon(
                   selected
                       ? PhosphorIconsFill.radioButton
-                      : PhosphorIconsRegular.circle,
+                      : PhosphorIconsLight.circle,
                   key: ValueKey<bool>(selected),
                   color: tone,
                 ),

@@ -298,7 +298,7 @@ class _PdfHandoff extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           FilledButton.icon(
             onPressed: () => _open(context),
-            icon: const Icon(PhosphorIconsRegular.arrowSquareOut),
+            icon: const Icon(PhosphorIconsLight.arrowSquareOut),
             label: const Text('Open in browser'),
           ),
           const SizedBox(height: AppSpacing.sm),

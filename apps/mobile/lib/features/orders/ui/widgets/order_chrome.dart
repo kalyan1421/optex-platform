@@ -81,17 +81,17 @@ String orderStatusLine(String status) => switch (status) {
 ) => switch (status) {
   'pending_payment' => (
     color: AppColors.warning,
-    icon: PhosphorIconsRegular.hourglassMedium,
+    icon: PhosphorIconsLight.hourglassMedium,
   ),
-  'received' => (color: AppColors.info, icon: PhosphorIconsRegular.package),
-  'processing' => (color: AppColors.info, icon: PhosphorIconsRegular.wrench),
-  'dispatched' => (color: scheme.primary, icon: PhosphorIconsRegular.truck),
+  'received' => (color: AppColors.info, icon: PhosphorIconsLight.package),
+  'processing' => (color: AppColors.info, icon: PhosphorIconsLight.wrench),
+  'dispatched' => (color: scheme.primary, icon: PhosphorIconsLight.truck),
   'delivered' => (
     color: AppColors.success,
-    icon: PhosphorIconsRegular.checkCircle,
+    icon: PhosphorIconsLight.checkCircle,
   ),
-  'cancelled' => (color: AppColors.danger, icon: PhosphorIconsRegular.xCircle),
-  _ => (color: scheme.outline, icon: PhosphorIconsRegular.info),
+  'cancelled' => (color: AppColors.danger, icon: PhosphorIconsLight.xCircle),
+  _ => (color: scheme.outline, icon: PhosphorIconsLight.info),
 };
 
 /// Colour + icon for a `payment_status` value.
@@ -99,24 +99,21 @@ String orderStatusLine(String status) => switch (status) {
   String status,
   ColorScheme scheme,
 ) => switch (status) {
-  'paid' => (color: AppColors.success, icon: PhosphorIconsRegular.sealCheck),
+  'paid' => (color: AppColors.success, icon: PhosphorIconsLight.sealCheck),
   'pending' => (
     color: AppColors.warning,
-    icon: PhosphorIconsRegular.hourglassMedium,
+    icon: PhosphorIconsLight.hourglassMedium,
   ),
-  'failed' => (
-    color: AppColors.danger,
-    icon: PhosphorIconsRegular.warningCircle,
-  ),
+  'failed' => (color: AppColors.danger, icon: PhosphorIconsLight.warningCircle),
   'refunded' => (
     color: AppColors.info,
-    icon: PhosphorIconsRegular.arrowCounterClockwise,
+    icon: PhosphorIconsLight.arrowCounterClockwise,
   ),
   'partially_refunded' => (
     color: AppColors.info,
-    icon: PhosphorIconsRegular.arrowCounterClockwise,
+    icon: PhosphorIconsLight.arrowCounterClockwise,
   ),
-  _ => (color: scheme.outline, icon: PhosphorIconsRegular.info),
+  _ => (color: scheme.outline, icon: PhosphorIconsLight.info),
 };
 
 /// A small tinted pill. Kept flat and bordered rather than filled so several

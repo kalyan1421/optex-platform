@@ -50,7 +50,7 @@ class AddToCalendarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Icon icon = Icon(PhosphorIconsRegular.calendarCheck, size: 18);
+    const Icon icon = Icon(PhosphorIconsLight.calendarCheck, size: 18);
     const Text label = Text('Add to calendar');
     return dense
         ? TextButton.icon(

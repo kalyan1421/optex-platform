@@ -123,8 +123,8 @@ enum _Action { edit, makeDefault, remove }
 
 IconData _labelIcon(Address address) {
   final String l = (address.label ?? '').trim().toLowerCase();
-  if (l == 'home') return PhosphorIconsRegular.house;
-  if (l == 'work' || l == 'office') return PhosphorIconsRegular.briefcase;
+  if (l == 'home') return PhosphorIconsLight.house;
+  if (l == 'work' || l == 'office') return PhosphorIconsLight.briefcase;
   return AppIcons.pin;
 }
 
@@ -180,7 +180,7 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
             if (!address.isDefault)
               _SheetAction(
                 key: const Key('address-action-default'),
-                icon: PhosphorIconsRegular.star,
+                icon: PhosphorIconsLight.star,
                 label: 'Use as my default',
                 onTap: () => Navigator.of(ctx).pop(_Action.makeDefault),
               ),
@@ -352,7 +352,7 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
             key: ValueKey<String>('address-more-${address.id}'),
             tooltip: 'Address options',
             onPressed: _busy ? null : _openActions,
-            icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
+            icon: const Icon(PhosphorIconsLight.dotsThreeVertical),
           ),
         ],
       ),

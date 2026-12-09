@@ -58,7 +58,7 @@ class AccountHubScreen extends ConsumerWidget {
                   onTap: () => openRoute(context, Routes.appointmentBooking),
                 ),
                 _Row(
-                  icon: PhosphorIconsRegular.clipboardText,
+                  icon: PhosphorIconsLight.clipboardText,
                   label: 'Eye health form',
                   detail: 'Tell us about your eyes before your visit',
                   onTap: () => openRoute(context, Routes.eyeCare),
@@ -262,11 +262,7 @@ class _QuickActions extends ConsumerWidget {
     final List<_Quick> actions = <_Quick>[
       _Quick(AppIcons.orders, 'Orders', Routes.orders),
       _Quick(AppIcons.wishlist, 'Wishlist', Routes.wishlist),
-      _Quick(
-        AppIcons.prescription,
-        'Prescriptions',
-        Routes.prescriptions,
-      ),
+      _Quick(AppIcons.prescription, 'Prescriptions', Routes.prescriptions),
       _Quick(AppIcons.calendar, 'Appointments', Routes.appointments),
       _Quick(AppIcons.pin, 'Addresses', Routes.addresses),
       _Quick(
@@ -483,7 +479,7 @@ class _RowTile extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Icon(
                 row.external
-                    ? PhosphorIconsRegular.arrowSquareOut
+                    ? PhosphorIconsLight.arrowSquareOut
                     : AppIcons.chevronRight,
                 size: 18,
                 color: theme.colorScheme.outline,
@@ -518,13 +514,13 @@ class _HelpGroup extends ConsumerWidget {
             ),
           ),
         _Row(
-          icon: PhosphorIconsRegular.question,
+          icon: PhosphorIconsLight.question,
           label: 'Questions and answers',
           external: true,
           onTap: () => openWebPage(LegalPage.faq.uri),
         ),
         _Row(
-          icon: PhosphorIconsRegular.envelopeSimple,
+          icon: PhosphorIconsLight.envelopeSimple,
           label: 'Contact us',
           detail: 'Orders, lenses or a visit',
           onTap: () => context.push(Routes.contact),
@@ -553,8 +549,8 @@ class _AboutGroup extends StatelessWidget {
   const _AboutGroup();
 
   static const Map<LegalPage, IconData> _icons = <LegalPage, IconData>{
-    LegalPage.privacy: PhosphorIconsRegular.lockSimple,
-    LegalPage.terms: PhosphorIconsRegular.fileText,
+    LegalPage.privacy: PhosphorIconsLight.lockSimple,
+    LegalPage.terms: PhosphorIconsLight.fileText,
     LegalPage.returns: AppIcons.returns,
     LegalPage.delivery: AppIcons.delivery,
     LegalPage.warranty: AppIcons.shield,
@@ -597,7 +593,7 @@ class _AccountActionsState extends ConsumerState<_AccountActions> {
           'Sign in again any time to see them.',
       secondaryLabel: 'Stay signed in',
       primaryLabel: 'Sign out',
-      icon: PhosphorIconsRegular.signOut,
+      icon: PhosphorIconsLight.signOut,
     );
     if (!confirmed || !mounted) return;
 
@@ -626,7 +622,7 @@ class _AccountActionsState extends ConsumerState<_AccountActions> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(PhosphorIconsRegular.signOut, size: 18),
+              : const Icon(PhosphorIconsLight.signOut, size: 18),
           label: const Text('Sign out'),
         ),
         const SizedBox(height: AppSpacing.xs),

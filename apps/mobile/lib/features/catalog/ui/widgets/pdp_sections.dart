@@ -325,14 +325,14 @@ class ProductFacts extends StatelessWidget {
     final List<(IconData, String, String)> facts = <(IconData, String, String)>[
       if (product.frameShape != null)
         (
-          PhosphorIconsRegular.eyeglasses,
+          PhosphorIconsLight.eyeglasses,
           CatalogStrings.detailShape,
           product.frameShape!,
         ),
       if (parseColour(product.name, product.description) case final String c)
-        (PhosphorIconsRegular.palette, CatalogStrings.detailColour, c),
+        (PhosphorIconsLight.palette, CatalogStrings.detailColour, c),
       if (parseFrameSize(product.description) case final String s)
-        (PhosphorIconsRegular.ruler, CatalogStrings.detailSize, s),
+        (PhosphorIconsLight.ruler, CatalogStrings.detailSize, s),
     ];
     if (facts.isEmpty) return const SizedBox.shrink();
 
@@ -443,7 +443,7 @@ class DeliveryCard extends ConsumerWidget {
             ),
           if (d.freeOverKes != null)
             line(
-              PhosphorIconsRegular.package,
+              PhosphorIconsLight.package,
               CatalogStrings.deliveryFreeOver(formatKes(d.freeOverKes!)),
             ),
           if (d.pickupInStore)

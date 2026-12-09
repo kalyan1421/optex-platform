@@ -113,19 +113,6 @@ class ProductRailSkeleton extends StatelessWidget {
   );
 }
 
-/// The hero carousel's rounded card.
-class HeroSkeleton extends StatelessWidget {
-  const HeroSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-    child: Shimmer(
-      child: ShimmerBox(height: CatalogSizes.hero, radius: AppRadius.lg),
-    ),
-  );
-}
-
 /// The "Shop by need" tiles.
 class NeedTilesSkeleton extends StatelessWidget {
   const NeedTilesSkeleton({super.key});

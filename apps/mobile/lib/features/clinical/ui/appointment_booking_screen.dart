@@ -411,7 +411,7 @@ class _ServiceStep extends ConsumerWidget {
                 AppointmentType.eyeTest => AppIcons.eyeTest,
                 AppointmentType.frameFitting => AppIcons.eyeglasses,
                 AppointmentType.consultation =>
-                  PhosphorIconsRegular.chatCircleText,
+                  PhosphorIconsLight.chatCircleText,
                 AppointmentType.other => AppIcons.calendar,
               },
               title: type.label,
@@ -492,7 +492,7 @@ class _OptometristPicker extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: SelectableTile(
             selected: draft.optometristId == null,
-            icon: PhosphorIconsRegular.usersThree,
+            icon: PhosphorIconsLight.usersThree,
             title: 'Any available',
             subtitle: 'Shows every free time at this branch',
             onTap: () => controller.selectOptometrist(null),
@@ -589,7 +589,7 @@ class _SlotStep extends ConsumerWidget {
         if (draft.error != null) ...<Widget>[
           InlineNotice(
             message: draft.error!,
-            icon: PhosphorIconsRegular.calendarX,
+            icon: PhosphorIconsLight.calendarX,
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -1004,7 +1004,7 @@ class _BookedBadge extends StatelessWidget {
               color: scheme.primary,
             ),
             child: Icon(
-              PhosphorIconsRegular.calendarCheck,
+              PhosphorIconsLight.calendarCheck,
               size: 32,
               color: scheme.onPrimary,
             ),

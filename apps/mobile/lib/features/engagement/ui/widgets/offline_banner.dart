@@ -53,7 +53,7 @@ class _OfflineStrip extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 const Icon(
-                  PhosphorIconsRegular.wifiSlash,
+                  PhosphorIconsLight.wifiSlash,
                   size: 16,
                   color: Colors.white,
                 ),
@@ -95,7 +95,7 @@ class OfflineActionNotice extends StatelessWidget {
     return Row(
       children: <Widget>[
         Icon(
-          PhosphorIconsRegular.cloudSlash,
+          PhosphorIconsLight.cloudSlash,
           size: 16,
           color: theme.colorScheme.outline,
         ),

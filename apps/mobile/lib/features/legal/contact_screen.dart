@@ -195,7 +195,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email',
-                        prefixIcon: Icon(PhosphorIconsRegular.envelopeSimple),
+                        prefixIcon: Icon(PhosphorIconsLight.envelopeSimple),
                       ),
                       validator: Validators.email,
                     ),
@@ -252,7 +252,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                               ),
                             )
                           : const Icon(
-                              PhosphorIconsRegular.paperPlaneTilt,
+                              PhosphorIconsLight.paperPlaneTilt,
                               size: 18,
                             ),
                       label: const Text('Send message'),
@@ -284,7 +284,7 @@ class _QuickContacts extends ConsumerWidget {
           ),
         ),
       _QuickCard(
-        icon: PhosphorIconsRegular.question,
+        icon: PhosphorIconsLight.question,
         label: 'FAQs',
         onTap: () => openWebPage(LegalPage.faq.uri),
       ),

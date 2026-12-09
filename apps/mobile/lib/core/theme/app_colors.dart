@@ -30,4 +30,26 @@ class AppColors {
   static const Color warning = Color(0xFFED6C02);
   static const Color danger = brandRed;
   static const Color info = Color(0xFF0288D1);
+
+  // Campaign surfaces: home banners, promo cards and photo tiles. A brighter
+  // partner for the brand blue, a near-black for night banners, and pale
+  // tints that frame cut-out photos the way a studio backdrop would.
+  static const Color brandIndigo = Color(0xFF5156D6);
+  static const Color campaignNight = Color(0xFF0E0F26);
+  static const Color tintSky = Color(0xFFE8EDFF);
+  static const Color tintPeach = Color(0xFFFFECE0);
+  static const Color tintMint = Color(0xFFE1F4EA);
+  static const Color tintLilac = Color(0xFFEFE8FF);
+  static const Color tintSun = Color(0xFFFFF3CC);
+  static const Color tintRose = Color(0xFFFFE6EB);
+
+  /// Tile backdrops, used in turn so neighbouring tiles never match.
+  static const List<Color> tileTints = <Color>[
+    tintSky,
+    tintPeach,
+    tintMint,
+    tintLilac,
+    tintSun,
+    tintRose,
+  ];
 }

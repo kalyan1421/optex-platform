@@ -77,7 +77,7 @@ class CareHubScreen extends ConsumerWidget {
           FadeSlideIn(
             index: 4,
             child: _ServiceCard(
-              icon: PhosphorIconsRegular.clipboardText,
+              icon: PhosphorIconsLight.clipboardText,
               title: 'Your eye health',
               body: 'Fill this in before your visit to make it shorter.',
               onTap: () => context.push(Routes.eyeCare),
@@ -101,7 +101,7 @@ class CareHubScreen extends ConsumerWidget {
                   onTap: () => context.push(Routes.prescriptions),
                 ),
                 _RecordRow(
-                  icon: PhosphorIconsRegular.sealCheck,
+                  icon: PhosphorIconsLight.sealCheck,
                   title: 'Issued by our optometrists',
                   body: 'From your eye tests at Optex',
                   onTap: () => context.push(Routes.issuedPrescriptions),

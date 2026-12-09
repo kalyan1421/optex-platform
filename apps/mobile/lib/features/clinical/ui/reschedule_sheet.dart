@@ -194,7 +194,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Icon(
-                      PhosphorIconsRegular.storefront,
+                      PhosphorIconsLight.storefront,
                       size: 16,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

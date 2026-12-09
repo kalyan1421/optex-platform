@@ -36,15 +36,48 @@ class CatalogStrings {
       'Search ${category.toLowerCase()}';
   static const String searchByCamera = 'Try frames on with your camera';
 
-  static const String heroHeadline = 'See better.\nLook good doing it.';
-  static const String heroSubtitle =
-      'Frames, lenses and eye tests at Optex branches across Kenya.';
-  static const String heroCta = 'Browse frames';
   static String bannerPosition(int index, int count) =>
       'Promotion $index of $count';
 
-  static const String shopByNeed = 'Shop by need';
+  // ── Home campaign: built-in banners, promo strip, tiles ─────────────────
+  // Shown when no banner has been uploaded in admin (Promotions). Every
+  // figure in them comes from live data; nothing claims a free eye test.
+  static const String storyFramesKicker = 'Eyeglasses';
+  static const String storyFramesTitle = 'Frames for\nevery face';
+  static String storyFramesBody(int count, String fromPrice) =>
+      '$count styles, from $fromPrice';
+  static const String storyFramesCta = 'Shop frames';
+  static const String storyTryOnKicker = 'Live try-on';
+  static const String storyTryOnTitle = 'See it on you\nbefore you buy';
+  static const String storyTryOnBody = 'Point your camera and swipe frames';
+  static const String storyTryOnCta = 'Try on now';
+  static const String storyEyeKicker = 'Eye care';
+  static const String storyEyeTitle = 'Eye tests at a\nbranch near you';
+  static const String storyEyeBody = 'Pick a time that suits you';
+  static const String storyEyeCta = 'Book a slot';
+  static const String storyKidsKicker = 'Kids';
+  static const String storyKidsTitle = 'Little faces,\nbig style';
+  static const String storyKidsBody = 'Frames sized for children';
+  static const String storyKidsCta = 'Shop kids';
+
+  static String promoFreeDelivery(String amount) =>
+      'Free delivery over $amount';
+  static String promoFlatDelivery(String amount) => 'Delivery for $amount';
+  static const String promoDeliveryBody = 'Straight to your door';
+  static const String promoPickupTitle = 'Collect at a branch';
+  static const String promoPickupBody = 'Choose your branch at checkout';
+  static const String promoPowerTitle = 'Add your power later';
+  static const String promoPowerBody = 'Order now, send the prescription after';
+
+  static const String shopByNeed = 'Shop by category';
   static const String shopByNeedSubtitle = 'Pick a category to narrow it down';
+  static const String tryOnTile = 'Try on';
+  static const String shopByShape = 'Shop by shape';
+  static const String shopByShapeSubtitle = 'Find the outline that suits you';
+  static String shapeCount(int n) => n == 1 ? '1 style' : '$n styles';
+  static const String campaignTryOnTitle = 'Find your fit\nin seconds';
+  static const String campaignTryOnBody =
+      'See how each pair sits on your face, live, before it goes in your bag.';
   static const String trendingNow = 'Trending now';
   static const String trendingSubtitle = 'The frames customers are loving';
   static const String newIn = 'New in';
@@ -56,16 +89,10 @@ class CatalogStrings {
   static const String noCategoriesBody =
       'Our collection is being set up. Please check back shortly.';
 
-  static const String tryOnPromoTitle = 'Try frames on with your camera';
-  static const String tryOnPromoBody =
-      'See how a pair suits your face before you buy.';
   static const String tryOnPromoCta = 'Start try-on';
   // Eye test fees are not confirmed by the owner yet (consultation types are
   // seeded at KES 0 as placeholders), so nothing here promises a free test.
   static const String eyeTestTitle = 'Book an eye test';
-  static const String eyeTestBody =
-      'Pick a branch and a time that suits you, and an optometrist will '
-      'check your eyes.';
   static const String eyeTestCta = 'Book a test';
   static const String visitBranchTitle = 'Visit a branch';
   static const String visitBranchBody =
