@@ -1,0 +1,57 @@
+# Build log — Optex mobile refresh
+
+Screen IDs come from [recon.md](recon.md). Built 2026-12-09 on the local
+branch `feature/mobile-ui-refresh`. Five agents built in parallel, then an
+integration pass. Every screen below was opened in the iOS simulator
+(iPhone 17 Pro) against the local API, unless the note says otherwise.
+
+Clean room: no code, images, icons, illustrations or copy came from the
+reference. Icons are Phosphor (MIT). Empty-state illustrations are drawn in
+code.
+
+| ID                     | Status       | What is missing                                                                                                                                          | Harder than expected                                                                                                                                    |
+| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S01 Launch             | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S02 Home               | done         | No proximity strip with distance (the app does not ask for location on Home). No promo/campaign carousels, because there is no CMS content for them yet. | Category tiles need images; the API has none, so a tile without one falls back to a drawn frame.                                                        |
+| S03 Category sheet     | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S04 Search             | partial      | No recent searches: nothing stores them. Shows category and shape shortcuts, then results.                                                               | —                                                                                                                                                       |
+| S05 Product list       | done         | No Classic / Premium / On sale segment: the catalogue has no such tiers.                                                                                 | —                                                                                                                                                       |
+| S05a/b Product cards   | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S06 Filters            | done         | Facet counts are not shown: the API has no facets endpoint.                                                                                              | —                                                                                                                                                       |
+| S07 Sort sheet         | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S08 View sheet         | done         | Two modes (list, grid), not three.                                                                                                                       | —                                                                                                                                                       |
+| S09 Product page       | done         | No 360° or video media, no inspiration grid.                                                                                                             | —                                                                                                                                                       |
+| S10–S12 Lens flow      | done         | —                                                                                                                                                        | Lens prices must come from the server (`place_order` prices them), so the flow only shows what the API returns.                                         |
+| S13 Enter power        | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S13a Saved powers      | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S14 Leave-flow sheet   | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S15 Bag                | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S15a Coupon dialog     | done         | Only appears when `PROMO_CODES_ENABLED` is on (off by default).                                                                                          | —                                                                                                                                                       |
+| S15b Delivery / pickup | done         | —                                                                                                                                                        | Pickup needed API work: `pickupBranchId` at checkout, and tracking labels "On its way" / "Collected" for pickup orders.                                 |
+| S15c Remove item sheet | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S16 Try-on             | done         | Live camera not testable in the simulator; photo mode and controls checked.                                                                              | —                                                                                                                                                       |
+| S17 Branches tab       | done         | No branch photos or ratings (no data). "Open today" ignores closures and the lunch break.                                                                | —                                                                                                                                                       |
+| S18 Eye test tab       | done         | —                                                                                                                                                        | The reference advertises a free eye test. Optex fees are not confirmed (seeded at KES 0), so no screen says "free".                                     |
+| S19 Orders tab         | done         | No "purchased for" profile picker (one profile per account).                                                                                             | —                                                                                                                                                       |
+| S20 Order detail       | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S21 Account            | done         | —                                                                                                                                                        | Opening a tab screen from Account (which sits over the tab bar) crashed go_router. Fixed with `openRoute` (see `lib/features/support/open_route.dart`). |
+| S22 Prescriptions      | done         | —                                                                                                                                                        | —                                                                                                                                                       |
+| S23 Policies           | partial      | Policies open the storefront page, not an in-app screen.                                                                                                 | —                                                                                                                                                       |
+| S24 Membership         | out of scope | Optex has no membership.                                                                                                                                 | —                                                                                                                                                       |
+
+## Checked in the simulator on 2026-12-09
+
+Home, search (brand query), All frames list with a chip filter, the filter
+sheet, compare (empty), product page, try-on (photo picker, See details),
+wishlist (add and remove a test item), bag, Account, My prescriptions,
+notifications (tapping one opens its order's progress), Orders list, order
+detail for a pickup order, Branches (28 branches), Eye test, and booking steps
+1–4 (branch, type, day, time; lunch break skipped). Step 5 was not submitted,
+so no booking was made.
+
+## Gates on 2026-12-09
+
+- `flutter analyze`: no issues. `flutter test`: 411 pass.
+- API typecheck and admin typecheck: clean. API unit tests: 780 pass.
+- API e2e `orders`, `delivery-zones`, `order-status-history`,
+  `order-source`, `prescriptions`: 85 pass.

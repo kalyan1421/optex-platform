@@ -465,8 +465,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No saved prescriptions yet'), findsOneWidget);
 
+      // Scroll to the option below it, so "Type it in" clears the sheet's
+      // sticky footer before the tap.
       await tester.scrollUntilVisible(
-        find.text('Type it in'),
+        find.text('Upload a photo'),
         120,
         scrollable: find.byType(Scrollable).last,
       );
@@ -514,8 +516,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to your power'));
       await tester.pumpAndSettle();
+      // Scroll to the option below it, so "Type it in" clears the sheet's
+      // sticky footer before the tap.
       await tester.scrollUntilVisible(
-        find.text('Type it in'),
+        find.text('Upload a photo'),
         120,
         scrollable: find.byType(Scrollable).last,
       );
@@ -585,7 +589,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to your power'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Book a free eye test'));
+      await tester.tap(find.text('Book an eye test'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

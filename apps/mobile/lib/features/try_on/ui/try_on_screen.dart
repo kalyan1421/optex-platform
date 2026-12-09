@@ -32,6 +32,7 @@ import '../domain/try_on_asset.dart';
 import '../state/try_on_providers.dart';
 import '../try_on_strings.dart';
 import 'widgets/frame_carousel.dart';
+import '../../support/open_route.dart';
 
 enum _Phase { intro, starting, camera, cameraDenied, cameraUnavailable, photo }
 
@@ -1413,7 +1414,7 @@ class _FramePanel extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () =>
-                            context.push(Routes.productOf(asset.slug)),
+                            openRoute(context, Routes.productOf(asset.slug)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: on,
                           side: BorderSide(color: on.withValues(alpha: 0.4)),
@@ -1426,7 +1427,7 @@ class _FramePanel extends ConsumerWidget {
                       child: FilledButton(
                         onPressed: product.hasError
                             ? null
-                            : () => context.push(Routes.productOf(asset.slug)),
+                            : () => openRoute(context, Routes.productOf(asset.slug)),
                         child: const Text(
                           TryOnStrings.chooseFrame,
                           maxLines: 1,

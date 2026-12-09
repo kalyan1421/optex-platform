@@ -70,8 +70,8 @@ class AppointmentsScreen extends ConsumerWidget {
                       art: EmptyArt.appointments,
                       title: 'No appointments yet',
                       message:
-                          'Eye tests at Optex are free. Pick a branch and a '
-                          'time that suits you.',
+                          'Pick a branch and a time that suits you, and an '
+                          'optometrist will check your eyes.',
                       action: FilledButton.icon(
                         onPressed: () =>
                             context.push(Routes.appointmentBooking),

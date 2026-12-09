@@ -18,6 +18,7 @@ import '../state/notifications_providers.dart';
 import 'widgets/category_filter_bar.dart';
 import 'widgets/notification_tile.dart';
 import 'widgets/offline_banner.dart';
+import '../../support/open_route.dart';
 
 /// The in-app notification centre (SPEC-11 P0-11), grouped by day.
 ///
@@ -91,7 +92,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     final String? route = DeepLinks.resolve(notification.link);
     if (!mounted || route == null) return;
-    context.push(route);
+    openRoute(context, route);
   }
 
   Future<void> _markAllRead() async {

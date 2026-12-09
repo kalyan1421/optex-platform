@@ -229,7 +229,7 @@ void main() {
       contains('16,240'),
     );
     expect(find.byKey(const Key('bag-checkout')), findsOneWidget);
-    expect(find.textContaining('Add your address at checkout'), findsOneWidget);
+    expect(find.textContaining('your address'), findsOneWidget);
     // Promo codes are off at launch: no field.
     expect(find.text('Offers'), findsNothing);
 

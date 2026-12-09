@@ -9,6 +9,7 @@ import '../../support/fallback_back.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../state/account_deletion.dart';
+import '../../support/open_route.dart';
 
 /// Account deletion (App Store 5.1.1(v), Google Play account-deletion policy).
 ///
@@ -139,7 +140,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => context.push(Routes.orders),
+                    onPressed: () => openRoute(context, Routes.orders),
                     child: const Text('View my orders'),
                   ),
                 ),

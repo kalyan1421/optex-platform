@@ -192,7 +192,7 @@ class ShippingAddressFormState extends State<ShippingAddressForm> {
                 _Field(
                   fieldKey: const Key('address-name'),
                   controller: _name,
-                  label: isPickup ? 'Who is collecting' : 'Full name',
+                  label: 'Full name',
                   enabled: widget.enabled,
                   textCapitalization: TextCapitalization.words,
                   validator: (String? v) => _length(v, 2, 120, 'a name'),

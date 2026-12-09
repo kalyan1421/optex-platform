@@ -8,7 +8,6 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
-import '../../support/fallback_back.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
@@ -92,7 +91,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: fallbackBack(context, Routes.home),
+        // A tab root: the bottom bar is the way out, so no back arrow.
         title: const Text('Your orders'),
         actions: const <Widget>[
           HeaderActions(),

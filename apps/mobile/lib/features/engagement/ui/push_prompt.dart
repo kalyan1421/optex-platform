@@ -10,8 +10,8 @@ import '../state/push_providers.dart';
 /// point of asking in context rather than at launch.
 enum PushPromptReason {
   order(
-    'Get delivery updates?',
-    "We'll tell you when your order is confirmed, dispatched and on its way.",
+    'Get order updates?',
+    "We'll tell you when your order is confirmed and each time it moves along.",
   ),
   appointment(
     'Get appointment reminders?',

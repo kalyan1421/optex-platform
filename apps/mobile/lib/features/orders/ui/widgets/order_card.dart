@@ -151,7 +151,9 @@ class OrderCard extends StatelessWidget {
                   MetaLine(
                     key: const Key('order-card-cod-due'),
                     icon: PhosphorIconsRegular.money,
-                    text: 'Pay ${formatKes(order.totalKes)} on delivery',
+                    // The list response has no shipping block, so this
+                    // wording fits both delivery and branch collection.
+                    text: 'Pay ${formatKes(order.totalKes)} when you get it',
                     color: AppColors.info,
                     bold: true,
                   ),

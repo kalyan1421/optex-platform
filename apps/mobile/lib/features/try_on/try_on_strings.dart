@@ -46,7 +46,7 @@ class TryOnStrings {
   static const String productUnavailable = 'Price and ordering unavailable';
   static const String addToCart = 'Add to cart';
   static const String seeDetails = 'See details';
-  static const String chooseFrame = 'Choose this frame';
+  static const String chooseFrame = 'Choose frame';
   static const String back = 'Back';
   static const String bag = 'Bag';
   static const String frameSize = 'Frame size';

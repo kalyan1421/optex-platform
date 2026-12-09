@@ -132,7 +132,7 @@ void main() {
     );
     await settle(tester);
     expect(tester.takeException(), isNull);
-    expect(find.text('Book a free eye test'), findsOneWidget);
+    expect(find.text('Book an eye test'), findsOneWidget);
     expect(find.text('Visit a branch'), findsOneWidget);
     expect(find.textContaining('Achieng Otieno'), findsOneWidget);
   });

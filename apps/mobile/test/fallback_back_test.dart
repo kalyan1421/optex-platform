@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:optex_mobile/features/support/fallback_back.dart';
+import 'package:optex_mobile/features/support/open_route.dart';
 
 /// A screen opened by link is the only page on its stack, so it must still
 /// offer a way back — to its parent — instead of a dead end.
@@ -66,6 +67,91 @@ void main() {
       expect(find.text('Parent'), findsOneWidget);
     },
   );
+
+  // A page that opens over a tab shell (like Account) and links to a screen
+  // inside one of its tabs (like My prescriptions).
+  GoRouter shellRouter(String initial) => GoRouter(
+    initialLocation: initial,
+    routes: <RouteBase>[
+      GoRoute(
+        path: '/over',
+        builder: (BuildContext context, GoRouterState state) => Scaffold(
+          appBar: AppBar(title: const Text('Over')),
+          body: TextButton(
+            onPressed: () => openRoute(context, '/tab-child'),
+            child: const Text('open tab child'),
+          ),
+        ),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, StatefulNavigationShell shell) => shell,
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: '/home',
+                builder: (BuildContext context, GoRouterState state) =>
+                    Scaffold(
+                      appBar: AppBar(title: const Text('Home')),
+                      body: TextButton(
+                        onPressed: () => context.push('/over'),
+                        child: const Text('open over'),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: '/tab-child',
+                builder: (BuildContext context, GoRouterState state) =>
+                    Scaffold(
+                      appBar: AppBar(
+                        leading: fallbackBack(context, '/home'),
+                        title: const Text('Tab child'),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+
+  testWidgets('over the shell: a tab screen opens in its tab, no crash', (
+    WidgetTester t,
+  ) async {
+    await t.pumpWidget(MaterialApp.router(routerConfig: shellRouter('/home')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open over'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open tab child'));
+    await t.pumpAndSettle();
+
+    expect(t.takeException(), isNull);
+    expect(find.text('Tab child'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('opened cold over nothing: the arrow goes back to that page', (
+    WidgetTester t,
+  ) async {
+    await t.pumpWidget(MaterialApp.router(routerConfig: shellRouter('/over')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open tab child'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Tab child'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Over'), findsOneWidget);
+    expect(find.text('Tab child'), findsNothing);
+  });
 
   testWidgets('pushed: system back pops as usual', (WidgetTester t) async {
     await t.pumpWidget(MaterialApp.router(routerConfig: router('/parent')));

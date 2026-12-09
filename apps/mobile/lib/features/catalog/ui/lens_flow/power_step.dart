@@ -112,7 +112,7 @@ class PowerStep extends ConsumerWidget {
             child: _RadioCard(
               value: _eyeTest,
               icon: PhosphorIconsRegular.calendarPlus,
-              title: 'Book a free eye test',
+              title: 'Book an eye test',
               subtitle:
                   'Order now and get tested at an Optex branch. Your '
                   'lenses are made once we have your prescription.',

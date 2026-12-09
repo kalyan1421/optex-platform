@@ -225,7 +225,7 @@ class _AppointmentBookingScreenState
   }
 
   static String? _blurbFor(BookingStep step) => switch (step) {
-    BookingStep.branch => 'Eye tests at Optex are free at every branch.',
+    BookingStep.branch => 'Choose the branch you would like to visit.',
     BookingStep.service => null,
     BookingStep.date => 'All times are Nairobi time.',
     BookingStep.slot => null,

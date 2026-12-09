@@ -17,6 +17,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../domain/profile.dart';
 import '../state/account_providers.dart';
 import '../state/app_version.dart';
+import '../../support/open_route.dart';
 
 /// Account — `Routes.account`, opened from Home's avatar over the shell.
 ///
@@ -41,26 +42,26 @@ class AccountHubScreen extends ConsumerWidget {
                 _Row(
                   icon: AppIcons.prescription,
                   label: 'My prescriptions',
-                  detail: 'Written by our optometrists after your eye test',
-                  onTap: () => context.push(Routes.issuedPrescriptions),
+                  detail: 'Typed in, uploaded or from your eye test',
+                  onTap: () => openRoute(context, Routes.prescriptions),
                 ),
                 _Row(
                   icon: AppIcons.upload,
-                  label: 'Prescriptions you uploaded',
-                  detail: 'Add a prescription from another optician',
-                  onTap: () => context.push(Routes.prescriptions),
+                  label: 'Add a prescription',
+                  detail: 'Upload a photo from another optician',
+                  onTap: () => context.push(Routes.prescriptionUpload),
                 ),
                 _Row(
                   icon: AppIcons.calendar,
                   label: 'Book an eye test',
                   detail: 'Pick a branch and a time that suits you',
-                  onTap: () => context.push(Routes.appointmentBooking),
+                  onTap: () => openRoute(context, Routes.appointmentBooking),
                 ),
                 _Row(
                   icon: PhosphorIconsRegular.clipboardText,
                   label: 'Eye health form',
                   detail: 'Tell us about your eyes before your visit',
-                  onTap: () => context.push(Routes.eyeCare),
+                  onTap: () => openRoute(context, Routes.eyeCare),
                 ),
               ],
             ),
@@ -70,7 +71,7 @@ class AccountHubScreen extends ConsumerWidget {
                 _Row(
                   icon: AppIcons.orders,
                   label: 'Your orders',
-                  onTap: () => context.push(Routes.orders),
+                  onTap: () => openRoute(context, Routes.orders),
                 ),
                 _Row(
                   icon: AppIcons.wishlist,
@@ -264,7 +265,7 @@ class _QuickActions extends ConsumerWidget {
       _Quick(
         AppIcons.prescription,
         'Prescriptions',
-        Routes.issuedPrescriptions,
+        Routes.prescriptions,
       ),
       _Quick(AppIcons.calendar, 'Appointments', Routes.appointments),
       _Quick(AppIcons.pin, 'Addresses', Routes.addresses),
@@ -334,7 +335,7 @@ class _QuickTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: Key('account-quick-${action.label.toLowerCase()}'),
-          onTap: () => context.push(action.route),
+          onTap: () => openRoute(context, action.route),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               vertical: AppSpacing.md,

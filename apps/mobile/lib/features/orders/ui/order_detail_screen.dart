@@ -422,9 +422,24 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                '${item.quantity} × ${formatKes(item.unitPriceKes)}',
-                style: muted,
+              // The line total sits under the name, not beside it, so long
+              // frame names keep the full width of the card.
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '${item.quantity} × ${formatKes(item.unitPriceKes)}',
+                      style: muted,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    formatKes(item.lineTotalKes),
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
               // The lens choice and price frozen at checkout, as on web.
               if (item.lens != null) ...<Widget>[
@@ -456,13 +471,6 @@ class _ItemRow extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Text(
-          formatKes(item.lineTotalKes),
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w700,
           ),
         ),
       ],

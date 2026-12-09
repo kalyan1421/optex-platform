@@ -15,7 +15,9 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../catalog/domain/catalog_image.dart';
+import '../../../clinical/domain/nairobi_time.dart';
 import '../../../commerce/domain/lens_summary.dart';
+import '../../domain/order_tracking.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 
@@ -40,16 +42,18 @@ String paymentMethodLabel(String? method) => switch (method) {
   final String other => humanizeStatus(other),
 };
 
+// Order times are shown in Nairobi time, the same clock as tracking stamps
+// and appointments, whatever time zone the phone is set to.
 String formatOrderDate(DateTime? when) =>
-    when == null ? 'Date unavailable' : DateFormat('d MMM y').format(when);
+    when == null ? 'Date unavailable' : formatShortDate(when);
 
-String formatOrderDateTime(DateTime? when) => when == null
-    ? 'Date unavailable'
-    : DateFormat('d MMM y, HH:mm').format(when);
+String formatOrderDateTime(DateTime? when) =>
+    when == null ? 'Date unavailable' : formatStageStamp(when);
 
 /// "December 2026" — the heading over a month of order history.
-String formatOrderMonth(DateTime? when) =>
-    when == null ? 'Earlier' : DateFormat('MMMM y').format(when);
+String formatOrderMonth(DateTime? when) => when == null
+    ? 'Earlier'
+    : DateFormat('MMMM y').format(nairobiWallClock(when));
 
 /// The lens names on a line without the price — "Single vision + Anti-glare".
 /// The price is already inside the line total, so repeating it in a chip

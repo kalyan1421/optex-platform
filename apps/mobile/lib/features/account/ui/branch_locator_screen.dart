@@ -11,7 +11,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../../clinical/domain/nairobi_time.dart';
-import '../../support/fallback_back.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../domain/branch.dart';
@@ -97,7 +96,7 @@ class _BranchLocatorScreenState extends ConsumerState<BranchLocatorScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: fallbackBack(context, Routes.home),
+        // A tab root: the bottom bar is the way out, so no back arrow.
         title: const Text('Find a branch'),
         actions: const <Widget>[HeaderActions()],
       ),

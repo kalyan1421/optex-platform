@@ -60,7 +60,7 @@ void _offerEyeTest(BuildContext context) {
       title: 'Book your eye test',
       message:
           'Your lenses are made once we have your prescription. Pick a '
-          'branch and a time for your free eye test now, or book it later '
+          'branch and a time for your eye test now, or book it later '
           'from the Eye test tab.',
       secondaryLabel: 'Later',
       primaryLabel: 'Book now',
@@ -76,7 +76,7 @@ class LensFlowResult {
 
   final LensChoice choice;
 
-  /// The customer picked "Book a free eye test".
+  /// The customer picked "Book an eye test".
   final bool bookEyeTest;
 }
 

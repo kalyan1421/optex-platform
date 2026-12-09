@@ -53,7 +53,7 @@ DeliveryChoiceSummary deliveryChoiceSummary({
         icon: AppIcons.delivery,
         label: 'Deliver to',
         value: a == null
-            ? 'Add your address at checkout'
+            ? 'your address'
             : <String>[
                 a.title,
                 a.shipping.address,

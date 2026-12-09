@@ -86,13 +86,17 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
         order.paymentStatus != 'paid' &&
         !order.isCancelled) {
       if (widget.compact) return const SizedBox.shrink();
+      final bool pickup = order is OrderDetail && order.branchPickup != null;
       return _Shell(
         tone: AppColors.info,
         icon: PhosphorIconsRegular.money,
-        title: 'Pay ${formatKes(order.totalKes)} on delivery',
-        detail:
-            'Cash on delivery — have the amount ready when your order '
-            'arrives.',
+        title: pickup
+            ? 'Pay ${formatKes(order.totalKes)} when you collect'
+            : 'Pay ${formatKes(order.totalKes)} on delivery',
+        detail: pickup
+            ? 'Pay at the branch counter when you pick up your order.'
+            : 'Cash on delivery — have the amount ready when your order '
+                  'arrives.',
       );
     }
 

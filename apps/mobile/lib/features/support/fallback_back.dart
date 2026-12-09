@@ -13,11 +13,19 @@ import 'package:go_router/go_router.dart';
 /// whole page wherever it sits in it, so the one inside the arrow is enough;
 /// without it, back from a screen opened by a notification closed the app.
 ///
+/// A tab's screen opened from a page over the shell (Account → My
+/// prescriptions) is the first page on its tab's navigator, so the AppBar,
+/// which only looks at that navigator, draws no arrow. The router can still
+/// pop back to the page underneath, so the arrow does that.
+///
 /// Returns null outside a [GoRouter] (a screen rendered on its own, as widget
 /// tests do), where the AppBar's own default applies.
 Widget? fallbackBack(BuildContext context, String parent) {
   final GoRouter? router = GoRouter.maybeOf(context);
-  if (router == null || router.canPop()) return null;
+  if (router == null) return null;
+  // The AppBar draws its own arrow when this screen's navigator can pop.
+  if (Navigator.maybeOf(context)?.canPop() ?? false) return null;
+  if (router.canPop()) return BackButton(onPressed: router.pop);
   return PopScope(
     canPop: false,
     onPopInvokedWithResult: (bool didPop, Object? _) {

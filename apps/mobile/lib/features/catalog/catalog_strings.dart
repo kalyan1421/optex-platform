@@ -60,9 +60,12 @@ class CatalogStrings {
   static const String tryOnPromoBody =
       'See how a pair suits your face before you buy.';
   static const String tryOnPromoCta = 'Start try-on';
-  static const String eyeTestTitle = 'Book a free eye test';
+  // Eye test fees are not confirmed by the owner yet (consultation types are
+  // seeded at KES 0 as placeholders), so nothing here promises a free test.
+  static const String eyeTestTitle = 'Book an eye test';
   static const String eyeTestBody =
-      'Eye tests at Optex are free. Pick a branch and a time that suits you.';
+      'Pick a branch and a time that suits you, and an optometrist will '
+      'check your eyes.';
   static const String eyeTestCta = 'Book a test';
   static const String visitBranchTitle = 'Visit a branch';
   static const String visitBranchBody =

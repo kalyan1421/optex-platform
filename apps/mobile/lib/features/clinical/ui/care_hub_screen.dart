@@ -170,7 +170,7 @@ class _Hero extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
-                    'Free at Optex',
+                    'Eye care at Optex',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: onHero,
                       fontWeight: FontWeight.w700,
@@ -189,7 +189,7 @@ class _Hero extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Eye tests at Optex are free. Book one at a branch near you.',
+                  'Book an eye test with an optometrist at a branch near you.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: onHero.withValues(alpha: 0.85),
                   ),

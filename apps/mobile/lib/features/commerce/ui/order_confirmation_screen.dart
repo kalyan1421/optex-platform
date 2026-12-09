@@ -248,7 +248,13 @@ class _Confirmation extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        order.shipping!.oneLine,
+                        // Pickup orders carry the branch name in city and
+                        // county too (the web checkout does the same), so
+                        // the one line would repeat it. The address line
+                        // alone already names the branch.
+                        order.isPickup
+                            ? order.shipping!.address
+                            : order.shipping!.oneLine,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

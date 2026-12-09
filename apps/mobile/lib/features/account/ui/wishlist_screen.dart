@@ -16,6 +16,7 @@ import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../domain/wishlist_item.dart';
 import '../state/wishlist_providers.dart';
+import '../../support/open_route.dart';
 
 /// Saved frames (P1-1), as a two-column grid.
 ///
@@ -223,7 +224,7 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: canOpen
-              ? () => context.push(Routes.productOf(product.slug))
+              ? () => openRoute(context, Routes.productOf(product.slug))
               : null,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
@@ -331,7 +332,7 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
                     height: 36,
                     child: TextButton(
                       onPressed: () =>
-                          context.push(Routes.productOf(product.slug)),
+                          openRoute(context, Routes.productOf(product.slug)),
                       child: const Text('View frame'),
                     ),
                   ),
