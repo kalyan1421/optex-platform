@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../domain/clinical_json.dart' show parseDecimalCell, parseIntCell;
 import '../../domain/eye_record.dart';
 import '../../state/eye_care_providers.dart';
+import '../../../ui_kit/ui_kit.dart';
 import 'clinical_chrome.dart';
 
 /// Steps 1–3 of the intake form.
@@ -211,7 +212,7 @@ class _HistoryStepState extends ConsumerState<HistoryStep> {
         Text(
           'Tick everything that is true. It changes how we test you.',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -367,7 +368,7 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
       children: <Widget>[
         const InlineNotice(
           tone: StatusTone.muted,
-          icon: Icons.info_outline_rounded,
+          icon: AppIcons.info,
           message:
               'Copy these from your current glasses prescription. '
               'Leave anything blank if you are unsure — we will test it.',
@@ -396,7 +397,7 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
           'the reading boost on varifocals, and PD is the distance between '
           'your pupils in millimetres.',
           style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.lg),

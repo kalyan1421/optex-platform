@@ -11,6 +11,8 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/nairobi_time.dart';
 import '../domain/prescription.dart';
 import '../state/prescriptions_providers.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 
 /// Opens a prescription file.
 ///
@@ -90,12 +92,12 @@ class _PrescriptionViewerState extends ConsumerState<_PrescriptionViewer> {
           IconButton(
             tooltip: 'Reload',
             onPressed: async.isLoading ? null : _refresh,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(AppIcons.refresh),
           ),
         ],
       ),
       body: async.when(
-        loading: () => const AppLoading(label: 'Opening securely'),
+        loading: () => const _PageSkeleton(caption: 'Opening securely'),
         error: (Object error, StackTrace _) =>
             AppErrorView(error: error, onRetry: _refresh),
         data: (SignedDownload link) {
@@ -142,8 +144,8 @@ class _ImageView extends StatelessWidget {
                     ) {
                       if (progress == null) return child;
                       final int? total = progress.expectedTotalBytes;
-                      return AppLoading(
-                        label: total == null
+                      return _PageSkeleton(
+                        caption: total == null
                             ? 'Loading'
                             : '${((progress.cumulativeBytesLoaded / total) * 100).round()}%',
                       );
@@ -218,7 +220,9 @@ class _PdfViewState extends State<_PdfView> {
       return _PdfHandoff(link: widget.link, onRefresh: widget.onRefresh);
     }
     final PdfControllerPinch? controller = _controller;
-    if (controller == null) return const AppLoading(label: 'Loading PDF');
+    if (controller == null) {
+      return const _PageSkeleton(caption: 'Loading PDF');
+    }
     return Column(
       children: <Widget>[
         Expanded(
@@ -272,9 +276,9 @@ class _PdfHandoff extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Icon(
-            Icons.picture_as_pdf_outlined,
+            PhosphorIconsLight.filePdf,
             size: 56,
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -288,19 +292,19 @@ class _PdfHandoff extends StatelessWidget {
             'Your browser may keep a copy — close the tab when you are done.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
           FilledButton.icon(
             onPressed: () => _open(context),
-            icon: const Icon(Icons.open_in_new_rounded),
+            icon: const Icon(PhosphorIconsRegular.arrowSquareOut),
             label: const Text('Open in browser'),
           ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: onRefresh,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(AppIcons.refresh),
             label: const Text('Get a new link'),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -317,15 +321,15 @@ class _Expired extends StatelessWidget {
   final VoidCallback onRefresh;
 
   @override
-  Widget build(BuildContext context) => AppEmptyState(
+  Widget build(BuildContext context) => AnimatedEmptyState(
+    art: EmptyArt.prescriptions,
     title: 'That link has expired',
     message:
         'Prescription links last a minute for your safety. '
         'Fetch a new one to keep reading.',
-    icon: Icons.lock_clock_outlined,
     action: FilledButton.icon(
       onPressed: onRefresh,
-      icon: const Icon(Icons.refresh_rounded),
+      icon: const Icon(AppIcons.refresh),
       label: const Text('Get a new link'),
     ),
   );
@@ -345,9 +349,9 @@ class _ExpiryFooter extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           Icon(
-            Icons.shield_outlined,
+            AppIcons.shield,
             size: 14,
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: AppSpacing.xs),
           Flexible(
@@ -355,11 +359,50 @@ class _ExpiryFooter extends StatelessWidget {
               'Private link, valid for ${link.expiresIn} seconds. '
               'Nothing is saved to this phone.',
               style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A page-shaped shimmer while the signed link or the file itself loads.
+class _PageSkeleton extends StatelessWidget {
+  const _PageSkeleton({required this.caption});
+
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      label: caption,
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            const Flexible(
+              child: AspectRatio(
+                aspectRatio: 0.72,
+                child: Shimmer(child: ShimmerBox(radius: AppRadius.lg)),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ExcludeSemantics(
+              child: Text(
+                caption,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,90 +1,126 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 
 /// One cell of a prescription card.
 typedef RxCell = ({String label, String value});
 
-/// A read-only prescription grid, laid out the way an optician's card is.
+/// A compact, read-only prescription grid, laid out the way an optician's
+/// card is.
 ///
-/// Rows are eyes (OD then OS — right before left, as written on every
-/// prescription in the world), columns are measurements. Rendered as a real
-/// table rather than a wrapped list of chips so a customer can check their own
-/// numbers against the paper in their hand without hunting.
+/// Rows are eyes (right before left, as written on every prescription in the
+/// world), columns are measurements. A real table rather than a wrap of chips
+/// so a customer can check their numbers against the paper in their hand.
 ///
-/// Scrolls horizontally on purpose: five columns do not fit a 360 px phone at a
-/// legible size, and shrinking the text on a clinical value to make it fit is
-/// the wrong trade.
+/// Columns that are blank for both eyes are dropped by default — a distance
+/// prescription with no ADD reads better as four columns than as five with a
+/// row of dashes — so SPH, CYL, AXIS, ADD and PD fit a 375 px phone without
+/// scrolling.
 class MeasurementTable extends StatelessWidget {
   const MeasurementTable({
     super.key,
     required this.columns,
     required this.rightEye,
     required this.leftEye,
+    this.keepEmptyColumns = false,
   });
 
   /// Column headings, e.g. `SPH`, `CYL`, `AXIS`, `ADD`, `PD`.
   final List<String> columns;
 
-  /// Values for OD, same length and order as [columns]. An em dash for blanks.
+  /// Values for the right eye (OD), same length and order as [columns]. An em
+  /// dash for blanks.
   final List<String> rightEye;
 
-  /// Values for OS.
+  /// Values for the left eye (OS).
   final List<String> leftEye;
+
+  /// Show a column even when both eyes are blank in it.
+  final bool keepEmptyColumns;
+
+  static const String _blank = '—';
+
+  String _at(List<String> values, int i) => i < values.length ? values[i] : '—';
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final List<int> shown = <int>[
+      for (int i = 0; i < columns.length; i++)
+        if (keepEmptyColumns ||
+            _at(rightEye, i) != _blank ||
+            _at(leftEye, i) != _blank)
+          i,
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
+
     final TextStyle? head = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.outline,
+      color: theme.colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.6,
     );
-    final TextStyle? cell = theme.textTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.w600,
+    final TextStyle? cell = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w700,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
+    final TextStyle? eye = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: theme.colorScheme.primary,
+    );
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        headingRowHeight: 34,
-        dataRowMinHeight: 38,
-        dataRowMaxHeight: 44,
-        horizontalMargin: 0,
-        columnSpacing: AppSpacing.lg,
-        dividerThickness: 0.5,
-        columns: <DataColumn>[
-          DataColumn(label: Text('EYE', style: head)),
-          for (final String column in columns)
-            DataColumn(label: Text(column, style: head)),
-        ],
-        rows: <DataRow>[
-          _row(context, 'Right (OD)', rightEye, cell),
-          _row(context, 'Left (OS)', leftEye, cell),
+    Widget value(String text, TextStyle? style) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: FittedBox(
+        // Only ever shrinks, and only for an unusually long value on a narrow
+        // phone; at 375 px a normal prescription renders at full size.
+        fit: BoxFit.scaleDown,
+        child: Text(text, style: style, maxLines: 1),
+      ),
+    );
+
+    TableRow row(String label, String semantics, List<String> values) =>
+        TableRow(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Semantics(
+                label: semantics,
+                excludeSemantics: true,
+                child: value(label, eye),
+              ),
+            ),
+            for (final int i in shown) value(_at(values, i), cell),
+          ],
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const <int, TableColumnWidth>{0: IntrinsicColumnWidth()},
+        defaultColumnWidth: const FlexColumnWidth(),
+        border: TableBorder(
+          horizontalInside: BorderSide(color: theme.dividerColor, width: 0.5),
+        ),
+        children: <TableRow>[
+          TableRow(
+            children: <Widget>[
+              value('EYE', head),
+              for (final int i in shown) value(columns[i], head),
+            ],
+          ),
+          row('Right', 'Right eye (OD)', rightEye),
+          row('Left', 'Left eye (OS)', leftEye),
         ],
       ),
     );
   }
-
-  DataRow _row(
-    BuildContext context,
-    String label,
-    List<String> values,
-    TextStyle? cell,
-  ) => DataRow(
-    cells: <DataCell>[
-      DataCell(
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ),
-      for (int i = 0; i < columns.length; i++)
-        DataCell(Text(i < values.length ? values[i] : '—', style: cell)),
-    ],
-  );
 }
 
 /// Formats an optional measurement for display.

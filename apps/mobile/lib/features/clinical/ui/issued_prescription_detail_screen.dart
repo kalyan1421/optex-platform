@@ -13,7 +13,10 @@ import '../state/issued_prescriptions_providers.dart';
 import 'issued_prescriptions_screen.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
+import 'widgets/rx_source.dart';
 import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 
 /// One issued prescription (CR-01 R5): the full grid, VA, recommendations,
 /// who signed it, and "Use this prescription" to shop for lenses.
@@ -33,16 +36,20 @@ class IssuedPrescriptionDetailScreen extends ConsumerWidget {
         title: const Text('Prescription'),
       ),
       body: async.when(
-        loading: () => const AppLoading(label: 'Loading prescription'),
+        loading: () => const ClinicalListSkeleton(
+          count: 2,
+          cardHeight: 220,
+          label: 'Loading prescription',
+        ),
         error: (Object error, StackTrace _) => AppErrorView(
           error: error,
           onRetry: () => ref.invalidate(issuedPrescriptionProvider(id)),
         ),
         data: (IssuedPrescription? rx) => rx == null
-            ? const AppEmptyState(
+            ? const AnimatedEmptyState(
+                art: EmptyArt.prescriptions,
                 title: 'Prescription not found',
                 message: 'It may have been removed from your account.',
-                icon: Icons.search_off_outlined,
               )
             : _Detail(rx: rx),
       ),
@@ -59,29 +66,49 @@ class _Detail extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final TextStyle? muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.outline,
+      color: theme.colorScheme.onSurfaceVariant,
     );
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
         ClinicalCard(
-          title: rx.number,
-          trailing: IssuedStatusPill(rx: rx),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (rx.patientName != null)
+              RxCardHeader(
+                source: RxSource.issued,
+                status: IssuedStatusPill(rx: rx),
+                title: rx.number,
+                large: true,
+              ),
+              if (rx.patientName != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.xs),
                 Text(rx.patientName!, style: theme.textTheme.titleSmall),
-              Text(
-                'Issued ${formatLongDate(rx.signedAt)} by ${rx.issuedByName}',
-                style: muted,
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              DetailRow(
+                label: 'Issued',
+                value: formatLongDate(rx.signedAt),
+                icon: AppIcons.calendar,
               ),
-              Text(
-                'Reg. No. ${rx.issuedByRegistration ?? 'not recorded'}',
-                style: muted,
+              DetailRow(
+                label: 'Optometrist',
+                value:
+                    '${rx.issuedByName}\n'
+                    'Reg. No. ${rx.issuedByRegistration ?? 'not recorded'}',
+                icon: AppIcons.user,
               ),
-              if (rx.branch != null) Text(rx.branch!.name, style: muted),
-              Text('Valid until ${rx.validUntil}', style: muted),
+              if (rx.branch != null)
+                DetailRow(
+                  label: 'Branch',
+                  value: rx.branch!.name,
+                  icon: AppIcons.pin,
+                ),
+              DetailRow(
+                label: 'Valid until',
+                value: rx.validUntil,
+                icon: AppIcons.clock,
+              ),
               const SizedBox(height: AppSpacing.md),
               IssuedRxTable(rx: rx),
               const SizedBox(height: AppSpacing.sm),
@@ -107,10 +134,11 @@ class _Detail extends StatelessWidget {
         ],
         if (rx.isSuperseded) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          Text(
-            'Your optometrist amended this prescription. Use the newer one in '
-            'your list.',
-            style: theme.textTheme.bodyMedium,
+          const InlineNotice(
+            tone: StatusTone.muted,
+            message:
+                'Your optometrist amended this prescription. Use the newer '
+                'one in your list.',
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
@@ -119,7 +147,7 @@ class _Detail extends StatelessWidget {
             // A lens configurator is being built separately; until it reads
             // this, the customer lands on the eyeglasses listing.
             onPressed: () => context.push(Routes.categoryOf('eyeglasses')),
-            icon: const Icon(Icons.shopping_bag_outlined),
+            icon: const Icon(AppIcons.eyeglasses),
             label: const Text('Use this prescription'),
           ),
         const SizedBox(height: AppSpacing.sm),
@@ -180,7 +208,7 @@ class _PdfButtonState extends ConsumerState<_PdfButton> {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: _busy ? null : _open,
-      icon: const Icon(Icons.picture_as_pdf_outlined),
+      icon: const Icon(PhosphorIconsRegular.filePdf),
       label: Text(_busy ? 'Preparing PDF…' : 'Download / share PDF'),
     );
   }

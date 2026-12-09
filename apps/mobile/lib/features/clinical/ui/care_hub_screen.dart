@@ -97,7 +97,7 @@ class CareHubScreen extends ConsumerWidget {
                 _RecordRow(
                   icon: AppIcons.upload,
                   title: 'My prescriptions',
-                  body: 'The ones you have sent us',
+                  body: 'Issued, uploaded and typed in, in one place',
                   onTap: () => context.push(Routes.prescriptions),
                 ),
                 _RecordRow(
