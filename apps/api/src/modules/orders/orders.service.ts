@@ -112,6 +112,28 @@ const TRACKING_STAGES: { key: TrackingStageView['key']; label: string }[] = [
   { key: 'delivered', label: 'Delivered' },
 ];
 
+/**
+ * Branch-pickup orders use the same four statuses, but "dispatched" means the
+ * order is on its way to the collecting branch and "delivered" means the
+ * customer collected it. Only the wording changes; the keys stay the same.
+ * Labels stay short: the app's progress bar fits about 12 characters.
+ */
+const PICKUP_STAGE_LABELS: Partial<Record<TrackingStageView['key'], string>> = {
+  dispatched: 'On its way',
+  delivered: 'Collected',
+};
+
+/** True when the order's shipping block records a branch pickup. */
+function isBranchPickup(shipping: unknown): boolean {
+  if (!shipping || typeof shipping !== 'object') return false;
+  const s = shipping as Record<string, unknown>;
+  return (
+    s.deliveryOption === 'pickup' ||
+    (typeof s.pickupBranchId === 'string' && s.pickupBranchId.length > 0) ||
+    (typeof s.address === 'string' && s.address.startsWith('Collect at Optex'))
+  );
+}
+
 /** Maps an `order_status` value to its position in the tracking timeline. */
 const STATUS_TO_STAGE_INDEX: Record<string, number> = {
   // pending_payment sits "before" Received in the timeline (index -1 → nothing lit)
@@ -652,7 +674,7 @@ export class OrdersService {
 
     const { data, error } = await this.supabase.client
       .from('orders')
-      .select('id, order_number, status, payment_status, customer_id')
+      .select('id, order_number, status, payment_status, customer_id, shipping')
       .eq('id', orderId)
       .maybeSingle();
     if (error) throw toHttpException(error);
@@ -664,6 +686,7 @@ export class OrdersService {
       status: string;
       payment_status: string;
       customer_id: string;
+      shipping: unknown;
     };
     if (row.customer_id !== customer.id) {
       throw new NotFoundException('Order not found.');
@@ -676,11 +699,12 @@ export class OrdersService {
     const historyRows = await this.loadStatusHistory(row.id);
     const reachedAt = firstReachedAt(historyRows);
 
+    const pickup = isBranchPickup(row.shipping);
     const stages: TrackingStageView[] = TRACKING_STAGES.map((stage, idx) => {
       const completed = !cancelled && idx <= currentIndex;
       return {
         key: stage.key,
-        label: stage.label,
+        label: (pickup && PICKUP_STAGE_LABELS[stage.key]) || stage.label,
         completed,
         current: !cancelled && idx === currentIndex,
         at: completed ? (reachedAt[stage.key] ?? null) : null,

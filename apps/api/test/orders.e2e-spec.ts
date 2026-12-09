@@ -50,6 +50,7 @@ describe('Order history, detail and tracking (e2e)', () => {
     orderNumber: string,
     status: string,
     paymentStatus = 'paid',
+    shipping: Record<string, unknown> = { name: 'E2E Tester', city: 'Nairobi' },
   ): Promise<string> {
     await db.from('orders').delete().eq('order_number', orderNumber);
     const { data, error } = await db
@@ -67,7 +68,7 @@ describe('Order history, detail and tracking (e2e)', () => {
         // The exact column the tracking-page bug selected instead of this one
         // (`shipping_address`) does not exist — this insert would itself fail
         // if that regression ever came back to the schema.
-        shipping: { name: 'E2E Tester', city: 'Nairobi' },
+        shipping,
       })
       .select('id')
       .single();
@@ -108,6 +109,13 @@ describe('Order history, detail and tracking (e2e)', () => {
     await seedOrder('E2E-ORDERS-RECEIVED', 'received');
     await seedOrder('E2E-ORDERS-DISPATCHED', 'dispatched');
     await seedOrder('E2E-ORDERS-CANCELLED', 'cancelled');
+    await seedOrder('E2E-ORDERS-PICKUP', 'dispatched', 'pending', {
+      name: 'E2E Tester',
+      address: 'Collect at Optex E2E Branch',
+      city: 'E2E Branch',
+      county: 'E2E Branch',
+      deliveryOption: 'pickup',
+    });
   });
 
   afterAll(async () => {
@@ -220,6 +228,32 @@ describe('Order history, detail and tracking (e2e)', () => {
       expect(byKey.dispatched.completed).toBe(true);
       expect(byKey.dispatched.current).toBe(true);
       expect(byKey.delivered.completed).toBe(false);
+    });
+
+    it('words the last two stages for collection on a branch-pickup order', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/orders/${orderIds['E2E-ORDERS-PICKUP']}/tracking`)
+        .set(auth(token))
+        .expect(200);
+
+      const labels = res.body.stages.map((s: { key: string; label: string }) => [s.key, s.label]);
+      expect(labels).toEqual([
+        ['received', 'Received'],
+        ['processing', 'Processing'],
+        ['dispatched', 'On its way'],
+        ['delivered', 'Collected'],
+      ]);
+      // Delivered orders keep the original wording.
+      const delivered = await request(app.getHttpServer())
+        .get(`/api/orders/${orderIds['E2E-ORDERS-DISPATCHED']}/tracking`)
+        .set(auth(token))
+        .expect(200);
+      expect(delivered.body.stages.map((s: { label: string }) => s.label)).toEqual([
+        'Received',
+        'Processing',
+        'Dispatched',
+        'Delivered',
+      ]);
     });
 
     it('lights no stage for a cancelled order', async () => {
