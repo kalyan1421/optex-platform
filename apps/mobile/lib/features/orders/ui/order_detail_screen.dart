@@ -12,6 +12,7 @@ import 'widgets/buy_again_button.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/pending_payment_card.dart';
+import '../../support/fallback_back.dart';
 
 /// One order in full — `Routes.orderDetail` (`/orders/:id`).
 ///
@@ -45,15 +46,8 @@ class OrderDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(async.value?.orderNumber ?? 'Order'),
-        leading: context.canPop()
-            ? null
-            // Cold deep link: there is nothing to pop back to, so send the
-            // customer to their history rather than leaving a dead-end screen.
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => context.go(Routes.orders),
-                tooltip: 'My orders',
-              ),
+        // Cold deep link: back goes to their history, not out of the app.
+        leading: fallbackBack(context, Routes.orders),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -128,7 +122,16 @@ class _Body extends StatelessWidget {
               DetailRow(label: 'Delivery', value: formatKes(order.shippingKes)),
               const Divider(height: AppSpacing.lg),
               DetailRow(
-                label: 'Total paid',
+                // Cash on delivery and unpaid online orders have not been
+                // paid yet; "Total paid" read as if they had.
+                label:
+                    const <String>{
+                      'paid',
+                      'partially_refunded',
+                      'refunded',
+                    }.contains(order.paymentStatus)
+                    ? 'Total paid'
+                    : 'Total',
                 value: formatKes(order.totalKes),
                 emphasised: true,
               ),

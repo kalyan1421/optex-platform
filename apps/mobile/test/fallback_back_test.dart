@@ -53,4 +53,29 @@ void main() {
     expect(find.text('Parent'), findsOneWidget);
     expect(find.text('Child'), findsNothing);
   });
+
+  testWidgets(
+    'opened cold: system back goes to the parent, not out of the app',
+    (WidgetTester t) async {
+      await t.pumpWidget(MaterialApp.router(routerConfig: router('/child')));
+      await t.pumpAndSettle();
+
+      final bool handled = await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(handled, isTrue);
+      expect(find.text('Parent'), findsOneWidget);
+    },
+  );
+
+  testWidgets('pushed: system back pops as usual', (WidgetTester t) async {
+    await t.pumpWidget(MaterialApp.router(routerConfig: router('/parent')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open child'));
+    await t.pumpAndSettle();
+
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Parent'), findsOneWidget);
+    expect(find.text('Child'), findsNothing);
+  });
 }

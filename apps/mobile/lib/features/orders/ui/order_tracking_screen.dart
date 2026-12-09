@@ -11,6 +11,7 @@ import 'widgets/async_view.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/tracking_timeline.dart';
+import '../../support/fallback_back.dart';
 
 /// Order tracking — `Routes.orderTracking` (`/orders/:id/tracking`).
 ///
@@ -46,14 +47,9 @@ class OrderTrackingScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Track order'),
-        leading: context.canPop()
-            ? null
-            // Opened cold from `optex://…`: pop would exit the app.
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => context.go(Routes.orders),
-                tooltip: 'My orders',
-              ),
+        // Opened cold (a link, or "Track order" after checkout): back goes to
+        // their history, not out of the app.
+        leading: fallbackBack(context, Routes.orders),
       ),
       body: SafeArea(
         child: RefreshIndicator(

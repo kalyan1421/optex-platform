@@ -129,10 +129,14 @@ class _AppointmentBookingScreenState
     }
 
     return PopScope(
-      canPop: draft.step == BookingStep.branch,
+      // On the first step with nothing under it (opened by link), system back
+      // would close the app, so it goes through [_close] instead.
+      canPop:
+          draft.step == BookingStep.branch &&
+          (GoRouter.maybeOf(context)?.canPop() ?? true),
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (didPop) return;
-        controller.back();
+        if (!controller.back()) _close();
       },
       child: Scaffold(
         appBar: AppBar(

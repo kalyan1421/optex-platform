@@ -9,10 +9,20 @@ import 'package:go_router/go_router.dart';
 /// there is something to pop it returns null and the normal arrow shows; when
 /// there is not, the arrow goes to [parent] instead of leaving a dead end.
 ///
+/// Android's system back follows the arrow too. A [PopScope] applies to its
+/// whole page wherever it sits in it, so the one inside the arrow is enough;
+/// without it, back from a screen opened by a notification closed the app.
+///
 /// Returns null outside a [GoRouter] (a screen rendered on its own, as widget
 /// tests do), where the AppBar's own default applies.
 Widget? fallbackBack(BuildContext context, String parent) {
   final GoRouter? router = GoRouter.maybeOf(context);
   if (router == null || router.canPop()) return null;
-  return BackButton(onPressed: () => router.go(parent));
+  return PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (bool didPop, Object? _) {
+      if (!didPop) router.go(parent);
+    },
+    child: BackButton(onPressed: () => router.go(parent)),
+  );
 }

@@ -26,6 +26,7 @@ import 'widgets/wishlist_button.dart';
 import 'widgets/section_header.dart';
 import 'widgets/star_rating.dart';
 import 'widgets/stock_notice.dart';
+import '../../support/fallback_back.dart';
 
 /// `/product/:slug` — the product detail page.
 ///
@@ -57,9 +58,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
         // The product route sits at the root of the Shop tab, so arriving by
         // `go` (back from sign-in, a deep link, a push notification) leaves
         // nothing to pop and no arrow at all. Give those a way back to Shop.
-        leading: context.canPop()
-            ? null
-            : BackButton(onPressed: () => context.go(Routes.shop)),
+        leading: fallbackBack(context, Routes.shop),
         title: Text(
           product.value?.name ?? CatalogStrings.productTitle,
           maxLines: 1,

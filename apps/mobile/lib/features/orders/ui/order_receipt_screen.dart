@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/models/money.dart';
@@ -10,6 +9,7 @@ import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/async_view.dart';
 import 'widgets/order_chrome.dart';
+import '../../support/fallback_back.dart';
 
 /// The business block every receipt quotes; same as the storefront's
 /// `apps/web/lib/business.js`.
@@ -91,13 +91,7 @@ class OrderReceiptScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Receipt'),
-        leading: context.canPop()
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => context.go(Routes.orderDetailOf(orderId)),
-                tooltip: 'Order',
-              ),
+        leading: fallbackBack(context, Routes.orderDetailOf(orderId)),
         actions: <Widget>[
           if (order != null)
             Builder(

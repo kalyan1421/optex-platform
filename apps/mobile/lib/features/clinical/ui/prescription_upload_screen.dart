@@ -66,9 +66,18 @@ class _PrescriptionUploadScreenState
       // An upload in flight is not cancellable from here — it lives in the
       // controller and continues regardless — but leaving mid-upload looks
       // like cancelling, so confirm the intent rather than let it surprise.
-      canPop: state.phase != UploadPhase.uploading,
+      //
+      // With nothing under it (opened by link), system back would close the
+      // app, so it goes through [_close] instead.
+      canPop:
+          state.phase != UploadPhase.uploading &&
+          (GoRouter.maybeOf(context)?.canPop() ?? true),
       onPopInvokedWithResult: (bool didPop, Object? _) async {
         if (didPop) return;
+        if (state.phase != UploadPhase.uploading) {
+          _close();
+          return;
+        }
         final bool leave = await _confirmLeave(context) ?? false;
         if (leave && context.mounted) _close();
       },

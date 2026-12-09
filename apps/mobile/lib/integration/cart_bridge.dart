@@ -64,7 +64,9 @@ AddToCartHandler buildAddToCartHandler(Ref ref) {
           ? Routes.productOf(intent.slug)
           : current;
 
-      router.go('${Routes.login}?from=${Uri.encodeComponent(target)}');
+      // Pushed, not `go`: replacing the stack left nothing under sign-in, so
+      // Android's back closed the app instead of returning to the product.
+      router.push('${Routes.login}?from=${Uri.encodeComponent(target)}');
       return;
     }
 
