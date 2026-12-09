@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/money.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/checkout_draft.dart';
 import '../../domain/delivery_options.dart';
 
@@ -53,7 +54,7 @@ class ZoneDeliveryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

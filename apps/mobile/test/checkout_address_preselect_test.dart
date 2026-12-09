@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/features/commerce/domain/checkout_draft.dart';
 import 'package:optex_mobile/features/commerce/domain/order.dart';
-import 'package:optex_mobile/features/commerce/state/checkout_providers.dart';
 import 'package:optex_mobile/features/commerce/ui/checkout_screen.dart';
-import 'package:optex_mobile/features/commerce/ui/widgets/shipping_address_form.dart';
+
+import 'support/checkout_harness.dart';
 
 SavedAddress _addr(String id, String street, {bool isDefault = false}) =>
     SavedAddress(
@@ -63,60 +62,30 @@ void main() {
     });
   });
 
-  group('ShippingAddressForm preselect', () {
-    Future<GlobalKey<ShippingAddressFormState>> pump(
-      WidgetTester tester, {
-      required List<SavedAddress> saved,
-      String? lastUsed,
-    }) async {
-      final GlobalKey<ShippingAddressFormState> key =
-          GlobalKey<ShippingAddressFormState>();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            savedAddressesProvider.overrideWith((Ref ref) async => saved),
-            lastUsedAddressIdProvider.overrideWith((Ref ref) async => lastUsed),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: ShippingAddressForm(
-                  key: key,
-                  delivery: DeliveryOption.values.firstWhere(
-                    (DeliveryOption d) => d != DeliveryOption.pickup,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      return key;
-    }
-
-    testWidgets('fills the form from the default saved address', (
+  // The redesigned checkout shows saved addresses as cards. The intent is the
+  // same as when they were chips: the default is chosen for the customer,
+  // else the one they used last, and with none saved the form is open.
+  group('checkout preselects a saved address', () {
+    testWidgets('chooses the default saved address, wherever it sits', (
       WidgetTester tester,
     ) async {
-      final GlobalKey<ShippingAddressFormState> key = await pump(
+      await pumpCheckout(
         tester,
         saved: <SavedAddress>[
           _addr('work', '1 Moi Ave'),
           _addr('home', '3 Ngong Rd', isDefault: true),
         ],
       );
-      expect(find.text('3 Ngong Rd'), findsOneWidget);
-      expect(key.currentState!.selectedAddressId, 'home');
-      final ChoiceChip chip = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, 'home'),
-      );
-      expect(chip.selected, isTrue);
+      expect(selected(tester, 'saved-address-home'), isTrue);
+      expect(selected(tester, 'saved-address-work'), isFalse);
+      // Nothing to type: the card is the address.
+      expect(find.byKey(const Key('address-street')), findsNothing);
     });
 
     testWidgets('uses the last-used address when none is default', (
       WidgetTester tester,
     ) async {
-      final GlobalKey<ShippingAddressFormState> key = await pump(
+      await pumpCheckout(
         tester,
         saved: <SavedAddress>[
           _addr('work', '1 Moi Ave'),
@@ -124,19 +93,34 @@ void main() {
         ],
         lastUsed: 'home',
       );
-      expect(find.text('3 Ngong Rd'), findsOneWidget);
-      expect(key.currentState!.selectedAddressId, 'home');
+      expect(selected(tester, 'saved-address-home'), isTrue);
+      expect(selected(tester, 'saved-address-work'), isFalse);
     });
 
-    testWidgets('leaves the form empty with no saved addresses', (
+    testWidgets('opens an empty form with no saved addresses', (
       WidgetTester tester,
     ) async {
-      final GlobalKey<ShippingAddressFormState> key = await pump(
-        tester,
-        saved: const <SavedAddress>[],
+      await pumpCheckout(tester);
+      expect(find.byKey(const Key('saved-address-home')), findsNothing);
+      expect(find.byKey(const Key('checkout-new-address')), findsNothing);
+      expect(find.byKey(const Key('address-street')), findsOneWidget);
+      final TextFormField street = tester.widget<TextFormField>(
+        find.byKey(const Key('address-street')),
       );
-      expect(key.currentState!.selectedAddressId, isNull);
-      expect(find.byType(ChoiceChip), findsNothing);
+      expect(street.controller!.text, isEmpty);
+    });
+
+    testWidgets('"Add a new address" swaps the card for the form', (
+      WidgetTester tester,
+    ) async {
+      await pumpCheckout(
+        tester,
+        saved: <SavedAddress>[_addr('home', '3 Ngong Rd', isDefault: true)],
+      );
+      await tester.tap(find.byKey(const Key('checkout-new-address')));
+      await tester.pumpAndSettle();
+      expect(selected(tester, 'saved-address-home'), isFalse);
+      expect(find.byKey(const Key('address-street')), findsOneWidget);
     });
   });
 

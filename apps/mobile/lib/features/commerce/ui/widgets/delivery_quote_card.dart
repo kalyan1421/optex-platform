@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/money.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/lens_summary.dart';
 
 /// The server's delivery quote: fee (or free), progress to free delivery and
@@ -29,7 +30,7 @@ class DeliveryQuoteCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

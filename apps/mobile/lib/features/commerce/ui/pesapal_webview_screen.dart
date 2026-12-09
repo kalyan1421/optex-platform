@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/ui_kit.dart';
 
 /// Whether [url] is the payment provider handing the customer back to us —
 /// the signal to close the webview and ask the server for the verdict.
@@ -117,7 +118,7 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
       appBar: AppBar(
         title: const Text('Secure payment'),
         leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
+          icon: const Icon(AppIcons.close),
           tooltip: 'Close',
           onPressed: _close,
         ),

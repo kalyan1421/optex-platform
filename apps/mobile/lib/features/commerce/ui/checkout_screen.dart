@@ -10,25 +10,32 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/cart.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/delivery_options.dart';
+import '../domain/money_row.dart';
 import '../domain/order.dart';
 import '../domain/payment_attempt.dart';
+import '../domain/payments_config.dart';
 import '../state/cart_providers.dart';
 import '../state/checkout_providers.dart';
 import '../state/payment_providers.dart';
 import 'pesapal_webview_screen.dart';
+import 'widgets/delivery_choice.dart';
 import 'widgets/delivery_quote_card.dart';
-import 'widgets/zone_delivery_card.dart';
 import 'widgets/money_summary.dart';
 import 'widgets/payment_method_picker.dart';
 import 'widgets/payment_panel.dart';
+import 'widgets/pickup_pickers.dart';
+import 'widgets/product_thumbnail.dart';
+import 'widgets/selectable_card.dart';
 import 'widgets/shipping_address_form.dart';
 import 'widgets/test_mode_banner.dart';
-import '../domain/payments_config.dart';
+import 'widgets/zone_delivery_card.dart';
 
-/// Checkout, in two stages: fill the form, then pay for the order it created.
+/// Checkout, in two stages: choose and place the order, then pay for it.
 ///
 /// The stage is decided by one thing — whether an order exists — and that
 /// decision lives in [CheckoutController], not here. Which is why nothing on
@@ -96,6 +103,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         _snack('Choose the branch you want to collect from.');
       } else if (form?.isMissingStation ?? false) {
         _snack('Choose the pickup station you want to collect from.');
+      } else {
+        _snack('Please check the details marked in red.');
       }
       return;
     }
@@ -113,6 +122,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         .placeOrder(
           address,
           pickupStationId: form?.selectedStationId,
+          pickupBranchId: form?.selectedBranchId,
           sameDay: sameDay,
         );
     if (order == null || !mounted) return;
@@ -313,6 +323,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     final bool paymentInFlight =
         attempt.phase == PaymentPhase.initiating ||
         attempt.phase == PaymentPhase.pending;
+    final Cart? formCart = checkout.order == null ? cartAsync.value : null;
 
     return PopScope(
       // Leaving mid-payment is allowed — the order and the attempt both
@@ -325,13 +336,30 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         _confirmLeaveDuringPayment();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Checkout')),
+        appBar: AppBar(
+          leading: Navigator.of(context).canPop()
+              ? IconButton(
+                  tooltip: 'Back',
+                  icon: const Icon(AppIcons.back),
+                  // maybePop, so the PopScope above still gets its say.
+                  onPressed: () => Navigator.of(context).maybePop(),
+                )
+              : null,
+          title: Text(checkout.order == null ? 'Checkout' : 'Payment'),
+        ),
         body: Column(
           children: <Widget>[
             const TestModeBanner(),
             Expanded(child: _body(checkout, attempt, cartAsync)),
           ],
         ),
+        bottomNavigationBar: formCart == null || formCart.isEmpty
+            ? null
+            : _PlaceOrderBar(
+                cart: formCart,
+                checkout: checkout,
+                onPlaceOrder: _placeOrder,
+              ),
       ),
     );
   }
@@ -369,47 +397,95 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                 : null,
           )
         : cartAsync.when(
-            loading: () => const AppLoading(label: 'Loading your cart…'),
+            loading: () => const _CheckoutSkeleton(),
             error: (Object error, StackTrace stack) => AppErrorView(
               error: error,
               onRetry: () =>
                   ref.read(cartControllerProvider.notifier).refresh(),
             ),
             data: (Cart cart) => cart.isEmpty
-                ? AppEmptyState(
+                ? AnimatedEmptyState(
+                    art: EmptyArt.cart,
                     title: 'Nothing to check out',
                     message:
-                        'Your cart is empty. Add something from the '
-                        'shop and come back.',
-                    icon: Icons.shopping_bag_outlined,
+                        'Your bag is empty. Add a frame you like and come '
+                        'back here to finish.',
                     action: FilledButton(
                       onPressed: () => context.go(Routes.shop),
-                      child: const Text('Start shopping'),
+                      child: const Text('Browse frames'),
                     ),
                   )
-                : _FormStage(
-                    formKey: _formKey,
-                    cart: cart,
-                    checkout: checkout,
-                    onPlaceOrder: _placeOrder,
-                  ),
+                : _FormStage(formKey: _formKey, cart: cart, checkout: checkout),
           );
   }
 }
 
-/// Stage one: where it goes, how it is paid for, and the button that commits.
+/// The delivery fee the summary shows, so the total includes it.
+///
+/// Zone-priced choices use the zone rules the server applies (mirrored in
+/// [DeliveryOptions.feeFor] and pinned by tests); otherwise the cart's own
+/// server quote — flat fee, free over the threshold, free collection. Null
+/// when a station has not been picked yet, so no fee can be named.
+num? checkoutDeliveryFee({
+  required Cart cart,
+  required CheckoutState checkout,
+  required DeliveryOptions zones,
+}) {
+  final bool zonePriced =
+      zones.hasZones &&
+      (checkout.delivery == DeliveryOption.station ||
+          (checkout.delivery == DeliveryOption.delivery &&
+              zones.zoneForCounty(checkout.county) != null));
+  if (zonePriced) {
+    return zones.feeFor(
+      option: checkout.delivery,
+      subtotalKes: cart.subtotalKes,
+      county: checkout.county,
+      stationId: checkout.stationId,
+      sameDay: checkout.sameDay && zones.sameDayOfferedFor(checkout.county),
+    );
+  }
+  if (checkout.delivery == DeliveryOption.pickup) return 0;
+  return cart.delivery?.deliveryFeeKes ?? zones.flatFee(cart.subtotalKes);
+}
+
+class _CheckoutSkeleton extends StatelessWidget {
+  const _CheckoutSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading checkout',
+    liveRegion: true,
+    child: Shimmer(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        children: const <Widget>[
+          ShimmerCard(height: 72),
+          SizedBox(height: AppSpacing.sm),
+          ShimmerCard(height: 72),
+          SizedBox(height: AppSpacing.lg),
+          ShimmerCard(height: 160),
+          SizedBox(height: AppSpacing.lg),
+          ShimmerCard(height: 140),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Stage one: how it reaches the customer, how they pay, what they are
+/// buying. The commit button is in the sticky bar.
 class _FormStage extends ConsumerWidget {
   const _FormStage({
     required this.formKey,
     required this.cart,
     required this.checkout,
-    required this.onPlaceOrder,
   });
 
   final GlobalKey<ShippingAddressFormState> formKey;
   final Cart cart;
   final CheckoutState checkout;
-  final Future<void> Function() onPlaceOrder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -426,6 +502,22 @@ class _FormStage extends ConsumerWidget {
     // SPEC-12 F. Loading or failed reads as "no zones": today's checkout.
     final DeliveryOptions zones =
         ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
+    final AsyncValue<List<SavedAddress>> savedAsync = ref.watch(
+      savedAddressesProvider,
+    );
+    final AsyncValue<String?> lastUsed = ref.watch(lastUsedAddressIdProvider);
+    final List<SavedAddress> saved = savedAsync.value ?? const <SavedAddress>[];
+    final SavedAddress? preferred = preferredSavedAddress(
+      saved,
+      lastUsedId: lastUsed.value,
+    );
+    // Wait for the last-used lookup before choosing, so the choice is made
+    // once rather than jumping from the newest address to the last-used one.
+    final bool addressesSettled = !savedAsync.isLoading && !lastUsed.isLoading;
+    final SavedAddress? chosen = addressesSettled
+        ? chosenSavedAddress(checkout, saved, lastUsedId: lastUsed.value)
+        : null;
+
     final bool pickupInStore = cart.delivery?.pickupInStore ?? true;
     final bool stationsOffered = zones.hasStations;
     if ((checkout.delivery == DeliveryOption.station && !stationsOffered) ||
@@ -439,21 +531,11 @@ class _FormStage extends ConsumerWidget {
         (checkout.delivery == DeliveryOption.station ||
             (checkout.delivery == DeliveryOption.delivery &&
                 zones.zoneForCounty(checkout.county) != null));
-    // The fee the delivery card above shows, so the summary's total includes
-    // it. Zone-priced choices use the zone rules; otherwise the cart's own
-    // server quote (flat fee, free over the threshold, free collection).
-    final num? deliveryFeeKes = zonePriced
-        ? zones.feeFor(
-            option: checkout.delivery,
-            subtotalKes: cart.subtotalKes,
-            county: checkout.county,
-            stationId: checkout.stationId,
-            sameDay:
-                checkout.sameDay && zones.sameDayOfferedFor(checkout.county),
-          )
-        : checkout.delivery == DeliveryOption.pickup
-        ? 0
-        : cart.delivery?.deliveryFeeKes ?? zones.flatFee(cart.subtotalKes);
+    final num? deliveryFeeKes = checkoutDeliveryFee(
+      cart: cart,
+      checkout: checkout,
+      zones: zones,
+    );
     // COD first when the server offers it (contract C8).
     final List<PaymentMethodOption> options =
         PaymentMethodOption.forWireMethods(config.methods);
@@ -464,14 +546,23 @@ class _FormStage extends ConsumerWidget {
         (_) => controller.selectMethod(options.first),
       );
     }
+    final PickupStation? station = zones.station(checkout.stationId);
+    final bool enabled = !checkout.placing;
 
+    int entrance = 0;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: <Widget>[
         if (checkout.stockRejection != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
           _Banner(
-            icon: Icons.inventory_2_outlined,
+            icon: PhosphorIconsRegular.package,
             tone: theme.colorScheme.error,
             // Verbatim from the server. `place_order`'s stock guard raises
             // `insufficient_stock:<product>:<wanted>:<available>` and the API
@@ -480,120 +571,339 @@ class _FormStage extends ConsumerWidget {
             message: checkout.stockRejection!,
             action: TextButton(
               onPressed: () => context.go(Routes.cart),
-              child: const Text('Review cart'),
+              child: const Text('Review bag'),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
         ],
         if (checkout.error != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
           _Banner(
-            icon: Icons.error_outline_rounded,
+            icon: AppIcons.warning,
             tone: theme.colorScheme.error,
             message: checkout.error!,
           ),
-          const SizedBox(height: AppSpacing.md),
         ],
-        Text('Delivery', style: theme.textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.sm),
-        SegmentedButton<DeliveryOption>(
-          segments: <ButtonSegment<DeliveryOption>>[
-            for (final DeliveryOption option in DeliveryOption.values)
-              // Store pickup can be switched off in the admin panel; the
-              // station option exists only when stations are configured.
-              if ((option != DeliveryOption.pickup || pickupInStore) &&
-                  (option != DeliveryOption.station || stationsOffered))
-                ButtonSegment<DeliveryOption>(
-                  value: option,
-                  label: Text(
-                    stationsOffered && option == DeliveryOption.pickup
-                        ? 'Branch'
-                        : stationsOffered && option == DeliveryOption.delivery
-                        ? 'Deliver'
-                        : option.label,
+        FadeSlideIn(
+          index: entrance++,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const StepHeading(number: 1, title: 'How you’ll get it'),
+              DeliveryModeCards(
+                selected: checkout.delivery,
+                pickupInStore: pickupInStore,
+                stationsOffered: stationsOffered,
+                enabled: enabled,
+                onSelected: controller.selectDelivery,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ...switch (checkout.delivery) {
+                DeliveryOption.delivery => <Widget>[
+                  if (saved.isNotEmpty || !addressesSettled)
+                    const _SubHeading('Deliver to'),
+                  if (!addressesSettled)
+                    const _AddressesLoading()
+                  else ...<Widget>[
+                    for (final SavedAddress a in saved) ...<Widget>[
+                      SavedAddressCard(
+                        address: a,
+                        selected: a.id == chosen?.id,
+                        onTap: enabled
+                            ? () => controller.chooseSavedAddress(a.id)
+                            : null,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    if (saved.isNotEmpty)
+                      AddChoiceCard(
+                        key: const Key('checkout-new-address'),
+                        label: 'Add a new address',
+                        selected: chosen == null,
+                        onTap: enabled ? controller.useNewAddress : null,
+                      ),
+                  ],
+                ],
+                DeliveryOption.pickup => <Widget>[
+                  const _SubHeading('Collect from'),
+                  ChosenBranchCard(
+                    branch: checkout.branch,
+                    enabled: enabled,
+                    onChoose: () async {
+                      final PickupBranch? b = await showBranchPickerSheet(
+                        context,
+                        selectedId: checkout.branch?.id,
+                      );
+                      if (b != null) controller.chooseBranch(b);
+                    },
                   ),
+                ],
+                DeliveryOption.station => <Widget>[
+                  const _SubHeading('Collect from'),
+                  ChosenStationCard(
+                    station: station,
+                    enabled: enabled,
+                    onChoose: () async {
+                      final PickupStation? s = await showStationPickerSheet(
+                        context,
+                        stations: zones.stations,
+                        selectedId: checkout.stationId,
+                      );
+                      if (s != null) controller.selectStation(s.id);
+                    },
+                  ),
+                ],
+              },
+              if (zonePriced) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                ZoneDeliveryCard(
+                  options: zones,
+                  option: checkout.delivery,
+                  subtotalKes: cart.subtotalKes,
+                  county: checkout.county,
+                  stationId: checkout.stationId,
+                  sameDay: checkout.sameDay,
+                  onSameDayChanged: controller.setSameDay,
                 ),
-          ],
-          selected: <DeliveryOption>{checkout.delivery},
-          onSelectionChanged: (Set<DeliveryOption> selection) =>
-              controller.selectDelivery(selection.first),
-        ),
-        if (zonePriced) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm),
-          ZoneDeliveryCard(
-            options: zones,
-            option: checkout.delivery,
-            subtotalKes: cart.subtotalKes,
-            county: checkout.county,
-            stationId: checkout.stationId,
-            sameDay: checkout.sameDay,
-            onSameDayChanged: controller.setSameDay,
-          ),
-        ] else if (cart.delivery != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm),
-          DeliveryQuoteCard(
-            quote: cart.delivery!,
-            pickup: checkout.delivery == DeliveryOption.pickup,
-          ),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-        ShippingAddressForm(
-          key: formKey,
-          delivery: checkout.delivery,
-          initialName: customerName,
-          stations: zones.stations,
-          onCountyChanged: controller.setCounty,
-          onStationChanged: controller.selectStation,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text('Payment', style: theme.textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.sm),
-        PaymentMethodPicker(
-          selected: checkout.method,
-          onChanged: controller.selectMethod,
-          options: options,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        MoneySummary(
-          rows: cart.checkoutRows(deliveryFeeKes: deliveryFeeKes),
-          footnote: 'The final total is confirmed when the order is placed.',
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        FilledButton(
-          onPressed: checkout.placing ? null : () => onPlaceOrder(),
-          child: checkout.placing
-              ? const SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+              ] else if (cart.delivery != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                DeliveryQuoteCard(
+                  quote: cart.delivery!,
+                  pickup: checkout.delivery == DeliveryOption.pickup,
+                ),
+              ],
+              if (checkout.delivery != DeliveryOption.delivery ||
+                  (addressesSettled && chosen == null))
+                _SubHeading(
+                  checkout.delivery == DeliveryOption.delivery
+                      ? 'New delivery address'
+                      : 'Who is collecting',
                 )
-              : Text(
-                  checkout.method == PaymentMethodOption.cod
-                      ? 'Place order — pay on delivery'
-                      : 'Place order',
-                ),
+              else
+                const SizedBox(height: AppSpacing.md),
+              ShippingAddressForm(
+                key: formKey,
+                delivery: checkout.delivery,
+                enabled: enabled,
+                initialName: customerName,
+                savedAddress: chosen,
+                contactSeed: preferred?.shipping,
+                branch: checkout.branch,
+                station: station,
+                onCountyChanged: controller.setCounty,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          checkout.method == PaymentMethodOption.cod
-              ? switch (checkout.delivery) {
-                  DeliveryOption.delivery =>
-                    'You pay the rider when your order arrives. Nothing is '
-                        'charged now.',
-                  DeliveryOption.pickup =>
-                    'You pay at the branch when you collect your order. '
-                        'Nothing is charged now.',
-                  DeliveryOption.station =>
-                    'You pay in cash when you collect your order. Nothing is '
-                        'charged now.',
-                }
-              : 'Placing the order does not charge you. You pay on the next '
-                    'step.',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+        FadeSlideIn(
+          index: entrance++,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const StepHeading(number: 2, title: 'How you’ll pay'),
+              PaymentMethodPicker(
+                selected: checkout.method,
+                onChanged: controller.selectMethod,
+                options: options,
+                enabled: enabled,
+                codDescription: _codDescription(checkout.delivery),
+              ),
+            ],
+          ),
+        ),
+        FadeSlideIn(
+          index: entrance++,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              StepHeading(
+                number: 3,
+                title: 'Order summary',
+                subtitle:
+                    '${cart.itemCount} '
+                    '${cart.itemCount == 1 ? 'item' : 'items'}',
+              ),
+              OutlineCard(
+                key: const Key('checkout-summary'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    for (final CartLine line in cart.lines)
+                      _SummaryLine(line: line),
+                    const Divider(height: AppSpacing.lg),
+                    MoneySummary(
+                      rows: cart.checkoutRows(deliveryFeeKes: deliveryFeeKes),
+                      footnote:
+                          'The final total is confirmed when the order is '
+                          'placed.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],
+    );
+  }
+
+  static String _codDescription(DeliveryOption delivery) => switch (delivery) {
+    DeliveryOption.delivery =>
+      'Pay the rider when it arrives — cash or M-Pesa.',
+    DeliveryOption.pickup => 'Pay at the branch when you collect it.',
+    DeliveryOption.station => 'Pay when you collect it from the station.',
+  };
+}
+
+class _SubHeading extends StatelessWidget {
+  const _SubHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _AddressesLoading extends StatelessWidget {
+  const _AddressesLoading();
+
+  @override
+  Widget build(BuildContext context) => const Shimmer(
+    child: Column(
+      children: <Widget>[
+        ShimmerCard(height: 72),
+        SizedBox(height: AppSpacing.sm),
+      ],
+    ),
+  );
+}
+
+/// One bag line in the order summary: picture, name, lenses, quantity and
+/// the server's line price.
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({required this.line});
+
+  final CartLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: <Widget>[
+          ProductThumbnail(imageUrl: line.product.imageUrl, size: 44),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  line.product.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  <String>[
+                    'Qty ${line.quantity}',
+                    line.lens?.title ?? 'Frame only',
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(formatKes(line.lineTotalKes), style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}
+
+/// The sticky "Place order · KSh 16,540" bar, with one line on what happens
+/// to the money.
+class _PlaceOrderBar extends ConsumerWidget {
+  const _PlaceOrderBar({
+    required this.cart,
+    required this.checkout,
+    required this.onPlaceOrder,
+  });
+
+  final Cart cart;
+  final CheckoutState checkout;
+  final Future<void> Function() onPlaceOrder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final DeliveryOptions zones =
+        ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
+    final List<MoneyRow> rows = cart.checkoutRows(
+      deliveryFeeKes: checkoutDeliveryFee(
+        cart: cart,
+        checkout: checkout,
+        zones: zones,
+      ),
+    );
+    final MoneyRow total = rows.lastWhere(
+      (MoneyRow r) => r.emphasis == MoneyRowEmphasis.total,
+    );
+    final bool beforeDelivery = total.label != 'Total';
+    final bool cod = checkout.method == PaymentMethodOption.cod;
+
+    return StickyActionBar(
+      summary: Row(
+        children: <Widget>[
+          Icon(
+            cod ? PhosphorIconsRegular.money : PhosphorIconsRegular.lockSimple,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              cod
+                  ? 'Nothing is charged now. You pay when you get it.'
+                  : 'Placing the order does not charge you. You pay next.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+      primary: FilledButton(
+        key: const Key('checkout-place-order'),
+        onPressed: checkout.placing ? null : () => onPlaceOrder(),
+        child: checkout.placing
+            ? const SizedBox(
+                height: 18,
+                width: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  beforeDelivery
+                      ? 'Place order'
+                      : 'Place order · ${formatKes(total.amountKes)}',
+                ),
+              ),
+      ),
     );
   }
 }
@@ -635,9 +945,7 @@ class _PaymentStage extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         children: <Widget>[
           _Banner(
-            icon: order.isPaid
-                ? Icons.check_circle_outline_rounded
-                : Icons.info_outline_rounded,
+            icon: order.isPaid ? AppIcons.checkCircle : AppIcons.info,
             tone: order.isPaid ? AppColors.success : AppColors.warning,
             message:
                 checkout.notice ??
@@ -657,7 +965,7 @@ class _PaymentStage extends StatelessWidget {
       children: <Widget>[
         if (checkout.notice != null) ...<Widget>[
           _Banner(
-            icon: Icons.info_outline_rounded,
+            icon: AppIcons.info,
             tone: AppColors.info,
             message: checkout.notice!,
           ),
@@ -719,7 +1027,7 @@ class _Banner extends StatelessWidget {
       decoration: BoxDecoration(
         color: tone.withValues(alpha: 0.10),
         border: Border.all(color: tone.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
