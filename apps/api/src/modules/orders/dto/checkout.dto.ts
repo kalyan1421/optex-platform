@@ -83,6 +83,17 @@ export class CheckoutDto {
 
   @ApiPropertyOptional({
     description:
+      "The branch the customer collects from (for deliveryOption 'pickup'). Must be an active " +
+      'branch. Stored on the order beside the free-text collection address. Clients should ' +
+      'always send it; an older client that omits it is still accepted.',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  pickupBranchId?: string;
+
+  @ApiPropertyOptional({
+    description:
       'SPEC-12 F: same-day home delivery (only when the zone offers it and before its Nairobi-time cutoff)',
     default: false,
   })

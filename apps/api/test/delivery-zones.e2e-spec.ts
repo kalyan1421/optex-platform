@@ -32,6 +32,7 @@ describe('Delivery zones (e2e)', () => {
   const orderIds: string[] = [];
   const zoneIds: string[] = [];
   const stationIds: string[] = [];
+  const branchFixtureIds: string[] = [];
   const COUNTY = `E2E Zone ${runId}`;
   const COUNTY_B = `E2E Zone B ${runId}`;
   let serialCounter = 0;
@@ -201,6 +202,7 @@ describe('Delivery zones (e2e)', () => {
     }
     if (stationIds.length) await db.from('pickup_stations').delete().in('id', stationIds);
     if (zoneIds.length) await db.from('delivery_zones').delete().in('id', zoneIds);
+    if (branchFixtureIds.length) await db.from('branches').delete().in('id', branchFixtureIds);
     await db.from('products').update({ is_active: false }).in('id', productIds);
     for (const id of userIds) await db.auth.admin.deleteUser(id);
     await app.close();
@@ -268,6 +270,53 @@ describe('Delivery zones (e2e)', () => {
       const { res } = await checkout(1000, { deliveryOption: 'pickup' });
       expect(res.body.order.shippingKes).toBe(0);
       expect(res.body.order.delivery.option).toBe('pickup');
+    });
+
+    // Mobile redesign: the branch is sent as an id and stored on the order.
+    it('branch pickup records the chosen branch on the order', async () => {
+      const { data: branch } = await db
+        .from('branches')
+        .select('id, name')
+        .eq('id', branchId)
+        .single<{ id: string; name: string }>();
+      const { res } = await checkout(1000, { deliveryOption: 'pickup', pickupBranchId: branchId });
+      expect(res.body.order.shippingKes).toBe(0);
+      expect(res.body.order.shipping).toMatchObject({
+        deliveryOption: 'pickup',
+        pickupBranchId: branchId,
+        pickupBranchName: branch!.name,
+        // The free-text address the older clients read is still there.
+        address: '1 Test Road',
+      });
+    });
+
+    it('refuses a pickup branch that does not exist', async () => {
+      const { res } = await checkout(
+        1000,
+        { deliveryOption: 'pickup', pickupBranchId: '00000000-0000-4000-8000-00000000dead' },
+        400,
+      );
+      expect(res.body.code).toBe('PICKUP_BRANCH_UNAVAILABLE');
+    });
+
+    it('refuses a pickup branch that is not active', async () => {
+      const { data: closed, error } = await db
+        .from('branches')
+        .insert({ slug: `e2e-pickup-closed-${runId}`, name: 'E2E closed branch', is_active: false })
+        .select('id')
+        .single<{ id: string }>();
+      if (error) throw error;
+      branchFixtureIds.push(closed.id);
+      const { res } = await checkout(
+        1000,
+        { deliveryOption: 'pickup', pickupBranchId: closed.id },
+        400,
+      );
+      expect(res.body.code).toBe('PICKUP_BRANCH_UNAVAILABLE');
+    });
+
+    it('refuses a pickup branch id that is not a uuid', async () => {
+      await checkout(1000, { deliveryOption: 'pickup', pickupBranchId: 'westlands' }, 400);
     });
 
     it('refuses same-day when no zone offers it', async () => {

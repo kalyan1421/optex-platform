@@ -149,6 +149,9 @@ function withoutLensKey(lensOption: unknown): unknown | null {
 /** Review fix (b7debde #6): stable `code` for the open-COD-orders ceiling. */
 export const TOO_MANY_OPEN_COD_ORDERS = 'TOO_MANY_OPEN_COD_ORDERS';
 
+/** Stable `code` when a pickup names a branch that is unknown or not active. */
+export const PICKUP_BRANCH_UNAVAILABLE = 'PICKUP_BRANCH_UNAVAILABLE';
+
 /**
  * How many open cash-on-delivery orders (in fulfilment, cash not yet
  * collected) one customer may hold. A COD order reserves stock immediately and
@@ -314,6 +317,12 @@ export class OrdersService {
     if (deliveryOption === CheckoutDeliveryOption.PICKUP) {
       computeDeliveryFee(await this.lenses.settingsRow(), 0, 'pickup');
     }
+    // Which branch the customer collects from, checked before place_order
+    // reserves any stock. Empty for every other option.
+    const pickupBranch =
+      deliveryOption === CheckoutDeliveryOption.PICKUP
+        ? await this.resolvePickupBranch(dto.pickupBranchId, customer.id)
+        : {};
     // SPEC-12 F: a station only with the station option, same-day only with
     // home delivery. place_order (delivery_quote) re-checks both and prices them.
     const stationId =
@@ -340,6 +349,9 @@ export class OrdersService {
       county: dto.shippingAddress.county,
       postal: dto.shippingAddress.postal ?? null,
       deliveryOption,
+      // The branch id and name sit beside the free-text "Collect at …"
+      // address, so fulfilment and the apps can read the branch as a fact.
+      ...pickupBranch,
     };
 
     const promoCode = dto.promoCode?.trim() ? dto.promoCode.trim() : null;
@@ -462,6 +474,42 @@ export class OrdersService {
           'one to be delivered, or pay with M-Pesa or card.',
       });
     }
+  }
+
+  /**
+   * The branch a pickup order is collected from, as the fields stored in the
+   * order's `shipping` jsonb (`pickupBranchId`, `pickupBranchName`).
+   *
+   * A client that names a branch must name an active one: an unknown or
+   * closed branch is refused with `PICKUP_BRANCH_UNAVAILABLE` before
+   * `place_order` reserves stock. An older client that sends no id is still
+   * accepted exactly as before (the branch survives only as the free-text
+   * address) and logged, so we can see when it is safe to make the id required.
+   */
+  private async resolvePickupBranch(
+    branchId: string | undefined,
+    customerId: string,
+  ): Promise<{ pickupBranchId?: string; pickupBranchName?: string }> {
+    if (!branchId) {
+      this.logger.warn(
+        `Pickup checkout without pickupBranchId (customer ${customerId}); accepted as an older client.`,
+      );
+      return {};
+    }
+    const { data, error } = await this.supabase.client
+      .from('branches')
+      .select('id, name, is_active')
+      .eq('id', branchId)
+      .maybeSingle();
+    if (error) throw toHttpException(error);
+    const branch = data as { id: string; name: string; is_active: boolean } | null;
+    if (!branch || !branch.is_active) {
+      throw new BadRequestException({
+        code: PICKUP_BRANCH_UNAVAILABLE,
+        message: 'That branch is not taking collections right now. Please choose another branch.',
+      });
+    }
+    return { pickupBranchId: branch.id, pickupBranchName: branch.name };
   }
 
   /**

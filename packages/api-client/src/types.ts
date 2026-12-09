@@ -305,6 +305,13 @@ export interface CheckoutInput {
   // SPEC-12 F
   /** Required when `deliveryOption` is `station`. */
   pickupStationId?: string;
+  /**
+   * The branch to collect from when `deliveryOption` is `pickup`. Must be an
+   * active branch (else 400 `PICKUP_BRANCH_UNAVAILABLE`); stored on the order
+   * as `shipping.pickupBranchId` / `shipping.pickupBranchName`. Optional so
+   * older clients keep working, but every client should send it.
+   */
+  pickupBranchId?: string;
   /** Same-day home delivery (only when the zone offers it, before its cutoff). */
   sameDay?: boolean;
 }
