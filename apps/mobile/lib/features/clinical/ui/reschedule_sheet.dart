@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/appointment.dart';
 import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
@@ -23,6 +25,10 @@ Future<void> openRescheduleSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+    ),
     builder: (BuildContext _) => _RescheduleSheet(appointment: appointment),
   );
 }
@@ -46,7 +52,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   /// `RescheduleAppointmentDto` carries only `date` and `time`, and the service
   /// re-validates against `existing.branch_id` — so there is no branch to pick
   /// here, and offering one would be a lie. Moving branch means cancelling and
-  /// booking again, which is what the empty state below says.
+  /// booking again, which is what the note at the bottom says.
   String get _branchId => widget.appointment.branchId;
 
   Future<void> _submit() async {
@@ -80,6 +86,7 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final bool busy = ref.watch(appointmentActionsProvider);
+    final Appointment current = widget.appointment;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -90,7 +97,12 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
           Expanded(
             child: ListView(
               controller: controller,
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
               children: <Widget>[
                 Row(
                   children: <Widget>[
@@ -103,30 +115,46 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(AppIcons.close),
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Currently '
-                  '${formatAppointmentStamp(widget.appointment.scheduledAt)}. '
-                  'Pick a new day and time at the same branch.',
+                  'Now booked for',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.xs + 2),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: <Widget>[
+                    InfoChip(
+                      icon: AppIcons.calendar,
+                      label: formatDayChip(current.scheduledAt),
+                    ),
+                    InfoChip(
+                      icon: AppIcons.clock,
+                      label: formatSlotLabel(current.timeKey),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.lg),
-
                 if (_error != null) ...<Widget>[
-                  InlineNotice(
-                    message: _error!,
-                    icon: Icons.error_outline_rounded,
-                  ),
+                  InlineNotice(message: _error!, icon: AppIcons.warning),
                   const SizedBox(height: AppSpacing.md),
                 ],
-
+                Text(
+                  'Pick a new day',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 DateStrip(
                   selected: _date,
                   onSelected: (String date) => setState(() {
@@ -138,59 +166,63 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                     _error = null;
                   }),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Times on ${formatLongDate(instantOf(_date, '00:00') ?? widget.appointment.scheduledAt)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  'Times on '
+                  '${formatLongDate(instantOf(_date, '12:00') ?? current.scheduledAt)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.md),
                 SlotGrid(
                   branchId: _branchId,
                   date: _date,
                   selected: _time,
-                  excludeTime: _date == widget.appointment.dateKey
-                      ? widget.appointment.timeKey
+                  excludeTime: _date == current.dateKey
+                      ? current.timeKey
                       : null,
                   onSelected: (String time) => setState(() {
                     _time = time;
                     _error = null;
                   }),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 const LiveAvailabilityNote(),
                 const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Need a different branch? Cancel this appointment and book a '
-                  'new one — a booking stays with the branch it was made at.',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.outline,
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      PhosphorIconsRegular.storefront,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Need a different branch? Cancel this appointment and '
+                        'book a new one. A booking stays with the branch it '
+                        'was made at.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          SizedBox(
-            width: double.infinity,
-            child: Material(
-              elevation: 8,
-              color: theme.scaffoldBackgroundColor,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: (_time == null || busy) ? null : _submit,
-                    child: Text(
-                      busy
-                          ? 'Moving…'
-                          : _time == null
-                          ? 'Pick a time'
-                          : 'Move to ${formatSlotLabel(_time!)}',
-                    ),
-                  ),
-                ),
+          StickyActionBar(
+            primary: FilledButton(
+              onPressed: (_time == null || busy) ? null : _submit,
+              child: Text(
+                busy
+                    ? 'Moving…'
+                    : _time == null
+                    ? 'Pick a time'
+                    : 'Move to ${formatSlotLabel(_time!)}',
               ),
             ),
           ),

@@ -130,6 +130,13 @@ String formatShortDate(DateTime instant) {
   return '${local.day} ${_monthNames[local.month - 1].substring(0, 3)} ${local.year}';
 }
 
+/// `Fri 20 Jun` — the date half of an appointment, for a chip.
+String formatDayChip(DateTime instant) {
+  final DateTime local = nairobiWallClock(instant);
+  return '${_weekdayNames[local.weekday - 1].substring(0, 3)} ${local.day} '
+      '${_monthNames[local.month - 1].substring(0, 3)}';
+}
+
 /// `Fri 20 Jun · 9:30 AM` — a whole appointment in one line.
 String formatAppointmentStamp(DateTime instant) {
   final DateTime local = nairobiWallClock(instant);

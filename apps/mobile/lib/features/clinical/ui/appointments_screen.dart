@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
+import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import '../domain/appointment.dart';
 import '../domain/clinic_branch.dart';
 import '../domain/nairobi_time.dart';
@@ -12,7 +15,6 @@ import '../state/appointments_providers.dart';
 import 'reschedule_sheet.dart';
 import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
-import '../../support/fallback_back.dart';
 
 /// The customer's own bookings, upcoming first.
 class AppointmentsScreen extends ConsumerWidget {
@@ -21,21 +23,25 @@ class AppointmentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Appointment>> async = ref.watch(appointmentsProvider);
+    final bool hasAny = async.value?.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.care),
         title: const Text('My appointments'),
       ),
-      floatingActionButton: (async.value?.isNotEmpty ?? false)
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push(Routes.appointmentBooking),
-              icon: const Icon(Icons.event_available_outlined),
-              label: const Text('Book'),
+      bottomNavigationBar: hasAny
+          ? StickyActionBar(
+              primary: FilledButton.icon(
+                onPressed: () => context.push(Routes.appointmentBooking),
+                icon: const Icon(PhosphorIconsRegular.calendarPlus, size: 18),
+                label: const Text('Book a visit'),
+              ),
             )
           : null,
       body: async.when(
-        loading: () => const AppLoading(label: 'Loading your appointments'),
+        loading: () =>
+            const ClinicalListSkeleton(label: 'Loading your appointments'),
         error: (Object error, StackTrace _) => AppErrorView(
           error: error,
           onRetry: () => ref.invalidate(appointmentsProvider),
@@ -47,24 +53,39 @@ class AppointmentsScreen extends ConsumerWidget {
           final List<Appointment> rest =
               all
                   .where((Appointment a) => !a.isUpcoming)
-                  // Past and closed bookings read best newest-first; the API sorts
-                  // everything ascending for the upcoming case.
+                  // Past and closed bookings read best newest-first; the API
+                  // sorts everything ascending for the upcoming case.
                   .toList()
                 ..sort(
                   (Appointment a, Appointment b) =>
                       b.scheduledAt.compareTo(a.scheduledAt),
                 );
 
+          int index = 0;
           return RefreshIndicator(
             onRefresh: () async => ref.refresh(appointmentsProvider.future),
             child: all.isEmpty
-                ? _Empty(onBook: () => context.push(Routes.appointmentBooking))
+                ? RefreshableEmpty(
+                    child: AnimatedEmptyState(
+                      art: EmptyArt.appointments,
+                      title: 'No appointments yet',
+                      message:
+                          'Eye tests at Optex are free. Pick a branch and a '
+                          'time that suits you.',
+                      action: FilledButton.icon(
+                        onPressed: () =>
+                            context.push(Routes.appointmentBooking),
+                        icon: const Icon(AppIcons.calendar, size: 18),
+                        label: const Text('Book an eye test'),
+                      ),
+                    ),
+                  )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
+                      0,
                       AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.xxl + AppSpacing.lg,
+                      AppSpacing.lg,
                     ),
                     children: <Widget>[
                       if (upcoming.isNotEmpty) ...<Widget>[
@@ -77,18 +98,23 @@ class AppointmentsScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(
                               bottom: AppSpacing.md,
                             ),
-                            child: _AppointmentCard(appointment: appointment),
+                            child: FadeSlideIn(
+                              index: index++,
+                              child: AppointmentCard(appointment: appointment),
+                            ),
                           ),
                       ],
                       if (rest.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: AppSpacing.sm),
                         _SectionHeading(label: 'Past', count: rest.length),
                         for (final Appointment appointment in rest)
                           Padding(
                             padding: const EdgeInsets.only(
                               bottom: AppSpacing.md,
                             ),
-                            child: _AppointmentCard(appointment: appointment),
+                            child: FadeSlideIn(
+                              index: index++,
+                              child: AppointmentCard(appointment: appointment),
+                            ),
                           ),
                       ],
                     ],
@@ -100,31 +126,6 @@ class AppointmentsScreen extends ConsumerWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onBook});
-
-  final VoidCallback onBook;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-    children: <Widget>[
-      AppEmptyState(
-        title: 'No appointments yet',
-        message:
-            'Eye tests at Optex are free. Pick a branch and a time '
-            'that suits you.',
-        icon: Icons.event_outlined,
-        action: FilledButton.icon(
-          onPressed: onBook,
-          icon: const Icon(Icons.event_available_outlined),
-          label: const Text('Book a visit'),
-        ),
-      ),
-    ],
-  );
-}
-
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading({required this.label, required this.count});
 
@@ -132,21 +133,34 @@ class _SectionHeading extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-    child: Text(
-      '$label ($count)',
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.outline,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.4,
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.lg,
+        bottom: AppSpacing.sm + AppSpacing.xs,
       ),
-    ),
-  );
+      child: Row(
+        children: <Widget>[
+          Text(
+            label,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 20,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          TagChip(label: '$count'),
+        ],
+      ),
+    );
+  }
 }
 
-class _AppointmentCard extends ConsumerWidget {
-  const _AppointmentCard({required this.appointment});
+/// One booking: what, where, a date chip and a time chip, its status, and
+/// the actions that still apply to it.
+class AppointmentCard extends ConsumerWidget {
+  const AppointmentCard({super.key, required this.appointment});
 
   final Appointment appointment;
 
@@ -159,11 +173,20 @@ class _AppointmentCard extends ConsumerWidget {
     AppointmentStatus.unknown => StatusTone.neutral,
   };
 
+  IconData get _typeIcon => switch (appointment.type) {
+    AppointmentType.eyeTest => AppIcons.eyeTest,
+    AppointmentType.frameFitting => AppIcons.eyeglasses,
+    AppointmentType.consultation => PhosphorIconsRegular.chatCircleText,
+    AppointmentType.other => AppIcons.calendar,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final bool acting = ref.watch(appointmentActionsProvider);
     final String? blocked = appointment.changeBlockedReason;
+    final bool faded = !appointment.isUpcoming;
 
     // Branch names are not on the appointment row, so they are resolved from
     // the branch list. Unresolved is fine — the time is the thing that matters
@@ -176,86 +199,102 @@ class _AppointmentCard extends ConsumerWidget {
               .firstOrNull,
           orElse: () => null,
         );
-    final String? branchName = branch?.name;
 
     return ClinicalCard(
-      title: appointment.type.label,
-      trailing: StatusPill(label: appointment.status.label, tone: _tone),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(
-                Icons.schedule_rounded,
-                size: 18,
-                color: theme.colorScheme.primary,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: faded ? 0.04 : 0.08),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Icon(
+                  _typeIcon,
+                  size: 22,
+                  color: faded ? scheme.onSurfaceVariant : scheme.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      appointment.type.label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (branch != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              AppIcons.pin,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                branch.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  formatAppointmentStamp(appointment.scheduledAt),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              StatusPill(label: appointment.status.label, tone: _tone),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: <Widget>[
+              InfoChip(
+                icon: AppIcons.calendar,
+                label: formatDayChip(appointment.scheduledAt),
+              ),
+              InfoChip(
+                icon: AppIcons.clock,
+                label: formatSlotLabel(appointment.timeKey),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.lg + AppSpacing.xs),
-            child: Text(
-              // The time shown is always branch time, so say so once rather
-              // than let a travelling customer wonder.
-              '${appointment.isUpcoming ? formatRelative(appointment.scheduledAt) : formatLongDate(appointment.scheduledAt)}'
-              ' · Nairobi time',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            // The time shown is always branch time, so say so once rather
+            // than let a travelling customer wonder.
+            '${appointment.isUpcoming ? formatRelative(appointment.scheduledAt) : formatLongDate(appointment.scheduledAt)}'
+            ' · Nairobi time',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
-          if (branchName != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: <Widget>[
-                Icon(
-                  Icons.place_outlined,
-                  size: 18,
-                  color: theme.colorScheme.outline,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(branchName, style: theme.textTheme.bodyMedium),
-                ),
-              ],
-            ),
-          ],
-
-          // Only for a visit still ahead: a past or closed booking in the
-          // calendar is noise.
-          if (appointment.isUpcoming) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AddToCalendarButton(
-                appointment: appointment,
-                branch: branch,
-                dense: true,
-              ),
-            ),
-          ],
           if (blocked != null) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
-            InlineNotice(
-              tone: StatusTone.muted,
-              icon: Icons.info_outline_rounded,
-              message: blocked,
-            ),
+            InlineNotice(tone: StatusTone.muted, message: blocked),
           ],
-
           if (appointment.canCancel || appointment.canReschedule) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: <Widget>[
                 Expanded(
@@ -267,7 +306,7 @@ class _AppointmentCard extends ConsumerWidget {
                     onPressed: acting || !appointment.canReschedule
                         ? null
                         : () => openRescheduleSheet(context, appointment),
-                    icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                    icon: const Icon(AppIcons.returns, size: 18),
                     label: const Text('Reschedule'),
                   ),
                 ),
@@ -277,53 +316,50 @@ class _AppointmentCard extends ConsumerWidget {
                     onPressed: acting || !appointment.canCancel
                         ? null
                         : () => _confirmCancel(context, ref),
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     label: const Text('Cancel'),
                     style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                      minimumSize: const Size.fromHeight(
-                        AppSpacing.minTapTarget,
-                      ),
+                      foregroundColor: scheme.error,
+                      minimumSize: const Size(64, AppSpacing.minTapTarget),
                     ),
                   ),
                 ),
               ],
             ),
           ],
+          // Only for a visit still ahead: a past or closed booking in the
+          // calendar is noise.
+          if (appointment.isUpcoming)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AddToCalendarButton(
+                appointment: appointment,
+                branch: branch,
+                dense: true,
+              ),
+            ),
         ],
       ),
     );
   }
 
   Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
-    final bool confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: const Text('Cancel this appointment?'),
-            content: Text(
-              'Your ${appointment.type.label.toLowerCase()} on '
-              '${formatLongDate(appointment.scheduledAt)} at '
-              '${formatSlotLabel(appointment.timeKey)} will be released for '
-              'someone else. You can always book again.',
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Keep it'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Cancel appointment'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-
-    if (!confirmed || !context.mounted) return;
-
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool confirmed = await showChoiceSheet(
+      // Root navigator, so the sheet sits above the tab bar.
+      Navigator.of(context, rootNavigator: true).context,
+      title: 'Cancel this appointment?',
+      icon: PhosphorIconsLight.calendarX,
+      message:
+          'Your ${appointment.type.label.toLowerCase()} on '
+          '${formatLongDate(appointment.scheduledAt)} at '
+          '${formatSlotLabel(appointment.timeKey)} will be released for '
+          'someone else. You can always book again.',
+      secondaryLabel: 'Keep it',
+      primaryLabel: 'Cancel it',
+    );
+    if (!confirmed) return;
+
     final String? error = await ref
         .read(appointmentActionsProvider.notifier)
         .cancel(appointment.id);
