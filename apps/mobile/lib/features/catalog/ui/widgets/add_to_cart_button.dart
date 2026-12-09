@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/providers.dart';
+import '../../../../core/router/routes.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 import '../../domain/product.dart';
 import '../../state/add_to_cart.dart';
 
-/// Builds the intent for a product. Kept in one place so the card button and
-/// the detail button cannot describe the same tap differently.
+/// Builds the intent for a product. Kept in one place so every button that
+/// adds this frame describes the same tap the same way.
 AddToCartIntent intentFor(
   Product product, {
   int quantity = 1,
@@ -22,9 +28,14 @@ AddToCartIntent intentFor(
   lens: lens,
 );
 
-/// Runs the commerce slice's handler (wired in `main.dart`). Without one
-/// (tests, previews) it reports plainly that the cart is not wired up.
-Future<void> performAddToCart(
+/// Runs the commerce slice's handler (wired in `main.dart`) and says whether
+/// the item is now in the bag.
+///
+/// False when the build has no cart, when the server refused (its message is
+/// shown), and when the customer was signed out — the handler then parks
+/// the intent and opens sign-in, and the item is added after they sign in,
+/// not now, so "Added to your bag" would be untrue.
+Future<bool> addToBag(
   BuildContext context,
   WidgetRef ref,
   AddToCartIntent intent,
@@ -36,21 +47,48 @@ Future<void> performAddToCart(
     messenger.showSnackBar(
       const SnackBar(content: Text(CatalogStrings.cartNotWired)),
     );
-    return;
+    return false;
   }
 
+  final bool signedIn = ref.read(authControllerProvider).isAuthenticated;
   try {
     await handler(intent);
   } on ApiException catch (e) {
     // `message` is server-written and customer-safe (see `ApiException`).
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    return false;
   }
+  return signedIn;
 }
 
-/// Full-width add-to-cart, for the product detail screen.
+/// [addToBag] without the answer, for callers that only need the side
+/// effects.
+Future<void> performAddToCart(
+  BuildContext context,
+  WidgetRef ref,
+  AddToCartIntent intent,
+) async {
+  await addToBag(context, ref, intent);
+}
+
+/// "Added to your bag" with Keep browsing / View bag.
+Future<void> confirmAdded(BuildContext context, String message) async {
+  final bool viewBag = await showChoiceSheet(
+    context,
+    title: CatalogStrings.addedTitle,
+    message: message,
+    secondaryLabel: CatalogStrings.keepBrowsing,
+    primaryLabel: CatalogStrings.viewBag,
+    icon: AppIcons.checkCircle,
+  );
+  if (viewBag && context.mounted) unawaited(context.push<void>(Routes.cart));
+}
+
+/// Full-width add-to-bag, used where a single button is the whole story (the
+/// try-on screen).
 ///
-/// Disabled — not hidden — when the product is out of stock, so the reason is
-/// legible next to it rather than the control silently vanishing.
+/// Disabled — not hidden — when the product is out of stock, so the reason
+/// is legible next to it rather than the control silently vanishing.
 class AddToCartButton extends ConsumerStatefulWidget {
   const AddToCartButton({
     super.key,
@@ -58,6 +96,7 @@ class AddToCartButton extends ConsumerStatefulWidget {
     this.quantity = 1,
     this.lens,
     this.lensIncomplete = false,
+    this.label,
   });
 
   final Product product;
@@ -68,6 +107,9 @@ class AddToCartButton extends ConsumerStatefulWidget {
 
   /// A prescription lens with no prescription decision yet — blocks the add.
   final bool lensIncomplete;
+
+  /// Overrides "Add to bag".
+  final String? label;
 
   @override
   ConsumerState<AddToCartButton> createState() => _AddToCartButtonState();
@@ -80,11 +122,17 @@ class _AddToCartButtonState extends ConsumerState<AddToCartButton> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await performAddToCart(
+      final bool added = await addToBag(
         context,
         ref,
         intentFor(widget.product, quantity: widget.quantity, lens: widget.lens),
       );
+      if (added && mounted) {
+        await confirmAdded(
+          context,
+          CatalogStrings.addedBody(widget.product.name),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,57 +151,14 @@ class _AddToCartButtonState extends ConsumerState<AddToCartButton> {
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.shopping_bag_outlined),
+          : const Icon(AppIcons.bag),
       label: Text(
         widget.product.isPurchasable
-            ? CatalogStrings.addToCart
+            ? (widget.label ?? CatalogStrings.addToCart)
             : CatalogStrings.outOfStock,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-    );
-  }
-}
-
-/// Compact add-to-cart for a grid tile.
-class AddToCartIconButton extends ConsumerStatefulWidget {
-  const AddToCartIconButton({super.key, required this.product});
-
-  final Product product;
-
-  @override
-  ConsumerState<AddToCartIconButton> createState() =>
-      _AddToCartIconButtonState();
-}
-
-class _AddToCartIconButtonState extends ConsumerState<AddToCartIconButton> {
-  bool _busy = false;
-
-  Future<void> _onPressed() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await performAddToCart(context, ref, intentFor(widget.product));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bool enabled = widget.product.isPurchasable && !_busy;
-
-    return IconButton(
-      onPressed: enabled ? _onPressed : null,
-      visualDensity: VisualDensity.compact,
-      tooltip: widget.product.isPurchasable
-          ? CatalogStrings.addToCart
-          : CatalogStrings.outOfStock,
-      icon: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.add_shopping_cart_outlined),
     );
   }
 }

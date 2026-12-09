@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/core/models/paginated.dart';
+import 'package:optex_mobile/core/auth/auth_models.dart';
 import 'package:optex_mobile/core/providers.dart';
+import 'package:optex_mobile/features/account/state/wishlist_providers.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
 import 'package:optex_mobile/features/catalog/data/catalog_repository.dart';
 import 'package:optex_mobile/features/catalog/domain/category.dart';
@@ -12,7 +14,10 @@ import 'package:optex_mobile/features/catalog/domain/product_filters.dart';
 import 'package:optex_mobile/features/catalog/domain/promo_banner.dart';
 import 'package:optex_mobile/features/catalog/domain/review.dart';
 import 'package:optex_mobile/features/catalog/domain/testimonial.dart';
+import 'package:optex_mobile/features/catalog/state/add_to_cart.dart';
 import 'package:optex_mobile/features/catalog/state/catalog_providers.dart';
+import 'package:optex_mobile/features/commerce/state/cart_providers.dart';
+import 'package:optex_mobile/features/support/whatsapp.dart';
 import 'package:optex_mobile/features/try_on/domain/try_on_asset.dart';
 import 'package:optex_mobile/features/try_on/state/try_on_providers.dart';
 
@@ -176,15 +181,38 @@ class _SignedOut extends AuthController {
   AuthState build() => AuthState.signedOut;
 }
 
-/// Overrides that make a catalogue screen render without a network or a
-/// session: the fake repository, a signed-out customer, and a try-on
-/// manifest holding [tryOnSlugs].
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => const AuthState(
+    status: AuthStatus.authenticated,
+    user: AuthUser(
+      id: 'u1',
+      email: 'w@example.test',
+      fullName: 'Wanjiru Kamau',
+    ),
+  );
+}
+
+/// Overrides that make a catalogue screen render without a network: the
+/// fake repository, a customer (signed out unless [signedIn]), a try-on
+/// manifest holding [tryOnSlugs], the shop's WhatsApp number, and the
+/// add-to-bag [handler] when given.
 List<dynamic> catalogOverrides(
   FakeCatalogRepository repo, {
   Set<String> tryOnSlugs = const <String>{},
+  bool signedIn = false,
+  String? whatsapp,
+  AddToCartHandler? handler,
 }) => <dynamic>[
   catalogRepositoryProvider.overrideWithValue(repo),
-  authControllerProvider.overrideWith(_SignedOut.new),
+  authControllerProvider.overrideWith(
+    signedIn ? _SignedIn.new : _SignedOut.new,
+  ),
+  // The header badges read these; signed in they would fetch the server.
+  wishlistIdsProvider.overrideWithValue(<String>{}),
+  cartItemCountProvider.overrideWithValue(0),
+  whatsappNumberProvider.overrideWith((Ref ref) async => whatsapp),
+  addToCartHandlerProvider.overrideWithValue(handler),
   tryOnManifestProvider.overrideWith(
     (Ref ref) async => TryOnManifest.parse(
       '{${tryOnSlugs.map((String s) => '"$s":{"src":"$s.png","width":100,"height":40,"eyeLine":0.5}').join(',')}}',

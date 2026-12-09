@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../legal/legal_links.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/product.dart';
 
 /// "Try on" link to the storefront's `/try-on?product=<slug>` page.
@@ -29,7 +30,7 @@ class WebTryOnLink extends StatelessWidget {
         child: OutlinedButton.icon(
           key: const ValueKey<String>('web-try-on-link'),
           onPressed: () => openWebPage(uriFor(product.slug)),
-          icon: const Icon(Icons.face_retouching_natural_outlined),
+          icon: const Icon(AppIcons.tryOn),
           label: const Text('Try on'),
         ),
       ),

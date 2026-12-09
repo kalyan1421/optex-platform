@@ -31,7 +31,7 @@ double productCardExtent(BuildContext context, double width) =>
 /// Whether [product] can be tried on with the camera. The native try-on can
 /// only draw frames in its bundled manifest, so that — not the catalogue's
 /// `try_on_image_url` — decides whether "Try on" is offered.
-bool _canTryOn(WidgetRef ref, Product product) => ref.watch(
+bool canTryOn(WidgetRef ref, Product product) => ref.watch(
   tryOnManifestProvider.select(
     (AsyncValue<TryOnManifest> m) => m.value?.contains(product.slug) ?? false,
   ),
@@ -52,7 +52,7 @@ class ProductCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final bool tryOn = _canTryOn(ref, product);
+    final bool tryOn = canTryOn(ref, product);
 
     return PressScale(
       child: Card(
@@ -134,7 +134,7 @@ class ProductListCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final bool tryOn = _canTryOn(ref, product);
+    final bool tryOn = canTryOn(ref, product);
 
     return PressScale(
       scale: 0.985,

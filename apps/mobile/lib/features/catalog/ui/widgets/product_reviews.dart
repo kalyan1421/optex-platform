@@ -8,12 +8,15 @@ import '../../../../core/providers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 import '../../domain/product.dart';
+import '../../domain/rating_histogram.dart';
 import '../../domain/review.dart';
 import '../../state/catalog_providers.dart';
 import 'async_section.dart';
-import 'section_header.dart';
+import 'catalog_sizes.dart';
 import 'star_rating.dart';
 
 /// Approved reviews for one product, plus the "Write a review" entry point.
@@ -28,9 +31,8 @@ class ProductReviewsSection extends ConsumerWidget {
 
   final Product product;
 
-  /// How many reviews to render inline. The page is already long; anyone
-  /// wanting all fifty is unusual enough to scroll a sheet for them.
-  static const int _inline = 5;
+  /// How many reviews to render inline. The rest are a tap away in a sheet.
+  static const int _inline = 3;
 
   Future<void> _write(BuildContext context, WidgetRef ref) async {
     if (!ref.read(authControllerProvider).isAuthenticated) {
@@ -47,23 +49,47 @@ class ProductReviewsSection extends ConsumerWidget {
     );
   }
 
+  void _showAll(BuildContext context, ProductReviews data) {
+    showOptexSheet<void>(
+      context,
+      title: CatalogStrings.reviews,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final ProductReview review in data.reviews)
+            _ReviewTile(review: review),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
     final AsyncValue<ProductReviews> reviews = ref.watch(
       productReviewsProvider(product.id),
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SectionHeader(title: CatalogStrings.reviews),
+        SectionTitle(
+          title: CatalogStrings.reviews,
+          actionLabel: CatalogStrings.writeReview,
+          onAction: () => _write(context, ref),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: reviews.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-              child: LinearProgressIndicator(minHeight: 2),
+            loading: () => const Shimmer(
+              child: Column(
+                children: <Widget>[
+                  ShimmerBox(height: 96, radius: AppRadius.lg),
+                  SizedBox(height: AppSpacing.md),
+                  ShimmerBox(height: 14),
+                  SizedBox(height: AppSpacing.xs),
+                  ShimmerBox(height: 14),
+                ],
+              ),
             ),
             error: (Object error, StackTrace _) => InlineSectionError(
               error: error is ApiException
@@ -73,51 +99,218 @@ class ProductReviewsSection extends ConsumerWidget {
                     ),
               onRetry: () => ref.invalidate(productReviewsProvider(product.id)),
             ),
-            data: (ProductReviews data) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (data.count > 0)
-                  StarRating(average: data.averageRating, count: data.count),
-                if (data.reviews.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          CatalogStrings.noReviews,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          CatalogStrings.noReviewsBody,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.outline,
+            data: (ProductReviews data) =>
+                data.count == 0 && data.reviews.isEmpty
+                ? const _NoReviews()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _Summary(data: data),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final ProductReview review in data.reviews.take(
+                        _inline,
+                      ))
+                        _ReviewTile(review: review),
+                      if (data.reviews.length > _inline)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () => _showAll(context, data),
+                            child: Text(
+                              CatalogStrings.seeAllReviews(data.reviews.length),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                else
-                  for (final ProductReview review in data.reviews.take(
-                    _inline,
-                  ))
-                    _ReviewTile(review: review),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: OutlinedButton.icon(
-            onPressed: () => _write(context, ref),
-            icon: const Icon(Icons.rate_review_outlined),
-            label: const Text(CatalogStrings.writeReview),
+                    ],
+                  ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The average, the count, and a 5-to-1 bar for each star rating — counted
+/// from the reviews the API returned, never estimated from the average.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.data});
+
+  final ProductReviews data;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final RatingHistogram histogram = RatingHistogram.from(data.reviews);
+    final double? average = data.averageRating;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Flexible(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      average == null ? '–' : average.toStringAsFixed(1),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (average != null) Stars(value: average, size: 14),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      CatalogStrings.basedOn(data.count),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              if (!histogram.isEmpty)
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: <Widget>[
+                      for (int stars = 5; stars >= 1; stars--)
+                        _Bar(
+                          stars: stars,
+                          count: histogram.countFor(stars),
+                          share: histogram.shareFor(stars),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (!histogram.isEmpty && histogram.sampleSize < data.count)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                CatalogStrings.histogramSample(histogram.sampleSize),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({required this.stars, required this.count, required this.share});
+
+  final int stars;
+  final int count;
+  final double share;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      container: true,
+      label: CatalogStrings.starRow(stars, count),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: AppSpacing.md,
+              child: Text('$stars', style: theme.textTheme.labelSmall),
+            ),
+            const Icon(AppIcons.star, size: 10, color: AppColors.warning),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: share),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppMotion.slow,
+                  curve: AppMotion.emphasized,
+                  builder: (BuildContext context, double v, Widget? _) =>
+                      LinearProgressIndicator(
+                        value: v,
+                        minHeight: CatalogSizes.histogramBar,
+                        color: AppColors.warning,
+                        backgroundColor: theme.colorScheme.outlineVariant,
+                      ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: CatalogSizes.histogramLabel,
+              child: Text(
+                '$count',
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoReviews extends StatelessWidget {
+  const _NoReviews();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            PhosphorIconsLight.chatCircleText,
+            size: 32,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  CatalogStrings.noReviews,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  CatalogStrings.noReviewsBody,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -139,14 +332,7 @@ class _ReviewTile extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              for (int i = 1; i <= 5; i++)
-                Icon(
-                  i <= review.rating
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
-                  size: 16,
-                  color: AppColors.warning,
-                ),
+              Stars(value: review.rating.toDouble(), size: 14),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
@@ -157,7 +343,7 @@ class _ReviewTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -168,7 +354,7 @@ class _ReviewTile extends StatelessWidget {
             Row(
               children: <Widget>[
                 const Icon(
-                  Icons.verified_rounded,
+                  PhosphorIconsFill.sealCheck,
                   size: 14,
                   color: AppColors.success,
                 ),
@@ -193,7 +379,7 @@ class _ReviewTile extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppSpacing.sm),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,11 +495,9 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
                 for (int i = 1; i <= 5; i++)
                   IconButton(
                     onPressed: _busy ? null : () => setState(() => _rating = i),
-                    tooltip: '$i star${i == 1 ? '' : 's'}',
+                    tooltip: CatalogStrings.starTooltip(i),
                     icon: Icon(
-                      i <= _rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
+                      i <= _rating ? AppIcons.star : PhosphorIconsRegular.star,
                       size: 36,
                       color: AppColors.warning,
                     ),
