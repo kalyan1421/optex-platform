@@ -20,27 +20,35 @@ const MFA_OVERRIDE_REQUESTED = process.env.MFA_ENFORCEMENT_ENABLED === 'false';
 
 /**
  * Production guard, mirroring `apps/api/src/config/env.ts` (which refuses to
- * boot with the override set in production). A production build that is the
- * real production deployment — `VERCEL_ENV=production`, or `VERCEL_ENV`
- * unset (not on Vercel, e.g. Docker/standalone) — ignores the override and
- * keeps the step-up. Dev, test, Vercel preview, and the CI admin-e2e run
+ * boot with the override set in production unless
+ * `ALLOW_MFA_OFF_IN_PRODUCTION=true` is set too). A production build that is
+ * the real production deployment — `VERCEL_ENV=production`, or `VERCEL_ENV`
+ * unset (not on Vercel, e.g. Docker/standalone) — honours the override only
+ * with that same second opt-in (owner decision, 2026-12-09); without it the
+ * step-up stays on. Dev, test, Vercel preview, and the CI admin-e2e run
  * (which never sets the override) keep the existing behaviour.
  *
  * Note: a local `next build && next start` is also NODE_ENV=production with
- * no VERCEL_ENV, so the override is ignored there too — use `next dev` if a
- * password-only super_admin session is needed locally.
+ * no VERCEL_ENV, so it needs the opt-in too — or use `next dev`.
  */
 const IS_PRODUCTION_DEPLOYMENT =
   process.env.NODE_ENV === 'production' &&
   (process.env.VERCEL_ENV === undefined || process.env.VERCEL_ENV === 'production');
 
-const MFA_ENFORCEMENT_ENABLED = !MFA_OVERRIDE_REQUESTED || IS_PRODUCTION_DEPLOYMENT;
+const PRODUCTION_OPT_OUT_CONFIRMED =
+  process.env.ALLOW_MFA_OFF_IN_PRODUCTION?.trim().toLowerCase() === 'true';
+
+const MFA_ENFORCEMENT_ENABLED =
+  !MFA_OVERRIDE_REQUESTED || (IS_PRODUCTION_DEPLOYMENT && !PRODUCTION_OPT_OUT_CONFIRMED);
 
 // Module scope: evaluated once per cold start, so the warning is logged once.
 if (MFA_OVERRIDE_REQUESTED && IS_PRODUCTION_DEPLOYMENT) {
   console.warn(
-    '[admin middleware] MFA_ENFORCEMENT_ENABLED=false is ignored in production — ' +
-      'Super Admin 2FA step-up stays enforced. Unset the variable.',
+    PRODUCTION_OPT_OUT_CONFIRMED
+      ? '[admin middleware] Staff 2FA step-up is OFF in production ' +
+          '(MFA_ENFORCEMENT_ENABLED=false, ALLOW_MFA_OFF_IN_PRODUCTION=true).'
+      : '[admin middleware] MFA_ENFORCEMENT_ENABLED=false is ignored in production without ' +
+          'ALLOW_MFA_OFF_IN_PRODUCTION=true — staff 2FA step-up stays enforced.',
   );
 }
 

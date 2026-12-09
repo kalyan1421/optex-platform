@@ -53,6 +53,8 @@ export const envSchema = z
     // `validate()` returns the parsed output, which drops keys the schema does
     // not name, so an undeclared var only ever worked as a real shell/host env var.
     MFA_ENFORCEMENT_ENABLED: z.string().optional(),
+    // Production only: confirms MFA_ENFORCEMENT_ENABLED=false (see superRefine).
+    ALLOW_MFA_OFF_IN_PRODUCTION: z.string().optional(),
     // Wave 4: comma list of roles that must complete the aal2 step-up. Default
     // `super_admin`; super_admin is always included (see auth/mfa-roles.ts).
     MFA_REQUIRED_ROLES: z.string().optional(),
@@ -211,17 +213,20 @@ export const envSchema = z
   .superRefine((config, ctx) => {
     if (config.NODE_ENV !== 'production') return;
 
-    // Super Admin 2FA must never be switched off in production. The flag exists
-    // for the e2e suite's password-only fixtures; a copied CI/.env value
-    // reaching a real deployment would silently drop the aal2 step-up on every
-    // privileged route. Refuse to boot instead of warning.
-    if (config.MFA_ENFORCEMENT_ENABLED?.trim().toLowerCase() === 'false') {
+    // Switching the staff 2FA step-up off in production is an owner decision
+    // (2026-12-09) and needs a second, explicit opt-in — the same pattern as
+    // ALLOW_MOCK_PAYMENTS_IN_PRODUCTION — so a CI/.env value copied into a real
+    // deployment cannot silently drop the aal2 step-up on its own.
+    if (
+      config.MFA_ENFORCEMENT_ENABLED?.trim().toLowerCase() === 'false' &&
+      config.ALLOW_MFA_OFF_IN_PRODUCTION?.trim().toLowerCase() !== 'true'
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['MFA_ENFORCEMENT_ENABLED'],
         message:
-          'must not be "false" when NODE_ENV=production — Super Admin 2FA cannot be disabled in ' +
-          'production. Unset it (enforcement is on by default).',
+          'is "false" when NODE_ENV=production — staff 2FA would be off. Set ' +
+          'ALLOW_MFA_OFF_IN_PRODUCTION=true as well to confirm, or unset it (on by default).',
       });
     }
 

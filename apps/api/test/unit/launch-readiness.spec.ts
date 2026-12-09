@@ -234,10 +234,27 @@ describe('env validation (security)', () => {
     expect(() => validate({ ...noOptIn, NODE_ENV: 'development' })).not.toThrow();
   });
 
-  it('refuses MFA_ENFORCEMENT_ENABLED=false in production', () => {
+  it('refuses MFA_ENFORCEMENT_ENABLED=false in production without the explicit opt-in', () => {
     expect(() => validate({ ...production, MFA_ENFORCEMENT_ENABLED: ' FALSE ' })).toThrow(
-      /MFA_ENFORCEMENT_ENABLED/,
+      /ALLOW_MFA_OFF_IN_PRODUCTION=true/,
     );
+    expect(() =>
+      validate({
+        ...production,
+        MFA_ENFORCEMENT_ENABLED: 'false',
+        ALLOW_MFA_OFF_IN_PRODUCTION: 'yes',
+      }),
+    ).toThrow(/MFA_ENFORCEMENT_ENABLED/);
+  });
+
+  it('allows MFA_ENFORCEMENT_ENABLED=false in production with the opt-in', () => {
+    expect(() =>
+      validate({
+        ...production,
+        MFA_ENFORCEMENT_ENABLED: 'false',
+        ALLOW_MFA_OFF_IN_PRODUCTION: ' TRUE ',
+      }),
+    ).not.toThrow();
   });
 
   it('still allows it outside production (the e2e fixtures need it)', () => {
