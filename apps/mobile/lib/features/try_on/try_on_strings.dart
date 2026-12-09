@@ -45,6 +45,25 @@ class TryOnStrings {
   static const String switchToCamera = 'Use camera';
   static const String productUnavailable = 'Price and ordering unavailable';
   static const String addToCart = 'Add to cart';
+  static const String seeDetails = 'See details';
+  static const String chooseFrame = 'Choose this frame';
+  static const String back = 'Back';
+  static const String bag = 'Bag';
+  static const String frameSize = 'Frame size';
+  static const String larger = 'Larger';
+  static const String smaller = 'Smaller';
+
+  // Loading and permission
+  static const String loadingFrames = 'Getting the frames ready…';
+  static const String startingCamera = 'Starting your camera…';
+  static const String openSettings = 'Open settings';
+  static const String settingsManual =
+      'Open your phone Settings, find OPTEX and allow the camera.';
+  static const String noFrames = 'No frames to try on yet';
+  static const String noFramesBody =
+      'Try-on frames are on their way. In the meantime you can browse every '
+      'frame in the shop.';
+  static const String browseShop = 'Browse frames';
 
   static const String disclaimer =
       'Processed on your device; nothing is uploaded. The overlay is a guide to '

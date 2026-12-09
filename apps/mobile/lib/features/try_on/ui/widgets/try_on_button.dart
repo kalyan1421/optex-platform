@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../state/try_on_providers.dart';
 import '../../try_on_strings.dart';
 
@@ -23,7 +24,7 @@ class TryOnButton extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: OutlinedButton.icon(
         onPressed: () => context.push(Routes.tryOnOf(slug)),
-        icon: const Icon(Icons.face_retouching_natural_outlined),
+        icon: const Icon(AppIcons.tryOn),
         label: const Text(TryOnStrings.tryOn),
       ),
     );
