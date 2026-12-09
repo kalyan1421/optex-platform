@@ -10,6 +10,7 @@ import '../../../core/widgets/async_views.dart';
 import '../../catalog/ui/widgets/product_image.dart';
 import '../domain/compare_item.dart';
 import '../state/compare_providers.dart';
+import '../../support/fallback_back.dart';
 
 /// Up to three frames side by side.
 ///
@@ -25,6 +26,7 @@ class CompareScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.shop),
         title: const Text('Compare frames'),
         actions: <Widget>[
           if (items.isNotEmpty)

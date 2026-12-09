@@ -11,6 +11,7 @@ import '../domain/category.dart';
 import '../state/catalog_providers.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
+import '../../support/fallback_back.dart';
 
 /// `/category/:slug` — one category's products, with the category itself
 /// fetched separately for the title.
@@ -33,6 +34,7 @@ class CategoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.shop),
         title: Text(category.value?.name ?? slug),
         actions: <Widget>[
           IconButton(

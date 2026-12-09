@@ -9,6 +9,8 @@ import '../account/ui/widgets/validators.dart';
 import '../clinical/data/contact_profile_repository.dart';
 import '../clinical/state/clinical_providers.dart';
 import '../support/whatsapp.dart';
+import '../support/fallback_back.dart';
+import '../../core/router/routes.dart';
 
 /// `POST /contact` (public, 5/hour per caller). Forwards to the shop's inbox.
 class ContactRepository {
@@ -136,7 +138,10 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Contact us')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.home),
+        title: const Text('Contact us'),
+      ),
       body: _sent
           ? Center(
               child: Padding(

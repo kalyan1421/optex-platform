@@ -74,6 +74,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     if (_sent) {
       return AuthScaffold(
+        backTo: Routes.login,
         title: 'Check your email',
         subtitle:
             'If an account exists for ${_email.text.trim()}, '
@@ -124,6 +125,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     }
 
     return AuthScaffold(
+        backTo: Routes.login,
       title: 'Reset your password',
       subtitle:
           'Enter the email on your account and we will send a reset link.',

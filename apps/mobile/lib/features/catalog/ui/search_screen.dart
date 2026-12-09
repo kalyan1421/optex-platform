@@ -8,6 +8,8 @@ import '../../../core/widgets/async_views.dart';
 import '../catalog_strings.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
+import '../../support/fallback_back.dart';
+import '../../../core/router/routes.dart';
 
 /// `/search` — full-text search over active products.
 ///
@@ -75,6 +77,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.shop),
         title: TextField(
           controller: _input,
           autofocus: widget.initialQuery == null,

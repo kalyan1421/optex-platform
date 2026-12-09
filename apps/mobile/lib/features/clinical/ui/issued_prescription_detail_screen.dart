@@ -13,6 +13,7 @@ import '../state/issued_prescriptions_providers.dart';
 import 'issued_prescriptions_screen.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
+import '../../support/fallback_back.dart';
 
 /// One issued prescription (CR-01 R5): the full grid, VA, recommendations,
 /// who signed it, and "Use this prescription" to shop for lenses.
@@ -27,7 +28,10 @@ class IssuedPrescriptionDetailScreen extends ConsumerWidget {
       issuedPrescriptionProvider(id),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Prescription')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.issuedPrescriptions),
+        title: const Text('Prescription'),
+      ),
       body: async.when(
         loading: () => const AppLoading(label: 'Loading prescription'),
         error: (Object error, StackTrace _) => AppErrorView(

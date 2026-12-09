@@ -1,0 +1,18 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+/// A back arrow for screens that can be the first page on their stack.
+///
+/// Routes are declared flat, so a screen opened by `go` (a deep link, a push
+/// notification, the redirect after sign-in) has nothing under it to pop, and
+/// the AppBar draws no arrow at all. Pass the result as `AppBar.leading`: when
+/// there is something to pop it returns null and the normal arrow shows; when
+/// there is not, the arrow goes to [parent] instead of leaving a dead end.
+///
+/// Returns null outside a [GoRouter] (a screen rendered on its own, as widget
+/// tests do), where the AppBar's own default applies.
+Widget? fallbackBack(BuildContext context, String parent) {
+  final GoRouter? router = GoRouter.maybeOf(context);
+  if (router == null || router.canPop()) return null;
+  return BackButton(onPressed: () => router.go(parent));
+}

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/optex_logo.dart';
 
+import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../support/fallback_back.dart';
 
 /// Shared chrome for the three auth screens.
 ///
@@ -16,6 +18,7 @@ class AuthScaffold extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.showBack = true,
+    this.backTo = Routes.home,
   });
 
   final String title;
@@ -23,13 +26,18 @@ class AuthScaffold extends StatelessWidget {
   final List<Widget> children;
   final bool showBack;
 
+  /// Where the arrow goes when the screen was opened by link and there is
+  /// nothing to pop back to.
+  final String backTo;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: showBack && Navigator.of(context).canPop(),
+        automaticallyImplyLeading: showBack,
+        leading: showBack ? fallbackBack(context, backTo) : null,
       ),
       body: SafeArea(
         child: LayoutBuilder(

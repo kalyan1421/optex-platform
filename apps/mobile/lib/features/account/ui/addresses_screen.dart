@@ -7,6 +7,8 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/address.dart';
 import '../state/account_providers.dart';
 import 'widgets/address_form_sheet.dart';
+import '../../support/fallback_back.dart';
+import '../../../core/router/routes.dart';
 
 /// Saved delivery addresses: list, add, edit, delete, set default.
 ///
@@ -22,7 +24,10 @@ class AddressesScreen extends ConsumerWidget {
     final AsyncValue<List<Address>> addresses = ref.watch(addressesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Delivery addresses')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('Delivery addresses'),
+      ),
       floatingActionButton: (addresses.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () =>

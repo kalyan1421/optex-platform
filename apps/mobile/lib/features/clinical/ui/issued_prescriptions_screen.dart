@@ -10,6 +10,7 @@ import '../domain/nairobi_time.dart';
 import '../state/issued_prescriptions_providers.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
+import '../../support/fallback_back.dart';
 
 /// Account → My prescriptions (CR-01 R5): prescriptions issued by an Optex
 /// optometrist after an eye test. Uploaded prescriptions stay on
@@ -23,7 +24,10 @@ class IssuedPrescriptionsScreen extends ConsumerWidget {
       issuedPrescriptionsProvider,
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('My prescriptions')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.care),
+        title: const Text('My prescriptions'),
+      ),
       body: async.when(
         loading: () => const AppLoading(label: 'Loading your prescriptions'),
         error: (Object error, StackTrace _) => AppErrorView(

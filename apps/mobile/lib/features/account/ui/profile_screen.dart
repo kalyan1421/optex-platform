@@ -11,6 +11,7 @@ import '../domain/profile.dart';
 import '../state/account_providers.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/validators.dart';
+import '../../support/fallback_back.dart';
 
 /// View and edit `GET`/`PATCH /me`.
 ///
@@ -25,7 +26,10 @@ class ProfileScreen extends ConsumerWidget {
     final AsyncValue<MeProfile> profile = ref.watch(profileProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('Profile'),
+      ),
       body: profile.when(
         loading: () => const AppLoading(label: 'Loading your profile…'),
         error: (Object error, StackTrace _) => AppErrorView(

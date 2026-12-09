@@ -11,6 +11,7 @@ import '../state/prescriptions_providers.dart';
 import 'prescription_viewer.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
+import '../../support/fallback_back.dart';
 
 /// The customer's prescription library.
 ///
@@ -28,7 +29,10 @@ class PrescriptionsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Uploaded prescriptions')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.care),
+        title: const Text('Uploaded prescriptions'),
+      ),
       floatingActionButton: (async.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () => context.push(Routes.prescriptionUpload),

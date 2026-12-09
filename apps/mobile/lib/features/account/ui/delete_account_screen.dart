@@ -6,6 +6,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../legal/legal_links.dart';
 import '../state/account_deletion.dart';
+import '../../support/fallback_back.dart';
 
 /// Account deletion (App Store 5.1.1(v), Google Play account-deletion policy).
 ///
@@ -46,7 +47,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final bool confirmed = isDeleteConfirmation(_confirm.text);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Delete account')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('Delete account'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: <Widget>[

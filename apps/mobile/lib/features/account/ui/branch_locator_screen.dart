@@ -12,6 +12,7 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/branch.dart';
 import '../state/branch_providers.dart';
 import 'widgets/branch_map.dart';
+import '../../support/fallback_back.dart';
 
 /// Branch locator (P0-7).
 ///
@@ -29,7 +30,10 @@ class BranchLocatorScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Our branches')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.home),
+        title: const Text('Our branches'),
+      ),
       body: locator.when(
         loading: () => const AppLoading(label: 'Finding branches…'),
         error: (Object error, StackTrace _) => AppErrorView(

@@ -11,6 +11,7 @@ import '../../../core/widgets/async_views.dart';
 import '../../catalog/domain/catalog_image.dart';
 import '../domain/wishlist_item.dart';
 import '../state/wishlist_providers.dart';
+import '../../support/fallback_back.dart';
 
 /// Saved products (P1-1).
 ///
@@ -26,7 +27,10 @@ class WishlistScreen extends ConsumerWidget {
     final AsyncValue<List<WishlistItem>> wishlist = ref.watch(wishlistProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Wishlist')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('Wishlist'),
+      ),
       body: wishlist.when(
         loading: () => const AppLoading(label: 'Loading your saved frames…'),
         error: (Object error, StackTrace _) => AppErrorView(

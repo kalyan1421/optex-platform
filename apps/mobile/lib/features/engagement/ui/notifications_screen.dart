@@ -14,6 +14,7 @@ import '../state/notifications_providers.dart';
 import 'widgets/category_filter_bar.dart';
 import 'widgets/notification_tile.dart';
 import 'widgets/offline_banner.dart';
+import '../../support/fallback_back.dart';
 
 /// The in-app notification centre (SPEC-11 P0-11).
 ///
@@ -111,6 +112,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
         title: const Text('Notifications'),
         actions: <Widget>[
           TextButton(

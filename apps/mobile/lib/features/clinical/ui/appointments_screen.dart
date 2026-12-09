@@ -12,6 +12,7 @@ import '../state/appointments_providers.dart';
 import 'reschedule_sheet.dart';
 import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
+import '../../support/fallback_back.dart';
 
 /// The customer's own bookings, upcoming first.
 class AppointmentsScreen extends ConsumerWidget {
@@ -22,7 +23,10 @@ class AppointmentsScreen extends ConsumerWidget {
     final AsyncValue<List<Appointment>> async = ref.watch(appointmentsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My appointments')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.care),
+        title: const Text('My appointments'),
+      ),
       floatingActionButton: (async.value?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               onPressed: () => context.push(Routes.appointmentBooking),

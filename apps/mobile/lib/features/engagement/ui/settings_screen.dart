@@ -7,6 +7,8 @@ import '../data/firebase_bootstrap.dart';
 import '../data/push_service.dart';
 import '../domain/notification_category.dart';
 import '../state/push_providers.dart';
+import '../../support/fallback_back.dart';
+import '../../../core/router/routes.dart';
 
 /// Notification settings (SPEC-11 P0-10's "per-category opt-out in settings").
 ///
@@ -21,7 +23,10 @@ class SettingsScreen extends ConsumerWidget {
     final AsyncValue<PushState> push = ref.watch(pushControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notification settings')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('Notification settings'),
+      ),
       body: push.when(
         loading: () => const AppLoading(),
         error: (Object error, StackTrace _) => AppErrorView(

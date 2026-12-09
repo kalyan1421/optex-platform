@@ -25,6 +25,8 @@ import '../domain/try_on_asset.dart';
 import '../state/try_on_providers.dart';
 import '../try_on_strings.dart';
 import 'widgets/frame_carousel.dart';
+import '../../support/fallback_back.dart';
+import '../../../core/router/routes.dart';
 
 enum _Phase { intro, starting, camera, cameraDenied, cameraUnavailable, photo }
 
@@ -401,6 +403,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     return Scaffold(
       backgroundColor: AppColors.brandDark,
       appBar: AppBar(
+        leading: fallbackBack(context, Routes.shop),
         title: const Text(TryOnStrings.title),
         backgroundColor: AppColors.brandDark,
         foregroundColor: Colors.white,

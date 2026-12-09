@@ -11,6 +11,7 @@ import '../../../core/widgets/async_views.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/order_card.dart';
+import '../../support/fallback_back.dart';
 
 /// Order history — `Routes.orders`.
 ///
@@ -88,7 +89,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My orders')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.account),
+        title: const Text('My orders'),
+      ),
       body: SafeArea(
         child: RefreshIndicator(onRefresh: _refresh, child: body),
       ),
