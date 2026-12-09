@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../data/lens_power_repository.dart';
 import '../domain/lens_option.dart';
 
 /// Active lens options (public `GET /lens-options`), vision types first.
@@ -18,21 +19,21 @@ final FutureProvider<List<LensOption>> lensOptionsProvider =
           .toList();
     });
 
-/// The signed-in customer's saved prescriptions, for the "use a saved
-/// prescription" step. Read straight from `GET /prescriptions` rather than
-/// through the clinical slice so the catalog does not import it; empty when
-/// signed out.
+/// Whether someone is signed in — the saved-prescription parts of the lens
+/// flow only make sense for a signed-in customer.
+final Provider<bool> lensSignedInProvider = Provider<bool>(
+  (Ref ref) => ref.watch(
+    authControllerProvider.select((AuthState s) => s.isAuthenticated),
+  ),
+);
+
+/// The signed-in customer's saved prescriptions — uploads, typed-in ones and
+/// those issued at an Optex eye test — newest first, with their power values.
+/// Empty when signed out.
 final FutureProvider<List<SavedPrescriptionRef>> lensPrescriptionsProvider =
     FutureProvider<List<SavedPrescriptionRef>>((Ref ref) async {
-      final bool signedIn = ref.watch(
-        authControllerProvider.select((AuthState s) => s.isAuthenticated),
-      );
-      if (!signedIn) return const <SavedPrescriptionRef>[];
-      final List<dynamic> rows = await ref
-          .watch(apiClientProvider)
-          .get<List<dynamic>>('/prescriptions');
-      return rows
-          .whereType<Map<String, dynamic>>()
-          .map(SavedPrescriptionRef.fromJson)
-          .toList();
+      if (!ref.watch(lensSignedInProvider)) {
+        return const <SavedPrescriptionRef>[];
+      }
+      return ref.watch(lensPowerRepositoryProvider).savedPrescriptions();
     });

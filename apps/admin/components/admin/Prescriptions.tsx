@@ -1,6 +1,14 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Eye, CheckCircle, FileText, AlertCircle, ExternalLink } from 'lucide-react';
+import {
+  Search,
+  Eye,
+  CheckCircle,
+  FileText,
+  AlertCircle,
+  ExternalLink,
+  Keyboard,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -17,17 +25,26 @@ interface CustomerStub {
   phone: string | null;
 }
 
+/** Postgres `numeric` can arrive as a JSON string from PostgREST. */
+type Num = number | string | null;
+
 interface PrescriptionRow {
   id: string;
   customer_id: string | null;
   file_url: string | null;
-  sphere_od: number | null;
-  sphere_os: number | null;
-  cyl_od: number | null;
-  cyl_os: number | null;
-  axis_od: number | null;
-  axis_os: number | null;
-  pd: number | null;
+  /** `upload` (a file) or `manual` (typed in the app, migration 0108). */
+  source?: string;
+  sphere_od: Num;
+  sphere_os: Num;
+  cyl_od: Num;
+  cyl_os: Num;
+  axis_od: Num;
+  axis_os: Num;
+  add_od?: Num;
+  add_os?: Num;
+  pd: Num;
+  pd_od?: Num;
+  pd_os?: Num;
   status: 'pending' | 'processed';
   processed_at: string | null;
   created_at: string;
@@ -43,9 +60,65 @@ function fmtDate(iso: string) {
   });
 }
 
-function fmtNum(n: number | null, decimals = 2) {
-  if (n == null) return '—';
-  return n.toFixed(decimals);
+function toNum(n: Num | undefined): number | null {
+  if (n == null || n === '') return null;
+  const v = typeof n === 'string' ? Number(n) : n;
+  return Number.isFinite(v) ? v : null;
+}
+
+function fmtNum(n: Num | undefined, decimals = 2) {
+  const v = toNum(n);
+  if (v == null) return '—';
+  return v.toFixed(decimals);
+}
+
+/** Dioptres the way a prescription writes them: always signed, e.g. +1.25. */
+function fmtPower(n: Num | undefined) {
+  const v = toNum(n);
+  if (v == null) return '—';
+  return `${v > 0 ? '+' : ''}${v.toFixed(2)}`;
+}
+
+/** True when the customer typed the values in the app rather than sending a file. */
+function isTyped(row: PrescriptionRow) {
+  return row.source === 'manual' || !row.file_url;
+}
+
+/** One eye on one line, e.g. "SPH -1.25 · CYL -0.50 × 90° · ADD +1.50". */
+function eyeLine(sph: Num, cyl: Num, axis: Num, add: Num | undefined) {
+  const parts = [`SPH ${fmtPower(sph)}`];
+  if (toNum(cyl) != null) {
+    const ax = toNum(axis) != null ? ` × ${fmtNum(axis, 0)}°` : '';
+    parts.push(`CYL ${fmtPower(cyl)}${ax}`);
+  }
+  if (toNum(add) != null) parts.push(`ADD ${fmtPower(add)}`);
+  return parts.join(' · ');
+}
+
+function pdLine(row: PrescriptionRow) {
+  if (toNum(row.pd) != null) return `PD ${fmtNum(row.pd, 1)} mm`;
+  if (toNum(row.pd_od) != null || toNum(row.pd_os) != null) {
+    return `PD R ${fmtNum(row.pd_od, 1)} / L ${fmtNum(row.pd_os, 1)} mm`;
+  }
+  return null;
+}
+
+/** "Typed by customer" tag plus the values, shown where a file button would be. */
+function TypedValues({ row }: { row: PrescriptionRow }) {
+  const pd = pdLine(row);
+  return (
+    <div className="space-y-1">
+      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-[#141776]">
+        <Keyboard className="h-3 w-3" />
+        Typed by customer
+      </span>
+      <div className="font-mono text-[11px] leading-4 text-gray-600">
+        <p>R: {eyeLine(row.sphere_od, row.cyl_od, row.axis_od, row.add_od)}</p>
+        <p>L: {eyeLine(row.sphere_os, row.cyl_os, row.axis_os, row.add_os)}</p>
+        {pd && <p>{pd}</p>}
+      </div>
+    </div>
+  );
 }
 
 // ── Table skeleton ────────────────────────────────────────────────────────────
@@ -69,14 +142,21 @@ function TableSkeleton({ cols, rows = 6 }: { cols: number; rows?: number }) {
 // ── Lens data grid ────────────────────────────────────────────────────────────
 
 function LensGrid({ row }: { row: PrescriptionRow }) {
-  const hasAnyLensData =
-    row.sphere_od != null ||
-    row.sphere_os != null ||
-    row.cyl_od != null ||
-    row.cyl_os != null ||
-    row.axis_od != null ||
-    row.axis_os != null ||
-    row.pd != null;
+  const hasAnyLensData = [
+    row.sphere_od,
+    row.sphere_os,
+    row.cyl_od,
+    row.cyl_os,
+    row.axis_od,
+    row.axis_os,
+    row.add_od,
+    row.add_os,
+    row.pd,
+    row.pd_od,
+    row.pd_os,
+  ].some((v) => toNum(v) != null);
+  const hasAdd = toNum(row.add_od) != null || toNum(row.add_os) != null;
+  const pd = pdLine(row);
 
   if (!hasAnyLensData) {
     return <p className="text-sm italic text-gray-400">No lens data recorded</p>;
@@ -91,28 +171,29 @@ function LensGrid({ row }: { row: PrescriptionRow }) {
             <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Sphere</th>
             <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Cyl</th>
             <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Axis</th>
+            {hasAdd && (
+              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Add</th>
+            )}
           </tr>
         </thead>
         <tbody>
           <tr className="border-t">
             <td className="px-3 py-2 font-medium text-gray-700">OD (Right)</td>
-            <td className="px-3 py-2 text-center font-mono">{fmtNum(row.sphere_od)}</td>
-            <td className="px-3 py-2 text-center font-mono">{fmtNum(row.cyl_od)}</td>
+            <td className="px-3 py-2 text-center font-mono">{fmtPower(row.sphere_od)}</td>
+            <td className="px-3 py-2 text-center font-mono">{fmtPower(row.cyl_od)}</td>
             <td className="px-3 py-2 text-center font-mono">{fmtNum(row.axis_od, 0)}&deg;</td>
+            {hasAdd && <td className="px-3 py-2 text-center font-mono">{fmtPower(row.add_od)}</td>}
           </tr>
           <tr className="border-t bg-gray-50/50">
             <td className="px-3 py-2 font-medium text-gray-700">OS (Left)</td>
-            <td className="px-3 py-2 text-center font-mono">{fmtNum(row.sphere_os)}</td>
-            <td className="px-3 py-2 text-center font-mono">{fmtNum(row.cyl_os)}</td>
+            <td className="px-3 py-2 text-center font-mono">{fmtPower(row.sphere_os)}</td>
+            <td className="px-3 py-2 text-center font-mono">{fmtPower(row.cyl_os)}</td>
             <td className="px-3 py-2 text-center font-mono">{fmtNum(row.axis_os, 0)}&deg;</td>
+            {hasAdd && <td className="px-3 py-2 text-center font-mono">{fmtPower(row.add_os)}</td>}
           </tr>
         </tbody>
       </table>
-      {row.pd != null && (
-        <p className="mt-2 text-sm text-gray-600">
-          <span className="font-medium">PD:</span> {fmtNum(row.pd, 1)} mm
-        </p>
-      )}
+      {pd && <p className="mt-2 text-sm text-gray-600">{pd}</p>}
     </div>
   );
 }
@@ -246,7 +327,9 @@ export function Prescriptions() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-gray-900">Prescriptions</h2>
-        <p className="mt-1 text-gray-500">Review and process uploaded customer prescriptions</p>
+        <p className="mt-1 text-gray-500">
+          Review and process prescriptions customers uploaded or typed in
+        </p>
         {actionError && (
           <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{actionError}</p>
         )}
@@ -411,6 +494,11 @@ export function Prescriptions() {
                         </span>
                       </td>
                       <td className="px-3 py-3">
+                        {isTyped(p) && (
+                          <div className="mb-2">
+                            <TypedValues row={p} />
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-1">
                           <Button
                             variant="ghost"
@@ -421,7 +509,7 @@ export function Prescriptions() {
                             <Eye className="mr-1 h-3.5 w-3.5" />
                             Details
                           </Button>
-                          {p.file_url && (
+                          {!isTyped(p) && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -469,7 +557,8 @@ export function Prescriptions() {
               Prescription — {viewItem?.customer?.full_name ?? 'Unknown Customer'}
             </DialogTitle>
             <DialogDescription>
-              Uploaded {viewItem ? fmtDate(viewItem.created_at) : ''} ·{' '}
+              {viewItem && isTyped(viewItem) ? 'Typed in' : 'Uploaded'}{' '}
+              {viewItem ? fmtDate(viewItem.created_at) : ''} ·{' '}
               <span
                 className={`font-medium capitalize ${
                   viewItem?.status === 'processed' ? 'text-green-700' : 'text-amber-700'
@@ -510,12 +599,16 @@ export function Prescriptions() {
                 <LensGrid row={viewItem} />
               </div>
 
-              {/* File placeholder if no URL */}
-              {!viewItem.file_url && (
-                <div className="flex h-24 items-center justify-center rounded-lg bg-gray-100">
-                  <div className="text-center">
-                    <FileText className="mx-auto h-8 w-8 text-gray-400" />
-                    <p className="mt-1 text-xs text-gray-500">No file uploaded</p>
+              {/* Typed in the app: there is no file to open. */}
+              {isTyped(viewItem) && (
+                <div className="flex items-start gap-3 rounded-lg bg-indigo-50 p-3">
+                  <Keyboard className="mt-0.5 h-5 w-5 shrink-0 text-[#141776]" />
+                  <div>
+                    <p className="text-sm font-medium text-[#141776]">Typed by customer</p>
+                    <p className="mt-0.5 text-xs text-gray-600">
+                      The customer entered these values in the app. There is no file to open, so
+                      check them with the customer before lenses are made.
+                    </p>
                   </div>
                 </div>
               )}
@@ -524,7 +617,7 @@ export function Prescriptions() {
                 <Button variant="outline" onClick={() => setViewItem(null)}>
                   Close
                 </Button>
-                {viewItem.file_url && (
+                {!isTyped(viewItem) && (
                   <Button
                     variant="outline"
                     onClick={() => viewFile(viewItem)}

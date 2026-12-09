@@ -15,9 +15,11 @@ import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ConsentsService } from '../consents/consents.service';
+import { ManualPrescriptionDto } from './dto/manual-prescription.dto';
 import { PrescriptionQueryDto } from './dto/prescription-query.dto';
 import { UploadPrescriptionDto } from './dto/upload-prescription.dto';
 import type { PrescriptionStatus } from './dto/update-prescription-status.dto';
+import { manualPrescriptionProblems, manualPrescriptionRow } from './manual-prescription.rules';
 
 /**
  * PRIVATE storage bucket for prescription scans (see migration 0003). Objects
@@ -77,7 +79,15 @@ function detectFileType(buffer: Buffer): 'application/pdf' | 'image/jpeg' | 'ima
 
 /** Columns selected for a prescription row returned to clients. */
 const PRESCRIPTION_COLUMNS =
-  'id, customer_id, order_id, file_url, sphere_od, sphere_os, cyl_od, cyl_os, axis_od, axis_os, pd, status, processed_at, created_at';
+  'id, customer_id, order_id, file_url, source, sphere_od, sphere_os, cyl_od, cyl_os, axis_od, axis_os, add_od, add_os, pd, pd_od, pd_os, status, processed_at, created_at';
+
+/**
+ * The customer-supplied sources: a photo/scan (`upload`) or values typed in the
+ * app (`manual`, 0108). Both are the customer's own and both go through the
+ * pending→processed review queue. Optometrist-issued prescriptions
+ * (`consultation`, 0066) are served by `/prescriptions/issued` instead.
+ */
+export const CUSTOMER_SOURCES = ['upload', 'manual'] as const;
 
 /**
  * A signed, optometrist-issued prescription (0066) is immutable: a database
@@ -115,13 +125,19 @@ export interface PrescriptionRow {
   customer_id: string | null;
   order_id: string | null;
   file_url: string | null;
+  /** `upload` | `manual` | `consultation` (0066, 0108). */
+  source: string;
   sphere_od: number | null;
   sphere_os: number | null;
   cyl_od: number | null;
   cyl_os: number | null;
   axis_od: number | null;
   axis_os: number | null;
+  add_od: number | null;
+  add_os: number | null;
   pd: number | null;
+  pd_od: number | null;
+  pd_os: number | null;
   status: string;
   processed_at: string | null;
   created_at: string;
@@ -202,6 +218,14 @@ export class PrescriptionsService {
 
     const customerId = await this.resolveOrCreateCustomerId(user);
 
+    // The order a prescription is attached to must be the caller's own. Checked
+    // before anything is stored, so a refused request leaves no object behind.
+    // 404 rather than 403: the answer must not confirm that someone else's
+    // order exists.
+    if (dto.order_id !== undefined) {
+      await this.assertOwnOrder(customerId, dto.order_id);
+    }
+
     const objectPath = `${customerId}/${Date.now()}-${this.sanitizeName(file.originalname)}`;
 
     const { error: uploadError } = await this.supabase.client.storage
@@ -246,6 +270,42 @@ export class PrescriptionsService {
     return data;
   }
 
+  /**
+   * Saves a prescription the customer typed in (0108): no file, `source`
+   * `manual`, status `pending` so an optician checks it like an upload.
+   *
+   * Field ranges and steps are already enforced by `ManualPrescriptionDto`; the
+   * cross-field rules (axis with cylinder, single vs per-eye PD) are checked
+   * here and answered as one 400 listing every problem.
+   */
+  async createManual(user: AuthUser, dto: ManualPrescriptionDto): Promise<PrescriptionRow> {
+    const problems = manualPrescriptionProblems(dto);
+    if (problems.length > 0) {
+      throw new BadRequestException({
+        code: 'PRESCRIPTION_INVALID',
+        message: problems.join(' '),
+        problems,
+      });
+    }
+
+    // Health-data consent (R5 follow-ups); a no-op unless HEALTH_CONSENT_REQUIRED=true.
+    await this.consents?.assertHealthConsent(user);
+
+    const customerId = await this.resolveOrCreateCustomerId(user);
+
+    const { data, error } = await this.supabase.client
+      .from('prescriptions')
+      .insert(manualPrescriptionRow(customerId, dto))
+      .select(PRESCRIPTION_COLUMNS)
+      .single<PrescriptionRow>();
+
+    if (error || !data) {
+      if (error) throw toHttpException(error);
+      throw new InternalServerErrorException('Failed to save prescription');
+    }
+    return data;
+  }
+
   /** Lists the caller's own prescriptions, newest first. */
   async listMine(user: AuthUser): Promise<PrescriptionRow[]> {
     const customerId = await this.resolveCustomerId(user);
@@ -254,9 +314,10 @@ export class PrescriptionsService {
       .from('prescriptions')
       .select(PRESCRIPTION_COLUMNS)
       .eq('customer_id', customerId)
-      // Uploads only. Optometrist-issued e-prescriptions (0066) share the
-      // table but have no file; they are served by `/prescriptions/issued`.
-      .eq('source', 'upload')
+      // The customer's own: uploads and typed-in values (0108). Optometrist-
+      // issued e-prescriptions (0066) share the table but are served, signed
+      // and with their issuer, by `/prescriptions/issued`.
+      .in('source', [...CUSTOMER_SOURCES])
       .order('created_at', { ascending: false })
       // F-14: was unbounded. Prescriptions accumulate one per customer visit
       // and never expire, so this grows forever; the admin filters instead.
@@ -325,9 +386,10 @@ export class PrescriptionsService {
     >(
       b: T,
     ): T => {
-      // The upload review queue: issued e-prescriptions (0066) are born
-      // processed and have nothing to download, so they do not belong here.
-      let out = b.eq('source', 'upload');
+      // The review queue: uploads and typed-in values (0108). Issued
+      // e-prescriptions (0066) are born processed and signed, so they do not
+      // belong here.
+      let out = b.in('source', [...CUSTOMER_SOURCES]);
       if (query.customerId) out = out.eq('customer_id', query.customerId);
       if (customerIds) out = out.in('customer_id', customerIds);
       return out;
@@ -483,6 +545,18 @@ export class PrescriptionsService {
       throw new InternalServerErrorException('Failed to load prescription');
     }
     return data ?? null;
+  }
+
+  /** 404s unless [orderId] belongs to [customerId]. */
+  private async assertOwnOrder(customerId: string, orderId: string): Promise<void> {
+    const { data, error } = await this.supabase.client
+      .from('orders')
+      .select('id')
+      .eq('id', orderId)
+      .eq('customer_id', customerId)
+      .maybeSingle<{ id: string }>();
+    if (error) throw toHttpException(error);
+    if (!data) throw new NotFoundException('Order not found');
   }
 
   /**

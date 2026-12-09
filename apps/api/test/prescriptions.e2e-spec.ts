@@ -19,6 +19,8 @@ describe('Prescriptions (e2e)', () => {
   let adminToken: string;
   const userIds: string[] = [];
   const prescriptionIds: string[] = [];
+  const orderIds: string[] = [];
+  let otherUserId: string;
 
   const PASSWORD = 'TestPassword123!';
   const PDF_BYTES = Buffer.from('%PDF-1.4 e2e fixture, not a real PDF');
@@ -29,7 +31,7 @@ describe('Prescriptions (e2e)', () => {
    * customer row deleted only by email lookup was leaving the auth user
    * itself behind on every run.
    */
-  async function newAccount(): Promise<{ token: string; email: string }> {
+  async function newAccount(): Promise<{ token: string; email: string; userId: string }> {
     const anon = createClient(
       process.env.SUPABASE_URL as string,
       process.env.SUPABASE_ANON_KEY as string,
@@ -39,7 +41,7 @@ describe('Prescriptions (e2e)', () => {
     const { data, error } = await anon.auth.signUp({ email, password: PASSWORD });
     if (error) throw error;
     userIds.push(data.user!.id);
-    return { token: data.session!.access_token, email };
+    return { token: data.session!.access_token, email, userId: data.user!.id };
   }
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -63,6 +65,7 @@ describe('Prescriptions (e2e)', () => {
     token = primary.token;
     const other = await newAccount();
     otherToken = other.token;
+    otherUserId = other.userId;
 
     const admin = await newAccount();
     const { data: adminUsers } = await db.auth.admin.listUsers();
@@ -91,6 +94,9 @@ describe('Prescriptions (e2e)', () => {
         await db.storage.from('prescriptions').remove([row.file_url]);
       }
       await db.from('prescriptions').delete().eq('id', id);
+    }
+    for (const id of orderIds) {
+      await db.from('orders').delete().eq('id', id);
     }
     // prescriptions.customer_id has no ON DELETE CASCADE — must be gone
     // before deleting the auth user, or the cascade to `customers` 409s.
@@ -222,6 +228,154 @@ describe('Prescriptions (e2e)', () => {
       .get(`/api/prescriptions/${prescriptionIds[0]}/download`)
       .set(auth(otherToken))
       .expect(404);
+  });
+
+  it('refuses to attach an upload to another customer’s order — 404, nothing stored', async () => {
+    const { data: otherCustomer } = await db
+      .from('customers')
+      .select('id')
+      .eq('auth_user_id', otherUserId)
+      .single();
+    const { data: order, error } = await db
+      .from('orders')
+      .insert({
+        customer_id: otherCustomer!.id,
+        subtotal_kes: 3500,
+        total_kes: 3500,
+        payment_method: 'mpesa',
+        shipping: {},
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+    orderIds.push(order!.id);
+
+    const before = await request(app.getHttpServer())
+      .get('/api/prescriptions')
+      .set(auth(token))
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/prescriptions/upload')
+      .set(auth(token))
+      .field('order_id', order!.id)
+      .attach('file', PDF_BYTES, 'rx.pdf')
+      .expect(404);
+
+    const after = await request(app.getHttpServer())
+      .get('/api/prescriptions')
+      .set(auth(token))
+      .expect(200);
+    expect(after.body).toHaveLength(before.body.length);
+  });
+
+  describe('typed in by the customer (manual)', () => {
+    let manualId: string;
+    const valid = {
+      sphere_od: -1.25,
+      sphere_os: -1.5,
+      cyl_od: -0.5,
+      axis_od: 90,
+      add_od: 1.5,
+      add_os: 1.5,
+      pd_od: 31,
+      pd_os: 31.5,
+    };
+
+    it('requires authentication', async () => {
+      await request(app.getHttpServer()).post('/api/prescriptions/manual').send(valid).expect(401);
+    });
+
+    it.each([
+      ['a sphere off the 0.25 step', { ...valid, sphere_od: -1.3 }],
+      ['a sphere out of range', { ...valid, sphere_os: -20.25 }],
+      ['a missing sphere', { sphere_od: -1 }],
+      ['a cylinder out of range', { ...valid, cyl_od: -6.25 }],
+      ['a cylinder with no axis', { ...valid, axis_od: undefined }],
+      ['an axis with no cylinder', { ...valid, axis_os: 45 }],
+      ['an axis over 180', { ...valid, axis_od: 181 }],
+      ['a fractional axis', { ...valid, axis_od: 90.5 }],
+      ['an ADD over +4', { ...valid, add_od: 4.25 }],
+      ['a single PD out of range', { sphere_od: 0, sphere_os: 0, pd: 49 }],
+      ['a per-eye PD out of range', { ...valid, pd_od: 41 }],
+      ['PD for one eye only', { ...valid, pd_os: undefined }],
+      ['single and per-eye PD together', { ...valid, pd: 62 }],
+    ])('rejects %s', async (_label, body) => {
+      await request(app.getHttpServer())
+        .post('/api/prescriptions/manual')
+        .set(auth(token))
+        .send(body)
+        .expect(400);
+    });
+
+    it('saves typed values with no file, pending review', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/prescriptions/manual')
+        .set(auth(token))
+        .send(valid)
+        .expect(201);
+      prescriptionIds.push(res.body.id);
+      manualId = res.body.id;
+
+      expect(res.body.source).toBe('manual');
+      expect(res.body.status).toBe('pending');
+      expect(res.body.file_url).toBeNull();
+      expect(Number(res.body.sphere_od)).toBe(-1.25);
+      expect(Number(res.body.cyl_od)).toBe(-0.5);
+      expect(res.body.axis_od).toBe(90);
+      expect(res.body.cyl_os).toBeNull();
+      expect(res.body.axis_os).toBeNull();
+      expect(Number(res.body.add_os)).toBe(1.5);
+      expect(Number(res.body.pd_os)).toBe(31.5);
+      expect(res.body.pd).toBeNull();
+    });
+
+    it('accepts a single PD and plano (0.00) spheres', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/prescriptions/manual')
+        .set(auth(token))
+        .send({ sphere_od: 0, sphere_os: 0.25, cyl_os: 0, pd: 62.5 })
+        .expect(201);
+      prescriptionIds.push(res.body.id);
+      expect(Number(res.body.pd)).toBe(62.5);
+      // A zero cylinder is stored as no cylinder.
+      expect(res.body.cyl_os).toBeNull();
+    });
+
+    it('lists it beside uploads, with source and power values, for the owner only', async () => {
+      const mine = await request(app.getHttpServer())
+        .get('/api/prescriptions')
+        .set(auth(token))
+        .expect(200);
+      const manual = mine.body.find((p: { id: string }) => p.id === manualId);
+      expect(manual.source).toBe('manual');
+      expect(Number(manual.add_od)).toBe(1.5);
+      expect(mine.body.some((p: { source: string }) => p.source === 'upload')).toBe(true);
+
+      const theirs = await request(app.getHttpServer())
+        .get('/api/prescriptions')
+        .set(auth(otherToken))
+        .expect(200);
+      expect(theirs.body).toHaveLength(0);
+    });
+
+    it('has nothing to download', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/prescriptions/${manualId}/download`)
+        .set(auth(token))
+        .expect(404);
+    });
+
+    it('joins the admin review queue', async () => {
+      const list = await request(app.getHttpServer())
+        .get('/api/admin/prescriptions?pageSize=100&status=pending')
+        .set(auth(adminToken))
+        .expect(200);
+      const row = list.body.data.find((p: { id: string }) => p.id === manualId);
+      expect(row).toBeDefined();
+      expect(row.source).toBe('manual');
+      expect(row.file_url).toBeNull();
+    });
   });
 
   describe('admin', () => {
