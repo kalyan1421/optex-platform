@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/routes.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../state/notifications_providers.dart';
 
 /// The app-bar bell with its unread count (SPEC-11 P0-11).
@@ -26,7 +27,7 @@ class NotificationBell extends ConsumerWidget {
       onPressed: onTap ?? () => context.push(Routes.notifications),
       icon: UnreadBadge(
         count: count,
-        child: const Icon(Icons.notifications_none_rounded),
+        child: const Icon(AppIcons.notifications),
       ),
     );
   }

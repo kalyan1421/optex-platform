@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../ui_kit/phosphor.dart';
 import '../state/push_providers.dart';
 
 /// Why we are asking — the copy is specific to the moment, which is the whole
@@ -68,7 +69,7 @@ Future<void> maybeAskForPush(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Icon(
-                Icons.notifications_active_outlined,
+                PhosphorIconsLight.bellRinging,
                 size: 40,
                 color: theme.colorScheme.primary,
               ),
