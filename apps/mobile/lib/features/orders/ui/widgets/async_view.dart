@@ -17,12 +17,17 @@ class AsyncView<T> extends StatelessWidget {
     required this.builder,
     this.onRetry,
     this.loadingLabel,
+    this.loading,
   });
 
   final AsyncValue<T> value;
   final Widget Function(BuildContext context, T data) builder;
   final VoidCallback? onRetry;
   final String? loadingLabel;
+
+  /// The first-load placeholder — a shimmer skeleton shaped like the screen.
+  /// Falls back to the core loading view when a screen has none.
+  final Widget? loading;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +37,6 @@ class AsyncView<T> extends StatelessWidget {
     final Object? error = value.error;
     if (error != null) return AppErrorView(error: error, onRetry: onRetry);
 
-    return AppLoading(label: loadingLabel);
+    return loading ?? AppLoading(label: loadingLabel);
   }
 }

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/widgets/async_views.dart';
+import '../ui_kit/ui_kit.dart';
 import 'ui/order_detail_screen.dart';
 import 'ui/order_receipt_screen.dart';
 import 'ui/order_tracking_screen.dart';
@@ -79,7 +80,7 @@ class _MissingOrder extends StatelessWidget {
     body: AppEmptyState(
       title: 'Order not found',
       message: 'That link did not include an order reference.',
-      icon: Icons.receipt_long_outlined,
+      icon: AppIcons.receipt,
       action: FilledButton(
         onPressed: () => context.go(Routes.orders),
         child: const Text('My orders'),

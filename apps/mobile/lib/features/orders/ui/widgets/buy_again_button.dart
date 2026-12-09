@@ -11,6 +11,7 @@ import '../../../commerce/state/cart_providers.dart';
 import '../../domain/reorder.dart';
 import '../../state/orders_providers.dart';
 import '../../../commerce/domain/customer_error_copy.dart';
+import '../../../ui_kit/ui_kit.dart';
 
 /// "Buy again" (SPEC-06 R10).
 ///
@@ -62,7 +63,7 @@ class _BuyAgainButtonState extends ConsumerState<BuyAgainButton> {
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.replay_rounded),
+          : const Icon(AppIcons.returns),
       label: Text(_busy ? 'Adding to cart…' : 'Buy again'),
     );
   }

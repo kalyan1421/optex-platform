@@ -116,6 +116,10 @@ class OrderSummaryLine {
 /// Note the real key names: `address`, `city`, `county`, `postal` — NOT
 /// `line1`/`line2`, which is what `apps/web`'s tracking page reads (and why its
 /// address block renders half-empty).
+///
+/// `place_order` also writes `deliveryOption` into the same column, and a
+/// branch-pickup checkout records `pickupBranchId` and the branch's name
+/// beside it. All three are optional: older orders have none of them.
 class ShippingDetails {
   const ShippingDetails({
     this.name,
@@ -124,6 +128,9 @@ class ShippingDetails {
     this.city,
     this.county,
     this.postal,
+    this.deliveryOption,
+    this.pickupBranchId,
+    this.pickupBranchName,
   });
 
   final String? name;
@@ -132,6 +139,13 @@ class ShippingDetails {
   final String? city;
   final String? county;
   final String? postal;
+
+  /// `delivery` | `pickup` | `station`, when checkout stored it.
+  final String? deliveryOption;
+
+  /// The branch a pickup order is collected from, when checkout stored it.
+  final String? pickupBranchId;
+  final String? pickupBranchName;
 
   bool get isEmpty => <String?>[
     name,
@@ -162,8 +176,64 @@ class ShippingDetails {
       city: str('city'),
       county: str('county'),
       postal: str('postal'),
+      deliveryOption: str('deliveryOption'),
+      pickupBranchId: str('pickupBranchId'),
+      pickupBranchName: str('pickupBranchName') ?? str('branchName'),
     );
-    return details.isEmpty ? null : details;
+    return details.isEmpty && details.pickupBranchId == null ? null : details;
+  }
+}
+
+/// The Optex branch a pickup order is collected from.
+///
+/// Read from what checkout stored, best source first: the branch id and name
+/// it records today; otherwise the `Collect at Optex <branch> — <address>`
+/// line every pickup order has carried in `address` since pickup launched.
+/// Nothing here guesses a branch that the order does not name.
+class BranchPickup {
+  const BranchPickup({required this.name, this.branchId, this.address});
+
+  final String name;
+  final String? branchId;
+  final String? address;
+
+  static final RegExp _collectLine = RegExp(
+    r'^Collect at Optex\s+(.+?)(?:\s+[—–-]\s+(.+))?$',
+  );
+
+  /// Null unless the order is a branch pickup.
+  static BranchPickup? from({
+    ShippingDetails? shipping,
+    OrderDelivery? delivery,
+  }) {
+    if (shipping == null) return null;
+    final String? address = shipping.address;
+    final RegExpMatch? match = address == null
+        ? null
+        : _collectLine.firstMatch(address);
+    final bool isPickup =
+        delivery?.option == 'pickup' ||
+        shipping.deliveryOption == 'pickup' ||
+        shipping.pickupBranchId != null ||
+        match != null;
+    if (!isPickup) return null;
+
+    final String? parsedName = match?.group(1)?.trim();
+    final String? parsedAddress = match?.group(2)?.trim();
+    final String name =
+        shipping.pickupBranchName ??
+        (parsedName != null && parsedName.isNotEmpty ? parsedName : null) ??
+        shipping.city ??
+        'your Optex branch';
+    return BranchPickup(
+      name: name,
+      branchId: shipping.pickupBranchId,
+      address: match != null
+          ? (parsedAddress != null && parsedAddress.isNotEmpty
+                ? parsedAddress
+                : null)
+          : address,
+    );
   }
 }
 
@@ -341,6 +411,10 @@ class OrderDetail extends OrderSummary {
 
   /// Pickup station / same-day choice (SPEC-12 F); null on older APIs.
   final OrderDelivery? delivery;
+
+  /// The branch this order is collected from, or null when it is delivered.
+  BranchPickup? get branchPickup =>
+      BranchPickup.from(shipping: shipping, delivery: delivery);
 
   factory OrderDetail.fromJson(Map<String, dynamic> json) {
     final List<OrderItem> items =

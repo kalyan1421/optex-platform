@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/cancellation.dart';
 import '../../state/orders_providers.dart';
 import 'order_chrome.dart';
@@ -44,7 +46,7 @@ class CancellationPanel extends ConsumerWidget {
       final Object error = async.error!;
       content = _Notice(
         tone: _Tone.neutral,
-        icon: Icons.info_outline_rounded,
+        icon: AppIcons.info,
         title: 'Cancellation options unavailable',
         body: error is ApiException
             ? error.message
@@ -55,22 +57,24 @@ class CancellationPanel extends ConsumerWidget {
         ),
       );
     } else {
-      content = const Row(
-        children: <Widget>[
-          SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          SizedBox(width: AppSpacing.sm),
-          Text('Checking cancellation options…'),
-        ],
+      content = const Shimmer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            FractionallySizedBox(
+              widthFactor: 0.8,
+              child: ShimmerBox(height: 12),
+            ),
+            SizedBox(height: AppSpacing.sm),
+            ShimmerBox(height: 44, radius: AppRadius.md),
+          ],
+        ),
       );
     }
 
     return SectionCard(
-      title: 'Cancellation',
-      icon: Icons.gavel_rounded,
+      title: 'Cancel this order',
+      icon: PhosphorIconsRegular.prohibit,
       child: content,
     );
   }
@@ -91,7 +95,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.warning,
-          icon: Icons.hourglass_top_rounded,
+          icon: PhosphorIconsRegular.hourglassMedium,
           title: 'Cancellation requested',
           body:
               'Branch staff are reviewing your request. This order is NOT cancelled '
@@ -105,7 +109,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.danger,
-          icon: Icons.cancel_outlined,
+          icon: PhosphorIconsRegular.xCircle,
           title: 'Cancellation approved',
           body: 'This order has been cancelled.',
           footnote: request.decidedAt == null
@@ -117,7 +121,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.neutral,
-          icon: Icons.do_not_disturb_on_outlined,
+          icon: PhosphorIconsRegular.minusCircle,
           title: 'Cancellation declined',
           body: request.declineReason ?? 'Your cancellation request was declined. Please call your branch to discuss it.',
           footnote: request.decidedAt == null
@@ -139,7 +143,7 @@ class _Loaded extends StatelessWidget {
       blocks.add(
         _Notice(
           tone: _Tone.neutral,
-          icon: Icons.info_outline_rounded,
+          icon: AppIcons.info,
           title: 'Cancellation unavailable',
           body: status.ineligibleReason!,
         ),
@@ -178,6 +182,12 @@ class _RequestActionState extends ConsumerState<_RequestAction> {
           useRootNavigator: true,
           isScrollControlled: true,
           useSafeArea: true,
+          showDragHandle: true,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
+          ),
           builder: (BuildContext sheetContext) =>
               _RequestSheet(orderId: widget.orderId),
         );
@@ -205,7 +215,7 @@ class _RequestActionState extends ConsumerState<_RequestAction> {
       children: <Widget>[
         OutlinedButton.icon(
           onPressed: _busy ? null : _open,
-          icon: const Icon(Icons.block_flipped, size: 18),
+          icon: const Icon(PhosphorIconsRegular.prohibit, size: 18),
           label: const Text('Request cancellation'),
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
         ),
@@ -286,84 +296,90 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        top: AppSpacing.lg,
+        left: AppSpacing.md,
+        right: AppSpacing.md,
         bottom: AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text('Request cancellation', style: theme.textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'This sends a request to your branch — it does not cancel the order. '
-            'Staff review it and you will be told the outcome by SMS and email.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.outline,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'Ask to cancel',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          DropdownButtonFormField<String>(
-            initialValue: _reasonCode,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Reason'),
-            items: <DropdownMenuItem<String>>[
-              for (final CancellationReasonOption option
-                  in customerCancellationReasons)
-                DropdownMenuItem<String>(
-                  value: option.code,
-                  child: Text(option.label),
-                ),
-            ],
-            onChanged: _submitting
-                ? null
-                : (String? value) => setState(() {
-                    _reasonCode = value;
-                    _error = null;
-                  }),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _reason,
-            enabled: !_submitting,
-            maxLines: 3,
-            maxLength: 500,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: _reasonCode == 'other'
-                  ? 'Details (please tell us more)'
-                  : 'Details (optional)',
-              hintText: 'e.g. Ordered the wrong frame size',
-            ),
-          ),
-          if (_error != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            _Notice(
-              tone: _Tone.danger,
-              icon: Icons.error_outline_rounded,
-              title: 'Request not submitted',
-              body: _error!,
+            Text(
+              'This sends a request to your branch — it does not cancel the order. '
+              'Staff review it and you will be told the outcome by SMS and email.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.outline,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            DropdownButtonFormField<String>(
+              initialValue: _reasonCode,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Reason'),
+              items: <DropdownMenuItem<String>>[
+                for (final CancellationReasonOption option
+                    in customerCancellationReasons)
+                  DropdownMenuItem<String>(
+                    value: option.code,
+                    child: Text(option.label),
+                  ),
+              ],
+              onChanged: _submitting
+                  ? null
+                  : (String? value) => setState(() {
+                      _reasonCode = value;
+                      _error = null;
+                    }),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _reason,
+              enabled: !_submitting,
+              maxLines: 3,
+              maxLength: 500,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: _reasonCode == 'other'
+                    ? 'Details (please tell us more)'
+                    : 'Details (optional)',
+                hintText: 'e.g. Ordered the wrong frame size',
+              ),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              _Notice(
+                tone: _Tone.danger,
+                icon: AppIcons.warning,
+                title: 'Request not submitted',
+                body: _error!,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: _submitting || _reasonCode == null ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Send request'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
+              onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+              child: const Text('Keep my order'),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            onPressed: _submitting || _reasonCode == null ? null : _submit,
-            child: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Send request'),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton(
-            onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-            child: const Text('Keep my order'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -403,8 +419,8 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.32)),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
