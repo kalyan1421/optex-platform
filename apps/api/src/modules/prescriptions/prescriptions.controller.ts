@@ -20,6 +20,7 @@ import {
 import type { AuthUser } from '../../auth/auth-user';
 import { CurrentUser } from '../../auth/decorators';
 import { Throttle } from '@nestjs/throttler';
+import { ManualPrescriptionDto } from './dto/manual-prescription.dto';
 import { UploadPrescriptionDto } from './dto/upload-prescription.dto';
 import {
   MAX_FILE_BYTES,
@@ -73,9 +74,30 @@ export class PrescriptionsController {
     return this.prescriptions.upload(user, file, body);
   }
 
+  @Post('manual')
+  @ApiOperation({
+    summary: 'Save a prescription the customer typed in (no file)',
+    description:
+      'Per-eye sphere (required), cylinder, axis (required with a non-zero cylinder) and ' +
+      'reading addition, plus PD as one number or one per eye. Saved with source `manual` ' +
+      'and status `pending`, so an optician checks it before lenses are made.',
+  })
+  @ApiCreatedResponse({ description: 'The created prescription row' })
+  // Same ceiling as uploads: writing health data is not browsing.
+  @Throttle({ default: { ttl: 60_000, limit: uploadRateLimit } })
+  createManual(
+    @CurrentUser() user: AuthUser,
+    @Body() body: ManualPrescriptionDto,
+  ): Promise<PrescriptionRow> {
+    return this.prescriptions.createManual(user, body);
+  }
+
   @Get()
   @ApiOperation({ summary: "List the caller's own prescriptions" })
-  @ApiOkResponse({ description: 'The caller’s prescriptions, newest first' })
+  @ApiOkResponse({
+    description:
+      'The caller’s uploaded and typed-in prescriptions, newest first, with power values and `source`',
+  })
   listMine(@CurrentUser() user: AuthUser): Promise<PrescriptionRow[]> {
     return this.prescriptions.listMine(user);
   }
