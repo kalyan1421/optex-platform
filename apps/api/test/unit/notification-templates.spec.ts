@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   MAX_SMS_LENGTH,
@@ -22,10 +22,26 @@ import { BROADCAST_LINK_PATTERN } from '../../src/modules/messaging/dto/messagin
 
 /** SPEC-12 E: notification templates — rendering, validation, seed, fallback. */
 
-const MIGRATION = join(
-  __dirname,
-  '../../../../Backend/supabase/migrations/0104_notification_templates.sql',
-);
+const MIGRATIONS = join(__dirname, '../../../../Backend/supabase/migrations');
+const MIGRATION = join(MIGRATIONS, '0104_notification_templates.sql');
+
+/**
+ * Later migrations that change an untouched seed text (for example 0109, the
+ * eye test is paid at the branch), applied in order on top of the 0104 seed.
+ */
+function laterTextUpdates(): { key: string; channel: string; body: string }[] {
+  const updates: { key: string; channel: string; body: string }[] = [];
+  for (const file of readdirSync(MIGRATIONS).sort()) {
+    if (file <= '0104' || !file.endsWith('.sql')) continue;
+    const sql = readFileSync(join(MIGRATIONS, file), 'utf8');
+    const pattern =
+      /update public\.notification_templates\s+set body = \$t\$([\s\S]*?)\$t\$[\s\S]*?where key = '([a-z_.]+)'\s+and channel = '(sms|email|push)'/g;
+    for (const m of sql.matchAll(pattern)) {
+      updates.push({ key: m[2], channel: m[3], body: m[1] });
+    }
+  }
+  return updates;
+}
 
 describe('template rendering', () => {
   it('substitutes {{name}} and tolerates inner spaces', () => {
@@ -140,8 +156,12 @@ describe('migration 0104 seed', () => {
       /\('([a-z_.]+)', '(sms|email|push)', (null|\$t\$([\s\S]*?)\$t\$), \$t\$([\s\S]*?)\$t\$\)/g,
     ),
   ].map((m) => ({ key: m[1], channel: m[2], subject: m[3] === 'null' ? null : m[4], body: m[5] }));
+  for (const u of laterTextUpdates()) {
+    const row = rows.find((r) => r.key === u.key && r.channel === u.channel);
+    if (row) row.body = u.body;
+  }
 
-  it('seeds exactly the built-in text, one row per (key, channel)', () => {
+  it('seeds exactly the built-in text (with later text updates), one row per (key, channel)', () => {
     const expected = templatePairs().map(({ key, channel }) => {
       const t = templateDefinition(key)!.channels[channel]!;
       return { key, channel, subject: t.subject, body: t.body };

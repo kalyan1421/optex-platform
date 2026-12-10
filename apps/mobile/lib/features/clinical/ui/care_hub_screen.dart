@@ -61,7 +61,9 @@ class CareHubScreen extends ConsumerWidget {
             child: _ServiceCard(
               icon: AppIcons.calendar,
               title: 'Book an eye test',
-              body: 'Pick a branch, a day and a time that suits you.',
+              body:
+                  'Pick a branch, a day and a time. You pay for the test at '
+                  'the branch.',
               onTap: () => context.push(Routes.appointmentBooking),
             ),
           ),

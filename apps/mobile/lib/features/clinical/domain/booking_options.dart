@@ -1,10 +1,12 @@
+import '../../../core/models/money.dart';
 import 'clinical_json.dart';
 
 /// A bookable consultation type, from the public
 /// `GET /appointments/consultation-types` (R5 follow-ups).
 ///
-/// The fee is informational: the customer pays at the branch, and a fee of 0
-/// means "not shown" rather than "free" until the owner confirms the prices.
+/// The fee is informational: the eye test is not free and the customer pays
+/// at the branch (owner, 2026-12-10). A fee of 0 means the amount has not been
+/// set in admin yet, so it is left out, never shown as "free".
 class ConsultationTypeOption {
   const ConsultationTypeOption({
     required this.id,
@@ -19,6 +21,11 @@ class ConsultationTypeOption {
   final double feeKes;
 
   bool get showFee => feeKes > 0;
+
+  /// How the visit is paid for, with the amount when one is set.
+  String get paymentLabel => showFee
+      ? '${formatKes(feeKes)}, paid at the branch'
+      : 'Paid at the branch';
 
   /// Inactive or unparseable rows return null and are dropped by the caller.
   static ConsultationTypeOption? fromJson(Map<String, dynamic> json) {

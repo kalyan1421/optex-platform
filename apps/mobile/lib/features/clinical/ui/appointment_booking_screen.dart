@@ -633,13 +633,7 @@ List<Widget> _optionRows(WidgetRef ref, BookingDraft draft) {
   }
   return <Widget>[
     if (types.length > 1 && type != null)
-      DetailRow(
-        label: 'Consultation',
-        value: type.showFee
-            ? '${type.name} · ${formatKes(type.feeKes)}'
-            : type.name,
-        icon: AppIcons.clock,
-      ),
+      DetailRow(label: 'Consultation', value: type.name, icon: AppIcons.clock),
     if (optometrists.isNotEmpty)
       DetailRow(
         label: 'Optometrist',
@@ -742,6 +736,11 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
                     : '${formatLongDate(instant)}, Nairobi time',
                 icon: AppIcons.clock,
               ),
+              DetailRow(
+                label: 'Payment',
+                value: _paymentLabel(ref, draft),
+                icon: AppIcons.wallet,
+              ),
             ],
           ),
         ),
@@ -798,8 +797,9 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
           tone: StatusTone.muted,
           icon: AppIcons.chat,
           message:
-              'We will text you to confirm. Bring your current glasses '
-              'and any prescription you have.',
+              'We will text you to confirm. Nothing is paid now: the eye '
+              'test is paid at the branch. Bring your current glasses and '
+              'any prescription you have.',
         ),
       ],
     );
@@ -956,6 +956,11 @@ class _BookedScreen extends StatelessWidget {
                         'Nairobi time',
                     icon: AppIcons.clock,
                   ),
+                  const DetailRow(
+                    label: 'Payment',
+                    value: 'At the branch, on the day',
+                    icon: AppIcons.wallet,
+                  ),
                 ],
               ),
             ),
@@ -1013,4 +1018,18 @@ class _BookedBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Paid at the branch", with the chosen consultation type's fee when admin
+/// has set one. The eye test is not free (owner, 2026-12-10).
+String _paymentLabel(WidgetRef ref, BookingDraft draft) {
+  final List<ConsultationTypeOption> types =
+      ref.watch(consultationTypesProvider).value ??
+      const <ConsultationTypeOption>[];
+  if (types.isEmpty) return 'Paid at the branch';
+  final ConsultationTypeOption type = types.firstWhere(
+    (ConsultationTypeOption t) => t.id == draft.consultationTypeId,
+    orElse: () => types.first,
+  );
+  return type.paymentLabel;
 }

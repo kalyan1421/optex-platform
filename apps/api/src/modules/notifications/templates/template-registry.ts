@@ -302,7 +302,8 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     channels: {
       sms: t(
         null,
-        'Your Optex Opticians appointment is booked for {{date}} at {{time}}. We look forward to seeing you.',
+        // The eye test is not free; it is paid at the branch (owner, 2026-12-10).
+        'Your Optex Opticians appointment is booked for {{date}} at {{time}}. The eye test is paid at the branch.',
       ),
       push: t('Appointment booked', 'Your appointment is booked for {{date}} at {{time}}.'),
     },

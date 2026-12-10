@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/routes.dart';
 import '../domain/version_gate.dart';
+import '../../clinical/state/prescription_outbox.dart';
 import '../state/connectivity_providers.dart';
 import '../state/engagement_providers.dart';
 import '../state/notifications_providers.dart';
@@ -91,6 +92,19 @@ class _EngagementHostState extends ConsumerState<EngagementHost> {
     // Starts the connectivity subscription so the banner is live from launch.
     ref.read(connectivityProvider);
 
+    // Prescriptions queued before the app was closed go now (they wait for
+    // the restored session), and again whenever the connection comes back.
+    ref.read(prescriptionOutboxProvider);
+    ref.listenManual<ConnectivityStatus>(connectivityProvider, (
+      ConnectivityStatus? previous,
+      ConnectivityStatus next,
+    ) {
+      if (previous == ConnectivityStatus.offline &&
+          next != ConnectivityStatus.offline) {
+        ref.read(prescriptionOutboxProvider.notifier).resume();
+      }
+    });
+
     unawaited(
       ref
           .read(versionGateProvider.notifier)
@@ -100,6 +114,9 @@ class _EngagementHostState extends ConsumerState<EngagementHost> {
 
   void _onResume() {
     if (!mounted) return;
+
+    // Anything still queued to send goes now rather than at its next retry.
+    ref.read(prescriptionOutboxProvider.notifier).resume();
 
     // P0-11: badge count refreshed on foreground.
     unawaited(ref.read(unreadCountProvider.notifier).reload());

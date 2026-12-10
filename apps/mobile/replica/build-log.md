@@ -147,6 +147,26 @@ so no booking was made.
   confirming), Orders list and tracking, Account, empty addresses and the
   address form's checks, notifications.
 
+## Owner answers, 2026-12-10 (fifth pass)
+
+- Eye test is paid at the branch. Booking confirm and booked screens show a
+  Payment row ("KES X, paid at the branch" or "Paid at the branch"); the Eye
+  test tab card says so. Storefront booking, /eye-care, FAQ and the booking
+  SMS (migration 0109) match.
+- Prescriptions upload in the background: Send queues the file on the phone
+  and the customer can leave. Queue survives a closed app, retries when the
+  connection returns, and shows waiting or refused files on "My
+  prescriptions" with Retry and Remove. Checked in the simulator: photo sent,
+  server row pending, queue folder empty afterwards.
+- Storefront Home: built-in hero carousel (photo, frames, try-on, eye test)
+  when no banner is uploaded. OPTEX images only.
+
+## Gates (fifth pass, 2026-12-10)
+
+- `flutter analyze`: no issues. `flutter test`: 440 pass. `dart format`: clean.
+- API: 784 unit pass, typecheck clean. Web and admin typecheck, web lint and
+  Prettier clean.
+
 ## Gates (fourth pass, 2026-12-10)
 
 - `flutter analyze`: no issues. `flutter test`: 431 pass. `dart format`: clean.

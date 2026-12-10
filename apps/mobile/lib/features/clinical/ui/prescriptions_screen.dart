@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -14,6 +15,7 @@ import '../domain/nairobi_time.dart';
 import '../domain/prescription.dart';
 import '../state/eye_care_providers.dart';
 import '../state/issued_prescriptions_providers.dart';
+import '../state/prescription_outbox.dart';
 import '../state/prescriptions_providers.dart';
 import 'issued_prescriptions_screen.dart';
 import 'prescription_viewer.dart';
@@ -66,6 +68,12 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
       issuedPrescriptionsProvider,
     );
     final AsyncValue<List<EyeRecord>> records = ref.watch(eyeRecordsProvider);
+    // Files still on their way up (background queue), newest first.
+    final List<OutboxItem> pending = ref
+        .watch(prescriptionOutboxProvider)
+        .forUser(ref.watch(authControllerProvider).user?.id)
+        .reversed
+        .toList();
     final List<AsyncValue<Object>> all = <AsyncValue<Object>>[
       uploaded,
       issued,
@@ -105,7 +113,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
       );
     } else if (failed.length == all.length) {
       body = AppErrorView(error: uploaded.error!, onRetry: _retryAll);
-    } else if (entries.isEmpty && failed.isEmpty) {
+    } else if (entries.isEmpty && pending.isEmpty && failed.isEmpty) {
       body = RefreshIndicator(
         onRefresh: _refresh,
         child: RefreshableEmpty(
@@ -147,6 +155,14 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
+            for (final OutboxItem item in pending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: _OutboxCard(
+                  key: ValueKey<String>('outbox-${item.job.id}'),
+                  item: item,
+                ),
+              ),
             if (present.length > 1) ...<Widget>[
               _SourceFilter(
                 present: present,
@@ -174,7 +190,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
         leading: fallbackBack(context, Routes.care),
         title: const Text('My prescriptions'),
       ),
-      bottomNavigationBar: entries.isEmpty
+      bottomNavigationBar: entries.isEmpty && pending.isEmpty
           ? null
           : StickyActionBar(
               primary: FilledButton.icon(
@@ -466,6 +482,100 @@ class _Pill extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A prescription still on its way up: sending, waiting for a connection, or
+/// refused (with Retry and Remove).
+class _OutboxCard extends ConsumerWidget {
+  const _OutboxCard({super.key, required this.item});
+
+  final OutboxItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final PrescriptionOutboxController outbox = ref.read(
+      prescriptionOutboxProvider.notifier,
+    );
+    final bool failed = item.status == OutboxStatus.failed;
+    final String kind = item.job.mime.isImage ? 'Photo' : 'PDF';
+    final String status = switch (item.status) {
+      OutboxStatus.sending =>
+        item.progress == null
+            ? 'Sending…'
+            : 'Sending… ${(item.progress! * 100).round()}%',
+      OutboxStatus.waiting => 'Queued to send',
+      OutboxStatus.retrying =>
+        item.message ?? 'Waiting for a connection. It will send by itself.',
+      OutboxStatus.failed => item.message ?? 'This file could not be sent.',
+    };
+
+    return ClinicalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                failed ? AppIcons.warning : PhosphorIconsLight.cloudArrowUp,
+                size: 22,
+                color: failed
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  failed ? '$kind not sent' : '$kind on its way',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            status,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: failed
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (item.status == OutboxStatus.sending) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: item.progress,
+                minHeight: 4,
+                backgroundColor: theme.dividerColor,
+              ),
+            ),
+          ],
+          if (item.status != OutboxStatus.sending) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () => outbox.remove(item.job.id),
+                  child: const Text('Remove'),
+                ),
+                if (item.status != OutboxStatus.waiting)
+                  TextButton.icon(
+                    onPressed: () => outbox.retry(item.job.id),
+                    icon: const Icon(AppIcons.refresh, size: 16),
+                    label: const Text('Try now'),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

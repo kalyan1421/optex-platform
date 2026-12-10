@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../data/scan_picker.dart';
 import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
 import 'clinical_providers.dart';
+import 'prescription_outbox.dart';
 
 /// The caller's uploaded prescriptions.
 ///
@@ -29,10 +29,11 @@ enum UploadPhase {
   /// A file is in hand and waiting on the customer to confirm or retake.
   confirming,
 
-  /// Bytes on the wire.
+  /// Handing the file to the background queue (a quick copy on the phone).
   uploading,
 
-  /// Stored. [PrescriptionUploadState.uploaded] holds the new row.
+  /// Queued. [PrescriptionUploadState.queuedId] is the outbox job; the done
+  /// step follows it until the server has it.
   done,
 }
 
@@ -50,6 +51,7 @@ class PrescriptionUploadState {
     this.total = 0,
     this.error,
     this.uploaded,
+    this.queuedId,
     this.block = PermissionBlock.none,
     this.measurements = PrescriptionMeasurements.empty,
   });
@@ -64,6 +66,9 @@ class PrescriptionUploadState {
   final String? error;
 
   final Prescription? uploaded;
+
+  /// The outbox job this upload became (see `prescription_outbox.dart`).
+  final String? queuedId;
   final PermissionBlock block;
   final PrescriptionMeasurements measurements;
 
@@ -85,6 +90,7 @@ class PrescriptionUploadState {
     int? total,
     String? error,
     Prescription? uploaded,
+    String? queuedId,
     PermissionBlock? block,
     PrescriptionMeasurements? measurements,
     bool clearScan = false,
@@ -96,29 +102,18 @@ class PrescriptionUploadState {
     total: total ?? this.total,
     error: clearError ? null : (error ?? this.error),
     uploaded: uploaded ?? this.uploaded,
+    queuedId: queuedId ?? this.queuedId,
     block: block ?? this.block,
     measurements: measurements ?? this.measurements,
   );
 }
 
-/// Drives prescription capture and upload.
+/// Drives prescription capture, then hands the file to the background queue.
 ///
-/// ## Why this lives above the widget tree
-///
-/// The provider is not auto-disposed, so the upload keeps running and keeps
-/// reporting progress if the customer navigates away mid-upload or the app is
-/// backgrounded. Dio's request is owned here, not by a `State` object that
-/// `dispose()` would take with it.
-///
-/// What that does NOT buy: survival of process death. Neither platform lets a
-/// plain Dart HTTP request continue once the OS suspends or kills the app —
-/// iOS gives roughly thirty seconds after backgrounding and Android may kill a
-/// backgrounded process under memory pressure. A genuinely resumable upload
-/// needs a native background transfer (`URLSession` background configuration /
-/// `WorkManager`), which is platform work outside this slice.
-///
-/// TODO(core): if background uploads become a requirement, that belongs in
-/// `lib/core/network` as a queued transfer service, not in a feature.
+/// Sending is not done here any more: [upload] copies the file into the
+/// outbox (`prescription_outbox.dart`), which sends it, retries it and keeps
+/// it across a closed app. The provider is still not auto-disposed, so the
+/// done step can keep following the queued job if the customer comes back.
 class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   @override
   PrescriptionUploadState build() => const PrescriptionUploadState();
@@ -244,10 +239,10 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
     return PermissionBlock.both;
   }
 
-  /// Sends the confirmed file.
+  /// Queues the confirmed file for sending in the background.
   ///
-  /// Returns true on success. The caller uses that to navigate; failure leaves
-  /// the file in hand and the error on screen so the customer can simply tap
+  /// Returns true once it is queued. Failure (no session, or the copy failed)
+  /// leaves the file in hand and the error on screen so the customer can tap
   /// Send again rather than re-photograph anything.
   Future<bool> upload() async {
     final ScanFile? scan = state.scan;
@@ -261,37 +256,19 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
     );
 
     try {
-      final Prescription created = await ref
-          .read(prescriptionsRepositoryProvider)
-          .upload(
-            scan: scan,
-            measurements: state.measurements,
-            onProgress: (int sent, int total) {
-              // `total` is -1 when the length is unknown; fall back to the
-              // size measured at pick time rather than showing nothing.
-              state = state.copyWith(
-                sent: sent,
-                total: total > 0 ? total : scan.bytes,
-              );
-            },
-          );
-
-      state = state.copyWith(phase: UploadPhase.done, uploaded: created);
-      // The list is the screen the customer lands back on; refresh it now so
-      // the new row is already there rather than appearing a beat later.
-      ref.invalidate(prescriptionsProvider);
+      final String id = await ref
+          .read(prescriptionOutboxProvider.notifier)
+          .enqueue(scan, measurements: state.measurements);
+      if (!ref.mounted) return true;
+      state = state.copyWith(phase: UploadPhase.done, queuedId: id);
       return true;
-    } on ApiException catch (e) {
-      state = state.copyWith(phase: UploadPhase.confirming, error: e.message);
-      return false;
     } catch (_) {
-      // The repository normalises everything it can into an `ApiException`, so
-      // reaching here means something genuinely unexpected. Land back on the
-      // confirm step with the file still in hand rather than leaving a
-      // progress bar running forever against nothing.
+      if (!ref.mounted) return false;
       state = state.copyWith(
         phase: UploadPhase.confirming,
-        error: 'The upload stopped unexpectedly. Please try again.',
+        error:
+            'That file could not be saved for sending. Please try again, or '
+            'choose it again.',
       );
       return false;
     }

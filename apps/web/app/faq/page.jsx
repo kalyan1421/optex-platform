@@ -54,6 +54,10 @@ const buildFaqs = (delivery) => [
     a: 'Yes. Upload a copy of your prescription from your profile, or book an eye test at a branch if you do not have a recent one. Prescription and eye-health information is handled as sensitive data with your consent.',
   },
   {
+    q: 'Is the eye test free?',
+    a: 'No. Booking online costs nothing, and the eye test itself is paid at the branch on the day of your visit. The branch can tell you the fee when it confirms your booking.',
+  },
+  {
     q: 'Can I return glasses if I change my mind?',
     a: 'Online orders are not eligible for change-of-mind refunds. If an item arrives damaged, incorrect or defective, contact us and we will repair, replace or exchange it, or refund you where we cannot put it right.',
   },

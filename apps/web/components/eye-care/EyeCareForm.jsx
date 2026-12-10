@@ -386,7 +386,8 @@ export default function EyeCareForm() {
         </h2>
         <p className="font-inter mt-3 max-w-[420px] text-[16px] leading-[24px] text-[#717182]">
           We have booked your eye test at {booked.branch} on {booked.date} at {booked.time}. We will
-          confirm by SMS shortly.
+          confirm by SMS shortly. The eye test is paid at the branch on the day; nothing is charged
+          now.
         </p>
         {!booked.recordSaved ? (
           <p className="font-inter mt-4 max-w-[420px] rounded-[14px] bg-[#FFF6E5] px-4 py-3 text-[14px] leading-[20px] text-[#8A5A00]">

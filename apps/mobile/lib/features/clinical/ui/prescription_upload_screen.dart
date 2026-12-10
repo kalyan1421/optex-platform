@@ -11,6 +11,7 @@ import '../data/scan_picker.dart';
 import '../domain/clinical_json.dart' show parseDecimalCell, parseIntCell;
 import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
+import '../state/prescription_outbox.dart';
 import '../state/prescriptions_providers.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -943,6 +944,36 @@ class _DoneStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    final OutboxState outbox = ref.watch(prescriptionOutboxProvider);
+    final OutboxItem? item = outbox.find(state.queuedId);
+    final bool received = item == null;
+
+    final (IconData icon, String title, String body) = switch (item?.status) {
+      null => (
+        PhosphorIconsLight.checkCircle,
+        'Prescription received',
+        'One of our opticians will check it and add the measurements to '
+            'your file. You will see it marked reviewed when they have.',
+      ),
+      OutboxStatus.failed => (
+        AppIcons.warning,
+        'We could not send it',
+        item!.message ?? 'The file was refused. Try again or choose another.',
+      ),
+      OutboxStatus.retrying => (
+        PhosphorIconsLight.cloudArrowUp,
+        'Waiting to send',
+        '${item!.message ?? 'It will send by itself.'} You can close this '
+            'screen, or even the app: it goes as soon as you are back online.',
+      ),
+      OutboxStatus.waiting || OutboxStatus.sending => (
+        PhosphorIconsLight.cloudArrowUp,
+        'Sending your prescription',
+        'You can close this screen and carry on. It keeps sending in the '
+            'background and appears in your prescriptions when it arrives.',
+      ),
+    };
+
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -950,13 +981,15 @@ class _DoneStep extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Icon(
-            PhosphorIconsLight.checkCircle,
+            icon,
             size: 64,
-            color: theme.colorScheme.primary,
+            color: item?.status == OutboxStatus.failed
+                ? theme.colorScheme.error
+                : theme.colorScheme.primary,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Prescription received',
+            title,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
@@ -964,18 +997,41 @@ class _DoneStep extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'One of our opticians will check it and add the measurements to '
-            'your file. You will see it marked reviewed when they have.',
+            body,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (item != null &&
+              (item.status == OutboxStatus.sending ||
+                  item.status == OutboxStatus.waiting)) ...<Widget>[
+            const SizedBox(height: AppSpacing.lg),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: item.progress,
+                minHeight: 6,
+                backgroundColor: theme.dividerColor,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.xl),
-          FilledButton(
-            onPressed: onClose,
-            child: const Text('Back to my prescriptions'),
-          ),
+          if (item?.status == OutboxStatus.failed) ...<Widget>[
+            FilledButton.icon(
+              onPressed: () => ref
+                  .read(prescriptionOutboxProvider.notifier)
+                  .retry(item!.job.id),
+              icon: const Icon(AppIcons.refresh, size: 18),
+              label: const Text('Try again'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (received || item.status != OutboxStatus.failed)
+            FilledButton(
+              onPressed: onClose,
+              child: const Text('Back to my prescriptions'),
+            ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: () =>

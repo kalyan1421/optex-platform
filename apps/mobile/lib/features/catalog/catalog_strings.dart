@@ -41,7 +41,8 @@ class CatalogStrings {
 
   // ── Home campaign: built-in banners, promo strip, tiles ─────────────────
   // Shown when no banner has been uploaded in admin (Promotions). Every
-  // figure in them comes from live data; nothing claims a free eye test.
+  // figure in them comes from live data. The eye test is paid at the branch
+  // (owner, 2026-12-10), so nothing calls it free.
   static const String storyFramesKicker = 'Eyeglasses';
   static const String storyFramesTitle = 'Frames for\nevery face';
   static String storyFramesBody(int count, String fromPrice) =>
@@ -53,7 +54,7 @@ class CatalogStrings {
   static const String storyTryOnCta = 'Try on now';
   static const String storyEyeKicker = 'Eye care';
   static const String storyEyeTitle = 'Eye tests at a\nbranch near you';
-  static const String storyEyeBody = 'Pick a time that suits you';
+  static const String storyEyeBody = 'Book online, pay at the branch';
   static const String storyEyeCta = 'Book a slot';
   static const String storyKidsKicker = 'Kids';
   static const String storyKidsTitle = 'Little faces,\nbig style';
@@ -90,8 +91,8 @@ class CatalogStrings {
       'Our collection is being set up. Please check back shortly.';
 
   static const String tryOnPromoCta = 'Start try-on';
-  // Eye test fees are not confirmed by the owner yet (consultation types are
-  // seeded at KES 0 as placeholders), so nothing here promises a free test.
+  // The eye test is paid at the branch (owner, 2026-12-10); the amount is set
+  // per consultation type in admin and shown only when it is above zero.
   static const String eyeTestTitle = 'Book an eye test';
   static const String eyeTestCta = 'Book a test';
   static const String visitBranchTitle = 'Visit a branch';

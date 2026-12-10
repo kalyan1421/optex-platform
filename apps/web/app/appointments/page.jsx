@@ -445,6 +445,7 @@ export default function Page() {
         branchName: selectedBranch.name,
         type: APPT_TYPES.find((t) => t.value === apptType)?.label ?? apptType,
         datetime: formatApptDate(date, time),
+        payment: paymentLine,
       });
       setSuccess(true);
     } catch (err) {
@@ -481,6 +482,15 @@ export default function Page() {
   }
 
   // ── Success screen ────────────────────────────────────────────────────────
+  // The eye test is not free: it is paid at the branch on the day (owner,
+  // 2026-12-10). The amount shows only once admin has set a fee above zero.
+  const chosenType =
+    consultationTypes.find((t) => t.id === consultationTypeId) ?? consultationTypes[0];
+  const chosenFee = Number(chosenType?.fee_kes) > 0 ? Number(chosenType.fee_kes) : null;
+  const paymentLine = chosenFee
+    ? `KES ${chosenFee.toLocaleString('en-KE')}, paid at the branch`
+    : 'Paid at the branch';
+
   if (success && bookedData) {
     return (
       <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-8 sm:pb-24 sm:pt-12">
@@ -520,6 +530,15 @@ export default function Page() {
                     Date & Time
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{bookedData.datetime}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <ClockIcon />
+                <div>
+                  <p className="mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                    Payment
+                  </p>
+                  <p className="text-brand-blue text-[14px] font-bold">{bookedData.payment}</p>
                 </div>
               </div>
             </div>
@@ -931,6 +950,12 @@ export default function Page() {
                   className="focus:border-brand-blue w-full resize-none rounded-xl border border-transparent bg-[#f3f4f6] px-4 py-3 text-[14px] text-gray-800 outline-none transition-colors placeholder:text-gray-400 focus:bg-white"
                 />
               </div>
+
+              <p className="mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-[13px] font-medium text-gray-700">
+                Nothing to pay now. The eye test is not free:{' '}
+                {chosenFee ? `it is ${paymentLine}` : 'it is paid at the branch'} on the day of your
+                visit.
+              </p>
 
               {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown.
                   Booking refusals are often about a slot someone else just took,
