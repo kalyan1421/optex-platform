@@ -394,7 +394,7 @@ export default async function Page(props) {
             <ProductPurchasePanel product={product} mainImage={mainImage} />
 
             {/* Info Badges */}
-            <div className="flex h-[56.8px] flex-wrap items-center gap-[24px] border-t-[0.8px] border-[#D4D4D4] pt-[20px]">
+            <div className="flex min-h-[56.8px] flex-wrap items-center gap-x-[24px] gap-y-[12px] border-t-[0.8px] border-[#D4D4D4] pt-[20px]">
               <div className="flex items-center gap-[12px]">
                 <div className="relative flex h-[24px] w-[24px] items-center justify-center">
                   <svg

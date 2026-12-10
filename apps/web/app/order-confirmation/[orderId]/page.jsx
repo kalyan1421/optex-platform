@@ -14,6 +14,7 @@ import { paymentState } from '@/lib/payments';
 import { describeOrderDelivery } from '@/lib/delivery';
 import TestModeBanner from '@/components/payments/TestModeBanner';
 import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
+import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from '@/lib/payment-labels';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -135,9 +136,12 @@ function formatDate(iso) {
 }
 
 const PAYMENT_BADGE = {
-  mpesa: { label: 'M-Pesa', cls: 'bg-green-50 text-green-700 border-green-200' },
-  pesapal: { label: 'Pesapal', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-  cod: { label: 'Cash on Delivery', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  mpesa: { label: PAYMENT_METHOD_LABELS.mpesa, cls: 'bg-green-50 text-green-700 border-green-200' },
+  pesapal: {
+    label: PAYMENT_METHOD_LABELS.pesapal,
+    cls: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  cod: { label: PAYMENT_METHOD_LABELS.cod, cls: 'bg-amber-50 text-amber-700 border-amber-200' },
 };
 
 const PAYMENT_STATUS_BADGE = {
@@ -395,7 +399,7 @@ export default function Page() {
 
   // ── Derived display values ──────────────────────────────────────────────────
   const pmBadge = PAYMENT_BADGE[order.payment_method] ?? {
-    label: order.payment_method,
+    label: paymentMethodLabel(order.payment_method),
     cls: 'bg-gray-50 text-gray-600 border-gray-200',
   };
   // Declared before its first use: reading a `const` earlier in the same

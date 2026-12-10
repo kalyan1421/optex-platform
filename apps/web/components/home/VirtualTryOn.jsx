@@ -28,8 +28,7 @@ export default function VirtualTryOn() {
                 letterSpacing: '-0.6px',
               }}
             >
-              Try Before You
-              <br className="hidden xl:block" />
+              Try Before You <br className="hidden xl:block" />
               Choose
             </h2>
             <p

@@ -17,7 +17,7 @@ export default function ProductTabs({ product }) {
           scrolling itself. `hide-scrollbar` matches the similar-products
           carousel, which already scrolls this way. */}
       <div
-        className="hide-scrollbar mb-[32px] flex h-[50.8px] gap-[24px] overflow-x-auto border-b-[0.8px] border-[#D4D4D4] sm:gap-[40px]"
+        className="hide-scrollbar mb-[32px] flex h-[50.8px] gap-[20px] overflow-x-auto border-b-[0.8px] border-[#D4D4D4] sm:gap-[40px]"
         role="tablist"
       >
         {['Features', 'Specifications', 'Shipping'].map((tab) => (
@@ -28,11 +28,9 @@ export default function ProductTabs({ product }) {
             aria-selected={activeTab === tab}
             aria-controls={`product-tabpanel-${tab.toLowerCase()}`}
             onClick={() => setActiveTab(tab)}
-            className={`flex h-[50px] items-center justify-center pb-[4px] transition-all ${activeTab === tab ? 'border-brand-blue text-brand-blue border-b-[4px]' : 'text-[#717182] hover:text-black'}`}
+            className={`flex h-[50px] shrink-0 items-center justify-center whitespace-nowrap pb-[4px] text-[16px] leading-[24px] transition-all sm:text-[20px] sm:leading-[30px] ${activeTab === tab ? 'border-brand-blue text-brand-blue border-b-[4px]' : 'text-[#717182] hover:text-black'}`}
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
-              fontSize: '20px',
-              lineHeight: '30px',
               fontWeight: 700,
             }}
           >

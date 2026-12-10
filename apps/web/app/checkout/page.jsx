@@ -617,17 +617,17 @@ export default function Page() {
           <div className="flex flex-col lg:w-[747px]">
             {/* Section Header */}
             <div className="mb-[36px] flex flex-col gap-[9px]">
-              <h2
+              <h1
                 className="text-[#141776]"
                 style={{
                   fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
                   fontSize: '32px',
-                  lineHeight: '27px',
+                  lineHeight: '40px',
                 }}
               >
                 Checkout
-              </h2>
+              </h1>
               <p
                 className="text-[#464652]"
                 style={{
@@ -989,7 +989,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, firstName: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1012,7 +1012,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, lastName: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1033,12 +1033,12 @@ export default function Page() {
                               <input
                                 id="checkout-address"
                                 type="text"
-                                placeholder="123 Vision Avenue"
+                                placeholder="e.g. House 12, Ngong Road"
                                 value={shipping.address}
                                 onChange={(e) =>
                                   setShipping((s) => ({ ...s, address: e.target.value }))
                                 }
-                                className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               />
                             </div>
@@ -1061,12 +1061,12 @@ export default function Page() {
                                 <input
                                   id="checkout-city"
                                   type="text"
-                                  placeholder="London"
+                                  placeholder="e.g. Nairobi"
                                   value={shipping.city}
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, city: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1079,17 +1079,17 @@ export default function Page() {
                                     lineHeight: '27px',
                                   }}
                                 >
-                                  Postcode
+                                  Postal code
                                 </label>
                                 <input
                                   id="checkout-postal"
                                   type="text"
-                                  placeholder="EC1V 2NX"
+                                  placeholder="e.g. 00100"
                                   value={shipping.postal}
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, postal: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1122,7 +1122,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, phone: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1495,8 +1495,8 @@ export default function Page() {
                         </span>
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col py-1">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex flex-col">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                          <div className="flex min-w-0 flex-col">
                             {item.brand && (
                               <p
                                 className="uppercase text-[#E53935]"

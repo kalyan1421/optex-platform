@@ -52,8 +52,8 @@ async function addFirstProductToCart(page: Page): Promise<void> {
 async function fillShippingDetails(page: Page): Promise<void> {
   await page.getByPlaceholder('Jane').fill('Checkout');
   await page.getByPlaceholder('Doe').fill('E2E Tester');
-  await page.getByPlaceholder('123 Vision Avenue').fill('456 Test Street');
-  await page.getByPlaceholder('London').fill('Nairobi');
+  await page.getByLabel('Address Line 1').fill('456 Test Street');
+  await page.getByLabel('City', { exact: true }).fill('Nairobi');
   await page.getByPlaceholder('0712 345 678').fill('0712345678');
   await page.locator('select').first().selectOption('Nairobi');
 }

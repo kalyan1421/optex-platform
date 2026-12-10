@@ -489,7 +489,7 @@ const Cart = () => {
 
           {/* Right Column - Order Summary */}
           <div className="w-full shrink-0 lg:w-[450px]">
-            <div className="box-border flex flex-col gap-[36px] rounded-[36px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white p-[36px]">
+            <div className="box-border flex flex-col gap-[28px] rounded-[28px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white p-5 sm:gap-[36px] sm:rounded-[36px] sm:p-[36px]">
               <h2
                 className="m-0 text-[#141776]"
                 style={{
@@ -672,13 +672,12 @@ const Cart = () => {
 
               <Link
                 href="/checkout"
-                className="box-border flex h-[76px] w-full items-center justify-center gap-[13.5px] rounded-[11248px] bg-[#B51A13] text-white transition-colors hover:bg-red-800"
+                className="box-border flex h-[60px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-[11248px] bg-[#B51A13] px-6 text-white transition-colors hover:bg-red-800 sm:h-[76px] sm:gap-[13.5px]"
               >
                 <span
+                  className="text-[17px] leading-[26px] sm:text-[20.25px] sm:leading-[30.38px]"
                   style={{
                     fontFamily: 'var(--font-poppins), sans-serif',
-                    fontSize: '20.25px',
-                    lineHeight: '30.38px',
                     fontWeight: 700,
                   }}
                 >
@@ -709,7 +708,7 @@ const Cart = () => {
                       fontWeight: 500,
                     }}
                   >
-                    Secure Checkout Powered by OptiPay
+                    Secure checkout
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">

@@ -13,6 +13,7 @@ import CancelOrder from '@/components/orders/CancelOrder';
 import BuyAgainButton from '@/components/orders/BuyAgainButton';
 import { api } from '@/lib/api';
 import { describeOrderDelivery } from '@/lib/delivery';
+import { paymentMethodLabel } from '@/lib/payment-labels';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
 
@@ -387,8 +388,8 @@ export default function OrderTrackingPage() {
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4">
             <div className="flex items-center gap-2 rounded-xl border border-gray-100 bg-[#f8fafc] px-3 py-2">
               <MpesaIcon />
-              <span className="text-[12px] font-bold capitalize text-gray-600">
-                {order.payment_method?.replace(/_/g, ' ') ?? '—'}
+              <span className="text-[12px] font-bold text-gray-600">
+                {paymentMethodLabel(order.payment_method)}
               </span>
             </div>
             {order.mpesa_ref && (
@@ -582,20 +583,20 @@ export default function OrderTrackingPage() {
                 Order Items
               </h2>
             </div>
-            <div className="overflow-x-auto">
+            <div>
               {orderItems.length === 0 ? (
                 <div className="p-10 text-center text-[13px] text-gray-400">No items found.</div>
               ) : (
-                <table className="w-full min-w-[380px] border-collapse text-left">
+                <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-gray-100">
-                      <th className="w-1/2 px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      <th className="py-4 pl-4 pr-2 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:w-1/2 sm:px-6">
                         Product
                       </th>
-                      <th className="px-6 py-4 text-center text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      <th className="hidden px-6 py-4 text-center text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:table-cell">
                         Qty
                       </th>
-                      <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      <th className="py-4 pl-2 pr-4 text-right text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-6">
                         Price
                       </th>
                     </tr>
@@ -603,7 +604,7 @@ export default function OrderTrackingPage() {
                   <tbody>
                     {orderItems.map((item) => (
                       <tr key={item.id} className="border-b border-gray-50 last:border-b-0">
-                        <td className="px-6 py-5">
+                        <td className="py-5 pl-4 pr-2 sm:px-6">
                           <div className="flex items-center gap-3">
                             {item.product?.images?.[0] && (
                               <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#f8f9fa]">
@@ -623,16 +624,19 @@ export default function OrderTrackingPage() {
                                   {describeLens(item.lens)}
                                 </span>
                               )}
+                              <span className="mt-0.5 block text-[12px] font-medium text-gray-500 sm:hidden">
+                                Qty {item.quantity}
+                              </span>
                             </span>
                           </div>
                         </td>
-                        <td className="px-6 py-5 text-center">
+                        <td className="hidden px-6 py-5 text-center sm:table-cell">
                           <span className="text-brand-blue inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f6f8] text-[13px] font-black">
                             {item.quantity}
                           </span>
                         </td>
-                        <td className="px-6 py-5 text-right">
-                          <span className="text-[15px] font-black text-[#1a1a1a]">
+                        <td className="py-5 pl-2 pr-4 text-right align-top sm:px-6 sm:align-middle">
+                          <span className="whitespace-nowrap text-[15px] font-black text-[#1a1a1a]">
                             {kes(Number(item.unit_price_kes) * item.quantity, { precise: true })}
                           </span>
                         </td>
@@ -643,11 +647,11 @@ export default function OrderTrackingPage() {
                     <tr className="border-t-2 border-gray-100">
                       <td
                         colSpan={2}
-                        className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400"
+                        className="py-5 pl-4 pr-2 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-6"
                       >
                         Order Total
                       </td>
-                      <td className="px-6 py-5 text-right">
+                      <td className="whitespace-nowrap py-5 pl-2 pr-4 text-right sm:px-6">
                         <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">
                           KES
                         </span>

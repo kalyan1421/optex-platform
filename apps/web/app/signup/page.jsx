@@ -177,7 +177,7 @@ const Signup = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center bg-[#F9F9FC] px-[54px] pb-[162px] pt-[95px]">
+    <div className="flex min-h-screen flex-col items-center bg-[#F9F9FC] px-4 pb-16 pt-8 sm:px-[54px] sm:pb-[162px] sm:pt-[95px]">
       <div className="mb-[36px] flex w-full max-w-[504px] flex-col items-center gap-[7.88px] text-center">
         <Link href="/">
           <Image
@@ -203,7 +203,7 @@ const Signup = () => {
       </div>
 
       <div
-        className="w-full max-w-[504px] rounded-[36px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white px-[45px] pb-[45px] pt-[43.88px]"
+        className="w-full max-w-[504px] rounded-[28px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white px-5 pb-7 pt-8 sm:rounded-[36px] sm:px-[45px] sm:pb-[45px] sm:pt-[43.88px]"
         style={{ boxShadow: '0px 11.25px 33.75px 0px rgba(45, 50, 140, 0.08)' }}
       >
         <div className="mx-auto mb-[34.88px] flex w-full max-w-[411.75px] flex-col gap-[7.65px] text-center">

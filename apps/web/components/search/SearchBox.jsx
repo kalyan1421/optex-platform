@@ -68,7 +68,7 @@ export default function SearchBox({ initialQuery }) {
           // back to read.
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={!initialQuery}
-          className="flex-1 bg-transparent px-3 py-4 text-[16px] font-medium text-[#1a1a1a] placeholder-gray-300 outline-none"
+          className="min-w-0 flex-1 bg-transparent px-3 py-4 text-[16px] font-medium text-[#1a1a1a] placeholder-gray-400 outline-none"
         />
         {inputValue && (
           <button
@@ -82,7 +82,7 @@ export default function SearchBox({ initialQuery }) {
         )}
         <button
           type="submit"
-          className="flex flex-shrink-0 items-center gap-2 bg-[#E53935] px-6 py-4 text-[14px] font-bold text-white transition-colors hover:bg-red-600"
+          className="flex flex-shrink-0 items-center gap-2 bg-[#E53935] px-4 py-4 text-[14px] font-bold text-white transition-colors hover:bg-red-600 sm:px-6"
         >
           Search
           <ArrowRightIcon />

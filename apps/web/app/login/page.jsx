@@ -115,7 +115,7 @@ const Login = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center bg-[#F9F9FC] px-[54px] pb-[162px] pt-[95px]">
+    <div className="flex min-h-screen flex-col items-center bg-[#F9F9FC] px-4 pb-16 pt-8 sm:px-[54px] sm:pb-[162px] sm:pt-[95px]">
       <div className="mb-[36px] flex w-full max-w-[504px] flex-col items-center gap-[7.88px] text-center">
         <Link href="/">
           <Image
@@ -145,7 +145,7 @@ const Login = () => {
       </div>
 
       <div
-        className="w-full max-w-[504px] rounded-[54px] bg-white px-[36px] pb-[36px] pt-[43.86px]"
+        className="w-full max-w-[504px] rounded-[32px] bg-white px-5 pb-7 pt-8 sm:rounded-[54px] sm:px-[36px] sm:pb-[36px] sm:pt-[43.86px]"
         style={{ boxShadow: '0px 11.25px 33.75px 0px rgba(45, 50, 140, 0.08)' }}
       >
         {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown. */}

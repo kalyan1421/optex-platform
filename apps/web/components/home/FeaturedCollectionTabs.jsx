@@ -35,8 +35,6 @@ const UI_CATEGORIES = [
  * already fetched on the server.
  */
 export default function FeaturedCollectionTabs({ products, categories }) {
-  const [activeCategory, setActiveCategory] = useState('glasses');
-
   function getProductsForTab(tabId) {
     const uiCat = UI_CATEGORIES.find((c) => c.id === tabId);
     if (!uiCat) return [];
@@ -52,13 +50,19 @@ export default function FeaturedCollectionTabs({ products, categories }) {
     return products.filter((p) => p.category_id === dbCat.id).slice(0, 4);
   }
 
+  // Only offer tabs that have something to show: a Contact Lens tab that
+  // always opens on "nothing here" reads as a broken page. If no tab has
+  // products, keep the first so the section still has its empty state.
+  const withProducts = UI_CATEGORIES.filter((c) => getProductsForTab(c.id).length > 0);
+  const tabs = withProducts.length > 0 ? withProducts : UI_CATEGORIES.slice(0, 1);
+  const [activeCategory, setActiveCategory] = useState(tabs[0].id);
   const activeProducts = getProductsForTab(activeCategory);
 
   return (
     <div className="flex flex-col gap-8 xl:w-[1143px] xl:gap-[40px]">
       {/* Categories Section */}
       <div className="flex w-full flex-row justify-center gap-3 xl:h-[144px] xl:w-[1143px] xl:gap-[16px]">
-        {UI_CATEGORIES.map((cat, index) => {
+        {tabs.map((cat) => {
           const isActive = activeCategory === cat.id;
 
           return (
@@ -66,6 +70,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
               type="button"
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
+              aria-pressed={isActive}
               className={`relative flex max-w-[370px] flex-1 cursor-pointer flex-col overflow-hidden rounded-[32px] bg-white p-0 text-left transition-all duration-300 xl:h-[144px] ${isActive ? 'border-brand-blue border-2' : 'border border-[#D4D4D4]'} `}
             >
               {/* Inner image area — fills full card */}

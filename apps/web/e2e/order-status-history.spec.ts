@@ -70,8 +70,8 @@ test('tracking shows real per-stage times, and none for stages not reached', asy
   await page.goto('/checkout');
   await expect(page.getByPlaceholder('Jane')).toHaveValue(customer.firstName);
   await page.getByPlaceholder('Doe').fill('Tester');
-  await page.getByPlaceholder('123 Vision Avenue').fill('1 History Road');
-  await page.getByPlaceholder('London').fill('Nairobi');
+  await page.getByLabel('Address Line 1').fill('1 History Road');
+  await page.getByLabel('City', { exact: true }).fill('Nairobi');
   await page.getByPlaceholder('0712 345 678').fill('0712000111');
   await page.locator('#checkout-county').selectOption('Nairobi');
   await page.getByRole('heading', { name: /payment information/i }).click();

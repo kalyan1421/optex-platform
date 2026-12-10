@@ -71,13 +71,13 @@ export default function NewsletterForm() {
           }}
           aria-invalid={state === 'error' ? 'true' : undefined}
           aria-describedby="newsletter-status"
-          className="h-[46.6px] min-w-0 flex-1 rounded-[32px] border border-white/20 bg-white/10 px-[20px] text-white outline-none placeholder:text-white/50 focus:border-white/60"
-          style={{ fontFamily: FONT_BODY, fontSize: '14px' }}
+          className="h-[48px] w-full min-w-0 shrink-0 rounded-[32px] border border-white/20 bg-white/10 px-[20px] text-[16px] text-white outline-none placeholder:text-white/70 focus:border-white/60 sm:h-[46.6px] sm:flex-1 sm:text-[14px]"
+          style={{ fontFamily: FONT_BODY }}
         />
         <button
           type="submit"
           disabled={state === 'sending'}
-          className="flex h-[46.6px] items-center justify-center rounded-[32px] bg-[#E53935] px-6 text-white transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-70 sm:w-[135.01px]"
+          className="flex h-[48px] items-center justify-center rounded-[32px] bg-[#E53935] px-6 text-white transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-70 sm:h-[46.6px] sm:w-[135.01px]"
           style={{
             fontFamily: 'var(--font-poppins), sans-serif',
             fontWeight: 600,

@@ -157,7 +157,7 @@ export default function SearchResults({ products, query }) {
               </span>
             )}
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <SortSelect value={sortBy} onChange={setSortBy} />
             <Link
               href="/shop"

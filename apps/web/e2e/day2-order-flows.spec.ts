@@ -144,8 +144,8 @@ async function placeOrder(page: Page, method: 'cod' | 'mpesa' | 'pesapal') {
   await expect(page.getByPlaceholder('Jane')).toHaveValue('Day2');
   await page.getByPlaceholder('Jane').fill('Day2');
   await page.getByPlaceholder('Doe').fill('Acceptance');
-  await page.getByPlaceholder('123 Vision Avenue').fill('1 Acceptance Road');
-  await page.getByPlaceholder('London').fill('Nairobi');
+  await page.getByLabel('Address Line 1').fill('1 Acceptance Road');
+  await page.getByLabel('City', { exact: true }).fill('Nairobi');
   await page.getByPlaceholder('0712 345 678').fill(NEVER_SETTLES_PHONE);
   await page.locator('select').first().selectOption('Nairobi');
 

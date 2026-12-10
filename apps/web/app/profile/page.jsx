@@ -12,6 +12,7 @@ import RescheduleAppointment from '@/components/appointments/RescheduleAppointme
 import { api } from '@/lib/api';
 import ProfileDetailsForm from '@/components/profile/ProfileDetailsForm';
 import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
+import { paymentMethodLabel } from '@/lib/payment-labels';
 
 // Icons
 const VerifyBadgeIcon = () => (
@@ -1334,8 +1335,8 @@ export default function Page() {
                       <td className="px-6 py-6 text-gray-500 sm:px-8">
                         {formatDate(order.createdAt)}
                       </td>
-                      <td className="px-6 py-6 capitalize text-gray-500 sm:px-8">
-                        {order.paymentMethod?.replace(/_/g, ' ')}
+                      <td className="px-6 py-6 text-gray-500 sm:px-8">
+                        {paymentMethodLabel(order.paymentMethod)}
                       </td>
                       <td className="px-6 py-6 sm:px-8">
                         <span

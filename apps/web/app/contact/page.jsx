@@ -107,6 +107,12 @@ const Contact = () => {
           sizes="100vw"
           className="z-0 object-cover object-center"
         />
+        {/* Below xl the heading sits on the busy part of the photo; a scrim
+            keeps the white text readable there. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-[1] bg-gradient-to-l from-black/65 via-black/45 to-black/25 xl:hidden"
+        />
 
         {/* Content Box */}
         <div className="relative z-10 flex w-full min-w-0 flex-col items-end gap-3 xl:h-[152px] xl:w-[511px] xl:gap-[14px]">
@@ -137,11 +143,11 @@ const Contact = () => {
       </section>
 
       {/* Main Content Area */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 xl:px-10 xl:pb-[80px] xl:pt-[80px] min-[1440px]:px-[100px]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col px-4 pb-16 pt-10 sm:px-6 xl:px-10 xl:pb-[80px] xl:pt-[80px] min-[1440px]:px-[100px]">
         <div className="flex flex-col gap-12 xl:w-full xl:max-w-[1240px] xl:flex-row xl:gap-10 min-[1440px]:gap-[80px]">
           {/* Left Column: Contact Form */}
           <div
-            className="flex shrink-0 flex-col bg-white xl:h-[639.6px] xl:w-[533.6px] xl:gap-[32px] xl:rounded-[32px] xl:p-[48px]"
+            className="flex shrink-0 flex-col gap-6 rounded-[24px] bg-white p-5 sm:p-8 xl:h-[639.6px] xl:w-[533.6px] xl:gap-[32px] xl:rounded-[32px] xl:p-[48px]"
             style={{
               border: '0.8px solid #F3F4F6',
               boxShadow: '0px 25px 50px -12px rgba(0,0,0,0.25)',
@@ -186,7 +192,7 @@ const Contact = () => {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="flex flex-col xl:h-[462.8px] xl:w-[436px] xl:gap-[24px]"
+                className="flex flex-col gap-5 xl:h-[462.8px] xl:w-[436px] xl:gap-[24px]"
               >
                 {formError && (
                   <div className="rounded-[12px] border border-red-100 bg-red-50 px-4 py-3 text-[13px] text-red-600">
@@ -197,7 +203,7 @@ const Contact = () => {
                 {/* Row 1: Name & Email */}
                 <div className="flex flex-col gap-6 xl:h-[78.6px] xl:w-[436px] xl:flex-row xl:gap-[24px]">
                   {/* Full Name */}
-                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
+                  <div className="flex flex-col gap-2 xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-name"
                       className="text-[#000000] xl:h-[21px]"
@@ -217,17 +223,17 @@ const Contact = () => {
                       onChange={(e) => updateField('name', e.target.value)}
                       placeholder="Enter your name"
                       required
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
+                      className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
-                        border: '0.8px solid #E5E7EB',
+                        border: '1px solid #C7C5D4',
                         fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
                   </div>
                   {/* Email */}
-                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
+                  <div className="flex flex-col gap-2 xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-email"
                       className="text-[#000000] xl:h-[21px]"
@@ -247,10 +253,10 @@ const Contact = () => {
                       onChange={(e) => updateField('email', e.target.value)}
                       placeholder="Enter your email"
                       required
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
+                      className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
-                        border: '0.8px solid #E5E7EB',
+                        border: '1px solid #C7C5D4',
                         fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
@@ -261,7 +267,7 @@ const Contact = () => {
                 {/* Row 2: Phone & Subject */}
                 <div className="flex flex-col gap-6 xl:h-[78.6px] xl:w-[436px] xl:flex-row xl:gap-[24px]">
                   {/* Phone */}
-                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
+                  <div className="flex flex-col gap-2 xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-phone"
                       className="text-[#000000] xl:h-[21px]"
@@ -280,17 +286,17 @@ const Contact = () => {
                       value={form.phone}
                       onChange={(e) => updateField('phone', e.target.value)}
                       placeholder="Enter your phone"
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
+                      className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
-                        border: '0.8px solid #E5E7EB',
+                        border: '1px solid #C7C5D4',
                         fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
                     />
                   </div>
                   {/* Subject */}
-                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
+                  <div className="flex flex-col gap-2 xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-subject"
                       className="text-[#000000] xl:h-[21px]"
@@ -309,10 +315,10 @@ const Contact = () => {
                       value={form.subject}
                       onChange={(e) => updateField('subject', e.target.value)}
                       placeholder="Enter subject"
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
+                      className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
-                        border: '0.8px solid #E5E7EB',
+                        border: '1px solid #C7C5D4',
                         fontFamily: 'var(--font-montserrat), sans-serif',
                         fontSize: '16px',
                       }}
@@ -321,7 +327,7 @@ const Contact = () => {
                 </div>
 
                 {/* Message */}
-                <div className="flex flex-col xl:h-[174.6px] xl:w-[436px] xl:gap-[8px]">
+                <div className="flex flex-col gap-2 xl:h-[174.6px] xl:w-[436px] xl:gap-[8px]">
                   <label
                     htmlFor="contact-message"
                     className="text-[#000000] xl:h-[21px]"
@@ -340,10 +346,10 @@ const Contact = () => {
                     onChange={(e) => updateField('message', e.target.value)}
                     placeholder="Your message here..."
                     required
-                    className="focus:border-brand-blue w-full resize-none bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[145.6px] xl:px-[16px] xl:py-[12px]"
+                    className="focus:border-brand-blue min-h-[140px] w-full resize-none bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[145.6px] xl:px-[16px] xl:py-[12px]"
                     style={{
                       borderRadius: '14px',
-                      border: '0.8px solid #E5E7EB',
+                      border: '1px solid #C7C5D4',
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '16px',
                     }}
@@ -354,7 +360,7 @@ const Contact = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="bg-brand-blue flex shrink-0 items-center justify-center text-white transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 xl:h-[59px] xl:w-[436px] xl:py-[16px]"
+                  className="bg-brand-blue flex h-[52px] w-full shrink-0 items-center justify-center text-white transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 xl:h-[59px] xl:w-[436px] xl:py-[16px]"
                   style={{ borderRadius: '14px' }}
                 >
                   <span
@@ -386,7 +392,7 @@ const Contact = () => {
               Location & Contact
             </h2>
             <p
-              className="text-[#717182] xl:mt-[16px] xl:h-[58.5px] xl:w-[533.6px]"
+              className="mt-2 text-[#717182] xl:mt-[16px] xl:h-[58.5px] xl:w-[533.6px]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
@@ -398,10 +404,10 @@ const Contact = () => {
               available to help.
             </p>
 
-            <div className="flex flex-col xl:mt-[32px] xl:h-[450.4px] xl:w-[533.6px] xl:gap-[24px]">
+            <div className="mt-6 flex flex-col gap-4 xl:mt-[32px] xl:h-[450.4px] xl:w-[533.6px] xl:gap-[24px]">
               {/* Card 1: Studio */}
               <div
-                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
+                className="flex items-center gap-4 bg-[#F9FAFB] p-4 xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
                 <div className="flex items-center justify-center text-[24px] xl:h-[45px] xl:w-[33px]">
@@ -435,7 +441,7 @@ const Contact = () => {
 
               {/* Card 2: Phone */}
               <div
-                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
+                className="flex items-center gap-4 bg-[#F9FAFB] p-4 xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
                 <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
@@ -469,7 +475,7 @@ const Contact = () => {
 
               {/* Card 3: Email */}
               <div
-                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
+                className="flex items-center gap-4 bg-[#F9FAFB] p-4 xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
                 <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
@@ -503,7 +509,7 @@ const Contact = () => {
 
               {/* Card 4: Hours */}
               <div
-                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
+                className="flex items-center gap-4 bg-[#F9FAFB] p-4 xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
                 <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
