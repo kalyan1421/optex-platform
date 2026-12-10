@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { readAllPages } from '../../common/read-all-pages';
 import type {
   AgingSerialDto,
   InventorySerialDto,
@@ -121,20 +122,30 @@ export class LedgerService {
     }));
   }
 
+  /**
+   * Every in-stock serial, oldest first. Read a page at a time: the whole
+   * company's shelf passes the 1,000-row cap, and a capped read would leave
+   * the newest serials out without an error.
+   */
   async aging(user: AuthUser, minimumDays = 0): Promise<AgingSerialDto[]> {
-    let query = this.supabase.client
-      .from('product_serials')
-      .select(
-        'id, serial_number, product_id, status, current_branch_id, cost_price_kes, received_at, product:products(name)',
-      )
-      .eq('status', 'in_stock')
-      .order('received_at', { ascending: true });
-    if (user.branchId) query = query.eq('current_branch_id', user.branchId);
-
-    const { data, error } = await query;
+    const now = Date.now();
+    const cutoff = minimumDays > 0 ? new Date(now - minimumDays * 86_400_000).toISOString() : null;
+    const { data, error } = await readAllPages((from, to) => {
+      let query = this.supabase.client
+        .from('product_serials')
+        .select(
+          'id, serial_number, product_id, status, current_branch_id, cost_price_kes, received_at, product:products(name)',
+        )
+        .eq('status', 'in_stock');
+      if (user.branchId) query = query.eq('current_branch_id', user.branchId);
+      if (cutoff) query = query.lte('received_at', cutoff);
+      return query
+        .order('received_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to);
+    });
     if (error) throw new InternalServerErrorException('Failed to load aging report');
 
-    const now = Date.now();
     return ((data ?? []) as unknown as SerialRow[])
       .map((serial) => ({
         serial_id: serial.id,

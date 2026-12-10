@@ -10,6 +10,7 @@ import type { AuthUser } from '../../auth/auth-user';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { toHttpException } from '../../common/supabase-error';
+import { POSTGREST_MAX_ROWS, readAllPages } from '../../common/read-all-pages';
 import { isTransientDbConflict, retryOnTransientDbError } from '../../common/transient-retry';
 import type { ScanItemDto, StockCountDto, StartStockCountDto } from './dto/stock-count.dto';
 
@@ -59,11 +60,21 @@ export class StockCountsService {
     }
     const count = header as StockCountHeaderRow;
 
-    const { data: expected, error: expectedError } = await this.db
-      .from('product_serials')
-      .select('id, product_id')
-      .eq('status', 'in_stock')
-      .eq('current_branch_id', dto.branch_id);
+    // A branch can hold more serials than one request returns (the 1,000-row
+    // cap), so the snapshot is read a page at a time; a capped read would
+    // leave serials out of the count and they would never be written off.
+    const { data: expected, error: expectedError } = await readAllPages<{
+      id: string;
+      product_id: string;
+    }>((from, to) =>
+      this.db
+        .from('product_serials')
+        .select('id, product_id')
+        .eq('status', 'in_stock')
+        .eq('current_branch_id', dto.branch_id)
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
     if (expectedError) {
       await this.db.from('stock_counts').delete().eq('id', count.id);
       this.logger.error(
@@ -72,9 +83,9 @@ export class StockCountsService {
       throw new InternalServerErrorException('Failed to start stock count');
     }
 
-    if (expected && expected.length > 0) {
+    for (let i = 0; i < expected.length; i += POSTGREST_MAX_ROWS) {
       const { error: itemsError } = await this.db.from('stock_count_items').insert(
-        expected.map((row) => ({
+        expected.slice(i, i + POSTGREST_MAX_ROWS).map((row) => ({
           count_id: count.id,
           serial_id: row.id,
           product_id: row.product_id,
@@ -97,7 +108,7 @@ export class StockCountsService {
       action: 'stock_counts.start',
       resourceType: 'stock_counts',
       resourceId: count.id,
-      metadata: { branchId: dto.branch_id, expectedCount: expected?.length ?? 0 },
+      metadata: { branchId: dto.branch_id, expectedCount: expected.length },
     });
     return created;
   }
@@ -247,12 +258,17 @@ export class StockCountsService {
 
   /** Serial numbers scanned on this count that match no serial and still have no product. */
   private async unresolvedScans(countId: string): Promise<string[]> {
-    const { data: unresolved } = await this.db
-      .from('stock_count_items')
-      .select('scanned_serial_number')
-      .eq('count_id', countId)
-      .is('serial_id', null)
-      .is('product_id', null);
+    const { data: unresolved } = await readAllPages<{ scanned_serial_number: string | null }>(
+      (from, to) =>
+        this.db
+          .from('stock_count_items')
+          .select('scanned_serial_number')
+          .eq('count_id', countId)
+          .is('serial_id', null)
+          .is('product_id', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+    );
     return (unresolved ?? []).map((r) => r.scanned_serial_number as string);
   }
 
@@ -318,12 +334,18 @@ export class StockCountsService {
   }
 
   private async attachItems(header: StockCountHeaderRow): Promise<StockCountDto> {
-    const { data, error } = await this.db
-      .from('stock_count_items')
-      .select(
-        'serial_id, scanned_serial_number, product_id, expected, found, product:products(name)',
-      )
-      .eq('count_id', header.id);
+    // Every line, a page at a time: a large branch's count passes the
+    // 1,000-row cap.
+    const { data, error } = await readAllPages((from, to) =>
+      this.db
+        .from('stock_count_items')
+        .select(
+          'serial_id, scanned_serial_number, product_id, expected, found, product:products(name)',
+        )
+        .eq('count_id', header.id)
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
     if (error) {
       this.logger.error(`Failed to load stock count ${header.id} items: ${error.message}`);
       throw new InternalServerErrorException('Failed to load stock count items');
