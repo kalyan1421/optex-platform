@@ -15,6 +15,7 @@ import '../catalog_strings.dart';
 import '../domain/category.dart';
 import '../state/catalog_providers.dart';
 import '../state/product_list_controller.dart';
+import '../state/recent_searches.dart';
 import 'widgets/async_section.dart';
 import 'widgets/list_controls.dart';
 import 'widgets/product_list_view.dart';
@@ -27,9 +28,11 @@ import 'widgets/product_list_view.dart';
 /// 800ms) the second would queue requests faster than they return and the
 /// results would visibly lag the box.
 ///
-/// Before anything is typed the screen offers the real categories and frame
-/// shapes to browse (there is no store of recent searches to show), and a
-/// category row can also fill the box with its name. Results are the same
+/// Before anything is typed the screen offers the customer's recent searches
+/// (kept on the device), then the real categories and frame shapes to browse;
+/// a category row can also fill the box with its name. A term counts as a
+/// recent search when it is submitted, filled in, or still in the box when
+/// the customer leaves the screen — not every debounced half-word. Results are the same
 /// product list the shop uses, without Sort and Filter: the search endpoint
 /// takes neither.
 class SearchScreen extends ConsumerStatefulWidget {
@@ -54,9 +57,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// The term actually queried, as opposed to what is currently typed.
   late String _committed = widget.initialQuery?.trim() ?? '';
 
+  /// Read once here: `ref` is not usable in [dispose], where the last term
+  /// is recorded.
+  late final RecentSearches _recent;
+
+  @override
+  void initState() {
+    super.initState();
+    _recent = ref.read(recentSearchesProvider.notifier);
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    // What was still searched when the customer left is worth offering again.
+    if (_committed.isNotEmpty) _recent.add(_committed);
     _input.dispose();
     super.dispose();
   }
@@ -74,6 +89,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void _submit(String value) {
     _debounce?.cancel();
     final String next = value.trim();
+    _recent.add(next);
     if (next == _committed) return;
     setState(() => _committed = next);
   }
@@ -158,8 +174,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-/// What an empty search box shows: categories to open (or search by name)
-/// and shapes to browse, all from the live catalogue.
+/// What an empty search box shows: recent searches, then categories to open
+/// (or search by name) and shapes to browse, all from the live catalogue.
 class _Browse extends ConsumerWidget {
   const _Browse({required this.onFill});
 
@@ -171,6 +187,7 @@ class _Browse extends ConsumerWidget {
     final AsyncValue<List<Category>> categories = ref.watch(categoriesProvider);
     final List<String> shapes =
         ref.watch(catalogFacetsProvider).value?.shapes ?? const <String>[];
+    final List<String> recent = ref.watch(recentSearchesProvider);
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -191,6 +208,51 @@ class _Browse extends ConsumerWidget {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       children: <Widget>[
+        if (recent.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.xs,
+              0,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    CatalogStrings.searchRecent,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('recent-searches-clear'),
+                  onPressed: () =>
+                      ref.read(recentSearchesProvider.notifier).clear(),
+                  child: const Text(CatalogStrings.searchRecentClear),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: <Widget>[
+                for (final String term in recent)
+                  PillChip(
+                    key: Key('recent-search-$term'),
+                    label: term,
+                    icon: PhosphorIconsLight.clockCounterClockwise,
+                    selected: false,
+                    onTap: () => onFill(term),
+                  ),
+              ],
+            ),
+          ),
+        ],
         heading(CatalogStrings.searchBrowseCategories),
         ...categories.when(
           loading: () => const <Widget>[

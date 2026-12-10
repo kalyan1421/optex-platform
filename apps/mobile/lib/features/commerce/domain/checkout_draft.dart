@@ -265,7 +265,12 @@ class PickupBranch {
 
   /// Today's hours for a picker row: "Open today 09:00–18:00", "Closed
   /// today", or null when the branch has not published hours.
-  String? todayLabel(DateTime now) {
+  ///
+  /// [now] is Nairobi wall-clock time (`nairobiWallClock`), not the phone's
+  /// clock. [closure] is today's closure reason (a public holiday or a
+  /// one-off closure), which overrides the weekly hours.
+  String? todayLabel(DateTime now, {String? closure}) {
+    if (closure != null) return 'Closed today · $closure';
     if (hours.isEmpty) return null;
     final ({String open, String close})? today = hours[now.weekday];
     if (today == null) return 'Closed today';

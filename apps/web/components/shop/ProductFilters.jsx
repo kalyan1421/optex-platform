@@ -73,6 +73,11 @@ export function matchesFacet(value, selected) {
 }
 
 /** Apply a sort option to a copy of `rows`. */
+/** True only when stock is known and nothing is left; unknown stock sells. */
+export function isOutOfStock(row) {
+  return row.available_stock != null && Number(row.available_stock) <= 0;
+}
+
 export function sortProducts(rows, sortBy) {
   return [...rows].sort((a, b) => {
     switch (sortBy) {
@@ -83,7 +88,10 @@ export function sortProducts(rows, sortBy) {
       case 'name-asc':
         return String(a.name).localeCompare(String(b.name));
       default:
-        return 0; // 'featured' = the order the API returned
+        // 'featured' = the order the API returned, with sold-out frames
+        // moved after the ones a customer can buy (the sort is stable, so
+        // each group keeps that order). A sold-out frame used to lead /shop.
+        return Number(isOutOfStock(a)) - Number(isOutOfStock(b));
     }
   });
 }

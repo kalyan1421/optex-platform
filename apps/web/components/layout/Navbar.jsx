@@ -176,7 +176,7 @@ export default function Navbar() {
       className="relative z-30 py-2 transition-all duration-500 ease-in-out sm:py-2.5 lg:h-[72px] lg:py-2"
       style={{ backgroundColor: navbarBackground }}
     >
-      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-4 px-4 sm:px-10 lg:justify-between lg:gap-0 lg:px-8 xl:px-[100px]">
+      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-4 px-4 sm:px-10 lg:justify-between lg:gap-6 lg:px-8 xl:px-[100px]">
         <div className="flex h-full flex-shrink-0 items-center">
           <Link href="/" className="flex h-full items-center">
             <Image
@@ -194,7 +194,7 @@ export default function Navbar() {
           </Link>
         </div>
 
-        <div className="hidden items-center gap-6 lg:flex xl:gap-[44px]">
+        <div className="hidden items-center gap-5 lg:flex xl:gap-[44px]">
           {navLinks.map((link) => {
             if (link.name === 'Shop') {
               const isShopActive = pathname === '/shop' || pathname.startsWith('/category');
@@ -254,7 +254,7 @@ export default function Navbar() {
           })}
         </div>
 
-        <div className="ml-auto flex items-center gap-3 sm:gap-[22px] lg:ml-0">
+        <div className="ml-auto flex items-center gap-3 sm:gap-[22px] lg:ml-0 lg:gap-3 xl:gap-[22px]">
           {/* Same consistent outline icon set as before (search/cart/bell/
               profile all one stroke weight, one size) — but ungrouped, on
               the site's own existing hover language (opacity dip, no

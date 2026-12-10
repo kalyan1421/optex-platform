@@ -8,6 +8,7 @@ import 'package:optex_mobile/core/auth/auth_models.dart';
 import 'package:optex_mobile/core/providers.dart';
 import 'package:optex_mobile/core/router/routes.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
+import 'package:optex_mobile/features/account/state/branch_providers.dart';
 import 'package:optex_mobile/features/commerce/data/cart_repository.dart';
 import 'package:optex_mobile/features/commerce/data/checkout_repository.dart';
 import 'package:optex_mobile/features/commerce/domain/cart.dart';
@@ -187,6 +188,9 @@ Future<void> pumpCheckout(
           (Ref ref) async => const <PickupBranch>[westlandsBranch],
         ),
         pickupOriginProvider.overrideWith((Ref ref) async => null),
+        branchClosureProvider.overrideWith(
+          (Ref ref, BranchDay day) async => null,
+        ),
       ],
       child: MaterialApp.router(
         theme: AppTheme.light,

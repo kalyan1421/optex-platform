@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../account/state/branch_providers.dart';
+import '../../../clinical/domain/nairobi_time.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../domain/checkout_draft.dart';
@@ -250,7 +252,7 @@ class AddChoiceCard extends StatelessWidget {
 
 /// The chosen branch, with today's hours and a way to change it — or a
 /// prompt to choose one.
-class ChosenBranchCard extends StatelessWidget {
+class ChosenBranchCard extends ConsumerWidget {
   const ChosenBranchCard({
     super.key,
     required this.branch,
@@ -263,7 +265,7 @@ class ChosenBranchCard extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final PickupBranch? b = branch;
     if (b == null) {
       return AddChoiceCard(
@@ -274,7 +276,12 @@ class ChosenBranchCard extends StatelessWidget {
       );
     }
     final ThemeData theme = Theme.of(context);
-    final String? today = b.todayLabel(DateTime.now());
+    // Branch hours are Nairobi hours, whatever the phone's zone.
+    final DateTime now = nairobiWallClock();
+    final String? closure = ref
+        .watch(branchClosureProvider((branchId: b.id, date: dateKeyOf(now))))
+        .value;
+    final String? today = b.todayLabel(now, closure: closure);
     return OutlineCard(
       key: const Key('chosen-branch'),
       child: Row(

@@ -52,6 +52,11 @@ void main() {
       expect(b.todayLabel(DateTime(2026, 12, 7)), 'Open today 09:00–18:00');
       expect(b.todayLabel(DateTime(2026, 12, 12)), 'Open today 10:00–16:00');
       expect(b.todayLabel(DateTime(2026, 12, 13)), 'Closed today');
+      // A closure (a public holiday) beats the weekly hours.
+      expect(
+        b.todayLabel(DateTime(2026, 12, 7), closure: 'Public holiday'),
+        'Closed today · Public holiday',
+      );
     });
 
     test('no published hours says nothing rather than "closed"', () {

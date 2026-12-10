@@ -7,6 +7,7 @@ import 'package:optex_mobile/core/providers.dart';
 import 'package:optex_mobile/features/account/state/wishlist_providers.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
 import 'package:optex_mobile/features/catalog/data/catalog_repository.dart';
+import 'package:optex_mobile/features/catalog/data/recent_searches_store.dart';
 import 'package:optex_mobile/features/catalog/domain/category.dart';
 import 'package:optex_mobile/features/catalog/domain/delivery_info.dart';
 import 'package:optex_mobile/features/catalog/domain/product.dart';
@@ -16,6 +17,7 @@ import 'package:optex_mobile/features/catalog/domain/review.dart';
 import 'package:optex_mobile/features/catalog/domain/testimonial.dart';
 import 'package:optex_mobile/features/catalog/state/add_to_cart.dart';
 import 'package:optex_mobile/features/catalog/state/catalog_providers.dart';
+import 'package:optex_mobile/features/catalog/state/recent_searches.dart';
 import 'package:optex_mobile/features/commerce/state/cart_providers.dart';
 import 'package:optex_mobile/features/support/whatsapp.dart';
 import 'package:optex_mobile/features/try_on/domain/try_on_asset.dart';
@@ -207,6 +209,7 @@ List<dynamic> catalogOverrides(
   bool signedIn = false,
   String? whatsapp,
   AddToCartHandler? handler,
+  MemoryRecentSearchesStore? recentSearches,
 }) => <dynamic>[
   catalogRepositoryProvider.overrideWithValue(repo),
   authControllerProvider.overrideWith(
@@ -217,6 +220,9 @@ List<dynamic> catalogOverrides(
   cartItemCountProvider.overrideWithValue(0),
   whatsappNumberProvider.overrideWith((Ref ref) async => whatsapp),
   addToCartHandlerProvider.overrideWithValue(handler),
+  recentSearchesStoreProvider.overrideWithValue(
+    recentSearches ?? MemoryRecentSearchesStore(),
+  ),
   tryOnManifestProvider.overrideWith(
     (Ref ref) async => TryOnManifest.parse(
       '{${tryOnSlugs.map((String s) => '"$s":{"src":"$s.png","width":100,"height":40,"eyeLine":0.5}').join(',')}}',

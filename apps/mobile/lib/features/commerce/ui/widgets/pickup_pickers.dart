@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
 import '../../../ui_kit/phosphor.dart';
+import '../../../account/state/branch_providers.dart';
+import '../../../clinical/domain/nairobi_time.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../domain/branch_choice.dart';
 import '../../domain/checkout_draft.dart';
@@ -134,7 +136,8 @@ class _BranchPickerBodyState extends ConsumerState<BranchPickerBody> {
                         : 'Try a town or a street name.',
                   );
                 }
-                final DateTime now = DateTime.now();
+                // Branch hours are Nairobi hours, whatever the phone's zone.
+                final DateTime now = nairobiWallClock();
                 return ListView.separated(
                   padding: EdgeInsets.zero,
                   itemCount: shown.length,
@@ -156,8 +159,9 @@ class _BranchPickerBodyState extends ConsumerState<BranchPickerBody> {
   }
 }
 
-/// One branch in the picker: name, where it is, today's hours, distance.
-class BranchRow extends StatelessWidget {
+/// One branch in the picker: name, where it is, today's hours (or today's
+/// closure), distance.
+class BranchRow extends ConsumerWidget {
   const BranchRow({
     super.key,
     required this.option,
@@ -172,11 +176,14 @@ class BranchRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final PickupBranch b = option.branch;
-    final String? today = b.todayLabel(now);
+    final String? closure = ref
+        .watch(branchClosureProvider((branchId: b.id, date: dateKeyOf(now))))
+        .value;
+    final String? today = b.todayLabel(now, closure: closure);
     final String? distance = option.distanceLabel;
 
     return PressScale(

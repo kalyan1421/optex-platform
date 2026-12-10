@@ -113,7 +113,9 @@ export default function ShopBrowser({ products, categories }) {
         {/* Product Grid Area (Width: 918px) */}
         <section className="mt-10 flex flex-col lg:mt-0 lg:w-[918px] lg:gap-[24px]">
           {/* Top Header */}
-          <div className="flex items-center justify-between lg:h-[36px] lg:w-[918px]">
+          {/* Wraps on a phone: the count and the sort menu do not fit on one
+              375px row, and the menu used to run off the right edge. */}
+          <div className="flex flex-wrap items-center justify-between gap-3 lg:h-[36px] lg:w-[918px]">
             <span
               className="flex items-center whitespace-nowrap text-[#717182] lg:h-[24px]"
               style={{

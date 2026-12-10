@@ -198,14 +198,22 @@
     text-decoration: none;
     transition: color 0.2s ease;
   }
+  /* The full menu first shows at 1024px, where the Figma 18.97px size does
+     not fit beside the logo, icons and the appointment button (the button
+     wrapped onto two lines). It steps down to 16px until 1280px. */
   @media (min-width: 1024px) {
     .nav-link {
       font-family: var(--font-poppins);
       font-weight: 400;
-      font-size: 18.97px;
+      font-size: 16px;
       line-height: 1.2;
       letter-spacing: -0.01em;
       text-transform: capitalize;
+    }
+  }
+  @media (min-width: 1280px) {
+    .nav-link {
+      font-size: 18.97px;
     }
   }
   .nav-link:hover {
@@ -238,11 +246,18 @@
     line-height: 1.2;
     letter-spacing: -0.01em;
     text-transform: capitalize;
+    white-space: nowrap;
     padding: 10px 20px;
     border-radius: 36px;
     transition:
       background-color 0.2s ease,
       transform 0.2s ease;
+  }
+  @media (max-width: 1279px) {
+    .btn-appointment {
+      font-size: 16px;
+      padding: 9px 16px;
+    }
   }
   .btn-appointment:hover {
     background-color: #c62828;

@@ -29,7 +29,11 @@ function CheckPill({ text, textColor }) {
 export default function EyeCarePage() {
   return (
     <div className="flex w-full flex-col bg-white">
-      <section className="relative flex h-[292px] w-full items-center justify-center overflow-hidden">
+      {/* At least 292px, growing when the content needs it. It was a fixed
+          292px, and the heading (four lines in its 534px box) plus the pills
+          came to 340px, so overflow-hidden cut the heading off at the top at
+          every width. On a desktop the heading now gets two lines. */}
+      <section className="relative flex min-h-[292px] w-full items-center justify-center overflow-hidden py-10">
         <Image
           src="/images/eyecare-hero.webp"
           alt="Optometrist examining a customer's eyes"
@@ -39,8 +43,8 @@ export default function EyeCarePage() {
         />
         <div className="absolute inset-0 bg-[#3733338A]" />
 
-        <div className="relative z-10 flex w-full max-w-[660px] flex-col items-center gap-[34px] px-4">
-          <h1 className="font-outfit w-full max-w-[534px] text-center text-[32px] font-bold capitalize leading-[120%] tracking-[-0.01em] text-white sm:text-[40px] lg:text-[48px]">
+        <div className="relative z-10 flex w-full max-w-[660px] flex-col items-center gap-[34px] px-4 lg:max-w-[760px]">
+          <h1 className="font-outfit w-full max-w-[534px] text-center text-[32px] font-bold capitalize leading-[120%] tracking-[-0.01em] text-white sm:text-[40px] lg:max-w-[720px] lg:text-[48px]">
             Tell Us About Your <span className="text-[#E53935]">Eyes</span>.
             <br />
             We&apos;ll Take It From There.

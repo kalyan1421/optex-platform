@@ -168,6 +168,8 @@ class CatalogStrings {
   // ── Search ───────────────────────────────────────────────────────────────
   static const String searchHint = 'Search frames, brands and styles';
   static const String searchBrowseCategories = 'Browse by category';
+  static const String searchRecent = 'Recent searches';
+  static const String searchRecentClear = 'Clear';
   static const String searchBrowseShapes = 'Shop by shape';
   static String searchFill(String term) => 'Search for $term';
   static const String searchPrompt = 'What are you looking for?';

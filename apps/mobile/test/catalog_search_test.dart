@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:optex_mobile/features/catalog/data/recent_searches_store.dart';
+import 'package:optex_mobile/features/catalog/state/recent_searches.dart';
 import 'package:optex_mobile/features/catalog/ui/search_screen.dart';
 import 'package:optex_mobile/features/catalog/ui/widgets/product_card.dart';
 
@@ -78,5 +81,88 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('No results for “zzz”'), findsOneWidget);
+  });
+
+  group('recent searches', () {
+    testWidgets('stored terms show as chips that search again', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      final FakeCatalogRepository repo = FakeCatalogRepository();
+      final MemoryRecentSearchesStore store = MemoryRecentSearchesStore(
+        <String>['aviator', 'Classic'],
+      );
+      await tester.pumpWidget(
+        catalogApp(
+          catalogOverrides(repo, recentSearches: store),
+          const SearchScreen(),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text('Recent searches'), findsOneWidget);
+      expect(find.byKey(const Key('recent-search-aviator')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('recent-search-Classic')));
+      await settle(tester);
+      expect(repo.searchCalls, <String>['Classic']);
+      // Searching it again moves it to the front.
+      expect(store.saved, <String>['Classic', 'aviator']);
+    });
+
+    testWidgets('a submitted term is remembered; Clear forgets them all', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      final MemoryRecentSearchesStore store = MemoryRecentSearchesStore();
+      await tester.pumpWidget(
+        catalogApp(
+          catalogOverrides(FakeCatalogRepository(), recentSearches: store),
+          const SearchScreen(),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Recent searches'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'round');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
+      expect(store.saved, <String>['round']);
+
+      // Back to an empty box: the term is offered.
+      await tester.tap(find.byTooltip('Clear search'));
+      await settle(tester);
+      expect(find.byKey(const Key('recent-search-round')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('recent-searches-clear')));
+      await settle(tester);
+      expect(find.text('Recent searches'), findsNothing);
+      expect(store.saved, isEmpty);
+    });
+
+    test('dedupes by letter case, skips one-letter terms, keeps 8', () async {
+      final ProviderContainer c = ProviderContainer(
+        overrides: [
+          recentSearchesStoreProvider.overrideWithValue(
+            MemoryRecentSearchesStore(),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final RecentSearches recent = c.read(recentSearchesProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+
+      recent.add('Round');
+      recent.add('round');
+      recent.add('r');
+      expect(c.read(recentSearchesProvider), <String>['round']);
+
+      for (int i = 0; i < 10; i++) {
+        recent.add('term $i');
+      }
+      final List<String> kept = c.read(recentSearchesProvider);
+      expect(kept, hasLength(kMaxRecentSearches));
+      expect(kept.first, 'term 9');
+    });
   });
 }
