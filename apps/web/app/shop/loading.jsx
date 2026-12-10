@@ -17,12 +17,12 @@ export default function Loading() {
     <div className="min-h-screen bg-white">
       <ShopHeroSkeleton />
 
-      <div className="mx-auto mb-12 w-full max-w-[1240px] px-6 lg:mb-[100px] lg:mt-[40px] lg:px-[16px]">
-        <div className="flex flex-col lg:flex-row lg:items-start lg:gap-[40px]">
+      <div className="mx-auto mb-12 w-full max-w-[1240px] px-6 xl:mb-[100px] xl:mt-[40px] xl:px-[16px]">
+        <div className="flex flex-col xl:flex-row xl:items-start xl:gap-[40px]">
           <FilterSidebarSkeleton />
 
-          <section className="mt-10 flex flex-col lg:mt-0 lg:w-[918px] lg:gap-[24px]">
-            <div className="mb-6 flex items-center justify-between lg:mb-0 lg:h-[36px]">
+          <section className="mt-10 flex flex-col xl:mt-0 xl:w-[918px] xl:gap-[24px]">
+            <div className="mb-6 flex items-center justify-between xl:mb-0 xl:h-[36px]">
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-9 w-44 rounded-full" />
             </div>

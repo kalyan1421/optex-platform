@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show NoDefaultCupertinoThemeData;
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -37,6 +38,12 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       fontFamily: fontFamily,
+      // On iOS `Switch.adaptive` draws an iOS switch in system green unless it
+      // is told to take the theme colour, so the settings and address
+      // switches came out green beside navy ones elsewhere.
+      cupertinoOverrideTheme: const NoDefaultCupertinoThemeData(
+        applyThemeToAll: true,
+      ),
       scaffoldBackgroundColor: isDark
           ? AppColors.darkBackground
           : AppColors.lightBackground,

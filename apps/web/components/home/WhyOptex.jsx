@@ -30,15 +30,15 @@ const WhyOptex = () => {
   ];
 
   return (
-    <section className="flex w-full flex-col items-center overflow-hidden bg-[#FFFFFF] px-6 lg:px-[100px] lg:pb-[100px] lg:pt-[100px]">
-      <div className="flex w-full flex-col gap-10 lg:h-[664.375px] lg:w-[1240px] lg:flex-row lg:justify-start lg:gap-[80px]">
+    <section className="flex w-full flex-col items-center overflow-hidden bg-[#FFFFFF] px-6 xl:px-[100px] xl:pb-[100px] xl:pt-[100px]">
+      <div className="flex w-full flex-col gap-10 xl:h-[664.375px] xl:w-[1240px] xl:flex-row xl:justify-start xl:gap-[80px]">
         {/* Left Side: Image */}
-        <div className="relative h-[400px] w-full flex-shrink-0 sm:h-[500px] lg:h-[664.375px] lg:w-[531.5px]">
+        <div className="relative h-[400px] w-full flex-shrink-0 sm:h-[500px] xl:h-[664.375px] xl:w-[531.5px]">
           <Image
             src="/images/why-optex.webp"
             alt="Professional Optometrist"
             fill
-            sizes="(min-width: 1024px) 532px, 100vw"
+            sizes="(min-width: 1280px) 532px, 100vw"
             className="object-cover"
             style={{
               borderRadius: '40px',
@@ -48,7 +48,7 @@ const WhyOptex = () => {
         </div>
 
         {/* Right Side: Content */}
-        <div className="flex w-full flex-col lg:mt-[13.06px] lg:h-[638.25px] lg:w-[531.5px]">
+        <div className="flex w-full flex-col xl:mt-[13.06px] xl:h-[638.25px] xl:w-[531.5px]">
           <span
             className="block uppercase text-[#E53935]"
             style={{
@@ -63,7 +63,7 @@ const WhyOptex = () => {
           </span>
 
           <h2
-            className="mt-[16px] text-[#000000] lg:w-[532px]"
+            className="mt-[16px] text-[#000000] xl:w-[532px]"
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
@@ -74,11 +74,11 @@ const WhyOptex = () => {
             Your vision is our priority. Experience the difference.
           </h2>
 
-          <div className="mt-[32px] grid grid-cols-1 gap-8 md:grid-cols-2 lg:gap-x-[32px] lg:gap-y-[32px]">
+          <div className="mt-[32px] grid grid-cols-1 gap-8 md:grid-cols-2 xl:gap-x-[32px] xl:gap-y-[32px]">
             {features.map((feature, index) => (
               <div
                 key={index}
-                className="flex flex-col gap-[16px] lg:h-[177.125px] lg:w-[249.75px]"
+                className="flex flex-col gap-[16px] xl:h-[177.125px] xl:w-[249.75px]"
               >
                 <div
                   className="flex flex-shrink-0 items-center justify-center bg-[#F5F5F5]"
@@ -96,7 +96,7 @@ const WhyOptex = () => {
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-[8px] lg:h-[111.125px] lg:w-[249.75px]">
+                <div className="flex flex-col gap-[8px] xl:h-[111.125px] xl:w-[249.75px]">
                   <h3
                     className="text-[#000000]"
                     style={{

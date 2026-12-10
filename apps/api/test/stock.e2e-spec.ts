@@ -261,6 +261,9 @@ describe('Checkout stock enforcement (e2e)', () => {
       .expect(200);
 
     expect(res.body.reconciled).toBe(false);
+    // Every pair is counted, but only differing ones are listed.
+    expect(res.body.checked).toBeGreaterThan(res.body.items.length);
+    expect(res.body.items.every((i: { difference: number }) => i.difference !== 0)).toBe(true);
     expect(res.body.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

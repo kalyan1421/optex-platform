@@ -173,8 +173,14 @@ export class InventoryReconciliationItemDto {
 }
 
 export class InventoryReconciliationResponseDto {
-  @ApiProperty({ type: [InventoryReconciliationItemDto] })
+  @ApiProperty({
+    type: [InventoryReconciliationItemDto],
+    description: 'Only the product/branch pairs whose cache differs from the serial count.',
+  })
   items!: InventoryReconciliationItemDto[];
+
+  @ApiProperty({ description: 'Product/branch pairs compared, matching or not.' })
+  checked!: number;
 
   @ApiProperty({
     description: 'True only when every product/branch cache matches its in-stock serial count.',

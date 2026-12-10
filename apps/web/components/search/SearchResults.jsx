@@ -137,8 +137,11 @@ export default function SearchResults({ products, query }) {
     );
   }
 
+  // Side-by-side from `xl:` only, the same breakpoint as the filter panel it
+  // shares with /shop (ProductFilters.jsx): below it the panel is the
+  // full-width "Filters" drawer and the results go underneath.
   return (
-    <div className="flex flex-col lg:flex-row lg:items-start lg:gap-[40px]">
+    <div className="flex flex-col xl:flex-row xl:items-start xl:gap-[40px]">
       <ProductFilterSidebar {...sidebarProps} />
 
       <div className="min-w-0 flex-1">

@@ -17,11 +17,11 @@ export default async function FeaturedProducts() {
   );
 
   return (
-    <section className="flex w-full flex-col items-center bg-[#FFFFFF] px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
-      <div className="flex flex-col lg:w-[1240px] lg:gap-[51px]">
+    <section className="flex w-full flex-col items-center bg-[#FFFFFF] px-6 xl:px-[100px] xl:pb-[80px] xl:pt-[80px]">
+      <div className="flex flex-col xl:w-[1240px] xl:gap-[51px]">
         {/* Header Row */}
-        <div className="flex flex-col justify-between lg:h-[92px] lg:w-[1240px] lg:flex-row lg:items-end">
-          <div className="flex flex-col lg:h-[92px] lg:w-[426.5px] lg:gap-[8px]">
+        <div className="flex flex-col justify-between xl:h-[92px] xl:w-[1240px] xl:flex-row xl:items-end">
+          <div className="flex flex-col xl:h-[92px] xl:w-[426.5px] xl:gap-[8px]">
             <h2
               className="capitalize text-[#000000]"
               style={{
@@ -35,7 +35,7 @@ export default async function FeaturedProducts() {
               Featured Products
             </h2>
             <p
-              className="text-[#717182] lg:whitespace-nowrap"
+              className="text-[#717182] xl:whitespace-nowrap"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
@@ -46,10 +46,10 @@ export default async function FeaturedProducts() {
               Discover our handpicked collection of premium eyewear.
             </p>
           </div>
-          <div className="mt-4 flex justify-start lg:mt-0 lg:justify-end lg:pb-[4px]">
+          <div className="mt-4 flex justify-start xl:mt-0 xl:justify-end xl:pb-[4px]">
             <Link
               href="/shop"
-              className="flex items-center transition-opacity hover:opacity-80 lg:h-[24px] lg:w-[96.95px]"
+              className="flex items-center transition-opacity hover:opacity-80 xl:h-[24px] xl:w-[96.95px]"
             >
               <span
                 className="text-brand-blue text-center capitalize underline"
@@ -63,7 +63,7 @@ export default async function FeaturedProducts() {
               >
                 See More
               </span>
-              <div className="text-brand-blue flex items-center justify-center lg:h-[24px] lg:w-[24px]">
+              <div className="text-brand-blue flex items-center justify-center xl:h-[24px] xl:w-[24px]">
                 <svg
                   width="6"
                   height="12"

@@ -103,13 +103,13 @@ export function sortProducts(rows, sortBy) {
 export function FacetBlock({ title, options, active, onSelect, counts }) {
   if (options.length <= 2) return null; // "All" + one value filters nothing
   return (
-    <div className="flex flex-col gap-[8px] lg:w-[250px]">
-      <div className="mb-[8px] border-b-[0.8px] border-[#0000001A] lg:h-[35.8px] lg:w-[250px] lg:pb-[8px]">
+    <div className="flex flex-col gap-[8px] xl:w-[250px]">
+      <div className="mb-[8px] border-b-[0.8px] border-[#0000001A] xl:h-[35.8px] xl:w-[250px] xl:pb-[8px]">
         <h3 className="font-poppins h-[27px] text-[18px] font-semibold leading-[27px] text-[#000000]">
           {title}
         </h3>
       </div>
-      <ul className="flex flex-col gap-[8px] lg:w-[250px]">
+      <ul className="flex flex-col gap-[8px] xl:w-[250px]">
         {options.map((opt) => {
           const isActive = active === opt;
           // A zero-count option is a dead end — selecting it can only produce
@@ -123,7 +123,7 @@ export function FacetBlock({ title, options, active, onSelect, counts }) {
                 aria-pressed={isActive}
                 disabled={isEmpty}
                 onClick={() => onSelect(opt)}
-                className={`flex h-11 w-full items-center px-[16px] text-left capitalize transition-colors lg:w-[250px] lg:rounded-[10px] ${
+                className={`flex h-11 w-full items-center px-[16px] text-left capitalize transition-colors xl:w-[250px] xl:rounded-[10px] ${
                   isActive
                     ? 'bg-brand-blue text-white'
                     : isEmpty
@@ -297,24 +297,24 @@ export function ProductFilterSidebar({
   clearFilters,
   hasProducts,
 }) {
-  // Below `lg:`, the full six-facet list used to render inline, in full,
+  // Below `xl:`, the full six-facet list used to render inline, in full,
   // above the product grid — a shopper had to scroll past Categories,
   // Brands, Price and whichever of Shape/Gender/Material applied before
   // reaching a single product. Collapsed behind a toggle on mobile only;
-  // `lg:` ignores this entirely and always shows every facet, matching the
+  // `xl:` ignores this entirely and always shows every facet, matching the
   // existing desktop behavior exactly.
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (!hasProducts) return null;
 
   return (
-    <aside className="w-full flex-shrink-0 lg:w-[250px]">
+    <aside className="w-full flex-shrink-0 xl:w-[250px]">
       <button
         type="button"
         onClick={() => setMobileOpen((v) => !v)}
         aria-expanded={mobileOpen}
         aria-controls="shop-filter-panel"
-        className="flex h-11 w-full items-center justify-between rounded-[10px] border-[0.8px] border-[#D4D4D4] px-4 text-[15px] font-medium text-[#0A0A0A] lg:hidden"
+        className="flex h-11 w-full items-center justify-between rounded-[10px] border-[0.8px] border-[#D4D4D4] px-4 text-[15px] font-medium text-[#0A0A0A] xl:hidden"
       >
         <span className="flex items-center gap-2">
           <FilterIcon />
@@ -332,7 +332,7 @@ export function ProductFilterSidebar({
 
       <div
         id="shop-filter-panel"
-        className={`mt-4 flex-col gap-[32px] lg:mt-0 lg:flex ${mobileOpen ? 'flex' : 'hidden'}`}
+        className={`mt-4 flex-col gap-[32px] xl:mt-0 xl:flex ${mobileOpen ? 'flex' : 'hidden'}`}
       >
         {categories.length > 0 && (
           <FacetBlock
@@ -383,7 +383,7 @@ export function ProductFilterSidebar({
           <button
             type="button"
             onClick={clearFilters}
-            className="font-inter text-brand-blue mt-[8px] flex h-11 w-full items-center justify-center rounded-[10px] border-[0.8px] border-[#D4D4D4] text-[15px] transition-colors hover:bg-gray-50 lg:w-[250px]"
+            className="font-inter text-brand-blue mt-[8px] flex h-11 w-full items-center justify-center rounded-[10px] border-[0.8px] border-[#D4D4D4] text-[15px] transition-colors hover:bg-gray-50 xl:w-[250px]"
           >
             Clear all filters ({activeFilters})
           </button>
@@ -420,7 +420,7 @@ export function Pagination({ page, pageCount, onChange }) {
   return (
     <nav
       aria-label="Pagination"
-      className="mt-[32px] flex items-center justify-center gap-[8px] lg:w-[918px]"
+      className="mt-[32px] flex items-center justify-center gap-[8px] xl:w-[918px]"
     >
       <button
         type="button"

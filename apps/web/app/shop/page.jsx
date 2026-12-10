@@ -70,7 +70,7 @@ export default async function Page() {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero Banner Section — static, so it stays on the server. */}
-      <section className="relative flex w-full flex-col items-center overflow-hidden px-6 py-12 sm:px-10 sm:py-16 lg:h-[314px] lg:px-[139.6px] lg:py-0 lg:pt-[80px]">
+      <section className="relative flex w-full flex-col items-center overflow-hidden px-6 py-12 sm:px-10 sm:py-16 xl:h-[314px] xl:px-[139.6px] xl:py-0 xl:pt-[80px]">
         <Image
           src="/images/shop-banner-cropped.webp"
           alt=""
@@ -82,9 +82,9 @@ export default async function Page() {
         {/* Overlay (#F9F9F9 at 50% opacity) */}
         <div className="absolute inset-0 z-0 bg-[#F9F9F980]" />
 
-        <div className="relative z-10 flex w-full min-w-0 flex-col items-center lg:h-[154px] lg:w-[1160.8px]">
+        <div className="relative z-10 flex w-full min-w-0 flex-col items-center xl:h-[154px] xl:w-[1160.8px]">
           <h1
-            className="flex items-center justify-center text-center text-[#000000] lg:mt-[2.4px] lg:h-[84px] lg:w-[410px] lg:whitespace-nowrap"
+            className="flex items-center justify-center text-center text-[#000000] xl:mt-[2.4px] xl:h-[84px] xl:w-[410px] xl:whitespace-nowrap"
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
@@ -95,7 +95,7 @@ export default async function Page() {
             Our Collection
           </h1>
           <p
-            className="mt-3 flex items-center justify-center text-center text-[#000000] lg:mt-[14px] lg:h-[54px] lg:w-[700px]"
+            className="mt-3 flex items-center justify-center text-center text-[#000000] xl:mt-[14px] xl:h-[54px] xl:w-[700px]"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,

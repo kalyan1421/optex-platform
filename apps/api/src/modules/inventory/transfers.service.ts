@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
+import { POSTGREST_MAX_ROWS, readAllPages } from '../../common/read-all-pages';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { DispatchTransferDto, ReceiveTransferDto, TransferDto } from './dto/transfer.dto';
@@ -32,6 +33,34 @@ const unwrapProduct = (embed: EmbeddedProduct) =>
  * writes happen there, atomically, with the same lock-ordering guarantee
  * every other R2 write path follows.
  */
+
+/** Transfer ids per `.in()` filter, keeping the request URL short. */
+const TRANSFER_ID_CHUNK = 40;
+
+type RawItem = {
+  status: 'in_transit' | 'received' | 'lost';
+  serial:
+    | { id: string; serial_number: string; product: EmbeddedProduct }
+    | { id: string; serial_number: string; product: EmbeddedProduct }[]
+    | null;
+};
+
+function toItems(rows: RawItem[]): TransferDto['items'] {
+  return rows
+    .map((row) => {
+      const serial = Array.isArray(row.serial) ? (row.serial[0] ?? null) : row.serial;
+      if (!serial) return null;
+      const product = unwrapProduct(serial.product);
+      return {
+        serial_id: serial.id,
+        serial_number: serial.serial_number,
+        product_name: product?.name ?? null,
+        status: row.status,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+}
+
 @Injectable()
 export class TransfersService {
   private readonly logger = new Logger(TransfersService.name);
@@ -154,29 +183,36 @@ export class TransfersService {
     filters: { status?: string; fromBranchId?: string; toBranchId?: string },
     user: AuthUser,
   ): Promise<TransferDto[]> {
-    let query = this.db
-      .from('stock_transfers')
-      .select(
-        'id, transfer_number, from_branch_id, to_branch_id, status, notes, dispatched_at, received_at',
-      )
-      .order('dispatched_at', { ascending: false });
+    // Every page: the panel filters this list itself, and a single read
+    // stopped at PostgREST's 1,000-row cap without saying so.
+    const { data, error } = await readAllPages((from, to) => {
+      let query = this.db
+        .from('stock_transfers')
+        .select(
+          'id, transfer_number, from_branch_id, to_branch_id, status, notes, dispatched_at, received_at',
+        )
+        .order('dispatched_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (user.branchId) {
-      // Interpolated, but `branchId` is a uuid the API sets in `app_metadata`
-      // server-side — never client input. Same construction as `ledger.service`.
-      query = query.or(`from_branch_id.eq.${user.branchId},to_branch_id.eq.${user.branchId}`);
-    }
-    if (filters.status) query = query.eq('status', filters.status);
-    if (filters.fromBranchId) query = query.eq('from_branch_id', filters.fromBranchId);
-    if (filters.toBranchId) query = query.eq('to_branch_id', filters.toBranchId);
-
-    const { data, error } = await query;
+      if (user.branchId) {
+        // Interpolated, but `branchId` is a uuid the API sets in `app_metadata`
+        // server-side — never client input. Same construction as `ledger.service`.
+        query = query.or(`from_branch_id.eq.${user.branchId},to_branch_id.eq.${user.branchId}`);
+      }
+      if (filters.status) query = query.eq('status', filters.status);
+      if (filters.fromBranchId) query = query.eq('from_branch_id', filters.fromBranchId);
+      if (filters.toBranchId) query = query.eq('to_branch_id', filters.toBranchId);
+      return query.range(from, to);
+    });
     if (error) {
       this.logger.error(`Failed to list transfers: ${error.message}`);
       throw new InternalServerErrorException('Failed to list transfers');
     }
     const headers = (data ?? []) as TransferHeaderRow[];
-    return Promise.all(headers.map((h) => this.attachItems(h)));
+    // One read for every transfer's items, not one per transfer: the list
+    // used to cost a round trip per row, growing with every transfer made.
+    const byTransfer = await this.loadItems(headers.map((h) => h.id));
+    return headers.map((h) => ({ ...h, items: toItems(byTransfer.get(h.id) ?? []) }));
   }
 
   async findById(id: string, user: AuthUser): Promise<TransferDto> {
@@ -198,37 +234,42 @@ export class TransfersService {
   }
 
   private async attachItems(header: TransferHeaderRow): Promise<TransferDto> {
-    const { data, error } = await this.db
-      .from('stock_transfer_items')
-      .select('status, serial:product_serials(id, serial_number, product:products(name))')
-      .eq('transfer_id', header.id);
-    if (error) {
-      this.logger.error(`Failed to load transfer ${header.id} items: ${error.message}`);
-      throw new InternalServerErrorException('Failed to load transfer items');
+    const byTransfer = await this.loadItems([header.id]);
+    return { ...header, items: toItems(byTransfer.get(header.id) ?? []) };
+  }
+
+  /**
+   * Items of these transfers, grouped by transfer. Batched by id so the
+   * request URL stays short, and each batch read a page at a time in key
+   * order, since hosted PostgREST returns at most 1,000 rows per response.
+   */
+  private async loadItems(transferIds: string[]): Promise<Map<string, RawItem[]>> {
+    const byTransfer = new Map<string, RawItem[]>();
+    for (let i = 0; i < transferIds.length; i += TRANSFER_ID_CHUNK) {
+      const batch = transferIds.slice(i, i + TRANSFER_ID_CHUNK);
+      for (let offset = 0; ; offset += POSTGREST_MAX_ROWS) {
+        const { data, error } = await this.db
+          .from('stock_transfer_items')
+          .select(
+            'id, transfer_id, status, serial:product_serials(id, serial_number, product:products(name))',
+          )
+          .in('transfer_id', batch)
+          .order('transfer_id', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + POSTGREST_MAX_ROWS - 1);
+        if (error) {
+          this.logger.error(`Failed to load transfer items: ${error.message}`);
+          throw new InternalServerErrorException('Failed to load transfer items');
+        }
+        const rows = (data ?? []) as unknown as (RawItem & { transfer_id: string })[];
+        for (const row of rows) {
+          const list = byTransfer.get(row.transfer_id) ?? [];
+          list.push(row);
+          byTransfer.set(row.transfer_id, list);
+        }
+        if (rows.length < POSTGREST_MAX_ROWS) break;
+      }
     }
-
-    type RawItem = {
-      status: 'in_transit' | 'received' | 'lost';
-      serial:
-        | { id: string; serial_number: string; product: EmbeddedProduct }
-        | { id: string; serial_number: string; product: EmbeddedProduct }[]
-        | null;
-    };
-
-    const items = ((data ?? []) as unknown as RawItem[])
-      .map((row) => {
-        const serial = Array.isArray(row.serial) ? (row.serial[0] ?? null) : row.serial;
-        if (!serial) return null;
-        const product = unwrapProduct(serial.product);
-        return {
-          serial_id: serial.id,
-          serial_number: serial.serial_number,
-          product_name: product?.name ?? null,
-          status: row.status,
-        };
-      })
-      .filter((row): row is NonNullable<typeof row> => row !== null);
-
-    return { ...header, items };
+    return byTransfer;
   }
 }

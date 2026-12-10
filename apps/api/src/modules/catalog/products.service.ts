@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { escapeForPostgrestFilter } from '../../common/postgrest';
 import { assertImageUpload } from '../../common/image-upload';
 import { makeImageVariants } from '../../common/image-resize';
+import { POSTGREST_MAX_ROWS } from '../../common/read-all-pages';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -49,13 +50,13 @@ export interface Paginated<T> {
   limit: number;
 }
 
-/** Loosely-typed UUID v4 / v1 matcher used to distinguish id from slug. */
 /**
  * Product ids per inventory lookup in `withAvailability`. 40 keeps the
  * echoed `Content-Location` header (~45 bytes per encoded UUID) under 2 KB.
  */
 const AVAILABILITY_ID_CHUNK = 40;
 
+/** Loosely-typed UUID v4 / v1 matcher used to distinguish id from slug. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -324,12 +325,24 @@ export class ProductsService {
     // as the catalogue passed ~85 rows.
     const rows: { product_id: string; stock: number }[] = [];
     for (let i = 0; i < ids.length; i += AVAILABILITY_ID_CHUNK) {
-      const { data, error } = await this.supabase.client
-        .from('inventory')
-        .select('product_id, stock')
-        .in('product_id', ids.slice(i, i + AVAILABILITY_ID_CHUNK));
-      if (error) throw toHttpException(error);
-      rows.push(...((data ?? []) as { product_id: string; stock: number }[]));
+      const batch = ids.slice(i, i + AVAILABILITY_ID_CHUNK);
+      // Paged, in the table's key order. A product has one `inventory` row
+      // per branch, so 40 products × 28 branches is 1,120 rows: past the row
+      // cap, and one read dropped the tail without saying so, under-counting
+      // stock for the products it held.
+      for (let offset = 0; ; offset += POSTGREST_MAX_ROWS) {
+        const { data, error } = await this.supabase.client
+          .from('inventory')
+          .select('product_id, stock')
+          .in('product_id', batch)
+          .order('product_id', { ascending: true })
+          .order('branch_id', { ascending: true })
+          .range(offset, offset + POSTGREST_MAX_ROWS - 1);
+        if (error) throw toHttpException(error);
+        const page = (data ?? []) as { product_id: string; stock: number }[];
+        rows.push(...page);
+        if (page.length < POSTGREST_MAX_ROWS) break;
+      }
     }
 
     const totals = new Map<string, number>();

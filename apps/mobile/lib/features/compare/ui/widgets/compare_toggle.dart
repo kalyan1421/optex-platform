@@ -35,6 +35,8 @@ void toggleCompare(BuildContext context, WidgetRef ref, Product product) {
       SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 3),
+        // Auto-dismiss even with an action (see cart_screen.dart `_snack`).
+        persist: false,
         action: count > 0
             ? SnackBarAction(
                 label: 'Compare',

@@ -214,21 +214,39 @@ function ProgressBar({ step }) {
 
 function BranchHoursSummary({ hours }) {
   if (!hours) return <span className="text-gray-400">Hours not listed</span>;
-  const obj = hours;
-  // Summarise weekday/weekend pattern
-  const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
-  const weekend = ['sat', 'sun'];
-  const wdSlot = obj[weekdays[0]];
-  const wdSame = weekdays.every((d) => JSON.stringify(obj[d]) === JSON.stringify(wdSlot));
-  if (wdSame && wdSlot) {
+  const hoursOn = (day) =>
+    Array.isArray(hours[day]) && hours[day].length >= 2 ? hours[day] : null;
+  const same = (a, b) => Boolean(a && b && a[0] === b[0] && a[1] === b[1]);
+  const mon = hoursOn('mon');
+  const uniform = mon && ['tue', 'wed', 'thu', 'fri'].every((d) => same(hoursOn(d), mon));
+  const sat = hoursOn('sat');
+  const sun = hoursOn('sun');
+  // Sunday is always named, open or closed. It used to be left out, which read
+  // as closed while the branches keep Sunday hours (migrations 0076–0077); the
+  // app's booking cards say the same (clinic_branch.dart `hoursSummary`).
+  const sunPart = sun ? `Sun ${sun[0]}–${sun[1]}` : 'Sun closed';
+  if (uniform) {
+    if (same(sat, mon)) {
+      return (
+        <span>
+          Mon–Sat {mon[0]}–{mon[1]}, {sunPart}
+        </span>
+      );
+    }
     return (
       <span>
-        Mon–Fri {wdSlot[0]}–{wdSlot[1]}
-        {obj.sat ? `, Sat ${obj.sat[0]}–${obj.sat[1]}` : ', Sat closed'}
+        Mon–Fri {mon[0]}–{mon[1]}, {sat ? `Sat ${sat[0]}–${sat[1]}` : 'Sat closed'}, {sunPart}
       </span>
     );
   }
-  return <span>Mon–Fri: open</span>;
+  // Weekdays differ: count the open days rather than claim a pattern.
+  const open = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].filter(hoursOn).length;
+  if (open === 0) return <span className="text-gray-400">Hours not listed</span>;
+  return (
+    <span>
+      Open {open} {open === 1 ? 'day' : 'days'} a week
+    </span>
+  );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────

@@ -126,6 +126,38 @@ so no booking was made.
 - **Admin e2e setup.** Waited for the 2FA challenge, which no longer appears
   with 2FA off; it now accepts either screen.
 
+## Fixes, fourth pass (2026-12-10)
+
+- **Bag undo note.** "Removed … Undo" never went away: since Flutter 3.32 a
+  snack bar with an action stays until tapped. It, the compare toggle and the
+  wishlist notes now pass `persist: false` and leave after a few seconds.
+- **Booking branch hours.** The branch cards in "Book a visit" listed
+  Monday to Saturday and said nothing about Sunday, though every branch opens
+  on Sundays (10:00–16:00) and the day picker offers Sunday times. The line
+  now always names Sunday, and folds Saturday into "Mon–Sat" when it keeps
+  weekday hours. The storefront booking page had the same gap and the same
+  fix.
+- **Switch colour.** The settings and address-form switches were iOS system
+  green beside navy switches elsewhere; the theme now gives adaptive switches
+  the brand colour.
+- **API under the 1,000-row cap** (not an app screen, but the app reads it):
+  product stock figures were cut short when the inventory rows for a page
+  passed 1,000; they are now paged.
+- Walked without finding a fault: eye test booking steps 1–4 (stopped before
+  confirming), Orders list and tracking, Account, empty addresses and the
+  address form's checks, notifications.
+
+## Gates (fourth pass, 2026-12-10)
+
+- `flutter analyze`: no issues. `flutter test`: 431 pass. `dart format`: clean.
+- API: 784 unit, 441 e2e (36 files) with the local 1,000-row cap on: all
+  pass. Typecheck clean.
+- Admin: 42/42 Playwright (the payments reconcile tests caught the tab jump
+  fixed here; the delivery-zone test matched "450" inside its timestamped zone
+  name). All 42 pages fit at 768 and 1024px.
+- Storefront: 52 pass, 4 skipped (promo codes off locally, and other
+  setting-dependent skips). Lint, typecheck and Prettier clean.
+
 ## Gates (third pass, 2026-12-10)
 
 - `flutter analyze`: no issues. `flutter test`: 425 pass. `dart format`: clean.

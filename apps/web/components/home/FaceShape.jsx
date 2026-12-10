@@ -40,10 +40,10 @@ const FaceShape = () => {
   ];
 
   return (
-    <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 lg:px-[100px] lg:pb-[100px] lg:pt-[100px]">
-      <div className="flex w-full flex-col lg:w-[1240px] lg:gap-[60px]">
+    <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 xl:px-[100px] xl:pb-[100px] xl:pt-[100px]">
+      <div className="flex w-full flex-col xl:w-[1240px] xl:gap-[60px]">
         {/* Header Row */}
-        <div className="flex flex-col items-center justify-center lg:h-[142px] lg:w-[1240px] lg:gap-[16px]">
+        <div className="flex flex-col items-center justify-center xl:h-[142px] xl:w-[1240px] xl:gap-[16px]">
           <h2
             className="text-center capitalize text-[#000000]"
             style={{
@@ -56,7 +56,7 @@ const FaceShape = () => {
             Shop by Face Shape
           </h2>
           <p
-            className="text-center text-[#717182] lg:h-[54px] lg:w-[600px]"
+            className="text-center text-[#717182] xl:h-[54px] xl:w-[600px]"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
@@ -70,11 +70,11 @@ const FaceShape = () => {
         </div>
 
         {/* Grid Row */}
-        <div className="flex flex-col gap-6 lg:h-[476px] lg:w-[1240px] lg:flex-row lg:justify-center lg:gap-[24px]">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:flex xl:h-[476px] xl:w-[1240px] xl:flex-row xl:justify-center xl:gap-[24px]">
           {shapes.map((shape, index) => (
             <div
               key={shape.id}
-              className="group flex cursor-pointer flex-col items-center bg-[#FFFFFF] p-[1px] transition-transform duration-500 hover:-translate-y-1 lg:h-[476px] lg:w-[267.75px]"
+              className="group flex cursor-pointer flex-col items-center bg-[#FFFFFF] p-[1px] transition-transform duration-500 hover:-translate-y-1 xl:h-[476px] xl:w-[267.75px]"
               style={{
                 borderRadius: '32px',
                 border: '1px solid #E5E7EB',
@@ -82,7 +82,7 @@ const FaceShape = () => {
               }}
             >
               <div
-                className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F3F4F6] lg:h-[265.75px] lg:w-[265.75px]"
+                className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F3F4F6] xl:h-[265.75px] xl:w-[265.75px]"
                 style={{ borderRadius: '31px 31px 0 0' }}
               >
                 {shape.image ? (
@@ -114,7 +114,7 @@ const FaceShape = () => {
                 )}
               </div>
 
-              <div className="flex w-full flex-col items-center gap-2 pb-6 pt-6 lg:w-[265.75px]">
+              <div className="flex w-full flex-col items-center gap-2 pb-6 pt-6 xl:w-[265.75px]">
                 <h3
                   className="text-center text-[#000000]"
                   style={{

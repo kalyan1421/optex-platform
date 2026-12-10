@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
+import { readAllPages } from '../../common/read-all-pages';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateEyeRecordDto } from './dto/create-eye-record.dto';
@@ -141,16 +142,20 @@ export class EyeRecordsService {
    * every row, which is where those land.
    */
   async listAll(query: EyeRecordQueryDto, user: AuthUser): Promise<AdminEyeRecordRow[]> {
-    let q = this.supabase.client
-      .from('eye_records')
-      .select(ADMIN_EYE_RECORD_COLUMNS)
-      .order('created_at', { ascending: false });
+    // Every page: the review queue is filtered in the panel, and a single
+    // read stopped at PostgREST's 1,000-row cap without saying so.
+    const { data, error } = await readAllPages((from, to) => {
+      let q = this.supabase.client
+        .from('eye_records')
+        .select(ADMIN_EYE_RECORD_COLUMNS)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (user.branchId) q = q.eq('branch_id', user.branchId);
-    if (query.customerId) q = q.eq('customer_id', query.customerId);
-    if (query.status) q = q.eq('status', query.status);
-
-    const { data, error } = await q.returns<unknown[]>();
+      if (user.branchId) q = q.eq('branch_id', user.branchId);
+      if (query.customerId) q = q.eq('customer_id', query.customerId);
+      if (query.status) q = q.eq('status', query.status);
+      return q.range(from, to).returns<unknown[]>();
+    });
     if (error) {
       this.logger.error(`Failed to list eye records: ${error.message}`);
       throw new InternalServerErrorException('Failed to load eye records');

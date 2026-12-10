@@ -83,7 +83,9 @@ test.describe.serial('Admin Settings — Delivery zones', () => {
     const zoneRow = page.getByRole('row').filter({ hasText: zoneName });
     await expect(zoneRow).toBeVisible();
     await expect(zoneRow.getByText(county)).toBeVisible();
-    await expect(zoneRow.getByText(/350/)).toBeVisible();
+    // The whole fee cell ("Ksh 350"): the zone name is a timestamp, and any
+    // digit run can turn up inside it.
+    await expect(zoneRow.getByRole('cell', { name: /^\D*350$/ })).toBeVisible();
     await expect(zoneRow.getByText('Active', { exact: true })).toBeVisible();
 
     // Zone — edit (fee and same-day).
@@ -96,7 +98,7 @@ test.describe.serial('Admin Settings — Delivery zones', () => {
     await dialog.getByLabel('Order before (Nairobi time)').fill('14:00');
     await dialog.getByRole('button', { name: 'Save zone' }).click();
     await expect(page.getByText(`${zoneName} saved`)).toBeVisible();
-    await expect(zoneRow.getByText(/450/)).toBeVisible();
+    await expect(zoneRow.getByRole('cell', { name: /^\D*450$/ })).toBeVisible();
     await expect(zoneRow.getByText(/before 14:00/)).toBeVisible();
 
     // Station — create in that zone.

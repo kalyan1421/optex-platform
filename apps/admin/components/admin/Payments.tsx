@@ -130,6 +130,9 @@ export function Payments() {
   // Exact per-status counts across all pages (pageSize 1 → only `total` used).
   const [counts, setCounts] = useState<{ pending: number; failed: number } | null>(null);
   const [tab, setTab] = useState<string | null>(null);
+  // The tab the page opens on, decided once when the first attention load
+  // settles (see `activeTab`).
+  const [openingTab, setOpeningTab] = useState<string | null>(null);
 
   // Reconcile (link) dialog state
   const [reconcileRow, setReconcileRow] = useState<AdminPayment | null>(null);
@@ -387,9 +390,20 @@ export function Payments() {
     (attention?.reversed.length ?? 0) +
     (attention?.latePayments?.length ?? 0);
 
-  // Controlled: fall back to the attention tab while the admin has not picked
-  // one, and respect their choice after that.
-  const activeTab = tab ?? (attentionCount > 0 ? 'attention' : 'mpesa');
+  // Open on "Needs attention" when something is waiting, else the M-Pesa log,
+  // and respect the admin's choice after that. The opening tab is decided
+  // once: it used to follow the attention count on every render, so the page
+  // switched to "Needs attention" under an admin already reading the M-Pesa
+  // log when the list arrived, and again after a Refresh.
+  useEffect(() => {
+    if (openingTab === null && !attentionLoading) {
+      setOpeningTab(attentionCount > 0 ? 'attention' : 'mpesa');
+    }
+  }, [openingTab, attentionLoading, attentionCount]);
+  const activeTab = tab ?? openingTab ?? 'mpesa';
+  // Clicking the tab already shown fires no change, so count any press on
+  // the tab bar as a choice: the current tab, unless the press picks another.
+  const keepShownTab = () => setTab((current) => current ?? activeTab);
 
   function resolveButton(target: ResolveTarget) {
     if (!canReconcile) return null;
@@ -613,7 +627,7 @@ export function Payments() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setTab}>
-        <TabsList>
+        <TabsList onPointerDownCapture={keepShownTab} onKeyDownCapture={keepShownTab}>
           <TabsTrigger value="attention">
             Needs attention
             {attentionCount > 0 && (

@@ -25,7 +25,7 @@ const LocationIcon = () => (
 
 const PhoneIcon = () => (
   <svg
-    className="h-5 w-5 text-gray-500 lg:h-[24px] lg:w-[24px]"
+    className="h-5 w-5 text-gray-500 xl:h-[24px] xl:w-[24px]"
     fill="none"
     viewBox="0 0 24 24"
     xmlns="http://www.w3.org/2000/svg"
@@ -39,7 +39,7 @@ const PhoneIcon = () => (
 
 const EmailIcon = () => (
   <svg
-    className="h-5 w-5 text-gray-400 lg:h-[24px] lg:w-[24px]"
+    className="h-5 w-5 text-gray-400 xl:h-[24px] xl:w-[24px]"
     fill="none"
     viewBox="0 0 24 24"
     xmlns="http://www.w3.org/2000/svg"
@@ -53,7 +53,7 @@ const EmailIcon = () => (
 
 const ClockIcon = () => (
   <svg
-    className="h-5 w-5 text-gray-400 lg:h-[24px] lg:w-[24px]"
+    className="h-5 w-5 text-gray-400 xl:h-[24px] xl:w-[24px]"
     fill="none"
     viewBox="0 0 24 24"
     xmlns="http://www.w3.org/2000/svg"
@@ -97,7 +97,7 @@ const Contact = () => {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero Banner Section */}
-      <section className="relative flex w-full flex-col items-end justify-center overflow-hidden bg-[#E53935] px-6 py-12 sm:px-10 sm:py-16 lg:h-[354px] lg:px-0 lg:py-0 lg:pr-[100px]">
+      <section className="relative flex w-full flex-col items-end justify-center overflow-hidden bg-[#E53935] px-6 py-12 sm:px-10 sm:py-16 xl:h-[354px] xl:px-0 xl:py-0 xl:pr-[100px]">
         {/* Background Image */}
         <Image
           src="/images/contact-background.webp"
@@ -109,9 +109,9 @@ const Contact = () => {
         />
 
         {/* Content Box */}
-        <div className="relative z-10 flex w-full min-w-0 flex-col items-end gap-3 lg:h-[152px] lg:w-[511px] lg:gap-[14px]">
+        <div className="relative z-10 flex w-full min-w-0 flex-col items-end gap-3 xl:h-[152px] xl:w-[511px] xl:gap-[14px]">
           <h1
-            className="flex items-center justify-end text-right text-[#FFFFFF] lg:h-[84px] lg:w-[357px]"
+            className="flex items-center justify-end text-right text-[#FFFFFF] xl:h-[84px] xl:w-[357px]"
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
@@ -122,7 +122,7 @@ const Contact = () => {
             Get in Touch
           </h1>
           <p
-            className="flex items-center justify-end text-right text-[#FFFFFFCC] lg:h-[54px] lg:w-[511px]"
+            className="flex items-center justify-end text-right text-[#FFFFFFCC] xl:h-[54px] xl:w-[511px]"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
@@ -137,18 +137,18 @@ const Contact = () => {
       </section>
 
       {/* Main Content Area */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
-        <div className="flex flex-col gap-12 lg:w-[1240px] lg:flex-row lg:gap-[80px]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 xl:px-10 xl:pb-[80px] xl:pt-[80px] min-[1440px]:px-[100px]">
+        <div className="flex flex-col gap-12 xl:w-full xl:max-w-[1240px] xl:flex-row xl:gap-10 min-[1440px]:gap-[80px]">
           {/* Left Column: Contact Form */}
           <div
-            className="flex shrink-0 flex-col bg-white lg:h-[639.6px] lg:w-[533.6px] lg:gap-[32px] lg:rounded-[32px] lg:p-[48px]"
+            className="flex shrink-0 flex-col bg-white xl:h-[639.6px] xl:w-[533.6px] xl:gap-[32px] xl:rounded-[32px] xl:p-[48px]"
             style={{
               border: '0.8px solid #F3F4F6',
               boxShadow: '0px 25px 50px -12px rgba(0,0,0,0.25)',
             }}
           >
             <h2
-              className="text-[#000000] lg:h-[48px] lg:w-[436px]"
+              className="text-[#000000] xl:h-[48px] xl:w-[436px]"
               style={{
                 fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
@@ -186,7 +186,7 @@ const Contact = () => {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="flex flex-col lg:h-[462.8px] lg:w-[436px] lg:gap-[24px]"
+                className="flex flex-col xl:h-[462.8px] xl:w-[436px] xl:gap-[24px]"
               >
                 {formError && (
                   <div className="rounded-[12px] border border-red-100 bg-red-50 px-4 py-3 text-[13px] text-red-600">
@@ -195,12 +195,12 @@ const Contact = () => {
                 )}
 
                 {/* Row 1: Name & Email */}
-                <div className="flex flex-col gap-6 lg:h-[78.6px] lg:w-[436px] lg:flex-row lg:gap-[24px]">
+                <div className="flex flex-col gap-6 xl:h-[78.6px] xl:w-[436px] xl:flex-row xl:gap-[24px]">
                   {/* Full Name */}
-                  <div className="flex flex-col lg:h-[78.6px] lg:w-[206px] lg:gap-[8px]">
+                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-name"
-                      className="text-[#000000] lg:h-[21px]"
+                      className="text-[#000000] xl:h-[21px]"
                       style={{
                         fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
@@ -217,7 +217,7 @@ const Contact = () => {
                       onChange={(e) => updateField('name', e.target.value)}
                       placeholder="Enter your name"
                       required
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] lg:h-[49.6px] lg:px-[16px] lg:py-[12px]"
+                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
@@ -227,10 +227,10 @@ const Contact = () => {
                     />
                   </div>
                   {/* Email */}
-                  <div className="flex flex-col lg:h-[78.6px] lg:w-[206px] lg:gap-[8px]">
+                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-email"
-                      className="text-[#000000] lg:h-[21px]"
+                      className="text-[#000000] xl:h-[21px]"
                       style={{
                         fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
@@ -247,7 +247,7 @@ const Contact = () => {
                       onChange={(e) => updateField('email', e.target.value)}
                       placeholder="Enter your email"
                       required
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] lg:h-[49.6px] lg:px-[16px] lg:py-[12px]"
+                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
@@ -259,12 +259,12 @@ const Contact = () => {
                 </div>
 
                 {/* Row 2: Phone & Subject */}
-                <div className="flex flex-col gap-6 lg:h-[78.6px] lg:w-[436px] lg:flex-row lg:gap-[24px]">
+                <div className="flex flex-col gap-6 xl:h-[78.6px] xl:w-[436px] xl:flex-row xl:gap-[24px]">
                   {/* Phone */}
-                  <div className="flex flex-col lg:h-[78.6px] lg:w-[206px] lg:gap-[8px]">
+                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-phone"
-                      className="text-[#000000] lg:h-[21px]"
+                      className="text-[#000000] xl:h-[21px]"
                       style={{
                         fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
@@ -280,7 +280,7 @@ const Contact = () => {
                       value={form.phone}
                       onChange={(e) => updateField('phone', e.target.value)}
                       placeholder="Enter your phone"
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] lg:h-[49.6px] lg:px-[16px] lg:py-[12px]"
+                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
@@ -290,10 +290,10 @@ const Contact = () => {
                     />
                   </div>
                   {/* Subject */}
-                  <div className="flex flex-col lg:h-[78.6px] lg:w-[206px] lg:gap-[8px]">
+                  <div className="flex flex-col xl:h-[78.6px] xl:w-[206px] xl:gap-[8px]">
                     <label
                       htmlFor="contact-subject"
-                      className="text-[#000000] lg:h-[21px]"
+                      className="text-[#000000] xl:h-[21px]"
                       style={{
                         fontFamily: 'var(--font-poppins), sans-serif',
                         fontWeight: 600,
@@ -309,7 +309,7 @@ const Contact = () => {
                       value={form.subject}
                       onChange={(e) => updateField('subject', e.target.value)}
                       placeholder="Enter subject"
-                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] lg:h-[49.6px] lg:px-[16px] lg:py-[12px]"
+                      className="focus:border-brand-blue w-full bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
                       style={{
                         borderRadius: '14px',
                         border: '0.8px solid #E5E7EB',
@@ -321,10 +321,10 @@ const Contact = () => {
                 </div>
 
                 {/* Message */}
-                <div className="flex flex-col lg:h-[174.6px] lg:w-[436px] lg:gap-[8px]">
+                <div className="flex flex-col xl:h-[174.6px] xl:w-[436px] xl:gap-[8px]">
                   <label
                     htmlFor="contact-message"
-                    className="text-[#000000] lg:h-[21px]"
+                    className="text-[#000000] xl:h-[21px]"
                     style={{
                       fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
@@ -340,7 +340,7 @@ const Contact = () => {
                     onChange={(e) => updateField('message', e.target.value)}
                     placeholder="Your message here..."
                     required
-                    className="focus:border-brand-blue w-full resize-none bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] lg:h-[145.6px] lg:px-[16px] lg:py-[12px]"
+                    className="focus:border-brand-blue w-full resize-none bg-white outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[145.6px] xl:px-[16px] xl:py-[12px]"
                     style={{
                       borderRadius: '14px',
                       border: '0.8px solid #E5E7EB',
@@ -354,7 +354,7 @@ const Contact = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="bg-brand-blue flex shrink-0 items-center justify-center text-white transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 lg:h-[59px] lg:w-[436px] lg:py-[16px]"
+                  className="bg-brand-blue flex shrink-0 items-center justify-center text-white transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 xl:h-[59px] xl:w-[436px] xl:py-[16px]"
                   style={{ borderRadius: '14px' }}
                 >
                   <span
@@ -373,9 +373,9 @@ const Contact = () => {
           </div>
 
           {/* Right Column: Location & Contact */}
-          <div className="flex shrink-0 flex-col lg:w-[533.6px] lg:pt-[40px]">
+          <div className="flex shrink-0 flex-col xl:w-[533.6px] xl:pt-[40px]">
             <h2
-              className="text-[#000000] lg:h-[48px] lg:w-[533.6px]"
+              className="text-[#000000] xl:h-[48px] xl:w-[533.6px]"
               style={{
                 fontFamily: 'var(--font-poppins), sans-serif',
                 fontWeight: 700,
@@ -386,7 +386,7 @@ const Contact = () => {
               Location & Contact
             </h2>
             <p
-              className="text-[#717182] lg:mt-[16px] lg:h-[58.5px] lg:w-[533.6px]"
+              className="text-[#717182] xl:mt-[16px] xl:h-[58.5px] xl:w-[533.6px]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
@@ -398,18 +398,18 @@ const Contact = () => {
               available to help.
             </p>
 
-            <div className="flex flex-col lg:mt-[32px] lg:h-[450.4px] lg:w-[533.6px] lg:gap-[24px]">
+            <div className="flex flex-col xl:mt-[32px] xl:h-[450.4px] xl:w-[533.6px] xl:gap-[24px]">
               {/* Card 1: Studio */}
               <div
-                className="flex items-center bg-[#F9FAFB] lg:h-[94.6px] lg:w-[533.6px] lg:gap-[16px] lg:p-[24px]"
+                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
-                <div className="flex items-center justify-center text-[24px] lg:h-[45px] lg:w-[33px]">
+                <div className="flex items-center justify-center text-[24px] xl:h-[45px] xl:w-[33px]">
                   📍
                 </div>
-                <div className="flex flex-col lg:h-[45px]">
+                <div className="flex flex-col xl:h-[45px]">
                   <h4
-                    className="text-[#000000] lg:h-[24px]"
+                    className="text-[#000000] xl:h-[24px]"
                     style={{
                       fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
@@ -420,7 +420,7 @@ const Contact = () => {
                     Our Studio
                   </h4>
                   <p
-                    className="text-[#717182] lg:h-[21px]"
+                    className="text-[#717182] xl:h-[21px]"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -435,15 +435,15 @@ const Contact = () => {
 
               {/* Card 2: Phone */}
               <div
-                className="flex items-center bg-[#F9FAFB] lg:h-[94.6px] lg:w-[533.6px] lg:gap-[16px] lg:p-[24px]"
+                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
-                <div className="flex items-center justify-center lg:h-[45px] lg:w-[33px]">
+                <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
                   <PhoneIcon />
                 </div>
-                <div className="flex flex-col lg:h-[45px]">
+                <div className="flex flex-col xl:h-[45px]">
                   <h4
-                    className="text-[#000000] lg:h-[24px]"
+                    className="text-[#000000] xl:h-[24px]"
                     style={{
                       fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
@@ -454,7 +454,7 @@ const Contact = () => {
                     Phone Support
                   </h4>
                   <p
-                    className="text-[#717182] lg:h-[21px]"
+                    className="text-[#717182] xl:h-[21px]"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -469,15 +469,15 @@ const Contact = () => {
 
               {/* Card 3: Email */}
               <div
-                className="flex items-center bg-[#F9FAFB] lg:h-[94.6px] lg:w-[533.6px] lg:gap-[16px] lg:p-[24px]"
+                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
-                <div className="flex items-center justify-center lg:h-[45px] lg:w-[33px]">
+                <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
                   <EmailIcon />
                 </div>
-                <div className="flex flex-col lg:h-[45px]">
+                <div className="flex flex-col xl:h-[45px]">
                   <h4
-                    className="text-[#000000] lg:h-[24px]"
+                    className="text-[#000000] xl:h-[24px]"
                     style={{
                       fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
@@ -488,7 +488,7 @@ const Contact = () => {
                     Email Support
                   </h4>
                   <p
-                    className="text-[#717182] lg:h-[21px]"
+                    className="text-[#717182] xl:h-[21px]"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -503,15 +503,15 @@ const Contact = () => {
 
               {/* Card 4: Hours */}
               <div
-                className="flex items-center bg-[#F9FAFB] lg:h-[94.6px] lg:w-[533.6px] lg:gap-[16px] lg:p-[24px]"
+                className="flex items-center bg-[#F9FAFB] xl:h-[94.6px] xl:w-[533.6px] xl:gap-[16px] xl:p-[24px]"
                 style={{ borderRadius: '16px', border: '0.8px solid #E5E7EB' }}
               >
-                <div className="flex items-center justify-center lg:h-[45px] lg:w-[33px]">
+                <div className="flex items-center justify-center xl:h-[45px] xl:w-[33px]">
                   <ClockIcon />
                 </div>
-                <div className="flex flex-col lg:h-[45px]">
+                <div className="flex flex-col xl:h-[45px]">
                   <h4
-                    className="text-[#000000] lg:h-[24px]"
+                    className="text-[#000000] xl:h-[24px]"
                     style={{
                       fontFamily: 'var(--font-poppins), sans-serif',
                       fontWeight: 600,
@@ -522,7 +522,7 @@ const Contact = () => {
                     Opening Hours
                   </h4>
                   <p
-                    className="text-[#717182] lg:h-[21px]"
+                    className="text-[#717182] xl:h-[21px]"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -540,7 +540,7 @@ const Contact = () => {
 
         {/* Map Section */}
         <div
-          className="relative overflow-hidden bg-white lg:mt-[40.1px] lg:h-[300px] lg:w-[1240px]"
+          className="relative overflow-hidden bg-white xl:mt-[40.1px] xl:h-[300px] xl:w-full xl:max-w-[1240px]"
           style={{
             borderRadius: '32px',
             border: '0.8px solid #F3F4F6',

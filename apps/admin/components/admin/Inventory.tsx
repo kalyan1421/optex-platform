@@ -261,12 +261,15 @@ export function Inventory() {
       <LoadError message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
 
       {/*
-        Legend, plus the low-stock pointer on the same fixed-height line. The
+        Legend, plus the low-stock pointer, in a box of fixed height. The
         pointer used to be a banner inserted ABOVE the grid once its count
-        arrived, which pushed the whole card down (CLS).
+        arrived, which pushed the whole card down (CLS). Below 1280px (the
+        sidebar leaves ~700px) the two do not fit on one line, so the box
+        reserves a second line there; on one fixed line the labels wrapped
+        out of it and the pointer was cut off mid-word.
       */}
-      <div className="flex h-6 items-center justify-between gap-4 text-sm text-gray-600">
-        <div className="flex items-center gap-6">
+      <div className="flex h-12 flex-col items-start justify-center gap-1 text-sm text-gray-600 xl:h-6 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+        <div className="flex items-center gap-4 whitespace-nowrap xl:gap-6">
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-green-500" />
             <span>Good (&gt;{LOW})</span>
@@ -283,11 +286,13 @@ export function Inventory() {
         {lowStockCount !== null && lowStockCount > 0 && (
           <Link
             href="/inventory/low-stock"
-            className="flex items-center gap-2 truncate font-medium text-amber-800 hover:underline"
+            className="flex min-w-0 max-w-full items-center gap-2 font-medium text-amber-800 hover:underline"
           >
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-            {lowStockCount} stock row{lowStockCount === 1 ? '' : 's'} at or below the reorder point
-            — view low stock
+            <span className="truncate">
+              {lowStockCount} stock row{lowStockCount === 1 ? '' : 's'} at or below the reorder
+              point — view low stock
+            </span>
           </Link>
         )}
       </div>

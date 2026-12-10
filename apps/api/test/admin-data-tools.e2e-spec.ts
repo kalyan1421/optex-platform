@@ -413,6 +413,19 @@ describe('Admin data tools (e2e)', () => {
       expect(new Set(seen).size).toBe(120);
     });
 
+    it('gives every product on a 100-row page a stock figure', async () => {
+      // Each product has a stock row per branch, so 100 products are several
+      // thousand rows: more than one PostgREST response holds. Products whose
+      // rows fell past the cap used to come back with no stock figure.
+      const res = await request(app.getHttpServer())
+        .get(`/api/products/admin/all?search=${SKU_PREFIX}&page=1&limit=100`)
+        .set(auth(superToken))
+        .expect(200);
+      const items = res.body.items as { sku: string; available_stock: number | null }[];
+      expect(items).toHaveLength(100);
+      expect(items.filter((p) => p.available_stock === null).map((p) => p.sku)).toEqual([]);
+    });
+
     it('opening stock for a new product goes through serials and the ledger', async () => {
       const rows = [
         [...header, `stock_${branchASlug}`],

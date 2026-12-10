@@ -1733,7 +1733,10 @@ export interface InventoryReconciliationItem {
 }
 
 export interface InventoryReconciliationResponse {
+  /** Only the product/branch pairs whose cache differs from the serial count. */
   items: InventoryReconciliationItem[];
+  /** Product/branch pairs compared, matching or not. */
+  checked: number;
   reconciled: boolean;
 }
 

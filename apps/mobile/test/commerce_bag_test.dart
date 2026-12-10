@@ -278,6 +278,24 @@ void main() {
     });
   });
 
+  testWidgets('the undo note goes away by itself', (WidgetTester tester) async {
+    // Since Flutter 3.32 a snack bar with an action stays until tapped unless
+    // it says otherwise; the bag's "Removed … Undo" note sat there for good.
+    final _FakeCartRepo repo = _FakeCartRepo(
+      _cart(<CartLine>[_withLens, _frameOnly]),
+    );
+    await _pump(tester, cart: repo);
+    await tester.tap(find.byKey(const Key('remove-line-l1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('remove-line-remove')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bag-undo-remove')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bag-undo-remove')), findsNothing);
+  });
+
   testWidgets('closing the remove sheet removes nothing', (
     WidgetTester tester,
   ) async {

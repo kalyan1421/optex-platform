@@ -57,14 +57,16 @@ const LINK_LIST_STYLE = {
 
 const Footer = () => {
   return (
-    <footer className="flex w-full flex-col items-center bg-[#1A1A1A] px-6 lg:px-[100px] lg:pb-[80px] lg:pt-[80px]">
-      <div className="flex w-full flex-col lg:w-[1240px]" style={{ gap: '60px' }}>
-        {/* ROW 1: Logo, Info & 4 Link Columns (All 6 are direct siblings for perfect spacing) */}
-        <div className="flex w-full flex-col items-start justify-between gap-10 lg:h-[259.2px] lg:flex-row lg:gap-0">
+    <footer className="flex w-full flex-col items-center bg-[#1A1A1A] px-6 xl:px-[100px] xl:pb-[80px] xl:pt-[80px]">
+      <div className="flex w-full flex-col xl:w-[1240px]" style={{ gap: '60px' }}>
+        {/* ROW 1: Logo, Info & 4 Link Columns (All 6 are direct siblings for perfect spacing).
+            One row from `xl:` (it needs 1240px); below that a grid, so a
+            tablet gets the links four across instead of one long column. */}
+        <div className="grid w-full grid-cols-2 items-start gap-x-6 gap-y-10 md:grid-cols-4 xl:flex xl:h-[259.2px] xl:flex-row xl:justify-between xl:gap-0">
           {/* 1. Logo Box */}
           <div
-            className="flex flex-shrink-0 items-center justify-center overflow-hidden bg-[#FFFFFF]"
-            style={{ width: '279.03px', height: '259.2px', borderRadius: '32px' }}
+            className="col-span-2 flex h-[160px] w-[172px] flex-shrink-0 items-center justify-center overflow-hidden bg-[#FFFFFF] md:col-span-1 xl:h-[259.2px] xl:w-[279.03px]"
+            style={{ borderRadius: '32px' }}
           >
             <Image
               src="/images/footer-img.webp"
@@ -77,10 +79,7 @@ const Footer = () => {
           </div>
 
           {/* 2. Company Info */}
-          <div
-            className="flex flex-shrink-0 flex-col"
-            style={{ width: '296px', height: '259.2px' }}
-          >
+          <div className="col-span-2 flex flex-shrink-0 flex-col md:col-span-3 xl:h-[259.2px] xl:w-[296px]">
             <p
               className="text-white/80"
               style={{
@@ -228,8 +227,7 @@ const Footer = () => {
             <nav
               key={col.title}
               aria-label={col.title}
-              className="flex flex-shrink-0 flex-col"
-              style={{ width: '123.2px', minHeight: '259.2px', gap: '24px' }}
+              className="flex flex-shrink-0 flex-col gap-6 xl:min-h-[259.2px] xl:w-[123.2px]"
             >
               <h4
                 style={{
@@ -256,9 +254,9 @@ const Footer = () => {
         </div>
 
         {/* ROW 2: Newsletter Container */}
-        <div className="flex w-full flex-col items-center justify-between rounded-[24px] border-t border-white/10 bg-white/5 px-8 py-8 lg:h-[145.6px] lg:flex-row lg:px-[32.8px] lg:py-[32.8px]">
+        <div className="flex w-full flex-col items-center justify-between rounded-[24px] border-t border-white/10 bg-white/5 px-8 py-8 xl:h-[145.6px] xl:flex-row xl:px-[32.8px] xl:py-[32.8px]">
           {/* Newsletter Text */}
-          <div className="mb-6 flex flex-col gap-2 lg:mb-0 lg:w-[442.59px]">
+          <div className="mb-6 flex flex-col gap-2 xl:mb-0 xl:w-[442.59px]">
             <h4
               style={{
                 fontFamily: 'var(--font-poppins), sans-serif',
@@ -295,7 +293,7 @@ const Footer = () => {
         </div>
 
         {/* ROW 3: Copyright & Socials */}
-        <div className="flex w-full flex-col-reverse items-center justify-between gap-6 border-t border-white/10 pt-[32px] lg:h-[72.8px] lg:flex-row lg:gap-0">
+        <div className="flex w-full flex-col-reverse items-center justify-between gap-6 border-t border-white/10 pt-[32px] xl:h-[72.8px] xl:flex-row xl:gap-0">
           <p
             className="text-white/40"
             style={{

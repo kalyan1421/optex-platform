@@ -8,8 +8,21 @@
  */
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { CurrentUser } from '@optex/api-client';
+import { ApiError, type CurrentUser } from '@optex/api-client';
 import { api } from './api';
+
+/**
+ * Waits before each retry of `GET /auth/me`. One dropped request (a network
+ * blip, an API waking from idle, a dev server still compiling) used to leave
+ * a signed-in staff member on "You don't have access" until they refreshed.
+ */
+const ME_RETRY_DELAYS_MS = [1_000, 3_000];
+
+/** A refusal (401, 403, 404) is an answer; only failures to answer are retried. */
+function worthRetrying(error: unknown): boolean {
+  if (error instanceof ApiError) return error.status >= 500 || error.status === 429;
+  return true;
+}
 
 interface UserContextValue {
   user: CurrentUser | null;
@@ -29,8 +42,18 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    api.auth
-      .me()
+    const load = async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await api.auth.me();
+        } catch (error) {
+          const delay = ME_RETRY_DELAYS_MS[attempt];
+          if (cancelled || delay === undefined || !worthRetrying(error)) throw error;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+    };
+    load()
       .then((me) => {
         if (!cancelled) setUser(me);
       })

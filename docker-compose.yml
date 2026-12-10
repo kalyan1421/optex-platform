@@ -190,6 +190,11 @@ services:
       PGRST_DB_USE_LEGACY_GUCS: 'false'
       PGRST_APP_SETTINGS_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
       PGRST_APP_SETTINGS_JWT_EXP: '3600'
+      # Hosted Supabase caps every response at 1,000 rows (its default
+      # `max_rows`, also in Backend/supabase/config.toml). Without the same cap
+      # here, a read that silently loses rows in production works locally and
+      # in CI.
+      PGRST_DB_MAX_ROWS: '1000'
     command: postgrest
 
   # ─── STORAGE ──────────────────────────────────────────────────────────────

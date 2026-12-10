@@ -151,6 +151,8 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
       messenger.showSnackBar(
         SnackBar(
           content: Text('${item.product.name} removed'),
+          // Auto-dismiss even with an action (see cart_screen.dart `_snack`).
+          persist: false,
           action: SnackBarAction(
             label: 'Undo',
             // Safe to fire and forget: `POST /wishlist/:id` is idempotent, so
@@ -191,6 +193,7 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
       messenger.showSnackBar(
         SnackBar(
           content: Text('${product.name} is in your bag'),
+          persist: false,
           action: router == null
               ? null
               : SnackBarAction(

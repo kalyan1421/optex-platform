@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
+import { readAllPages } from '../../common/read-all-pages';
 import { SupabaseService } from '../../supabase/supabase.service';
 import {
   resolveRequestReasonCode,
@@ -298,19 +299,24 @@ export class CancellationService {
       ? 'order:orders!inner(order_number, status, payment_status, total_kes, branch_id)'
       : 'order:orders(order_number, status, payment_status, total_kes)';
 
-    let q = this.db
-      .from('order_cancellation_requests')
-      .select(
-        'id, order_id, reason, reason_code, status, status_at_request, decline_reason, decided_at, created_at, ' +
-          `${orderEmbed}, ` +
-          'customer:customers(full_name, email, phone)',
-      )
-      .order('created_at', { ascending: false });
+    // Every page: a single read stopped at PostgREST's 1,000-row cap without
+    // saying so, and the newest requests come first, so the oldest pending
+    // ones were the ones dropped.
+    const { data, error } = await readAllPages((from, to) => {
+      let q = this.db
+        .from('order_cancellation_requests')
+        .select(
+          'id, order_id, reason, reason_code, status, status_at_request, decline_reason, decided_at, created_at, ' +
+            `${orderEmbed}, ` +
+            'customer:customers(full_name, email, phone)',
+        )
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (branchId) q = q.eq('order.branch_id', branchId);
-    if (status) q = q.eq('status', status);
-
-    const { data, error } = await q;
+      if (branchId) q = q.eq('order.branch_id', branchId);
+      if (status) q = q.eq('status', status);
+      return q.range(from, to);
+    });
     if (error) {
       this.logger.error(`Could not list cancellation requests: ${error.message}`);
       throw new InternalServerErrorException('Could not load cancellation requests.');

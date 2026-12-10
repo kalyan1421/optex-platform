@@ -15,11 +15,11 @@ const Testimonials = ({ testimonials = [] }) => {
   return (
     <section
       aria-labelledby="testimonials-heading"
-      className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 py-[56px] lg:px-[100px] lg:pb-[80px] lg:pt-[80px]"
+      className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 py-[56px] xl:px-[100px] xl:pb-[80px] xl:pt-[80px]"
     >
-      <div className="flex w-full flex-col lg:w-[1240px]" style={{ gap: '60px' }}>
+      <div className="flex w-full flex-col xl:w-[1240px]" style={{ gap: '60px' }}>
         {/* Header */}
-        <div className="flex flex-col items-center lg:w-[1240px]" style={{ gap: '12px' }}>
+        <div className="flex flex-col items-center xl:w-[1240px]" style={{ gap: '12px' }}>
           <span
             className="text-center uppercase text-[#E53935]"
             style={{
@@ -50,7 +50,7 @@ const Testimonials = ({ testimonials = [] }) => {
 
         {/* Grid: three per row on desktop, however many are published. */}
         <ul
-          className="grid w-full grid-cols-1 lg:w-[1240px] lg:grid-cols-3"
+          className="grid w-full grid-cols-1 xl:w-[1240px] xl:grid-cols-3"
           style={{ gap: '24px' }}
         >
           {testimonials.map((item) => {
@@ -58,7 +58,7 @@ const Testimonials = ({ testimonials = [] }) => {
             return (
               <li
                 key={item.id}
-                className="flex w-full flex-col bg-[#FFFFFF] px-6 pb-6 pt-6 transition-transform duration-500 hover:-translate-y-1 lg:h-[332.97px] lg:px-[33px] lg:pb-[9px] lg:pt-[33px]"
+                className="flex w-full flex-col bg-[#FFFFFF] px-6 pb-6 pt-6 transition-transform duration-500 hover:-translate-y-1 xl:h-[332.97px] xl:px-[33px] xl:pb-[9px] xl:pt-[33px]"
                 style={{
                   gap: '20px',
                   borderRadius: '24px',
@@ -68,7 +68,7 @@ const Testimonials = ({ testimonials = [] }) => {
               >
                 {/* Stars */}
                 <div
-                  className="flex flex-row items-center lg:h-[30px]"
+                  className="flex flex-row items-center xl:h-[30px]"
                   style={{ gap: '4px' }}
                   role="img"
                   aria-label={`Rated ${stars} out of 5`}
@@ -105,7 +105,7 @@ const Testimonials = ({ testimonials = [] }) => {
 
                 {/* Who */}
                 <div
-                  className="mt-auto flex flex-shrink-0 flex-row items-center pt-[20px] lg:h-[69px]"
+                  className="mt-auto flex flex-shrink-0 flex-row items-center pt-[20px] xl:h-[69px]"
                   style={{ gap: '16px', borderTop: '1px solid #D4D4D4' }}
                 >
                   {item.photoUrl ? (

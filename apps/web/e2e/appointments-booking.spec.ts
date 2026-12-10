@@ -76,6 +76,14 @@ test('a signed-in customer books an appointment end to end', async ({ page }) =>
 
   // ── Step 1: branch ──
   await expect(page.getByText(/book an appointment/i).first()).toBeVisible();
+  // Branch hours name Sunday, open or closed: the seeded branches keep Sunday
+  // hours (0076–0077), which the cards used to leave out.
+  await expect(
+    page
+      .locator('main')
+      .getByText(/Sun (\d{2}:\d{2}–\d{2}:\d{2}|closed)/)
+      .first(),
+  ).toBeVisible();
   // The branch cards are plain buttons with no accessible name beyond their
   // content, so the first one is the reliable target; which branch the seed
   // produced doesn't matter to this test. Scoped to <main> — the floating

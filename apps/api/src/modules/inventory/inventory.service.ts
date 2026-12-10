@@ -282,14 +282,40 @@ export class InventoryService {
    * aggregate never needs to pull every serial into NestJS memory.
    */
   async reconciliation(user: AuthUser): Promise<InventoryReconciliationResponseDto> {
-    const { data, error } = await this.supabase.client.rpc('inventory_reconciliation_report', {
-      p_branch_id: user.branchId ?? null,
-    });
+    // The function returns one row per product per branch: more than
+    // PostgREST's row cap once the catalogue passes ~35 frames over 28
+    // branches. Rows past the cap used to be dropped, so the report could say
+    // `reconciled: true` over a divergence it never read. Only differing rows
+    // come back now (normally none), read a page at a time in key order, and
+    // `checked` counts every comparison made.
+    const args = { p_branch_id: user.branchId ?? null };
+    // A one-row page with an exact count, not `head: true`: a HEAD request
+    // sends the arguments in the query string, where a null branch id
+    // arrives as the text "null" and the call fails.
+    const counted = this.supabase.client
+      .rpc('inventory_reconciliation_report', args, { count: 'exact' })
+      .range(0, 0);
+    const items: InventoryReconciliationItemDto[] = [];
+    for (let offset = 0; offset < MAX_ROWS * 1000; offset += MAX_ROWS) {
+      const { data, error } = await this.supabase.client
+        .rpc('inventory_reconciliation_report', args)
+        .neq('difference', 0)
+        .order('branch_name', { ascending: true })
+        .order('product_name', { ascending: true })
+        .order('branch_id', { ascending: true })
+        .order('product_id', { ascending: true })
+        .range(offset, offset + MAX_ROWS - 1);
+      if (error) {
+        throw new InternalServerErrorException('Failed to reconcile inventory');
+      }
+      const page = (data ?? []) as InventoryReconciliationItemDto[];
+      items.push(...page);
+      if (page.length < MAX_ROWS) break;
+    }
+    const { count, error } = await counted;
     if (error) {
       throw new InternalServerErrorException('Failed to reconcile inventory');
     }
-
-    const items = (data ?? []) as InventoryReconciliationItemDto[];
-    return { items, reconciled: items.every((item) => item.difference === 0) };
+    return { items, checked: count ?? 0, reconciled: items.length === 0 };
   }
 }

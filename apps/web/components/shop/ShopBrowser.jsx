@@ -106,18 +106,18 @@ export default function ShopBrowser({ products, categories }) {
   const pageItems = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <div className="mx-auto mb-12 w-full max-w-[1240px] px-6 lg:mb-[100px] lg:mt-[40px] lg:px-[16px]">
-      <div className="flex flex-col lg:flex-row lg:items-start lg:gap-[40px]">
+    <div className="mx-auto mb-12 w-full max-w-[1240px] px-6 xl:mb-[100px] xl:mt-[40px] xl:px-[16px]">
+      <div className="flex flex-col xl:flex-row xl:items-start xl:gap-[40px]">
         <ProductFilterSidebar {...sidebarProps} />
 
         {/* Product Grid Area (Width: 918px) */}
-        <section className="mt-10 flex flex-col lg:mt-0 lg:w-[918px] lg:gap-[24px]">
+        <section className="mt-10 flex flex-col xl:mt-0 xl:w-[918px] xl:gap-[24px]">
           {/* Top Header */}
           {/* Wraps on a phone: the count and the sort menu do not fit on one
               375px row, and the menu used to run off the right edge. */}
-          <div className="flex flex-wrap items-center justify-between gap-3 lg:h-[36px] lg:w-[918px]">
+          <div className="flex flex-wrap items-center justify-between gap-3 xl:h-[36px] xl:w-[918px]">
             <span
-              className="flex items-center whitespace-nowrap text-[#717182] lg:h-[24px]"
+              className="flex items-center whitespace-nowrap text-[#717182] xl:h-[24px]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '16px',
@@ -136,7 +136,7 @@ export default function ShopBrowser({ products, categories }) {
           </div>
 
           {visible.length === 0 && (
-            <div className="flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center lg:w-[918px]">
+            <div className="flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center xl:w-[918px]">
               <h2 className="font-poppins mb-[8px] text-[22px] font-semibold text-[#0A0A0A]">
                 No frames match these filters
               </h2>
@@ -157,7 +157,7 @@ export default function ShopBrowser({ products, categories }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:w-[918px] lg:grid-cols-3 lg:gap-[24px]">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:w-[918px] xl:grid-cols-3 xl:gap-[24px]">
             {pageItems.map((product, index) => {
               // Sums every cart line for this product regardless of variant,
               // matching how CartContext itself matches a line back to a
@@ -171,21 +171,21 @@ export default function ShopBrowser({ products, categories }) {
               return (
                 <div
                   key={product.id}
-                  className="group relative flex w-full flex-col overflow-hidden border-[#D4D4D4] bg-[#FFFFFF] transition-shadow duration-300 hover:shadow-lg lg:h-[480px] lg:w-[290px]"
+                  className="group relative flex w-full flex-col overflow-hidden border-[#D4D4D4] bg-[#FFFFFF] transition-shadow duration-300 hover:shadow-lg xl:h-[480px] xl:w-[290px]"
                   style={{
                     borderRadius: '32px',
                     borderWidth: '0.8px',
                   }}
                 >
                   {/* Image Box. `aspect-square` gives this a real height below
-                    `lg:` — without it, the box had no height at all outside
-                    the `lg:h-[288.4px]` class, and since the <Image> inside
+                    `xl:` — without it, the box had no height at all outside
+                    the `xl:h-[288.4px]` class, and since the <Image> inside
                     uses `fill` (position: absolute, contributes nothing to
                     parent height), the whole box — and every product photo
                     on the page — collapsed to 0px on any screen under
-                    1024px. `lg:aspect-auto` hands back to the fixed desktop
+                    1280px. `xl:aspect-auto` hands back to the fixed desktop
                     height once there's room for one. */}
-                  <div className="relative flex aspect-square w-full shrink-0 items-center justify-center bg-[#F5F5F5] lg:aspect-auto lg:h-[288.4px]">
+                  <div className="relative flex aspect-square w-full shrink-0 items-center justify-center bg-[#F5F5F5] xl:aspect-auto xl:h-[288.4px]">
                     <CompareToggle
                       product={product}
                       image={getProductImageUrl(product)}
@@ -217,7 +217,7 @@ export default function ShopBrowser({ products, categories }) {
                         src={getProductImageUrl(product, undefined, '400')}
                         alt={product.name}
                         fill
-                        sizes="(min-width: 1024px) 22vw, 45vw"
+                        sizes="(min-width: 1280px) 22vw, 45vw"
                         // First row (and most of the second, across
                         // breakpoints) — this page's Largest Contentful Paint
                         // is almost certainly one of these, and Next lazy-loads
@@ -229,25 +229,25 @@ export default function ShopBrowser({ products, categories }) {
                   </div>
 
                   {/* Content Area. `mx-4 mt-4` is the mobile-first base — this
-                    div had no spacing at all outside `lg:`, so text sat flush
-                    against the card's edge below 1024px. */}
-                  <div className="mx-4 mb-4 mt-4 flex flex-col lg:mx-[24.8px] lg:mb-0 lg:mt-[24px] lg:w-[240.4px]">
+                    div had no spacing at all outside `xl:`, so text sat flush
+                    against the card's edge below 1280px. */}
+                  <div className="mx-4 mb-4 mt-4 flex flex-col xl:mx-[24.8px] xl:mb-0 xl:mt-[24px] xl:w-[240.4px]">
                     {/* Row 1: Title & Brand. The title used to be a hardcoded
-                      lg:w-[135px] truncate with no way to see the cut-off
+                      xl:w-[135px] truncate with no way to see the cut-off
                       name — most of the real catalogue ("Full Rim Rectangle
                       Classic Eyeglasses — Brown/Blue") lost most of its name.
                       `min-w-0 flex-1` lets it use whatever space is actually
                       available instead of a desktop-tuned pixel width, and
                       `title=` gives a hover tooltip with the rest. */}
-                    <div className="flex items-start justify-between gap-2 lg:h-[27px] lg:w-[240.4px]">
+                    <div className="flex items-start justify-between gap-2 xl:h-[27px] xl:w-[240.4px]">
                       <h3
                         title={product.name}
-                        className="font-poppins group-hover:text-brand-blue min-w-0 flex-1 truncate font-semibold text-[#000000] transition-colors lg:text-[18px] lg:leading-[27px] lg:tracking-[-0.2px]"
+                        className="font-poppins group-hover:text-brand-blue min-w-0 flex-1 truncate font-semibold text-[#000000] transition-colors xl:text-[18px] xl:leading-[27px] xl:tracking-[-0.2px]"
                       >
                         {product.name}
                       </h3>
                       <span
-                        className="text-brand-blue shrink-0 truncate text-right uppercase lg:h-[21px] lg:w-[57px]"
+                        className="text-brand-blue shrink-0 truncate text-right uppercase xl:h-[21px] xl:w-[57px]"
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '14px',
@@ -264,11 +264,11 @@ export default function ShopBrowser({ products, categories }) {
                     <StarRating
                       rating={product.rating_avg}
                       count={product.rating_count}
-                      className="mt-1.5 lg:mt-[6px]"
+                      className="mt-1.5 xl:mt-[6px]"
                     />
 
                     {/* Row 2: Description */}
-                    <div className="mt-2 lg:mt-[8px] lg:h-[42px] lg:w-[240.4px]">
+                    <div className="mt-2 xl:mt-[8px] xl:h-[42px] xl:w-[240.4px]">
                       <p
                         className="font-inter line-clamp-2 text-[#717182]"
                         style={{ fontSize: '14px', lineHeight: '21px' }}
@@ -279,9 +279,9 @@ export default function ShopBrowser({ products, categories }) {
                     </div>
 
                     {/* Row 3: Price & Action */}
-                    <div className="mt-4 flex items-center justify-between lg:mt-[24px] lg:h-[41px] lg:w-[240.4px]">
+                    <div className="mt-4 flex items-center justify-between xl:mt-[24px] xl:h-[41px] xl:w-[240.4px]">
                       {/* Price Block */}
-                      <div className="text-brand-blue flex items-baseline gap-[4px] lg:mt-[0.8px] lg:h-[33px] lg:w-[101px]">
+                      <div className="text-brand-blue flex items-baseline gap-[4px] xl:mt-[0.8px] xl:h-[33px] xl:w-[101px]">
                         <span
                           className="text-[12px] font-bold uppercase"
                           style={{
@@ -302,11 +302,11 @@ export default function ShopBrowser({ products, categories }) {
                         </span>
                       </div>
 
-                      {/* Button. Had no base sizing at all outside `lg:` — on
+                      {/* Button. Had no base sizing at all outside `xl:` — on
                         mobile it shrank to whatever its padding-less content
                         demanded, well under the 44px touch-target minimum.
                         `h-11` (44px) is the mobile-first base and the new
-                        `lg:` height; width/radius stay desktop-specific. */}
+                        `xl:` height; width/radius stay desktop-specific. */}
                       <div className="relative">
                         {/* Clicking "Add to Cart" again after the first click
                           changed nothing visible on the card itself — only
@@ -339,10 +339,10 @@ export default function ShopBrowser({ products, categories }) {
                               ? `Add another ${product.name} to cart — ${qtyInCart} already in cart`
                               : `Add ${product.name} to cart`
                           }
-                          className="flex h-11 items-center justify-center rounded-full bg-[#E53935] px-5 text-white transition-all hover:bg-[#D32F2F] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#9CA3AF] lg:h-11 lg:w-[121.375px] lg:rounded-[24px] lg:px-0"
+                          className="flex h-11 items-center justify-center rounded-full bg-[#E53935] px-5 text-white transition-all hover:bg-[#D32F2F] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#9CA3AF] xl:h-11 xl:w-[121.375px] xl:rounded-[24px] xl:px-0"
                         >
                           <span
-                            className="flex items-center justify-center whitespace-nowrap text-center text-[14px] font-semibold lg:h-[21px] lg:w-[82px]"
+                            className="flex items-center justify-center whitespace-nowrap text-center text-[14px] font-semibold xl:h-[21px] xl:w-[82px]"
                             style={{
                               fontFamily: 'var(--font-poppins), sans-serif',
                               lineHeight: '21px',

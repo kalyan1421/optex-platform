@@ -45,3 +45,24 @@ test.describe('Admin auth gate', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 });
+
+test.describe('Admin permissions load', () => {
+  test('one failed permissions request does not lock a signed-in admin out', async ({ page }) => {
+    // The panel reads the caller's permissions once per session. It used to
+    // show "You don't have access" after a single dropped request, until a
+    // manual refresh; it now retries a failure to answer.
+    let calls = 0;
+    await page.route('**/api/auth/me', async (route) => {
+      calls += 1;
+      if (calls === 1) await route.abort('failed');
+      else await route.continue();
+    });
+
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("You don't have access to this page")).toHaveCount(0);
+    expect(calls).toBeGreaterThan(1);
+  });
+});

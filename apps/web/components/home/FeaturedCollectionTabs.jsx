@@ -55,9 +55,9 @@ export default function FeaturedCollectionTabs({ products, categories }) {
   const activeProducts = getProductsForTab(activeCategory);
 
   return (
-    <div className="flex flex-col gap-8 lg:w-[1143px] lg:gap-[40px]">
+    <div className="flex flex-col gap-8 xl:w-[1143px] xl:gap-[40px]">
       {/* Categories Section */}
-      <div className="flex w-full flex-row justify-center gap-3 lg:h-[144px] lg:w-[1143px] lg:gap-[16px]">
+      <div className="flex w-full flex-row justify-center gap-3 xl:h-[144px] xl:w-[1143px] xl:gap-[16px]">
         {UI_CATEGORIES.map((cat, index) => {
           const isActive = activeCategory === cat.id;
 
@@ -66,20 +66,20 @@ export default function FeaturedCollectionTabs({ products, categories }) {
               type="button"
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`relative flex max-w-[370px] flex-1 cursor-pointer flex-col overflow-hidden rounded-[32px] bg-white p-0 text-left transition-all duration-300 lg:h-[144px] ${isActive ? 'border-brand-blue border-2' : 'border border-[#D4D4D4]'} `}
+              className={`relative flex max-w-[370px] flex-1 cursor-pointer flex-col overflow-hidden rounded-[32px] bg-white p-0 text-left transition-all duration-300 xl:h-[144px] ${isActive ? 'border-brand-blue border-2' : 'border border-[#D4D4D4]'} `}
             >
               {/* Inner image area — fills full card */}
-              <div className="relative aspect-square w-full overflow-hidden rounded-[28px] lg:aspect-auto lg:w-auto lg:flex-1">
+              <div className="relative aspect-square w-full overflow-hidden rounded-[28px] xl:aspect-auto xl:w-auto xl:flex-1">
                 <Image
                   src={cat.image}
                   alt={cat.name}
                   fill
-                  sizes="(min-width: 1024px) 370px, 33vw"
+                  sizes="(min-width: 1280px) 370px, 33vw"
                   className="object-contain transition-transform duration-500 hover:scale-105"
                 />
               </div>
               {/* Label below image */}
-              <div className="flex items-center justify-center px-1 py-2 lg:shrink-0 lg:py-[6px]">
+              <div className="flex items-center justify-center px-1 py-2 xl:shrink-0 xl:py-[6px]">
                 <span
                   className="text-center capitalize text-[#000000]"
                   style={{
@@ -99,11 +99,11 @@ export default function FeaturedCollectionTabs({ products, categories }) {
 
       {/* Product Grid */}
       {activeProducts.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:w-[1143px] lg:grid-cols-4 lg:gap-[24px]">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:w-[1143px] xl:grid-cols-4 xl:gap-[24px]">
           {activeProducts.map((product, index) => (
             <div
               key={product.id}
-              className="hover:border-brand-blue/50 group flex flex-col gap-3 bg-[#FFFFFF] p-3 transition-colors transition-transform duration-500 hover:-translate-y-1 lg:h-[377px] lg:w-[267.75px] lg:gap-[16px] lg:px-[13px] lg:pb-[1px] lg:pt-[13px]"
+              className="hover:border-brand-blue/50 group flex flex-col gap-3 bg-[#FFFFFF] p-3 transition-colors transition-transform duration-500 hover:-translate-y-1 xl:h-[377px] xl:w-[267.75px] xl:gap-[16px] xl:px-[13px] xl:pb-[1px] xl:pt-[13px]"
               style={{
                 borderRadius: '32px',
                 border: '1px solid #D4D4D4',
@@ -112,12 +112,12 @@ export default function FeaturedCollectionTabs({ products, categories }) {
               }}
             >
               <div
-                className="relative aspect-square w-full overflow-hidden bg-[#F9F9F9] lg:h-[241.75px] lg:w-[241.75px]"
+                className="relative aspect-square w-full overflow-hidden bg-[#F9F9F9] xl:h-[241.75px] xl:w-[241.75px]"
                 style={{ borderRadius: '24px' }}
               >
                 {/* Price Tag */}
                 <div
-                  className="absolute right-3 top-3 z-10 flex h-[40px] w-[81px] items-center justify-center bg-[#FFFFFFE5] lg:left-[156.98px] lg:right-auto lg:top-[16px]"
+                  className="absolute right-3 top-3 z-10 flex h-[40px] w-[81px] items-center justify-center bg-[#FFFFFFE5] xl:left-[156.98px] xl:right-auto xl:top-[16px]"
                   style={{ borderRadius: '33554400px' }}
                 >
                   <div className="flex items-baseline gap-[2px]">
@@ -156,7 +156,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                     src={getProductImageUrl(product, undefined, '400')}
                     alt={product.name}
                     fill
-                    sizes="(min-width: 1024px) 242px, (min-width: 640px) 45vw, 90vw"
+                    sizes="(min-width: 1280px) 242px, (min-width: 640px) 45vw, 90vw"
                     className="object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
                     style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
                   />
@@ -164,7 +164,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
               </div>
               <Link
                 href={`/product/${product.slug}`}
-                className="flex flex-col gap-1 lg:h-[55px] lg:w-[241.75px] lg:gap-[4px] lg:px-[12px]"
+                className="flex flex-col gap-1 xl:h-[55px] xl:w-[241.75px] xl:gap-[4px] xl:px-[12px]"
               >
                 <p
                   className="uppercase text-[#717182]"
@@ -196,7 +196,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
         </div>
       ) : (
         <div
-          className="flex flex-col items-center justify-center bg-[#FFFFFF] lg:h-[377px] lg:w-[1143px]"
+          className="flex flex-col items-center justify-center bg-[#FFFFFF] xl:h-[377px] xl:w-[1143px]"
           style={{ borderRadius: '32px', border: '1px solid #D4D4D4' }}
         >
           <svg

@@ -53,11 +53,22 @@ class ClinicBranch {
         });
 
     final List<String>? saturday = _window(raw['sat']);
+    final List<String>? sunday = _window(raw['sun']);
     if (uniform) {
-      final String weekdayPart = 'Mon–Fri ${monday[0]}–${monday[1]}';
-      return saturday == null
-          ? '$weekdayPart · Sat closed'
-          : '$weekdayPart · Sat ${saturday[0]}–${saturday[1]}';
+      // Sunday is always named, open or closed. It used to be left out, which
+      // read as closed while the branches keep Sunday hours (0076–0077).
+      final String sundayPart = sunday == null
+          ? 'Sun closed'
+          : 'Sun ${sunday[0]}–${sunday[1]}';
+      if (saturday != null &&
+          saturday[0] == monday[0] &&
+          saturday[1] == monday[1]) {
+        return 'Mon–Sat ${monday[0]}–${monday[1]} · $sundayPart';
+      }
+      final String saturdayPart = saturday == null
+          ? 'Sat closed'
+          : 'Sat ${saturday[0]}–${saturday[1]}';
+      return 'Mon–Fri ${monday[0]}–${monday[1]} · $saturdayPart · $sundayPart';
     }
 
     final List<String> open = <String>[

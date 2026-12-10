@@ -127,7 +127,11 @@ class _BagBodyState extends ConsumerState<_BagBody> {
   void _snack(String text, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text), action: action));
+      // `persist: false`: since Flutter 3.32 a snack bar with an action
+      // stays until tapped, so "Removed … Undo" sat over the bag for good.
+      ..showSnackBar(
+        SnackBar(content: Text(text), action: action, persist: false),
+      );
   }
 
   Future<void> _run(Future<CartActionResult> action) async {
