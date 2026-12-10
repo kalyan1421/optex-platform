@@ -82,14 +82,19 @@ export default async function SearchPage(props) {
         <div className="site-container">
           <div className="mb-4 flex items-center gap-3">
             <GridIcon />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
+            <span className="text-[12px] font-bold uppercase tracking-widest text-white/80">
               Product Search
             </span>
           </div>
           <h1 className="mb-8 text-[32px] font-black leading-tight text-white sm:text-[42px]">
             {hasQuery ? (
               <>
-                Find: <span className="text-[#E53935]">&quot;{q}&quot;</span>
+                Find:{' '}
+                {/* White with a red underline: red text on this navy was 2.5:1
+                    (phone audit R17). */}
+                <span className="decoration-brand-red break-words underline decoration-4 underline-offset-8">
+                  &ldquo;{q}&rdquo;
+                </span>
               </>
             ) : (
               'Search Products'

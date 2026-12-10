@@ -130,7 +130,7 @@ export default function ComparePage() {
                           quantity: 1,
                         })
                       }
-                      className="flex h-[41px] w-full items-center justify-center rounded-[24px] bg-[#E53935] px-4 text-sm font-semibold text-white transition-all hover:bg-[#D32F2F] active:scale-95"
+                      className="bg-brand-blue hover:bg-brand-blue-deep flex h-[41px] w-full items-center justify-center rounded-[24px] px-4 text-sm font-semibold text-white transition-all active:scale-95"
                     >
                       Add to Cart
                     </button>

@@ -41,7 +41,7 @@ export default function AboutPage() {
 
             <Link
               href="/shop"
-              className="font-poppins flex h-[54px] w-[238px] items-center justify-center rounded-[28px] bg-[#E53935] text-[18px] font-bold leading-[27px] text-white transition-colors hover:bg-red-700"
+              className="font-poppins bg-brand-blue hover:bg-brand-blue-deep flex h-[54px] w-[238px] items-center justify-center rounded-[28px] text-[18px] font-bold leading-[27px] text-white transition-colors"
             >
               Explore Collection
             </Link>
@@ -106,7 +106,7 @@ export default function AboutPage() {
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
                   Eye tests
                 </span>
-                <span className="font-outfit text-[10px] font-light leading-none text-white">
+                <span className="font-outfit text-[12px] font-light leading-none text-white">
                   Book online
                 </span>
               </div>
@@ -131,7 +131,7 @@ export default function AboutPage() {
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
                   Reviews
                 </span>
-                <span className="font-outfit text-[10px] font-light leading-none text-white">
+                <span className="font-outfit text-[12px] font-light leading-none text-white">
                   From verified buyers
                 </span>
               </div>
@@ -168,7 +168,7 @@ export default function AboutPage() {
                 <span className="font-outfit mb-1 text-[13px] font-bold leading-none text-white">
                   Branches
                 </span>
-                <span className="font-outfit text-[10px] font-light leading-none text-white">
+                <span className="font-outfit text-[12px] font-light leading-none text-white">
                   Find your nearest
                 </span>
               </div>

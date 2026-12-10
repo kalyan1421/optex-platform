@@ -76,9 +76,15 @@ test.afterAll(async () => {
   }
 });
 
-/** The amount on the summary's Shipping line, as the page prints it. */
+/**
+ * The amount on the summary's Delivery line, as the page prints it. A span, so
+ * the footer's "Delivery" link (an anchor) is not matched.
+ */
 function summaryShipping(page: Page) {
-  return page.getByText('Shipping', { exact: true }).locator('xpath=following-sibling::span');
+  return page
+    .locator('span')
+    .filter({ hasText: /^Delivery$/ })
+    .locator('xpath=following-sibling::span');
 }
 
 function kesText(amount: number): RegExp {

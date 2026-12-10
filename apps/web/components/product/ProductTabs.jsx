@@ -72,7 +72,7 @@ export default function ProductTabs({ product }) {
                 ))}
             </ul>
           </div>
-          <div className="ml-[40px] md:w-[469.6px]">
+          <div className="md:ml-[40px] md:w-[469.6px]">
             <div className="flex h-full w-full flex-col gap-[16px] rounded-[32px] bg-[#F9F9F9] p-[32px]">
               <h4
                 className="text-[#0A0A0A]"

@@ -1,13 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { useCart } from '@/context/CartContext';
-import { kes } from '@/lib/money';
-import { getProductImageUrl } from '@/lib/product-image';
-import StarRating from '@/components/ui/StarRating';
-import WishlistToggle from '@/components/wishlist/WishlistToggle';
+import ProductCard from '@/components/product/ProductCard';
 import {
   useProductFacets,
   ProductFilterSidebar,
@@ -30,74 +25,6 @@ const ArrowRightIcon = () => (
     <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
   </svg>
 );
-
-function ProductCard({ product }) {
-  const { addToCart } = useCart();
-  return (
-    <div className="group flex flex-col rounded-[25px] border border-[#ddd] bg-white p-2.5 transition-all duration-500 hover:shadow-xl">
-      <div className="relative aspect-square overflow-hidden rounded-[20px] bg-[#f8f9fa]">
-        <div className="absolute right-3 top-3 z-10">
-          <div className="rounded-full border border-[#ddd] bg-white/90 px-2.5 py-1 shadow-sm backdrop-blur-sm">
-            <span className="text-brand-blue text-[9px] font-black uppercase tracking-tighter">
-              {product.frame_shape ?? product.brand}
-            </span>
-          </div>
-        </div>
-        <WishlistToggle productId={product.id} className="absolute left-3 top-3 z-10 h-8 w-8" />
-        <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
-          <Image
-            src={getProductImageUrl(product, undefined, '400')}
-            alt={product.name}
-            fill
-            sizes="(min-width: 1024px) 22vw, 45vw"
-            className="object-cover transition-transform duration-700 group-hover:scale-110"
-          />
-        </Link>
-      </div>
-      <div className="flex flex-1 flex-col p-4 pt-4">
-        <div className="mb-1 flex items-start justify-between gap-3">
-          <Link href={`/product/${product.slug}`}>
-            <h3 className="group-hover:text-brand-blue text-[16px] font-bold leading-tight text-gray-900 transition-colors">
-              {product.name}
-            </h3>
-          </Link>
-          <span className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-300">
-            {product.brand}
-          </span>
-        </div>
-        {/* F-11: rating on the results card — the strongest conversion signal
-            in eyewear, previously absent from every listing. */}
-        <StarRating rating={product.rating_avg} count={product.rating_count} className="mb-2" />
-        <p className="mb-4 line-clamp-2 flex-1 text-[12px] leading-relaxed text-gray-400">
-          {product.description}
-        </p>
-        <div className="flex items-center justify-between gap-3 border-t border-[#ddd] pt-2">
-          <p className="text-brand-blue text-[18px] font-black tracking-tight">
-            {kes(Number(product.price_kes))}
-          </p>
-          <button
-            type="button"
-            disabled={product.available_stock !== null && Number(product.available_stock) <= 0}
-            onClick={() =>
-              addToCart({
-                id: product.id,
-                title: product.name,
-                price: String(product.price_kes),
-                image: getProductImageUrl(product),
-                quantity: 1,
-              })
-            }
-            className="whitespace-nowrap rounded-full bg-[#EF4444] px-4 py-2 text-[11px] font-bold text-white shadow-md transition-all hover:bg-red-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-[#9CA3AF]"
-          >
-            {product.available_stock !== null && Number(product.available_stock) <= 0
-              ? 'Out of stock'
-              : 'Add to Cart'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /**
  * The interactive half of /search: facets, sort and add-to-cart, over the
@@ -182,9 +109,15 @@ export default function SearchResults({ products, query }) {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-            {visible.map((product) => (
-              <ProductCard key={product.id} product={product} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3">
+            {visible.map((product, index) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                priority={index < 2}
+                sizes="(min-width: 1280px) 290px, (min-width: 768px) 30vw, 46vw"
+                showAddToCart
+              />
             ))}
           </div>
         )}

@@ -21,38 +21,6 @@ const VerifyBadgeIcon = () => (
   </svg>
 );
 
-const ShieldCrossIcon = () => (
-  <svg
-    className="h-3 w-3 text-[#5C4415]"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    viewBox="0 0 24 24"
-  >
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-  </svg>
-);
-
-const BuildingIcon = ({ className = 'h-4 w-4 text-brand-blue' }) => (
-  <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-    />
-  </svg>
-);
-
-const FolderIcon = () => (
-  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
-    />
-  </svg>
-);
-
 const DownloadIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
     <path
@@ -91,22 +59,6 @@ const VirtualLensIcon = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
       d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-    />
-  </svg>
-);
-
-const SecurityIcon = () => (
-  <svg
-    className="h-4 w-4 text-gray-400"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    viewBox="0 0 24 24"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
     />
   </svg>
 );
@@ -483,10 +435,6 @@ export default function Page() {
   const displayName = user?.user_metadata?.full_name || user?.email || 'Customer';
   const shortId = user?.id?.slice(0, 8).toUpperCase() ?? '—';
   const memberSince = user?.created_at ? formatDate(user.created_at) : '—';
-  // Decorative "barcode" on the membership card, below. Derived from the
-  // customer's own ID rather than random so it's stable across renders (no
-  // hydration mismatch) and happens to be unique per customer.
-  const barcodeBars = shortId.split('').map((char) => 35 + (char.charCodeAt(0) % 65));
   const lastOrder = orders[0] ? formatDate(orders[0].created_at) : '—';
 
   // Split once, here, so the two lists below stay pure markup. Upcoming reads
@@ -503,141 +451,103 @@ export default function Page() {
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
       <div className="site-container">
-        {/* Top Profile Card — styled as a physical membership card: an
-            identity panel and a card-details panel separated by a
-            perforated "tear" divider, the way a loyalty or boarding-pass
-            card splits the holder's name from their printed number. */}
-        <div className="relative mb-8 overflow-hidden rounded-[24px] bg-[#1A1A2E] shadow-lg sm:rounded-[32px]">
-          {/* Fine dot-grid texture — depth without a gradient or glass
-              effect, at low enough opacity to read as paper grain. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.05]"
-            style={{
-              backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)',
-              backgroundSize: '18px 18px',
-            }}
-          />
-          <div className="pointer-events-none absolute right-[-24px] top-[-24px] text-white opacity-[0.04]">
-            <svg className="h-64 w-64" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z" />
-            </svg>
+        {/* Identity header. Phone audit R14: the membership-card hero (with a
+            decorative barcode) filled the first screen, and the page then had
+            four separate ways into prescriptions. One compact header, then
+            every account destination as a row. */}
+        <div className="mb-6 flex items-center gap-4 rounded-[24px] bg-[#1A1A2E] p-5 text-white shadow-lg sm:mb-8 sm:gap-6 sm:rounded-[32px] sm:p-8">
+          <div className="relative flex-shrink-0">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 bg-white/10 sm:h-24 sm:w-24">
+              <span className="select-none text-[26px] font-black sm:text-[36px]">
+                {displayName.charAt(0).toUpperCase()}
+              </span>
+            </div>
+            <div className="absolute -bottom-0.5 -right-0.5 rounded-full bg-[#EFE1C0] p-1 shadow-sm">
+              <VerifyBadgeIcon />
+            </div>
           </div>
-
-          <div className="relative flex flex-col md:flex-row">
-            {/* Identity panel */}
-            <div className="flex flex-1 flex-col items-center gap-6 p-6 text-center sm:p-10 md:flex-row md:items-start md:text-left">
-              {/* Avatar */}
-              <div className="relative flex-shrink-0">
-                <div className="flex h-[120px] w-[120px] items-center justify-center overflow-hidden rounded-full border-2 border-white/40 bg-white/10 shadow-lg sm:h-[140px] sm:w-[140px]">
-                  <span className="select-none text-[44px] font-black text-white">
-                    {displayName.charAt(0).toUpperCase()}
-                  </span>
-                </div>
-                <div className="absolute bottom-1 right-1 rounded-full bg-[#EFE1C0] p-1 shadow-sm">
-                  <VerifyBadgeIcon />
-                </div>
-              </div>
-
-              {/* Info */}
-              <div className="z-10 flex-1">
-                <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#EFE1C0] px-3 py-1">
-                  <ShieldCrossIcon />
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#5C4415]">
-                    Verified Account
-                  </span>
-                </div>
-                <h1 className="mb-1.5 text-[32px] font-black leading-tight text-white sm:text-[40px]">
-                  {displayName}
-                </h1>
-                <div className="mb-6 flex items-center justify-center gap-2 text-[14px] font-medium text-white/60 sm:text-[15px] md:justify-start">
-                  <BuildingIcon className="h-4 w-4 text-white/50" />
-                  <span>{user?.email}</span>
-                </div>
-
-                <div className="flex flex-col items-center gap-3 sm:flex-row">
-                  <a
-                    href="#prescription-record"
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E53935] px-6 py-3 text-[14px] font-bold text-white shadow-md shadow-black/20 transition-colors hover:bg-[#c62828] sm:w-auto"
-                  >
-                    <FolderIcon />
-                    My Prescriptions
-                  </a>
-                  <button
-                    onClick={async () => {
-                      await signOut();
-                      router.push('/');
-                    }}
-                    className="flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3 text-[14px] font-bold text-white transition-colors hover:bg-white/10 sm:w-auto"
-                  >
-                    <DownloadIcon />
-                    Sign Out
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Perforated tear divider — desktop: vertical, mobile: horizontal.
-                The notch circles match the page background so the dashed
-                line reads as a die-cut edge, not just a border. */}
-            <div aria-hidden="true" className="relative hidden shrink-0 md:block md:w-px">
-              <div className="absolute inset-y-8 left-0 border-l-2 border-dashed border-white/15" />
-              <div className="absolute -left-[9px] -top-[9px] h-[18px] w-[18px] rounded-full bg-[#f4f6f8]" />
-              <div className="absolute -bottom-[9px] -left-[9px] h-[18px] w-[18px] rounded-full bg-[#f4f6f8]" />
-            </div>
-            <div aria-hidden="true" className="relative mx-6 block md:hidden">
-              <div className="border-t-2 border-dashed border-white/15" />
-              <div className="absolute -left-[9px] -top-[9px] h-[18px] w-[18px] rounded-full bg-[#f4f6f8]" />
-              <div className="absolute -right-[9px] -top-[9px] h-[18px] w-[18px] rounded-full bg-[#f4f6f8]" />
-            </div>
-
-            {/* Card details panel — printed like the imprint on the card */}
-            <div className="z-10 flex flex-col justify-center gap-6 p-6 text-center sm:p-10 md:w-[240px] md:text-left">
-              <div>
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
-                  Customer ID
-                </p>
-                <p className="font-mono text-[18px] font-bold tracking-[0.08em] text-white">
-                  OP-{shortId}
-                </p>
-                <div
-                  aria-hidden="true"
-                  className="mt-2 flex h-4 items-end justify-center gap-[2px] opacity-30 md:justify-start"
-                >
-                  {barcodeBars.map((height, i) => (
-                    <span key={i} className="w-[2px] bg-white" style={{ height: `${height}%` }} />
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
-                  Member Since
-                </p>
-                <p className="text-[15px] font-bold text-white">{memberSince}</p>
-              </div>
-            </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[24px] font-black leading-tight sm:text-[36px]">
+              {displayName}
+            </h1>
+            <p className="truncate text-[14px] text-white/80 sm:text-[15px]">{user?.email}</p>
+            <p className="mt-1 text-[12px] text-white/70">
+              Customer ID <span className="font-mono font-bold text-white">OP-{shortId}</span>
+              <span aria-hidden="true"> · </span>
+              Member since {memberSince}
+            </p>
           </div>
         </div>
 
-        <ProfileDetailsForm userId={userId} />
-
-        {/* CR-01 R5: prescriptions issued by an Optex optometrist live on
-            their own page; the record below is the customer's own uploads. */}
-        <Link
-          href="/profile/prescriptions"
-          className="mb-8 flex items-center justify-between gap-4 rounded-[24px] border border-gray-100 bg-white px-6 py-5 shadow-sm transition-colors hover:bg-[#fafbfc] sm:rounded-[32px] sm:px-8"
+        <nav
+          aria-label="Your account"
+          className="mb-8 overflow-hidden rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]"
         >
-          <span>
-            <span className="block text-[16px] font-bold text-[#1a1a1a]">My prescriptions</span>
-            <span className="block text-[13px] text-gray-500">
-              Prescriptions issued by our optometrists after your eye test — view, print or shop
-              with them.
-            </span>
-          </span>
-          <span aria-hidden="true" className="text-brand-blue text-xl font-bold">
-            &rarr;
-          </span>
-        </Link>
+          <ul className="divide-y divide-gray-100">
+            {[
+              { href: '#order-history', label: 'Orders', hint: `${orders.length} placed` },
+              {
+                href: '/profile/prescriptions',
+                label: 'Prescriptions',
+                hint: 'From your eye tests, and the ones you upload',
+                link: true,
+              },
+              {
+                href: '#appointments',
+                label: 'Appointments',
+                hint: `${upcomingAppts.length} upcoming`,
+              },
+              {
+                href: '/profile/addresses',
+                label: 'Addresses',
+                hint: 'Where we deliver',
+                link: true,
+              },
+              { href: '/profile/security', label: 'Security', hint: 'Password', link: true },
+            ].map((row) => {
+              const inner = (
+                <>
+                  <span className="min-w-0">
+                    <span className="block text-[16px] font-semibold text-[#1a1a1a]">
+                      {row.label}
+                    </span>
+                    <span className="block truncate text-[13px] text-gray-500">{row.hint}</span>
+                  </span>
+                  <RightArrowIcon />
+                </>
+              );
+              const cls =
+                'flex min-h-[60px] items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-[#fafbfc] sm:px-8';
+              return (
+                <li key={row.label}>
+                  {row.link ? (
+                    <Link href={row.href} className={cls}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <a href={row.href} className={cls}>
+                      {inner}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  router.push('/');
+                }}
+                className="text-danger flex min-h-[60px] w-full items-center px-5 py-3 text-left text-[16px] font-semibold transition-colors hover:bg-[#fafbfc] sm:px-8"
+              >
+                Sign out
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <ProfileDetailsForm userId={userId} />
 
         {/* Middle Section */}
         <div className="mb-8 flex flex-col gap-8 lg:flex-row">
@@ -661,11 +571,11 @@ export default function Page() {
               </div>
               {prescription ? (
                 <div className="flex items-center gap-3">
-                  <span className="text-[11px] font-medium text-gray-400">
+                  <span className="text-[12px] font-medium text-gray-400">
                     Issued {formatDate(prescription.created_at)}
                   </span>
                   <span
-                    className={`rounded px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                    className={`rounded px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${
                       prescription.status === 'processed'
                         ? 'bg-green-50 text-green-600'
                         : 'bg-blue-50 text-blue-600'
@@ -675,7 +585,7 @@ export default function Page() {
                   </span>
                 </div>
               ) : (
-                <span className="text-[11px] font-medium text-gray-400">
+                <span className="text-[12px] font-medium text-gray-400">
                   No prescription on file
                 </span>
               )}
@@ -738,7 +648,7 @@ export default function Page() {
                             <div key={m.abbr} className="flex items-baseline justify-between gap-4">
                               <dt className="text-[13px] font-medium text-gray-500">
                                 {m.label}{' '}
-                                <span className="text-[11px] uppercase tracking-wider text-gray-400">
+                                <span className="text-[12px] uppercase tracking-wider text-gray-400">
                                   {m.abbr}
                                 </span>
                               </dt>
@@ -772,7 +682,7 @@ export default function Page() {
                   <div>
                     <p className="text-[13px] font-medium text-gray-500">
                       Pupillary Distance{' '}
-                      <span className="text-[11px] uppercase tracking-wider text-gray-400">PD</span>
+                      <span className="text-[12px] uppercase tracking-wider text-gray-400">PD</span>
                     </p>
                     <p className="text-[12px] text-gray-400">Measured across both eyes</p>
                   </div>
@@ -826,7 +736,7 @@ export default function Page() {
                   </div>
                   <div className="flex flex-col items-center">
                     <ShieldCheckIcon />
-                    <span className="mt-1 text-[8px] font-bold tracking-wider text-gray-500">
+                    <span className="mt-1 text-[12px] font-bold tracking-wider text-gray-500">
                       CERTIFIED PORTAL
                     </span>
                   </div>
@@ -879,71 +789,36 @@ export default function Page() {
             )}
           </section>
 
-          {/* Right Column */}
-          <div className="flex flex-1 flex-col gap-8">
-            <div className="relative flex flex-col justify-center overflow-hidden rounded-[24px] bg-[#1a1a5c] p-8 text-white shadow-lg shadow-[#1a1a5c]/20 sm:rounded-[32px] sm:p-10">
+          {/* Right column. C15: this card promised "clinical-grade AR fitting"
+              behind a button that did nothing; it now says what the site does
+              and goes there. Account settings moved to the rows above. */}
+          <div className="flex flex-1 flex-col">
+            <div className="relative flex flex-col justify-center overflow-hidden rounded-[24px] bg-[#1a1a5c] p-6 text-white shadow-lg shadow-[#1a1a5c]/20 sm:rounded-[32px] sm:p-10">
               <div className="pointer-events-none absolute right-0 top-0 -translate-y-1/4 translate-x-1/4 transform opacity-10">
                 <VirtualLensIcon />
               </div>
-              <div className="relative z-10 mb-6">
+              <div className="relative z-10 mb-4 sm:mb-6">
                 <VirtualLensIcon />
               </div>
-              <h3 className="relative z-10 mb-3 text-[20px] font-bold">Virtual Lens Calibration</h3>
-              <p className="relative z-10 mb-8 text-[14px] leading-relaxed text-indigo-200">
-                Map your latest RX to our precision frames using clinical-grade AR fitting.
+              <h2 className="relative z-10 mb-3 text-[20px] font-bold">Try frames on</h2>
+              <p className="relative z-10 mb-6 text-[14px] leading-relaxed text-indigo-100 sm:mb-8">
+                See frames on your face with your camera before you visit a branch.
               </p>
-              <button className="relative z-10 w-full rounded-full bg-white py-3.5 text-[14px] font-bold text-[#1a1a5c] shadow-md transition-colors hover:bg-gray-50">
-                Launch Diagnostic Fit
-              </button>
-            </div>
-
-            <div className="flex-1 rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:rounded-[32px]">
-              <div className="mb-6 flex items-center gap-2">
-                <SecurityIcon />
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
-                  Account Settings
-                </h3>
-              </div>
-              <ul className="flex flex-col">
-                <li className="border-b border-gray-50">
-                  <Link
-                    href="/profile/security"
-                    className="group flex items-center justify-between py-4"
-                  >
-                    <span className="group-hover:text-brand-blue text-[14px] font-medium text-gray-700 transition-colors">
-                      Security &amp; Password
-                    </span>
-                    <RightArrowIcon />
-                  </Link>
-                </li>
-                <li className="border-b border-gray-50">
-                  <a href="#order-history" className="group flex items-center justify-between py-4">
-                    <span className="group-hover:text-brand-blue text-[14px] font-medium text-gray-700 transition-colors">
-                      Order History
-                    </span>
-                    <RightArrowIcon />
-                  </a>
-                </li>
-                <li>
-                  <Link
-                    href="/profile/addresses"
-                    className="group flex items-center justify-between py-4"
-                  >
-                    <span className="group-hover:text-brand-blue text-[14px] font-medium text-gray-700 transition-colors">
-                      Delivery Addresses
-                    </span>
-                    <RightArrowIcon />
-                  </Link>
-                </li>
-              </ul>
+              <Link
+                href="/try-on"
+                className="relative z-10 flex h-12 w-full items-center justify-center rounded-full bg-white text-[14px] font-bold text-[#1a1a5c] shadow-md transition-colors hover:bg-gray-50"
+              >
+                Open try-on
+              </Link>
             </div>
           </div>
         </div>
 
         {/* Appointments — upcoming, then past visits */}
         <section
+          id="appointments"
           aria-labelledby="appointments-heading"
-          className="mb-8 overflow-hidden rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]"
+          className="mb-8 scroll-mt-28 overflow-hidden rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]"
         >
           <div className="flex flex-col items-start justify-between gap-4 border-b border-gray-100 bg-[#fafbfc] p-6 sm:flex-row sm:items-center sm:p-8">
             <div className="flex items-center gap-3">
@@ -956,7 +831,7 @@ export default function Page() {
               </h2>
             </div>
             <div className="flex items-center gap-4">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+              <span className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
                 {upcomingAppts.length} upcoming
               </span>
               <Link
@@ -1006,7 +881,7 @@ export default function Page() {
 
               {upcomingAppts.length > 0 ? (
                 <div className="mb-8">
-                  <h3 className="mb-4 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <h3 className="mb-4 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Upcoming
                   </h3>
                   <ul className="flex flex-col gap-4">
@@ -1019,7 +894,7 @@ export default function Page() {
                         >
                           <div className="bg-brand-blue flex h-[64px] w-[64px] flex-shrink-0 flex-col items-center justify-center rounded-2xl text-white">
                             <span className="text-[22px] font-black leading-none">{day}</span>
-                            <span className="mt-1 text-[10px] font-bold tracking-widest">
+                            <span className="mt-1 text-[12px] font-bold tracking-widest">
                               {month}
                             </span>
                           </div>
@@ -1042,7 +917,7 @@ export default function Page() {
 
                           <div className="flex flex-wrap items-center gap-3">
                             <span
-                              className={`inline-flex items-center rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${APPT_STATUS_STYLES[appt.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
+                              className={`inline-flex items-center rounded border px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider ${APPT_STATUS_STYLES[appt.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
                             >
                               <span
                                 className={`mr-1.5 h-1.5 w-1.5 rounded-full ${APPT_STATUS_DOTS[appt.status] ?? 'bg-gray-400'}`}
@@ -1062,7 +937,7 @@ export default function Page() {
                               type="button"
                               onClick={() => handleCancelAppointment(appt.id)}
                               disabled={cancellingId === appt.id}
-                              className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold uppercase tracking-wider text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {cancellingId === appt.id ? 'Cancelling…' : 'Cancel'}
                             </button>
@@ -1083,26 +958,26 @@ export default function Page() {
 
               {pastAppts.length > 0 ? (
                 <div>
-                  <h3 className="mb-4 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <h3 className="mb-4 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Visit history
                   </h3>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[560px] border-collapse text-left">
                       <thead>
                         <tr className="border-b-2 border-gray-100">
-                          <th className="pb-4 pr-6 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          <th className="pb-4 pr-6 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                             Date
                           </th>
-                          <th className="pb-4 pr-6 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          <th className="pb-4 pr-6 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                             Time
                           </th>
-                          <th className="pb-4 pr-6 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          <th className="pb-4 pr-6 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                             Service
                           </th>
-                          <th className="pb-4 pr-6 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          <th className="pb-4 pr-6 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                             Branch
                           </th>
-                          <th className="pb-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                          <th className="pb-4 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                             Status
                           </th>
                         </tr>
@@ -1122,7 +997,7 @@ export default function Page() {
                             </td>
                             <td className="py-5">
                               <span
-                                className={`inline-flex items-center rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${APPT_STATUS_STYLES[appt.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
+                                className={`inline-flex items-center rounded border px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider ${APPT_STATUS_STYLES[appt.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
                               >
                                 <span
                                   className={`mr-1.5 h-1.5 w-1.5 rounded-full ${APPT_STATUS_DOTS[appt.status] ?? 'bg-gray-400'}`}
@@ -1194,7 +1069,7 @@ export default function Page() {
                       <div className="flex flex-wrap items-center gap-3">
                         <span className="text-[15px] font-bold text-[#1a1a1a]">{r.full_name}</span>
                         <span
-                          className={`rounded px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                          className={`rounded px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${
                             r.status === 'reviewed'
                               ? 'bg-green-50 text-green-600'
                               : r.status === 'archived'
@@ -1217,7 +1092,7 @@ export default function Page() {
                           {r.conditions.map((c) => (
                             <li
                               key={c}
-                              className="rounded-full bg-gray-100 px-3 py-1 text-[11px] text-gray-600"
+                              className="rounded-full bg-gray-100 px-3 py-1 text-[12px] text-gray-600"
                             >
                               {c}
                             </li>
@@ -1264,7 +1139,7 @@ export default function Page() {
                 Order History
               </h2>
             </div>
-            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+            <span className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
               {orders.length} orders
             </span>
           </div>
@@ -1294,22 +1169,22 @@ export default function Page() {
               <table className="w-full min-w-[700px] border-collapse text-left">
                 <thead>
                   <tr className="border-b-2 border-gray-100 bg-white">
-                    <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
+                    <th className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
                       Order #
                     </th>
-                    <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
+                    <th className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
                       Date
                     </th>
-                    <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
+                    <th className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
                       Payment
                     </th>
-                    <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
+                    <th className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
                       Status
                     </th>
-                    <th className="px-6 py-5 text-right text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
+                    <th className="px-6 py-5 text-right text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8">
                       Total
                     </th>
-                    <th className="px-6 py-5 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-8"></th>
+                    <th className="px-6 py-5 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-8"></th>
                   </tr>
                 </thead>
                 <tbody className="text-[14px] font-medium text-[#1a1a1a]">
@@ -1340,7 +1215,7 @@ export default function Page() {
                       </td>
                       <td className="px-6 py-6 sm:px-8">
                         <span
-                          className={`inline-flex items-center rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${STATUS_STYLES[order.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
+                          className={`inline-flex items-center rounded border px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider ${STATUS_STYLES[order.status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
                         >
                           <span
                             className={`mr-1.5 h-1.5 w-1.5 rounded-full ${STATUS_DOTS[order.status] ?? 'bg-gray-400'}`}
@@ -1349,14 +1224,14 @@ export default function Page() {
                         </span>
                       </td>
                       <td className="px-6 py-6 text-right sm:px-8">
-                        <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">
+                        <span className="mr-1 text-[12px] font-bold uppercase text-gray-400">
                           KES
                         </span>
                         <span className="text-[16px] font-black">
                           {formatKesNumber(order.totalKes)}
                         </span>
                         {Number(order.refundedKes) > 0 && (
-                          <span className="mt-1 block text-[11px] font-bold text-gray-500">
+                          <span className="mt-1 block text-[12px] font-bold text-gray-500">
                             Refunded KES {formatKesNumber(order.refundedKes)}
                           </span>
                         )}
@@ -1365,7 +1240,7 @@ export default function Page() {
                         <div className="flex flex-col items-start gap-2">
                           <Link
                             href={`/orders/${order.id}/tracking`}
-                            className="bg-brand-blue inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#1e2461]"
+                            className="bg-brand-blue inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#1e2461]"
                           >
                             Track
                           </Link>

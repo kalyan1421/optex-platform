@@ -77,7 +77,7 @@ export default function NewsletterForm() {
         <button
           type="submit"
           disabled={state === 'sending'}
-          className="flex h-[48px] items-center justify-center rounded-[32px] bg-[#E53935] px-6 text-white transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-70 sm:h-[46.6px] sm:w-[135.01px]"
+          className="bg-danger flex h-[48px] items-center justify-center rounded-[32px] px-6 text-white transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-70 sm:h-[46.6px] sm:w-[135.01px]"
           style={{
             fontFamily: 'var(--font-poppins), sans-serif',
             fontWeight: 600,

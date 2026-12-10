@@ -61,7 +61,7 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="address-label" className="mb-1 block text-sm font-medium text-[#141776]">
+          <label htmlFor="address-label" className="text-brand-blue mb-1 block text-sm font-medium">
             Label <span className="font-normal text-gray-400">(optional)</span>
           </label>
           <input
@@ -69,11 +69,11 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
             value={form.label}
             onChange={(e) => onChange({ ...form, label: e.target.value })}
             placeholder="Home, Work…"
-            className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+            className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
           />
         </div>
         <div>
-          <label htmlFor="address-name" className="mb-1 block text-sm font-medium text-[#141776]">
+          <label htmlFor="address-name" className="text-brand-blue mb-1 block text-sm font-medium">
             Full Name
           </label>
           <input
@@ -81,13 +81,13 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
             required
             value={form.name}
             onChange={(e) => onChange({ ...form, name: e.target.value })}
-            className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+            className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="address-phone" className="mb-1 block text-sm font-medium text-[#141776]">
+        <label htmlFor="address-phone" className="text-brand-blue mb-1 block text-sm font-medium">
           Phone Number
         </label>
         <input
@@ -97,12 +97,12 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
           value={form.phone}
           onChange={(e) => onChange({ ...form, phone: e.target.value })}
           placeholder="0712 345 678"
-          className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+          className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
         />
       </div>
 
       <div>
-        <label htmlFor="address-line" className="mb-1 block text-sm font-medium text-[#141776]">
+        <label htmlFor="address-line" className="text-brand-blue mb-1 block text-sm font-medium">
           Address Line
         </label>
         <input
@@ -110,13 +110,13 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
           required
           value={form.address}
           onChange={(e) => onChange({ ...form, address: e.target.value })}
-          className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+          className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label htmlFor="address-city" className="mb-1 block text-sm font-medium text-[#141776]">
+          <label htmlFor="address-city" className="text-brand-blue mb-1 block text-sm font-medium">
             City
           </label>
           <input
@@ -124,11 +124,14 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
             required
             value={form.city}
             onChange={(e) => onChange({ ...form, city: e.target.value })}
-            className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+            className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
           />
         </div>
         <div>
-          <label htmlFor="address-county" className="mb-1 block text-sm font-medium text-[#141776]">
+          <label
+            htmlFor="address-county"
+            className="text-brand-blue mb-1 block text-sm font-medium"
+          >
             County
           </label>
           <select
@@ -136,7 +139,7 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
             required
             value={form.county}
             onChange={(e) => onChange({ ...form, county: e.target.value })}
-            className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3 text-sm text-gray-900 outline-none focus:border-[#141776]"
+            className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3 text-sm text-gray-900 outline-none"
           >
             <option value="">Select county</option>
             {KENYA_COUNTIES.map((c) => (
@@ -147,14 +150,17 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
           </select>
         </div>
         <div>
-          <label htmlFor="address-postal" className="mb-1 block text-sm font-medium text-[#141776]">
+          <label
+            htmlFor="address-postal"
+            className="text-brand-blue mb-1 block text-sm font-medium"
+          >
             Postcode <span className="font-normal text-gray-400">(optional)</span>
           </label>
           <input
             id="address-postal"
             value={form.postal}
             onChange={(e) => onChange({ ...form, postal: e.target.value })}
-            className="h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-[#141776]"
+            className="focus:border-brand-blue h-11 w-full rounded-xl border border-[#C7C5D4] bg-white px-3.5 text-sm text-gray-900 outline-none"
           />
         </div>
       </div>
@@ -164,7 +170,7 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
           type="checkbox"
           checked={form.isDefault}
           onChange={(e) => onChange({ ...form, isDefault: e.target.checked })}
-          className="h-4 w-4 accent-[#141776]"
+          className="accent-brand-blue h-4 w-4"
         />
         Set as default address
       </label>
@@ -180,7 +186,7 @@ function AddressForm({ form, onChange, onSubmit, onCancel, saving, error, submit
         <button
           type="submit"
           disabled={saving}
-          className="rounded-full bg-[#141776] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0f1258] disabled:cursor-not-allowed disabled:opacity-60"
+          className="bg-brand-blue rounded-full px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0f1258] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving ? 'Saving…' : submitLabel}
         </button>
@@ -445,17 +451,17 @@ function AddressesPageInner() {
                       <div className="min-w-0">
                         <div className="mb-1 flex items-center gap-2">
                           {addr.label && (
-                            <span className="text-[13px] font-semibold text-[#141776]">
+                            <span className="text-brand-blue text-[13px] font-semibold">
                               {addr.label}
                             </span>
                           )}
                           {addr.is_default && (
-                            <span className="rounded-full bg-[#E8E7F5] px-2 py-0.5 text-[11px] font-medium text-[#141776]">
+                            <span className="text-brand-blue rounded-full bg-[#E8E7F5] px-2 py-0.5 text-[12px] font-medium">
                               Default
                             </span>
                           )}
                         </div>
-                        <p className="text-[15px] text-[#141776]">
+                        <p className="text-brand-blue text-[15px]">
                           {addr.name} &middot; {addr.phone}
                         </p>
                         <p className="text-[14px] text-[#6B7280]">
@@ -469,7 +475,7 @@ function AddressesPageInner() {
                             type="button"
                             onClick={() => handleSetDefault(addr.id)}
                             disabled={busyId === addr.id}
-                            className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-[#141776] hover:text-[#141776] disabled:cursor-not-allowed disabled:opacity-60"
+                            className="hover:border-brand-blue hover:text-brand-blue rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             Set default
                           </button>
@@ -477,7 +483,7 @@ function AddressesPageInner() {
                         <button
                           type="button"
                           onClick={() => startEdit(addr)}
-                          className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-[#141776] hover:text-[#141776]"
+                          className="hover:border-brand-blue hover:text-brand-blue rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600"
                         >
                           Edit
                         </button>

@@ -1,18 +1,15 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { listCuratedProducts, publicApi, readForStaticPage } from '@/lib/api-server';
-import { getProductImageUrl } from '@/lib/product-image';
-import WishlistToggle from '@/components/wishlist/WishlistToggle';
-import { formatKesNumber } from '@optex/ui/lib/format';
-
-const BADGES = ['BEST SELLER', 'TRENDING', 'NEW ARRIVAL', 'HOT'];
+import ProductCard from '@/components/product/ProductCard';
 
 /**
  * Trending Now home section — Server Component (SPEC-03 R2, Sprint 6).
  *
  * No client wrapper needed here, unlike the other two home sections: there
- * is no Add to Cart button on this grid, and `WishlistToggle` is already its
- * own client component, so the whole section renders server-side directly.
+ * is no Add to Cart button on this grid, and the card's client parts
+ * (wishlist heart) are their own components, so the section renders
+ * server-side directly. The "Best seller / Trending / Hot" badges are gone:
+ * they were handed out by position in the list, not by sales.
  */
 export default async function TrendingNow() {
   const api = publicApi({ revalidate: 60, tags: ['catalogue'] });
@@ -75,87 +72,13 @@ export default async function TrendingNow() {
 
         {/* Product Grid */}
         {products.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-            {products.map((product, index) => (
-              <div key={product.id} className="group flex flex-col gap-3 lg:gap-[24px]">
-                {/* Image Block */}
-                <div
-                  className="relative aspect-square w-full overflow-hidden bg-[#F9F9F9]"
-                  style={{ borderRadius: '32px' }}
-                >
-                  <div
-                    className="absolute z-10 bg-[#E53935] px-[16px] py-[6px] lg:left-[16px] lg:top-[16px]"
-                    style={{ borderRadius: '9999px' }}
-                  >
-                    <span
-                      className="uppercase text-[#FFFFFF]"
-                      style={{
-                        fontFamily: 'var(--font-poppins), sans-serif',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        lineHeight: '18px',
-                        letterSpacing: '0.6px',
-                      }}
-                    >
-                      {BADGES[index % BADGES.length]}
-                    </span>
-                  </div>
-                  <WishlistToggle
-                    productId={product.id}
-                    className="absolute right-[12px] top-[12px] z-10"
-                  />
-                  <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
-                    <Image
-                      src={getProductImageUrl(product, undefined, '400')}
-                      alt={product.name}
-                      fill
-                      sizes="(min-width: 1024px) 262px, (min-width: 640px) 45vw, 90vw"
-                      className="object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
-                      style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
-                    />
-                  </Link>
-                </div>
-
-                {/* Text Block */}
-                <Link href={`/product/${product.slug}`} className="flex flex-col lg:h-[96px]">
-                  <p
-                    className="uppercase text-[#717182]"
-                    style={{
-                      fontFamily: 'var(--font-montserrat), sans-serif',
-                      fontWeight: 400,
-                      fontSize: '14px',
-                      lineHeight: '21px',
-                      letterSpacing: '1px',
-                    }}
-                  >
-                    {product.brand || '—'}
-                  </p>
-                  <h3
-                    className="truncate text-[#000000] lg:mt-[5px]"
-                    style={{
-                      fontFamily: 'var(--font-poppins), sans-serif',
-                      fontWeight: 600,
-                      fontSize: '20px',
-                      lineHeight: '30px',
-                    }}
-                  >
-                    {product.name}
-                  </h3>
-                  <div className="flex items-baseline lg:mt-[8px]">
-                    <span
-                      className="text-brand-blue"
-                      style={{
-                        fontFamily: 'var(--font-poppins), sans-serif',
-                        fontWeight: 700,
-                        fontSize: '22px',
-                        lineHeight: '33px',
-                      }}
-                    >
-                      KES {formatKesNumber(product.price_kes)}
-                    </span>
-                  </div>
-                </Link>
-              </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4 lg:gap-8">
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                sizes="(min-width: 1024px) 262px, (min-width: 640px) 45vw, 46vw"
+              />
             ))}
           </div>
         ) : (

@@ -100,7 +100,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
             <span>Lenses</span>
             <span>{lensPrice > 0 ? kes(lensPrice) : 'Included'}</span>
           </span>
-          <span className="mt-[4px] flex justify-between text-[16px] font-bold text-[#141776]">
+          <span className="text-brand-blue mt-[4px] flex justify-between text-[16px] font-bold">
             <span>Your glasses</span>
             <span>{kes(framePrice + lensPrice)}</span>
           </span>
@@ -130,7 +130,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
             type="button"
             aria-label="Decrease quantity"
             onClick={() => setQuantity(Math.max(1, quantity - 1))}
-            className="flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors hover:bg-[#141776]/10"
+            className="hover:bg-brand-blue/10 flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 700,
@@ -155,7 +155,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
             aria-label="Increase quantity"
             onClick={() => setQuantity(Math.min(availableStock ?? 100, quantity + 1))}
             disabled={unavailable || (availableStock !== null && quantity >= availableStock)}
-            className="flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors hover:bg-[#141776]/10"
+            className="hover:bg-brand-blue/10 flex w-[24px] items-center justify-center bg-white/0 text-[#0A0A0A] transition-colors"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 700,

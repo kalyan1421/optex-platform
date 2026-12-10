@@ -364,7 +364,7 @@ export default function OrderTrackingPage() {
             <div>
               <div className="bg-brand-blue mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-white">
                 <PackageIcon />
-                <span className="text-[10px] font-bold uppercase tracking-widest">
+                <span className="text-[12px] font-bold uppercase tracking-widest">
                   Order Tracking
                 </span>
               </div>
@@ -374,7 +374,7 @@ export default function OrderTrackingPage() {
             </div>
             <div className="flex flex-col items-start gap-2 sm:items-end">
               <span
-                className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${PAYMENT_STATUS_STYLES[order.payment_status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
+                className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider ${PAYMENT_STATUS_STYLES[order.payment_status] ?? 'border-gray-200 bg-gray-50 text-gray-600'}`}
               >
                 Payment: {order.payment_status?.replace(/_/g, ' ')}
               </span>
@@ -394,7 +394,7 @@ export default function OrderTrackingPage() {
             </div>
             {order.mpesa_ref && (
               <div className="flex items-center gap-2 rounded-xl border border-green-100 bg-green-50 px-3 py-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-green-600">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-green-600">
                   M-Pesa Ref:
                 </span>
                 <span className="font-mono text-[12px] font-black text-green-800">
@@ -403,8 +403,8 @@ export default function OrderTrackingPage() {
               </div>
             )}
             <div className="ml-auto flex items-center gap-1">
-              <span className="text-[11px] font-bold uppercase text-gray-400">Total:</span>
-              <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">KES</span>
+              <span className="text-[12px] font-bold uppercase text-gray-400">Total:</span>
+              <span className="mr-1 text-[12px] font-bold uppercase text-gray-400">KES</span>
               <span className="text-brand-blue text-[20px] font-black">
                 {formatKesNumber(order.total_kes)}
               </span>
@@ -497,18 +497,18 @@ export default function OrderTrackingPage() {
                       {reached ? (
                         <CheckIcon />
                       ) : (
-                        <span className="text-[11px] font-bold">{i + 1}</span>
+                        <span className="text-[12px] font-bold">{i + 1}</span>
                       )}
                     </div>
                     <span
-                      className={`text-center text-[11px] font-bold uppercase leading-tight tracking-wide ${
+                      className={`text-center text-[12px] font-bold uppercase leading-tight tracking-wide ${
                         reached ? 'text-brand-blue' : 'text-gray-300'
                       } ${isActive && order.status === 'delivered' ? 'text-green-600' : ''}`}
                     >
                       {stage.label}
                     </span>
                     {reached && stageDate(stage.key, order) && (
-                      <span className="text-center text-[11px] font-medium leading-tight text-gray-500">
+                      <span className="text-center text-[12px] font-medium leading-tight text-gray-500">
                         {formatDate(stageDate(stage.key, order))}
                       </span>
                     )}
@@ -536,7 +536,7 @@ export default function OrderTrackingPage() {
                         {reached ? (
                           <CheckIcon />
                         ) : (
-                          <span className="text-[11px] font-bold">{i + 1}</span>
+                          <span className="text-[12px] font-bold">{i + 1}</span>
                         )}
                       </div>
                       {!isLast && (
@@ -587,88 +587,77 @@ export default function OrderTrackingPage() {
               {orderItems.length === 0 ? (
                 <div className="p-10 text-center text-[13px] text-gray-400">No items found.</div>
               ) : (
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-gray-100">
-                      <th className="py-4 pl-4 pr-2 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:w-1/2 sm:px-6">
-                        Product
-                      </th>
-                      <th className="hidden px-6 py-4 text-center text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:table-cell">
-                        Qty
-                      </th>
-                      <th className="py-4 pl-2 pr-4 text-right text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:px-6">
-                        Price
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                // A list, not a table: on a phone the Qty column is hidden,
+                // and a table's spanning "Order Total" row still gave that
+                // hidden column width, which pushed both prices off screen.
+                <div>
+                  <div className="hidden grid-cols-[1fr_80px_150px] gap-x-3 border-b border-gray-100 px-6 py-4 text-[12px] font-bold uppercase tracking-widest text-gray-500 sm:grid">
+                    <span>Product</span>
+                    <span className="text-center">Qty</span>
+                    <span className="text-right">Price</span>
+                  </div>
+                  <ul>
                     {orderItems.map((item) => (
-                      <tr key={item.id} className="border-b border-gray-50 last:border-b-0">
-                        <td className="py-5 pl-4 pr-2 sm:px-6">
-                          <div className="flex items-center gap-3">
-                            {item.product?.images?.[0] && (
-                              <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#f8f9fa]">
-                                <Image
-                                  src={getProductImageUrl(item.product, undefined, '200')}
-                                  alt={item.product?.name ?? 'Product'}
-                                  fill
-                                  sizes="48px"
-                                  className="object-cover"
-                                />
-                              </div>
-                            )}
-                            <span className="text-[14px] font-bold leading-snug text-[#1a1a1a]">
-                              {item.product?.name ?? '—'}
-                              {item.lens && (
-                                <span className="mt-0.5 block text-[12px] font-normal text-gray-500">
-                                  {describeLens(item.lens)}
-                                </span>
-                              )}
-                              <span className="mt-0.5 block text-[12px] font-medium text-gray-500 sm:hidden">
-                                Qty {item.quantity}
+                      <li
+                        key={item.id}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-gray-50 px-4 py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_80px_150px] sm:items-center sm:px-6"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {item.product?.images?.[0] && (
+                            <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#f8f9fa]">
+                              <Image
+                                src={getProductImageUrl(item.product, undefined, '200')}
+                                alt={item.product?.name ?? 'Product'}
+                                fill
+                                sizes="48px"
+                                className="object-cover"
+                              />
+                            </div>
+                          )}
+                          <span className="min-w-0 text-[14px] font-bold leading-snug text-[#1a1a1a]">
+                            {item.product?.name ?? '—'}
+                            {item.lens && (
+                              <span className="mt-0.5 block text-[12px] font-normal text-gray-500">
+                                {describeLens(item.lens)}
                               </span>
+                            )}
+                            <span className="mt-0.5 block text-[12px] font-medium text-gray-500 sm:hidden">
+                              Qty {item.quantity}
                             </span>
-                          </div>
-                        </td>
-                        <td className="hidden px-6 py-5 text-center sm:table-cell">
+                          </span>
+                        </div>
+                        <span className="hidden text-center sm:block">
                           <span className="text-brand-blue inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f6f8] text-[13px] font-black">
                             {item.quantity}
                           </span>
-                        </td>
-                        <td className="py-5 pl-2 pr-4 text-right align-top sm:px-6 sm:align-middle">
-                          <span className="whitespace-nowrap text-[15px] font-black text-[#1a1a1a]">
-                            {kes(Number(item.unit_price_kes) * item.quantity, { precise: true })}
-                          </span>
-                        </td>
-                      </tr>
+                        </span>
+                        <span className="whitespace-nowrap text-right text-[15px] font-black text-[#1a1a1a]">
+                          {kes(Number(item.unit_price_kes) * item.quantity, { precise: true })}
+                        </span>
+                      </li>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-gray-100">
-                      <td
-                        colSpan={2}
-                        className="py-5 pl-4 pr-2 text-[12px] font-bold uppercase tracking-widest text-gray-400 sm:px-6"
-                      >
-                        Order Total
-                      </td>
-                      <td className="whitespace-nowrap py-5 pl-2 pr-4 text-right sm:px-6">
-                        <span className="mr-1 text-[11px] font-bold uppercase text-gray-400">
-                          KES
-                        </span>
-                        <span className="text-brand-blue text-[20px] font-black">
-                          {formatKesNumber(order.total_kes)}
-                        </span>
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                  </ul>
+                  <div className="flex items-baseline justify-between gap-3 border-t-2 border-gray-100 px-4 py-5 sm:px-6">
+                    <span className="text-[12px] font-bold uppercase tracking-widest text-gray-500">
+                      Order Total
+                    </span>
+                    <span className="whitespace-nowrap">
+                      <span className="mr-1 text-[12px] font-bold uppercase text-gray-500">
+                        KES
+                      </span>
+                      <span className="text-brand-blue text-[20px] font-black">
+                        {formatKesNumber(order.total_kes)}
+                      </span>
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
           </div>
 
           {/* Shipping Address */}
           {shippingAddr && (
-            <div className="flex-1 self-start rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:rounded-[32px] sm:p-8">
+            <div className="flex-1 rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:rounded-[32px] sm:p-8 lg:self-start">
               <div className="mb-6 flex items-center gap-2 border-b border-gray-100 pb-5">
                 <LocationIcon />
                 <h2 className="text-[14px] font-bold uppercase tracking-wide text-[#1a1a1a]">
@@ -689,7 +678,7 @@ export default function OrderTrackingPage() {
                   <p className="text-[14px] font-medium text-gray-600">{shippingAddr.city}</p>
                 )}
                 {order.delivery_note && (
-                  <p className="text-[14px] font-bold text-[#141776]">{order.delivery_note}</p>
+                  <p className="text-brand-blue text-[14px] font-bold">{order.delivery_note}</p>
                 )}
                 {shippingAddr.phone && (
                   <p className="mt-4 border-t border-gray-100 pt-4 text-[13px] text-gray-400">

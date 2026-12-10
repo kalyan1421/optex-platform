@@ -100,7 +100,7 @@ export function useHealthConsent() {
               <p key={i}>{p}</p>
             ))}
           </div>
-          <p className="mt-4 text-[11px] text-gray-400">Version {consent.version}</p>
+          <p className="mt-4 text-[12px] text-gray-400">Version {consent.version}</p>
           {error && <p className="mt-3 text-[13px] text-[#E53935]">{error}</p>}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button

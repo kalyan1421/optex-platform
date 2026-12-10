@@ -49,7 +49,7 @@ const CaretDownIcon = () => (
 
 const TruckIcon = () => (
   <svg
-    className="h-5 w-6 text-[#141776] lg:h-[18px] lg:w-[25px]"
+    className="text-brand-blue h-5 w-6 lg:h-[18px] lg:w-[25px]"
     viewBox="0 0 25 18"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -63,7 +63,7 @@ const TruckIcon = () => (
 
 const DeliveryIcon = () => (
   <svg
-    className="h-5 w-6 text-[#141776] lg:h-[18px] lg:w-[23px]"
+    className="text-brand-blue h-5 w-6 lg:h-[18px] lg:w-[23px]"
     viewBox="0 0 23 18"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -77,7 +77,7 @@ const DeliveryIcon = () => (
 
 const PaymentIcon = () => (
   <svg
-    className="h-4 w-6 text-[#141776] lg:h-[16px] lg:w-[22px]"
+    className="text-brand-blue h-4 w-6 lg:h-[16px] lg:w-[22px]"
     viewBox="0 0 22 16"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -545,7 +545,7 @@ export default function Page() {
         <div className="mx-auto max-w-2xl space-y-5 px-4">
           <TestModeBanner />
           <div className="rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:p-10">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+            <p className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
               Order {placed.order.orderNumber}
             </p>
             <h1 className="text-brand-blue mt-2 text-[26px] font-black leading-tight">
@@ -618,7 +618,7 @@ export default function Page() {
             {/* Section Header */}
             <div className="mb-[36px] flex flex-col gap-[9px]">
               <h1
-                className="text-[#141776]"
+                className="text-brand-blue"
                 style={{
                   fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
@@ -671,7 +671,7 @@ export default function Page() {
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
                         fontFamily: 'var(--font-montserrat), sans-serif',
-                        backgroundColor: activeStep === 1 ? '#141776' : 'transparent',
+                        backgroundColor: activeStep === 1 ? '#2E3192' : 'transparent',
                         color: activeStep === 1 ? '#FFFFFF' : '#767683',
                         border: activeStep === 1 ? 'none' : '2.25px solid #C7C5D4',
                       }}
@@ -681,7 +681,7 @@ export default function Page() {
                     <div className="flex items-center gap-[9px]">
                       <TruckIcon />
                       <h3
-                        className={`${activeStep === 1 ? 'text-[#141776]' : 'text-[#141776]'}`}
+                        className={`${activeStep === 1 ? 'text-brand-blue' : 'text-brand-blue'}`}
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
@@ -709,7 +709,7 @@ export default function Page() {
                           stations.length > 0) && (
                           <fieldset className="flex flex-col gap-[12px]">
                             <legend
-                              className="mb-[12px] text-[18px] text-[#141776]"
+                              className="text-brand-blue mb-[12px] text-[18px]"
                               style={{
                                 fontFamily: 'var(--font-montserrat), sans-serif',
                                 lineHeight: '27px',
@@ -760,8 +760,8 @@ export default function Page() {
                                   key={option.value}
                                   className={`flex cursor-pointer flex-col gap-[4px] rounded-[18px] border p-[18px] transition-colors ${
                                     deliveryOption === option.value
-                                      ? 'border-[#141776] bg-white'
-                                      : 'border-[#C7C5D4] hover:border-[#141776]'
+                                      ? 'border-brand-blue bg-white'
+                                      : 'hover:border-brand-blue border-[#C7C5D4]'
                                   }`}
                                 >
                                   <span className="flex items-center gap-[10px]">
@@ -771,10 +771,10 @@ export default function Page() {
                                       value={option.value}
                                       checked={deliveryOption === option.value}
                                       onChange={() => setDeliveryOption(option.value)}
-                                      className="h-[18px] w-[18px] accent-[#141776]"
+                                      className="accent-brand-blue h-[18px] w-[18px]"
                                     />
                                     <span
-                                      className="text-[16px] text-[#141776]"
+                                      className="text-brand-blue text-[16px]"
                                       style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                     >
                                       {option.title}
@@ -796,7 +796,7 @@ export default function Page() {
                           <div className="flex flex-col gap-[9px]">
                             <label
                               htmlFor="pickup-branch"
-                              className="text-[18px] text-[#141776]"
+                              className="text-brand-blue text-[18px]"
                               style={{
                                 fontFamily: 'var(--font-montserrat), sans-serif',
                                 lineHeight: '27px',
@@ -808,7 +808,7 @@ export default function Page() {
                               id="pickup-branch"
                               value={pickupBranchId}
                               onChange={(e) => setPickupBranchId(e.target.value)}
-                              className="h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] text-[#141776] outline-none focus:border-[#141776]"
+                              className="text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <option value="">Select a branch</option>
@@ -832,7 +832,7 @@ export default function Page() {
                           <div className="flex flex-col gap-[9px]">
                             <label
                               htmlFor="pickup-station"
-                              className="text-[18px] text-[#141776]"
+                              className="text-brand-blue text-[18px]"
                               style={{
                                 fontFamily: 'var(--font-montserrat), sans-serif',
                                 lineHeight: '27px',
@@ -844,7 +844,7 @@ export default function Page() {
                               id="pickup-station"
                               value={pickupStationId}
                               onChange={(e) => setPickupStationId(e.target.value)}
-                              className="h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] text-[#141776] outline-none focus:border-[#141776]"
+                              className="text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <option value="">Select a pickup station</option>
@@ -875,8 +875,8 @@ export default function Page() {
                                 key={addr.id}
                                 className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${
                                   selectedAddressId === addr.id
-                                    ? 'border-[#141776] bg-white'
-                                    : 'border-[#C7C5D4] bg-[#F3F3F6] hover:border-[#141776]'
+                                    ? 'border-brand-blue bg-white'
+                                    : 'hover:border-brand-blue border-[#C7C5D4] bg-[#F3F3F6]'
                                 }`}
                               >
                                 <input
@@ -884,14 +884,14 @@ export default function Page() {
                                   name="savedAddress"
                                   checked={selectedAddressId === addr.id}
                                   onChange={() => selectSavedAddress(addr)}
-                                  className="mt-1 accent-[#141776]"
+                                  className="accent-brand-blue mt-1"
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-2">
                                       {addr.label && (
                                         <span
-                                          className="text-[13px] font-semibold text-[#141776]"
+                                          className="text-brand-blue text-[13px] font-semibold"
                                           style={{
                                             fontFamily: 'var(--font-montserrat), sans-serif',
                                           }}
@@ -901,7 +901,7 @@ export default function Page() {
                                       )}
                                       {addr.is_default && (
                                         <span
-                                          className="rounded-full bg-[#E8E7F5] px-2 py-0.5 text-[11px] font-medium text-[#141776]"
+                                          className="text-brand-blue rounded-full bg-[#E8E7F5] px-2 py-0.5 text-[12px] font-medium"
                                           style={{
                                             fontFamily: 'var(--font-montserrat), sans-serif',
                                           }}
@@ -923,13 +923,13 @@ export default function Page() {
                                     <Link
                                       href={`/profile/addresses?edit=${addr.id}&from=/checkout`}
                                       onClick={(e) => e.stopPropagation()}
-                                      className="shrink-0 text-[12px] font-semibold text-[#141776] hover:underline"
+                                      className="text-brand-blue shrink-0 text-[12px] font-semibold hover:underline"
                                     >
                                       Edit
                                     </Link>
                                   </div>
                                   <p
-                                    className="mt-1 text-[15px] text-[#141776]"
+                                    className="text-brand-blue mt-1 text-[15px]"
                                     style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                   >
                                     {addr.name} &middot; {addr.phone}
@@ -948,12 +948,12 @@ export default function Page() {
                               onClick={startNewAddress}
                               className={`flex items-center rounded-[18px] border border-dashed p-[18px] text-left transition-colors ${
                                 selectedAddressId === null
-                                  ? 'border-[#141776] bg-white'
-                                  : 'border-[#C7C5D4] hover:border-[#141776]'
+                                  ? 'border-brand-blue bg-white'
+                                  : 'hover:border-brand-blue border-[#C7C5D4]'
                               }`}
                             >
                               <span
-                                className="text-[16px] text-[#141776]"
+                                className="text-brand-blue text-[16px]"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 + Add a new address
@@ -973,7 +973,7 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   htmlFor="checkout-firstName"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -989,14 +989,14 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, firstName: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   htmlFor="checkout-lastName"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -1012,7 +1012,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, lastName: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1022,7 +1022,7 @@ export default function Page() {
                             <div className={`flex flex-col gap-[9px] ${isCollect ? 'hidden' : ''}`}>
                               <label
                                 htmlFor="checkout-address"
-                                className="text-[18px] text-[#141776]"
+                                className="text-brand-blue text-[18px]"
                                 style={{
                                   fontFamily: 'var(--font-montserrat), sans-serif',
                                   lineHeight: '27px',
@@ -1038,7 +1038,7 @@ export default function Page() {
                                 onChange={(e) =>
                                   setShipping((s) => ({ ...s, address: e.target.value }))
                                 }
-                                className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               />
                             </div>
@@ -1050,7 +1050,7 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   htmlFor="checkout-city"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -1066,14 +1066,14 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, city: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   htmlFor="checkout-postal"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -1089,7 +1089,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, postal: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1106,7 +1106,7 @@ export default function Page() {
                               <div className="flex flex-col gap-[9px]">
                                 <label
                                   htmlFor="checkout-phone"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -1122,7 +1122,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, phone: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1131,7 +1131,7 @@ export default function Page() {
                               >
                                 <label
                                   htmlFor="checkout-county"
-                                  className="text-[18px] text-[#141776]"
+                                  className="text-brand-blue text-[18px]"
                                   style={{
                                     fontFamily: 'var(--font-montserrat), sans-serif',
                                     lineHeight: '27px',
@@ -1145,7 +1145,7 @@ export default function Page() {
                                   onChange={(e) =>
                                     setShipping((s) => ({ ...s, county: e.target.value }))
                                   }
-                                  className="h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors focus:border-[#141776] focus:bg-white"
+                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 >
                                   <option value="">Select county</option>
@@ -1159,14 +1159,14 @@ export default function Page() {
                             </div>
 
                             <label
-                              className={`flex items-center gap-[9px] text-[15px] text-[#141776] ${isCollect ? 'hidden' : ''}`}
+                              className={`text-brand-blue flex items-center gap-[9px] text-[15px] ${isCollect ? 'hidden' : ''}`}
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <input
                                 type="checkbox"
                                 checked={saveAddress}
                                 onChange={(e) => setSaveAddress(e.target.checked)}
-                                className="h-[18px] w-[18px] accent-[#141776]"
+                                className="accent-brand-blue h-[18px] w-[18px]"
                               />
                               Save this address for next time
                             </label>
@@ -1177,7 +1177,7 @@ export default function Page() {
                         <div className="pt-[9px]">
                           <button
                             onClick={() => setActiveStep(2)}
-                            className="h-[54px] rounded-full bg-[#141776] px-[36px] text-[18px] text-white transition-colors hover:bg-black"
+                            className="bg-brand-blue h-[54px] rounded-full px-[36px] text-[18px] text-white transition-colors hover:bg-black"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
                               lineHeight: '27px',
@@ -1220,7 +1220,7 @@ export default function Page() {
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
                         fontFamily: 'var(--font-montserrat), sans-serif',
-                        backgroundColor: activeStep === 2 ? '#141776' : 'transparent',
+                        backgroundColor: activeStep === 2 ? '#2E3192' : 'transparent',
                         color: activeStep === 2 ? '#FFFFFF' : '#767683',
                         border: activeStep === 2 ? 'none' : '2.25px solid #C7C5D4',
                       }}
@@ -1230,7 +1230,7 @@ export default function Page() {
                     <div className="flex items-center gap-[9px]">
                       <DeliveryIcon />
                       <h3
-                        className={`text-[#141776]`}
+                        className={`text-brand-blue`}
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
@@ -1257,18 +1257,18 @@ export default function Page() {
                                 ? 'Pickup station collection'
                                 : 'Standard delivery'
                           }
-                          className="flex cursor-pointer items-start gap-4 rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] p-[18px] transition-colors focus-within:border-[#141776] focus-within:bg-white"
+                          className="focus-within:border-brand-blue flex cursor-pointer items-start gap-4 rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] p-[18px] transition-colors focus-within:bg-white"
                         >
                           <input
                             type="radio"
                             name="delivery"
                             defaultChecked
-                            className="mt-1 accent-[#141776]"
+                            className="accent-brand-blue mt-1"
                             readOnly
                           />
                           <div>
                             <p
-                              className="text-[18px] text-[#141776]"
+                              className="text-brand-blue text-[18px]"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               {isPickup
@@ -1308,11 +1308,11 @@ export default function Page() {
                               checked={deliveryQuote.sameDay}
                               disabled={!deliveryQuote.sameDayOffered}
                               onChange={(e) => setSameDay(e.target.checked)}
-                              className="mt-1 h-[18px] w-[18px] accent-[#141776]"
+                              className="accent-brand-blue mt-1 h-[18px] w-[18px]"
                             />
                             <span>
                               <span
-                                className="block text-[18px] text-[#141776]"
+                                className="text-brand-blue block text-[18px]"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 {`Same-day delivery — +KES ${formatKesNumber(
@@ -1335,7 +1335,7 @@ export default function Page() {
                         <div className="pt-[9px]">
                           <button
                             onClick={() => setActiveStep(3)}
-                            className="h-[54px] rounded-full bg-[#141776] px-[36px] text-[18px] text-white transition-colors hover:bg-black"
+                            className="bg-brand-blue h-[54px] rounded-full px-[36px] text-[18px] text-white transition-colors hover:bg-black"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
                               lineHeight: '27px',
@@ -1378,7 +1378,7 @@ export default function Page() {
                       className={`flex h-[36px] w-[36px] items-center justify-center rounded-full text-[18px]`}
                       style={{
                         fontFamily: 'var(--font-montserrat), sans-serif',
-                        backgroundColor: activeStep === 3 ? '#141776' : 'transparent',
+                        backgroundColor: activeStep === 3 ? '#2E3192' : 'transparent',
                         color: activeStep === 3 ? '#FFFFFF' : '#767683',
                         border: activeStep === 3 ? 'none' : '2.25px solid #C7C5D4',
                       }}
@@ -1388,7 +1388,7 @@ export default function Page() {
                     <div className="flex items-center gap-[9px]">
                       <PaymentIcon />
                       <h3
-                        className={`text-[#141776]`}
+                        className={`text-brand-blue`}
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
@@ -1411,7 +1411,7 @@ export default function Page() {
                           <label
                             aria-label={pm.label}
                             key={pm.id}
-                            className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${paymentMethod === pm.value ? 'border-[#141776] bg-white' : 'border-[#C7C5D4] bg-[#F3F3F6] hover:border-[#141776]'}`}
+                            className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-[18px] transition-colors ${paymentMethod === pm.value ? 'border-brand-blue bg-white' : 'hover:border-brand-blue border-[#C7C5D4] bg-[#F3F3F6]'}`}
                           >
                             <input
                               type="radio"
@@ -1422,11 +1422,11 @@ export default function Page() {
                                 setPaymentMethod(pm.value);
                                 setMethodTouched(true);
                               }}
-                              className="mt-1 accent-[#141776]"
+                              className="accent-brand-blue mt-1"
                             />
                             <div>
                               <p
-                                className="text-[18px] text-[#141776]"
+                                className="text-brand-blue text-[18px]"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               >
                                 {pm.label}
@@ -1460,7 +1460,7 @@ export default function Page() {
               }}
             >
               <h2
-                className="text-[#141776]"
+                className="text-brand-blue"
                 style={{
                   fontFamily: 'var(--font-poppins), sans-serif',
                   fontWeight: 700,
@@ -1503,7 +1503,7 @@ export default function Page() {
                                 style={{
                                   fontFamily: 'var(--font-montserrat), sans-serif',
                                   fontWeight: 400,
-                                  fontSize: '11px',
+                                  fontSize: '12px',
                                   letterSpacing: '1px',
                                 }}
                               >
@@ -1565,7 +1565,7 @@ export default function Page() {
                     Subtotal
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -1612,10 +1612,10 @@ export default function Page() {
                       lineHeight: '27px',
                     }}
                   >
-                    Shipping
+                    Delivery
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -1636,10 +1636,10 @@ export default function Page() {
                       lineHeight: '27px',
                     }}
                   >
-                    Estimated Tax
+                    VAT (16%)
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontWeight: 400,
@@ -1654,7 +1654,7 @@ export default function Page() {
 
               <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-[27px]">
                 <span
-                  className="text-[#141776]"
+                  className="text-brand-blue"
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 700,
@@ -1665,7 +1665,7 @@ export default function Page() {
                   Total
                 </span>
                 <div
-                  className="flex items-baseline gap-[6px] text-[#141776]"
+                  className="text-brand-blue flex items-baseline gap-[6px]"
                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                 >
                   <span style={{ fontWeight: 700, fontSize: '18px', lineHeight: '37.8px' }}>
@@ -1680,7 +1680,7 @@ export default function Page() {
               <button
                 onClick={handlePlaceOrder}
                 disabled={loading || items.length === 0}
-                className="flex h-[78px] w-full items-center justify-center gap-[9px] rounded-[11248px] bg-[#B51A13] text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="bg-brand-blue hover:bg-brand-blue-deep flex h-[78px] w-full items-center justify-center gap-[9px] rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
                   fontFamily: 'var(--font-montserrat), sans-serif',
                   fontWeight: 400,

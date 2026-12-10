@@ -264,18 +264,18 @@ export default function Navbar() {
           <button
             aria-label="Search"
             onClick={openSearch}
-            className="text-brand-blue flex p-1.5 transition-opacity hover:opacity-70"
+            className="text-brand-blue -m-1 flex p-2.5 transition-opacity hover:opacity-70"
           >
             <SearchNavIcon />
           </button>
           <Link
             href="/cart"
             aria-label="Cart"
-            className="text-brand-blue relative flex p-1.5 transition-opacity hover:opacity-70"
+            className="text-brand-blue relative -m-1 flex p-2.5 transition-opacity hover:opacity-70"
           >
             <CartIcon />
             {cartCount > 0 && (
-              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E53935] px-1 text-[10px] font-bold text-white ring-2 ring-white">
+              <span className="bg-danger absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[12px] font-bold text-white ring-2 ring-white">
                 {cartCount > 9 ? '9+' : cartCount}
               </span>
             )}
@@ -284,11 +284,11 @@ export default function Navbar() {
             <Link
               href="/notifications"
               aria-label="Notifications"
-              className="text-brand-blue relative flex p-1.5 transition-opacity hover:opacity-70"
+              className="text-brand-blue relative -m-1 flex p-2.5 transition-opacity hover:opacity-70"
             >
               <BellIcon />
               {unreadCount > 0 && (
-                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E53935] px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                <span className="bg-danger absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[12px] font-bold text-white ring-2 ring-white">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -297,7 +297,7 @@ export default function Navbar() {
           <Link
             href="/profile"
             aria-label="Profile"
-            className="text-brand-blue flex p-1.5 transition-opacity hover:opacity-70"
+            className="text-brand-blue -m-1 flex p-2.5 transition-opacity hover:opacity-70"
           >
             <UserIcon />
           </Link>
@@ -305,7 +305,7 @@ export default function Navbar() {
             Book Appointment
           </Link>
           <button
-            className="text-brand-blue p-2 lg:hidden"
+            className="text-brand-blue -m-0.5 p-2.5 lg:hidden"
             aria-label="Toggle menu"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >

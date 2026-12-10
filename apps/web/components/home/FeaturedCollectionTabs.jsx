@@ -2,10 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
-import { getProductImageUrl } from '@/lib/product-image';
-import WishlistToggle from '@/components/wishlist/WishlistToggle';
-import { formatKesNumber } from '@optex/ui/lib/format';
+import ProductCard from '@/components/product/ProductCard';
 
 const UI_CATEGORIES = [
   {
@@ -90,7 +87,7 @@ export default function FeaturedCollectionTabs({ products, categories }) {
                   style={{
                     fontFamily: 'var(--font-poppins), sans-serif',
                     fontWeight: 600,
-                    fontSize: 'clamp(11px, 2.8vw, 14px)',
+                    fontSize: 'clamp(12px, 3.4vw, 14px)',
                     lineHeight: '1.2',
                   }}
                 >
@@ -104,99 +101,13 @@ export default function FeaturedCollectionTabs({ products, categories }) {
 
       {/* Product Grid */}
       {activeProducts.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:w-[1143px] xl:grid-cols-4 xl:gap-[24px]">
-          {activeProducts.map((product, index) => (
-            <div
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 xl:w-[1143px] xl:grid-cols-4 xl:gap-[24px]">
+          {activeProducts.map((product) => (
+            <ProductCard
               key={product.id}
-              className="hover:border-brand-blue/50 group flex flex-col gap-3 bg-[#FFFFFF] p-3 transition-colors transition-transform duration-500 hover:-translate-y-1 xl:h-[377px] xl:w-[267.75px] xl:gap-[16px] xl:px-[13px] xl:pb-[1px] xl:pt-[13px]"
-              style={{
-                borderRadius: '32px',
-                border: '1px solid #D4D4D4',
-                borderTop: '1px solid #D4D4D4',
-                boxShadow: '0px 1px 3px 0px rgba(0,0,0,0.1), 0px 1px 2px -1px rgba(0,0,0,0.1)',
-              }}
-            >
-              <div
-                className="relative aspect-square w-full overflow-hidden bg-[#F9F9F9] xl:h-[241.75px] xl:w-[241.75px]"
-                style={{ borderRadius: '24px' }}
-              >
-                {/* Price Tag */}
-                <div
-                  className="absolute right-3 top-3 z-10 flex h-[40px] w-[81px] items-center justify-center bg-[#FFFFFFE5] xl:left-[156.98px] xl:right-auto xl:top-[16px]"
-                  style={{ borderRadius: '33554400px' }}
-                >
-                  <div className="flex items-baseline gap-[2px]">
-                    <span
-                      className="text-brand-blue"
-                      style={{
-                        fontFamily: 'var(--font-poppins), sans-serif',
-                        fontWeight: 700,
-                        fontSize: '8px',
-                      }}
-                    >
-                      KES
-                    </span>
-                    <span
-                      className="text-brand-blue"
-                      style={{
-                        fontFamily: 'var(--font-poppins), sans-serif',
-                        fontWeight: 700,
-                        fontSize: '16px',
-                      }}
-                    >
-                      {formatKesNumber(product.price_kes, { precise: false })}
-                    </span>
-                  </div>
-                </div>
-                <WishlistToggle
-                  productId={product.id}
-                  className="absolute left-[12px] top-[12px] z-10"
-                />
-                {/* Image */}
-                <Link
-                  href={`/product/${product.slug}`}
-                  className="relative block h-full w-full cursor-pointer"
-                >
-                  <Image
-                    src={getProductImageUrl(product, undefined, '400')}
-                    alt={product.name}
-                    fill
-                    sizes="(min-width: 1280px) 242px, (min-width: 640px) 45vw, 90vw"
-                    className="object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
-                    style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
-                  />
-                </Link>
-              </div>
-              <Link
-                href={`/product/${product.slug}`}
-                className="flex flex-col gap-1 xl:h-[55px] xl:w-[241.75px] xl:gap-[4px] xl:px-[12px]"
-              >
-                <p
-                  className="uppercase text-[#717182]"
-                  style={{
-                    fontFamily: 'var(--font-montserrat), sans-serif',
-                    fontWeight: 400,
-                    fontSize: '12px',
-                    lineHeight: '18px',
-                    letterSpacing: '1px',
-                  }}
-                >
-                  {product.brand || '—'}
-                </p>
-                <h3
-                  className="group-hover:text-brand-blue truncate text-[#000000] transition-colors"
-                  style={{
-                    fontFamily: 'var(--font-poppins), sans-serif',
-                    fontWeight: 600,
-                    fontSize: '22px',
-                    lineHeight: '33px',
-                    letterSpacing: '-0.32px',
-                  }}
-                >
-                  {product.name}
-                </h3>
-              </Link>
-            </div>
+              product={product}
+              sizes="(min-width: 1280px) 268px, (min-width: 640px) 45vw, 46vw"
+            />
           ))}
         </div>
       ) : (

@@ -84,13 +84,10 @@ test('a signed-in customer books an appointment end to end', async ({ page }) =>
       .getByText(/Sun (\d{2}:\d{2}–\d{2}:\d{2}|closed)/)
       .first(),
   ).toBeVisible();
-  // The branch cards are plain buttons with no accessible name beyond their
-  // content, so the first one is the reliable target; which branch the seed
-  // produced doesn't matter to this test. Scoped to <main> — the floating
-  // CompareTray widget (a sibling, not a descendant — see MainLayout.jsx) can
-  // leave its own buttons on the page from earlier browsing in the same
-  // storage state, and `getByRole('button')` unscoped would happily match those.
-  await page.locator('main').getByRole('button').first().click();
+  // The first branch card; which branch the seed produced doesn't matter to
+  // this test. By test id: the step now opens with a search box and a "Near
+  // me" button, so "the first button in <main>" is no longer a branch.
+  await page.getByTestId('booking-branch').first().click();
 
   // ── Step 2: type (leave the pre-selected default), date + time ──
   await expect(page.getByText('Appointment Type', { exact: true })).toBeVisible();
@@ -129,7 +126,7 @@ test('cannot continue past step 2 without picking a date and time', async ({ pag
   await signUpFreshAccount(page);
   await page.goto('/appointments');
 
-  await page.locator('main').getByRole('button').first().click();
+  await page.getByTestId('booking-branch').first().click();
   await expect(page.getByText('Appointment Type', { exact: true })).toBeVisible();
 
   // Nothing picked yet — the wizard must refuse to advance rather than

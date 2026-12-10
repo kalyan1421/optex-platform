@@ -26,7 +26,7 @@ const FONT = { fontFamily: 'var(--font-montserrat), sans-serif' };
 
 function StepTitle({ n, children }) {
   return (
-    <p className="mb-[10px] text-[15px] font-semibold text-[#141776]" style={FONT}>
+    <p className="text-brand-blue mb-[10px] text-[15px] font-semibold" style={FONT}>
       <span className="bg-brand-blue mr-[8px] inline-flex h-[22px] w-[22px] items-center justify-center rounded-full text-[12px] text-white">
         {n}
       </span>
@@ -163,7 +163,7 @@ export default function LensConfigurator({ onChange, initial = null }) {
 
   const card = (selected) =>
     `flex cursor-pointer items-start gap-[10px] rounded-[14px] border p-[12px] transition-colors ${
-      selected ? 'border-[#141776] bg-[#141776]/5' : 'border-[#D4D4D4] hover:border-[#141776]'
+      selected ? 'border-brand-blue bg-brand-blue/5' : 'border-[#D4D4D4] hover:border-brand-blue'
     }`;
 
   return (
@@ -189,10 +189,10 @@ export default function LensConfigurator({ onChange, initial = null }) {
                 setVisionId(o.id);
                 setRxMode('');
               }}
-              className="mt-[3px] h-[16px] w-[16px] accent-[#141776]"
+              className="accent-brand-blue mt-[3px] h-[16px] w-[16px]"
             />
             <span className="flex-1" style={FONT}>
-              <span className="flex justify-between gap-2 text-[14px] font-semibold text-[#141776]">
+              <span className="text-brand-blue flex justify-between gap-2 text-[14px] font-semibold">
                 <span>{o.name}</span>
                 <span className="whitespace-nowrap">{optionPrice(o.priceKes)}</span>
               </span>
@@ -216,10 +216,10 @@ export default function LensConfigurator({ onChange, initial = null }) {
                   type="checkbox"
                   checked={coatingIds.includes(o.id)}
                   onChange={() => toggleCoating(o.id)}
-                  className="mt-[3px] h-[16px] w-[16px] accent-[#141776]"
+                  className="accent-brand-blue mt-[3px] h-[16px] w-[16px]"
                 />
                 <span className="flex-1" style={FONT}>
-                  <span className="flex justify-between gap-2 text-[14px] font-semibold text-[#141776]">
+                  <span className="text-brand-blue flex justify-between gap-2 text-[14px] font-semibold">
                     <span>{o.name}</span>
                     <span className="whitespace-nowrap">{optionPrice(o.priceKes)}</span>
                   </span>
@@ -249,9 +249,9 @@ export default function LensConfigurator({ onChange, initial = null }) {
                     setRxMode('saved');
                     setPrescriptionId(prescriptions[0]?.id ?? '');
                   }}
-                  className="mt-[3px] h-[16px] w-[16px] accent-[#141776]"
+                  className="accent-brand-blue mt-[3px] h-[16px] w-[16px]"
                 />
-                <span className="flex-1 text-[14px] text-[#141776]">
+                <span className="text-brand-blue flex-1 text-[14px]">
                   Use a saved prescription
                   {rxMode === 'saved' && (
                     <select
@@ -285,9 +285,9 @@ export default function LensConfigurator({ onChange, initial = null }) {
                   setRxMode('upload');
                   setPrescriptionId('');
                 }}
-                className="mt-[3px] h-[16px] w-[16px] accent-[#141776]"
+                className="accent-brand-blue mt-[3px] h-[16px] w-[16px]"
               />
-              <span className="flex-1 text-[14px] text-[#141776]">
+              <span className="text-brand-blue flex-1 text-[14px]">
                 Upload a prescription now
                 {rxMode === 'upload' &&
                   (user ? (
@@ -325,9 +325,9 @@ export default function LensConfigurator({ onChange, initial = null }) {
                   setRxMode('later');
                   setPrescriptionId('');
                 }}
-                className="mt-[3px] h-[16px] w-[16px] accent-[#141776]"
+                className="accent-brand-blue mt-[3px] h-[16px] w-[16px]"
               />
-              <span className="flex-1 text-[14px] text-[#141776]">
+              <span className="text-brand-blue flex-1 text-[14px]">
                 I&apos;ll send it later
                 <span className="mt-[2px] block text-[12px] text-[#464652]">
                   We&apos;ll contact you for it before your lenses are made.

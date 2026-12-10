@@ -28,7 +28,7 @@ const TrashIcon = () => (
 
 const ShieldCheckIcon = () => (
   <svg
-    className="h-6 w-5 text-[#141776] lg:h-[20px] lg:w-[16px]"
+    className="text-brand-blue h-6 w-5 lg:h-[20px] lg:w-[16px]"
     viewBox="0 0 16 20"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -42,7 +42,7 @@ const ShieldCheckIcon = () => (
 
 const ArrowRotateIcon = () => (
   <svg
-    className="h-6 w-5 text-[#141776] lg:h-[21px] lg:w-[18px]"
+    className="text-brand-blue h-6 w-5 lg:h-[21px] lg:w-[18px]"
     viewBox="0 0 18 21"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -207,7 +207,7 @@ const Cart = () => {
             {/* Header */}
             <div className="mb-[27px] flex flex-col gap-[9px]">
               <h1
-                className="m-0 text-[#141776]"
+                className="text-brand-blue m-0"
                 style={{
                   fontFamily: 'var(--font-poppins), sans-serif',
                   fontSize: '36px',
@@ -242,7 +242,7 @@ const Cart = () => {
                     {brokenImages[item.id] ? (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-gray-400">
                         <ImageOffIcon />
-                        <span className="text-[11px] font-medium">Image unavailable</span>
+                        <span className="text-[12px] font-medium">Image unavailable</span>
                       </div>
                     ) : (
                       <Image
@@ -279,7 +279,7 @@ const Cart = () => {
                             </p>
                           )}
                           <h3
-                            className="m-0 text-[#141776]"
+                            className="text-brand-blue m-0"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: 'clamp(20px, 5.4vw, 27px)',
@@ -292,7 +292,7 @@ const Cart = () => {
                         </div>
                         <div className="flex shrink-0 items-end gap-1 whitespace-nowrap">
                           <span
-                            className="mb-[3px] text-[#141776]"
+                            className="text-brand-blue mb-[3px]"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: '12px',
@@ -303,7 +303,7 @@ const Cart = () => {
                             KES
                           </span>
                           <span
-                            className="text-[#141776]"
+                            className="text-brand-blue"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
                               fontSize: '27px',
@@ -344,7 +344,7 @@ const Cart = () => {
                       <div className="box-border flex h-[47.25px] w-[137.25px] items-center justify-between rounded-[11248px] border-[1.13px] border-[rgba(199,197,212,0.2)] bg-[#F3F3F6] px-[9px] py-[4.5px]">
                         <button
                           onClick={() => updateQuantity(item.id, -1)}
-                          className="flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 text-[#141776] transition-colors hover:bg-[#141776]/10"
+                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors"
                           aria-label={`Decrease quantity for ${item.title}`}
                         >
                           <svg
@@ -354,11 +354,11 @@ const Cart = () => {
                             fill="none"
                             xmlns="http://www.w3.org/2000/svg"
                           >
-                            <rect width="11.8125" height="1.6875" fill="#141776" />
+                            <rect width="11.8125" height="1.6875" fill="#2E3192" />
                           </svg>
                         </button>
                         <span
-                          className="text-center text-[#141776]"
+                          className="text-brand-blue text-center"
                           style={{
                             fontFamily: 'var(--font-montserrat), sans-serif',
                             fontSize: '18px',
@@ -370,7 +370,7 @@ const Cart = () => {
                         </span>
                         <button
                           onClick={() => updateQuantity(item.id, 1)}
-                          className="flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 text-[#141776] transition-colors hover:bg-[#141776]/10"
+                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors"
                           aria-label={`Increase quantity for ${item.title}`}
                         >
                           <svg
@@ -384,7 +384,7 @@ const Cart = () => {
                               fillRule="evenodd"
                               clipRule="evenodd"
                               d="M6.84375 0.09375H5.15625V5.15625H0.09375V6.84375H5.15625V11.9062H6.84375V6.84375H11.9062V5.15625H6.84375V0.09375Z"
-                              fill="#141776"
+                              fill="#2E3192"
                             />
                           </svg>
                         </button>
@@ -421,7 +421,7 @@ const Cart = () => {
                 className="mt-[27px] box-border flex w-full flex-col gap-[13.5px] rounded-[36px] border-[1.13px] border-dashed border-[#C7C5D4] bg-white px-[27px] pb-[27px] pt-[25.88px]"
               >
                 <span
-                  className="text-[#141776]"
+                  className="text-brand-blue"
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '15.75px',
@@ -467,7 +467,7 @@ const Cart = () => {
                       <button
                         onClick={applyPromo}
                         disabled={promoLoading}
-                        className="hover:bg-brand-blue box-border flex h-[56.25px] w-full shrink-0 items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:opacity-60 sm:w-[122.56px]"
+                        className="hover:bg-brand-blue-deep bg-brand-blue box-border flex h-[56.25px] w-full shrink-0 items-center justify-center rounded-[11248px] text-white transition-colors disabled:opacity-60 sm:w-[122.56px]"
                         style={{
                           fontFamily: 'var(--font-montserrat), sans-serif',
                           fontSize: '18px',
@@ -491,7 +491,7 @@ const Cart = () => {
           <div className="w-full shrink-0 lg:w-[450px]">
             <div className="box-border flex flex-col gap-[28px] rounded-[28px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white p-5 sm:gap-[36px] sm:rounded-[36px] sm:p-[36px]">
               <h2
-                className="m-0 text-[#141776]"
+                className="text-brand-blue m-0"
                 style={{
                   fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '27px',
@@ -516,7 +516,7 @@ const Cart = () => {
                     Subtotal
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
@@ -537,10 +537,10 @@ const Cart = () => {
                       fontWeight: 400,
                     }}
                   >
-                    Estimated Shipping
+                    Delivery
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
@@ -590,10 +590,10 @@ const Cart = () => {
                       fontWeight: 400,
                     }}
                   >
-                    Estimated Tax
+                    VAT (16%)
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
@@ -634,7 +634,7 @@ const Cart = () => {
 
               <div className="flex items-center justify-between">
                 <span
-                  className="text-[#141776]"
+                  className="text-brand-blue"
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '27px',
@@ -646,7 +646,7 @@ const Cart = () => {
                 </span>
                 <div className="flex items-end gap-1">
                   <span
-                    className="mb-[4px] text-[#141776]"
+                    className="text-brand-blue mb-[4px]"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '18px',
@@ -657,7 +657,7 @@ const Cart = () => {
                     KES
                   </span>
                   <span
-                    className="text-[#141776]"
+                    className="text-brand-blue"
                     style={{
                       fontFamily: 'var(--font-montserrat), sans-serif',
                       fontSize: '27px',
@@ -672,7 +672,7 @@ const Cart = () => {
 
               <Link
                 href="/checkout"
-                className="box-border flex h-[60px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-[11248px] bg-[#B51A13] px-6 text-white transition-colors hover:bg-red-800 sm:h-[76px] sm:gap-[13.5px]"
+                className="bg-brand-blue hover:bg-brand-blue-deep box-border flex h-[60px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-[11248px] px-6 text-white transition-colors sm:h-[76px] sm:gap-[13.5px]"
               >
                 <span
                   className="text-[17px] leading-[26px] sm:text-[20.25px] sm:leading-[30.38px]"
@@ -696,7 +696,7 @@ const Cart = () => {
 
               <div className="flex flex-col gap-[18px]">
                 <div className="flex items-center gap-[13.5px]">
-                  <div className="text-[#141776]">
+                  <div className="text-brand-blue">
                     <ShieldCheckIcon />
                   </div>
                   <span
@@ -712,9 +712,9 @@ const Cart = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">
-                  <div className="text-[#141776]">
+                  <div className="text-brand-blue">
                     <svg
-                      className="h-5 w-6 text-[#141776] lg:h-[18px] lg:w-[25px]"
+                      className="text-brand-blue h-5 w-6 lg:h-[18px] lg:w-[25px]"
                       viewBox="0 0 25 18"
                       fill="none"
                       xmlns="http://www.w3.org/2000/svg"
@@ -741,7 +741,7 @@ const Cart = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">
-                  <div className="text-[#141776]">
+                  <div className="text-brand-blue">
                     <ArrowRotateIcon />
                   </div>
                   <span

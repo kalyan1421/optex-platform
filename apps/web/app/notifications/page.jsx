@@ -284,7 +284,7 @@ export default function NotificationsPage() {
                     )}
                   </div>
                   <p className="font-inter mt-1 text-[13px] text-[#717182]">{item.body}</p>
-                  <p className="font-inter mt-2 text-[11px] uppercase tracking-wide text-[#A3A3A3]">
+                  <p className="font-inter mt-2 text-[12px] uppercase tracking-wide text-[#A3A3A3]">
                     {relativeTime(item.createdAt)}
                   </p>
                 </div>

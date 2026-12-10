@@ -141,7 +141,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
         type="button"
         onClick={() => setOpen(true)}
         className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border border-[#C7C5D4] font-bold uppercase tracking-wider text-[#464652] transition-colors hover:border-[#E53935] hover:text-[#E53935] ${
-          compact ? 'px-3 py-1.5 text-[10px]' : 'px-5 py-2.5 text-[12px]'
+          compact ? 'px-3 py-1.5 text-[12px]' : 'px-5 py-2.5 text-[12px]'
         }`}
       >
         Request cancellation
@@ -151,7 +151,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-[480px] rounded-[24px] bg-white p-6 shadow-2xl">
             <h2
-              className="m-0 mb-2 text-[#141776]"
+              className="text-brand-blue m-0 mb-2"
               style={{
                 fontFamily: 'var(--font-poppins), sans-serif',
                 fontSize: '22px',
@@ -237,7 +237,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
                 type="button"
                 onClick={submit}
                 disabled={submitting || !reasonCode}
-                className="hover:bg-brand-blue rounded-full bg-[#141776] px-5 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60"
+                className="hover:bg-brand-blue-deep bg-brand-blue rounded-full px-5 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60"
               >
                 {submitting ? 'Sending…' : 'Send request'}
               </button>

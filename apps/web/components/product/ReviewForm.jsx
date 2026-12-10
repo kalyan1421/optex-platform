@@ -73,7 +73,10 @@ export default function ReviewForm({ productId }) {
   }
 
   return (
-    <div className="rounded-[24px] border border-[#e5e7eb] bg-white p-6 shadow-sm sm:p-8">
+    <div
+      id="write-review"
+      className="scroll-mt-28 rounded-[24px] border border-[#e5e7eb] bg-white p-5 shadow-sm sm:p-8"
+    >
       <h3 className="mb-6 text-[20px] font-black text-gray-900">Write a Review</h3>
 
       {authLoading ? (
@@ -182,7 +185,7 @@ export default function ReviewForm({ productId }) {
               disabled={submitting}
               className="focus:border-brand-blue w-full resize-none rounded-[14px] border border-gray-200 bg-[#fdfdfd] px-4 py-3 text-[14px] text-gray-900 outline-none transition-all duration-300 placeholder:text-gray-400 hover:border-gray-300 focus:shadow-sm disabled:opacity-60"
             />
-            <p id="review-body-count" className="mt-1 text-right text-[11px] text-gray-400">
+            <p id="review-body-count" className="mt-1 text-right text-[12px] text-gray-400">
               {body.length} chars — 10 minimum
             </p>
           </div>

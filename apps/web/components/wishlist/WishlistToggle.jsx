@@ -12,7 +12,12 @@ import { useWishlist } from '@/context/WishlistContext';
  * A signed-out click redirects to login with a return path back to the
  * current page (R5) — the click itself is never silently dropped.
  */
-export default function WishlistToggle({ productId, variant = 'icon', className = '' }) {
+export default function WishlistToggle({
+  productId,
+  productName,
+  variant = 'icon',
+  className = '',
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { isSaved, toggle } = useWishlist();
@@ -37,7 +42,16 @@ export default function WishlistToggle({ productId, variant = 'icon', className 
     }
   }
 
-  const label = active ? 'Remove from wishlist' : 'Save to wishlist';
+  // A card names its product: a page with several hearts (a product page with
+  // Similar Products, any grid) otherwise has a row of identical "Save to
+  // wishlist" buttons that a screen reader cannot tell apart.
+  const label = productName
+    ? active
+      ? `Remove ${productName} from wishlist`
+      : `Save ${productName} to wishlist`
+    : active
+      ? 'Remove from wishlist'
+      : 'Save to wishlist';
 
   const heart = (
     <svg

@@ -215,7 +215,7 @@ const Login = () => {
               </label>
               <Link
                 href="/forgot-password"
-                className="text-[#141776] hover:underline"
+                className="text-brand-blue hover:underline"
                 style={{
                   fontFamily: 'var(--font-montserrat), sans-serif',
                   fontSize: '13.5px',
@@ -259,7 +259,7 @@ const Login = () => {
           <button
             type="submit"
             disabled={loading}
-            className="hover:bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            className="hover:bg-brand-blue-deep bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '15.75px',
@@ -286,7 +286,7 @@ const Login = () => {
         </p>
         <Link
           href="/signup"
-          className="text-[#141776] hover:underline"
+          className="text-brand-blue hover:underline"
           style={{
             fontFamily: 'var(--font-montserrat), sans-serif',
             fontSize: '15.75px',

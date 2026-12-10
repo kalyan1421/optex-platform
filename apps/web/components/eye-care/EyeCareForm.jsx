@@ -758,7 +758,7 @@ export default function EyeCareForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-[16px] flex h-[54px] w-full items-center justify-center rounded-full bg-[#B51A13] transition-colors hover:bg-[#8e140f] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B51A13]/40 disabled:cursor-not-allowed disabled:opacity-60"
+          className="bg-brand-blue hover:bg-brand-blue-deep focus-visible:ring-brand-blue/40 mt-[16px] flex h-[54px] w-full items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="font-poppins text-center text-[20.25px] font-semibold leading-[30.38px] text-white">
             {submitting ? 'Submitting…' : 'Submit my eye record'}

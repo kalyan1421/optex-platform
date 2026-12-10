@@ -91,13 +91,13 @@ export default function PrescriptionDetailPage() {
               </div>
               <dl className="mb-6 grid gap-3 text-[14px] sm:grid-cols-3">
                 <div>
-                  <dt className="text-[11px] font-bold uppercase tracking-wide text-gray-400">
+                  <dt className="text-[12px] font-bold uppercase tracking-wide text-gray-400">
                     Binocular PD
                   </dt>
                   <dd>{rx.pd ? `${formatPlain(rx.pd, 1)} mm` : '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-bold uppercase tracking-wide text-gray-400">
+                  <dt className="text-[12px] font-bold uppercase tracking-wide text-gray-400">
                     Visual acuity (R / L)
                   </dt>
                   <dd>
@@ -107,7 +107,7 @@ export default function PrescriptionDetailPage() {
               </dl>
               {rx.recommendations && (
                 <div className="mb-6">
-                  <h2 className="mb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400">
+                  <h2 className="mb-1 text-[12px] font-bold uppercase tracking-wide text-gray-400">
                     Recommendations
                   </h2>
                   <p className="whitespace-pre-wrap text-[14px] text-gray-700">

@@ -11,6 +11,14 @@
   --color-brand-blue: #2e3192;
   --color-brand-red: #e53935;
   --color-brand-dark: #1a1a2e;
+  /* Phone audit 2026-12-10 (docs/PHONE-UX-AUDIT-2026-12-10.md). One navy:
+   * the older #141776 is gone; hover on a navy fill goes one step deeper.
+   * Red (brand-red) is for sale marks and alerts, not primary actions. */
+  --color-brand-blue-deep: #1f2270;
+  --color-ink-secondary: #464652; /* 9.3:1 on white */
+  --color-ink-muted: #5f6070; /* 6.2:1 on white, 5.7:1 on #F4F6F8 */
+  --color-danger: #c62828; /* small white text on it: 5.6:1 */
+  --color-line: #e5e7eb;
 
   /* ── Fonts ──────────────────────────────────────────────────────────────
    * Two self-hosted families via next/font (app/layout.jsx sets --nf-*):

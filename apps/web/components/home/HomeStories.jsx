@@ -43,7 +43,7 @@ function StoryText({ kicker, title, body, cta, href, accent }) {
       </p>
       <Link
         href={href}
-        className="bg-brand-blue flex h-[43px] items-center justify-center rounded-[36px] px-6 text-[16px] font-bold text-white transition-colors hover:bg-blue-800 lg:text-[18px]"
+        className="bg-brand-blue flex h-11 items-center justify-center rounded-[36px] px-6 text-[16px] font-bold text-white transition-colors hover:bg-blue-800 lg:text-[18px]"
         style={poppins}
       >
         {cta}
@@ -270,7 +270,7 @@ export function TryOnStory({ frame }) {
           <span className="absolute bottom-4 left-4 h-10 w-10 rounded-bl-[14px] border-b-4 border-l-4 border-[#C1272D]" />
           <span className="absolute bottom-4 right-4 h-10 w-10 rounded-br-[14px] border-b-4 border-r-4 border-[#C1272D]" />
           <span
-            className="absolute left-1/2 top-6 -translate-x-1/2 rounded-full bg-[#C1272D] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white"
+            className="absolute left-1/2 top-6 -translate-x-1/2 rounded-full bg-[#C1272D] px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white"
             style={poppins}
           >
             Live
@@ -332,7 +332,7 @@ export function EyeTestStory() {
             ))}
           </div>
           <span
-            className="bg-brand-blue absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-[11px] font-bold text-white lg:top-5 lg:text-[12px]"
+            className="bg-brand-blue absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-[12px] font-bold text-white lg:top-5"
             style={poppins}
           >
             Pay at the branch

@@ -101,7 +101,7 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
         ref={triggerRef}
         type="button"
         onClick={openDialog}
-        className="hover:border-brand-blue hover:text-brand-blue whitespace-nowrap rounded-full border border-gray-200 bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-gray-600 transition-colors"
+        className="hover:border-brand-blue hover:text-brand-blue whitespace-nowrap rounded-full border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold uppercase tracking-wider text-gray-600 transition-colors"
       >
         Reschedule
       </button>
@@ -115,7 +115,7 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
             aria-labelledby={titleId}
             className="w-full max-w-[560px] rounded-[24px] bg-white p-6 shadow-2xl sm:p-8"
           >
-            <h2 id={titleId} className="m-0 mb-2 text-[22px] font-bold text-[#141776]">
+            <h2 id={titleId} className="text-brand-blue m-0 mb-2 text-[22px] font-bold">
               Reschedule appointment
             </h2>
             <p className="m-0 mb-5 text-[14px] leading-relaxed text-[#464652]">
@@ -154,7 +154,7 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
                 type="button"
                 onClick={() => void submit()}
                 disabled={submitting || !date || !time}
-                className="hover:bg-brand-blue rounded-full bg-[#141776] px-5 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60"
+                className="hover:bg-brand-blue-deep bg-brand-blue rounded-full px-5 py-2.5 text-[13px] font-bold text-white transition-colors disabled:opacity-60"
               >
                 {submitting
                   ? 'Saving…'

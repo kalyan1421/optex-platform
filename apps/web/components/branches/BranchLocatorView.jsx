@@ -3,7 +3,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { directionsUrl, formatHours, hasCoordinates, osmDirectionsUrl } from '../../lib/maps';
+import {
+  directionsUrl,
+  distanceLabel,
+  filterBranches,
+  formatHoursLine,
+  hasCoordinates,
+  sortByDistance,
+  todayHoursLine,
+} from '../../lib/maps';
+import BranchSearchBar from './BranchSearchBar';
+import { useNearMe } from './useNearMe';
 
 // Leaflet reads `window` at import time, so the map is client-only and loaded
 // lazily — the branch list (the SEO-relevant part) never waits on it.
@@ -28,41 +38,31 @@ function PinIcon({ className = 'h-4 w-4' }) {
   );
 }
 
-// ── Opening hours (branches.hours jsonb: { mon: ["09:00","18:00"], sun: null }) ─
-function HoursDisplay({ hours }) {
-  const rows = formatHours(hours);
-  if (rows.length === 0) return null;
-  return (
-    <div className="space-y-0.5">
-      {rows.map(({ label, value }) => (
-        <div key={label} className="flex items-start gap-2 text-[12.5px] text-gray-500">
-          <span className="w-16 flex-shrink-0 font-semibold text-gray-700">{label}</span>
-          <span>{value}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── Single branch card ────────────────────────────────────────────────────────
-function BranchCard({ branch, isSelected, onSelect }) {
+/**
+ * Name, area, today's hours, then Book and Directions (phone audit R11). The
+ * week's hours are one line under today's; the separate OpenStreetMap link is
+ * gone (Directions already opens the visitor's maps app).
+ */
+function BranchCard({ branch, isSelected, onSelect, away }) {
   const mapped = hasCoordinates(branch);
-  const osm = osmDirectionsUrl(branch);
+  const today = todayHoursLine(branch.hours);
+  const week = formatHoursLine(branch.hours);
 
   return (
     <article
-      className={`w-full rounded-[18px] border p-5 transition-all duration-200 ${
+      className={`w-full rounded-[18px] border p-4 transition-all duration-200 sm:p-5 ${
         isSelected
           ? 'border-brand-blue bg-blue-50 shadow-md'
-          : 'hover:border-brand-blue/40 border-[#e5e7eb] bg-white hover:shadow-sm'
+          : 'hover:border-brand-blue/40 border-line bg-white hover:shadow-sm'
       }`}
     >
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-[15px] font-bold leading-tight text-gray-900">{branch.name}</h3>
-          {branch.town && (
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              {branch.town}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-bold leading-tight text-gray-900">{branch.name}</h3>
+          {(branch.town || away) && (
+            <p className="text-ink-muted mt-1 text-[12px] font-semibold uppercase tracking-wider">
+              {[branch.town, away].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
@@ -71,97 +71,56 @@ function BranchCard({ branch, isSelected, onSelect }) {
             type="button"
             onClick={onSelect}
             aria-pressed={isSelected}
-            className="text-brand-blue hover:border-brand-blue flex flex-shrink-0 items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-3 py-1 text-[11px] font-bold transition-colors"
+            className="text-brand-blue hover:border-brand-blue border-line flex min-h-[36px] flex-shrink-0 items-center gap-1 rounded-full border bg-white px-3 text-[12px] font-bold transition-colors"
           >
-            <PinIcon className="h-3.5 w-3.5 text-[#E53935]" />
-            {isSelected ? 'On map' : 'Show on map'}
+            <PinIcon className="text-danger h-3.5 w-3.5" />
+            {isSelected ? 'On map' : 'Map'}
           </button>
         )}
       </div>
 
       {branch.address && (
-        <div className="mb-2 flex items-start gap-2 text-[13px] text-gray-600">
-          <PinIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#E53935]" />
+        <p className="mt-3 flex items-start gap-2 text-[14px] leading-snug text-gray-600">
+          <PinIcon className="text-danger mt-0.5 h-4 w-4 flex-shrink-0" />
           <span>{branch.address}</span>
+        </p>
+      )}
+
+      {today && (
+        <div className="mt-3 text-[14px]">
+          <p
+            className={`font-semibold ${today.startsWith('Open') ? 'text-green-700' : 'text-gray-600'}`}
+          >
+            {today}
+          </p>
+          {week && <p className="text-ink-muted mt-0.5 text-[12px]">{week}</p>}
         </div>
       )}
 
       {branch.phone && (
-        <div className="mb-3 flex items-center gap-2 text-[13px]">
-          <svg
-            className="h-4 w-4 flex-shrink-0 text-gray-400"
-            fill="currentColor"
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-          >
-            <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-          </svg>
-          <a
-            href={`tel:${branch.phone.replace(/[\s()-]/g, '')}`}
-            className="text-brand-blue font-semibold hover:underline"
-          >
-            {branch.phone}
-          </a>
-        </div>
+        <a
+          href={`tel:${branch.phone.replace(/[\s()-]/g, '')}`}
+          className="text-brand-blue mt-2 inline-flex min-h-[32px] items-center text-[14px] font-semibold hover:underline"
+        >
+          {branch.phone}
+        </a>
       )}
 
-      {branch.hours && (
-        <div className="mb-4 flex items-start gap-2">
-          <svg
-            className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400"
-            fill="currentColor"
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-          >
-            <path
-              fillRule="evenodd"
-              d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z"
-              clipRule="evenodd"
-            />
-          </svg>
-          <HoursDisplay hours={branch.hours} />
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex gap-2">
         <Link
           href={`/appointments?branch=${branch.id}`}
-          className="bg-brand-blue inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-[12px] font-bold text-white shadow transition-all hover:bg-[#1e2361] hover:shadow-md active:scale-95"
+          className="bg-brand-blue hover:bg-brand-blue-deep inline-flex h-11 flex-1 items-center justify-center rounded-full px-4 text-[14px] font-bold text-white transition-colors sm:flex-none sm:px-5"
         >
-          <svg
-            className="h-3.5 w-3.5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-            />
-          </svg>
-          Book eye test here
+          Book eye test
         </Link>
         <a
           href={directionsUrl(branch)}
           target="_blank"
           rel="noopener noreferrer"
-          className="hover:border-brand-blue hover:text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-[#e5e7eb] bg-white px-4 py-2 text-[12px] font-bold text-gray-700 transition-colors"
+          className="hover:border-brand-blue hover:text-brand-blue border-line inline-flex h-11 flex-1 items-center justify-center rounded-full border bg-white px-4 text-[14px] font-bold text-gray-700 transition-colors sm:flex-none"
         >
-          Get directions
+          Directions
         </a>
-        {osm && (
-          <a
-            href={osm}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-brand-blue text-[11px] font-semibold text-gray-400 underline-offset-2 hover:underline"
-          >
-            OpenStreetMap
-          </a>
-        )}
       </div>
     </article>
   );
@@ -181,14 +140,12 @@ export default function BranchLocatorView({ branches = [] }) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const mapRef = useRef(null);
+  const nearMe = useNearMe();
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return branches;
-    return branches.filter((b) =>
-      [b.name, b.town, b.address].some((v) => v && String(v).toLowerCase().includes(term)),
-    );
-  }, [branches, query]);
+  const filtered = useMemo(
+    () => sortByDistance(filterBranches(branches, query), nearMe.position),
+    [branches, query, nearMe.position],
+  );
 
   // Memoised so the map only re-fits when the visible set actually changes.
   const mapped = useMemo(() => filtered.filter(hasCoordinates), [filtered]);
@@ -224,22 +181,14 @@ export default function BranchLocatorView({ branches = [] }) {
       </section>
 
       <div className="mx-auto max-w-screen-xl px-4 py-12 sm:px-8 sm:py-16">
-        {/* Search + count */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <label className="relative w-full sm:w-[360px]">
-            <span className="sr-only">Search branches by name or town</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by branch or town (e.g. Kisumu)"
-              className="focus:border-brand-blue w-full rounded-full border border-[#e5e7eb] bg-[#f8f9fa] px-5 py-2.5 text-[13px] outline-none"
-            />
-          </label>
-          <p className="text-[13px] font-semibold text-gray-500">
-            {`${filtered.length} location${filtered.length !== 1 ? 's' : ''} found`}
-          </p>
-        </div>
+        {/* Search, Near me and count */}
+        <BranchSearchBar
+          query={query}
+          onQuery={setQuery}
+          nearMe={nearMe}
+          count={filtered.length}
+          className="mb-8 w-full sm:max-w-[520px]"
+        />
 
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
           {/* ── Branch list ────────────── */}
@@ -265,6 +214,7 @@ export default function BranchLocatorView({ branches = [] }) {
                     branch={branch}
                     isSelected={selectedId === branch.id}
                     onSelect={() => handleSelect(branch)}
+                    away={distanceLabel(nearMe.position, branch)}
                   />
                 ))
               )}
@@ -287,7 +237,7 @@ export default function BranchLocatorView({ branches = [] }) {
                     Map pins are coming soon.
                   </p>
                   <p className="text-[12px] text-gray-400">
-                    Use “Get directions” on any branch to open it in your maps app.
+                    Use “Directions” on any branch to open it in your maps app.
                   </p>
                 </div>
               )}
@@ -295,7 +245,7 @@ export default function BranchLocatorView({ branches = [] }) {
             {mapped.length > 0 && listOnlyCount > 0 && (
               <p className="mt-3 text-[12px] text-gray-400">
                 {listOnlyCount} branch{listOnlyCount !== 1 ? 'es are' : ' is'} not on the map yet —
-                use “Get directions” in the list.
+                use “Directions” in the list.
               </p>
             )}
           </div>

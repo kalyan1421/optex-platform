@@ -96,7 +96,7 @@ export default function ChangeLensesDialog({ item, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-[#C7C5D4] px-5 py-2.5 text-[14px] text-[#141776]"
+              className="text-brand-blue rounded-full border border-[#C7C5D4] px-5 py-2.5 text-[14px]"
             >
               Cancel
             </button>

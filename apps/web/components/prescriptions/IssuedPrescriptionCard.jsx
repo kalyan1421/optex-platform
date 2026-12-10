@@ -20,20 +20,20 @@ const EYES = [
 export function RxStatus({ rx }) {
   if (rx.superseded_at) {
     return (
-      <span className="rounded bg-gray-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-600">
+      <span className="rounded bg-gray-100 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-gray-600">
         Superseded
       </span>
     );
   }
   if (isExpired(rx)) {
     return (
-      <span className="rounded bg-red-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-red-600">
+      <span className="rounded bg-red-50 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-600">
         Expired
       </span>
     );
   }
   return (
-    <span className="rounded bg-green-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-green-700">
+    <span className="rounded bg-green-50 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-green-700">
       Valid
     </span>
   );
@@ -45,7 +45,7 @@ export function RxTable({ rx }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] text-center text-sm">
         <thead>
-          <tr className="bg-[#fafbfc] text-[11px] uppercase tracking-wide text-gray-500">
+          <tr className="bg-[#fafbfc] text-[12px] uppercase tracking-wide text-gray-500">
             <th scope="col" className="px-3 py-2 text-left">
               Eye
             </th>

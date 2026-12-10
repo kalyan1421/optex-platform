@@ -22,7 +22,7 @@ export default function EmptyCartState({
     <div className="min-h-screen bg-white">
       <div className="mx-auto w-full max-w-[1440px] px-6 pb-[100px] pt-[20px] lg:px-[100px]">
         <h1
-          className="m-0 mb-[27px] text-[#141776]"
+          className="text-brand-blue m-0 mb-[27px]"
           style={{
             fontFamily: 'var(--font-poppins), sans-serif',
             fontSize: '36px',
@@ -36,7 +36,7 @@ export default function EmptyCartState({
         <div className="mx-auto flex max-w-[736px] flex-col items-center rounded-[36px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white px-6 py-[72px] text-center">
           <div className="mb-[24px] flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#F3F3F6]">
             <svg
-              className="h-[40px] w-[40px] text-[#141776]"
+              className="text-brand-blue h-[40px] w-[40px]"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
@@ -52,7 +52,7 @@ export default function EmptyCartState({
           </div>
 
           <h2
-            className="m-0 mb-[9px] text-[#141776]"
+            className="text-brand-blue m-0 mb-[9px]"
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
               fontSize: '27px',
@@ -75,7 +75,7 @@ export default function EmptyCartState({
           <div className="flex flex-col items-center gap-[16px] sm:flex-row">
             <Link
               href="/shop"
-              className="hover:bg-brand-blue flex h-[54px] items-center justify-center rounded-[26843500px] bg-[#141776] px-[36px] text-white transition-colors"
+              className="hover:bg-brand-blue-deep bg-brand-blue flex h-[54px] items-center justify-center rounded-[26843500px] px-[36px] text-white transition-colors"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '16px',
@@ -86,7 +86,7 @@ export default function EmptyCartState({
             </Link>
             <Link
               href="/appointments"
-              className="flex h-[54px] items-center justify-center rounded-[26843500px] border-[1.13px] border-[#C7C5D4] px-[36px] text-[#141776] transition-colors hover:bg-[#F3F3F6]"
+              className="text-brand-blue flex h-[54px] items-center justify-center rounded-[26843500px] border-[1.13px] border-[#C7C5D4] px-[36px] transition-colors hover:bg-[#F3F3F6]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontSize: '16px',

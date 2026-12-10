@@ -48,7 +48,7 @@ export default function SearchBox({ initialQuery }) {
 
   return (
     <form onSubmit={handleSubmit} className="relative max-w-2xl">
-      <div className="flex items-center overflow-hidden rounded-2xl border-2 border-white/20 bg-white shadow-xl transition-colors focus-within:border-[#E53935]">
+      <div className="flex items-center overflow-hidden rounded-2xl border-2 border-white/20 bg-white shadow-xl transition-colors focus-within:border-white">
         <div className="flex-shrink-0 pl-5 pr-2 text-gray-400">
           <SearchIcon />
         </div>
@@ -82,7 +82,7 @@ export default function SearchBox({ initialQuery }) {
         )}
         <button
           type="submit"
-          className="flex flex-shrink-0 items-center gap-2 bg-[#E53935] px-4 py-4 text-[14px] font-bold text-white transition-colors hover:bg-red-600 sm:px-6"
+          className="bg-brand-blue hover:bg-brand-blue-deep m-1.5 flex h-12 flex-shrink-0 items-center gap-2 rounded-xl px-4 text-[14px] font-bold text-white transition-colors sm:px-6"
         >
           Search
           <ArrowRightIcon />

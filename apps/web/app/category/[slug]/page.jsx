@@ -2,8 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { publicApi } from '@/lib/api-server';
-import { kes } from '@/lib/money';
-import { getProductImageUrl } from '@/lib/product-image';
+import ProductCard from '@/components/product/ProductCard';
 
 /**
  * /category/[slug] — Server Component (SPEC-03 R2, Sprint 6).
@@ -88,20 +87,20 @@ export default async function CategoryPage(props) {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero */}
-      <section className="relative flex h-[300px] items-center justify-center overflow-hidden sm:h-[340px] lg:h-[380px]">
+      <section className="relative flex h-[220px] items-center justify-center overflow-hidden sm:h-[340px] lg:h-[380px]">
         <div className="absolute inset-0 z-0 scale-105">
           <Image src={heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-[#1A1A2E]/75"></div>
           <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a1a]/60 to-transparent"></div>
         </div>
         <div className="relative z-10 mx-auto max-w-3xl px-4 text-center">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.25em] text-[#E53935]">
+          <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.25em] text-[#FF8A80]">
             {categoryLabel}
           </p>
-          <h1 className="mb-4 text-[36px] font-black tracking-tight text-white drop-shadow-2xl sm:text-[48px]">
+          <h1 className="mb-2 text-[32px] font-black tracking-tight text-white drop-shadow-2xl sm:mb-4 sm:text-[48px]">
             {category.name}
           </h1>
-          <p className="text-[14px] font-medium text-white/70">
+          <p className="text-[14px] font-medium text-white/80">
             {products.length} product{products.length !== 1 ? 's' : ''} available
           </p>
         </div>
@@ -125,13 +124,10 @@ export default async function CategoryPage(props) {
       {/* Products Grid */}
       <div className="page-container py-10 sm:py-12">
         {/* Header row */}
-        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-[24px] font-black text-gray-900 sm:text-[28px]">{category.name}</h2>
-            <p className="mt-0.5 text-[13px] text-gray-500">
-              {products.length} product{products.length !== 1 ? 's' : ''}
-            </p>
-          </div>
+        <div className="mb-6 flex justify-end sm:mb-8">
+          {/* The hero already names the category and counts its products,
+              and the breadcrumb ends on it; a third heading here only pushed
+              the products down (phone audit R6). */}
           <Link
             href="/shop"
             className="text-brand-blue flex items-center gap-1 self-start text-[13px] font-bold hover:underline sm:self-auto"
@@ -163,9 +159,14 @@ export default async function CategoryPage(props) {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {products.map((product, index) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                priority={index < 2}
+                sizes="(min-width: 1024px) 22vw, (min-width: 768px) 30vw, 46vw"
+              />
             ))}
           </div>
         )}
@@ -196,61 +197,6 @@ export default async function CategoryPage(props) {
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-// ── Product Card ──────────────────────────────────────────────────────────────
-
-function ProductCard({ product }) {
-  const image = getProductImageUrl(product, undefined, '400');
-
-  return (
-    <div className="group flex flex-col rounded-[25px] border border-[#ddd] bg-white p-2.5 transition-all duration-500 hover:-translate-y-0.5 hover:shadow-xl">
-      <Link href={`/product/${product.slug}`}>
-        <div className="relative aspect-square overflow-hidden rounded-[20px] bg-[#f8f9fa]">
-          {/* Badge */}
-          <div className="absolute right-2.5 top-2.5 z-10">
-            <div className="rounded-full border border-[#ddd] bg-white/90 px-2.5 py-1 shadow-sm backdrop-blur-sm">
-              <span className="text-brand-blue text-[9px] font-black uppercase tracking-tighter">
-                {product.frame_shape ?? product.brand ?? 'Optex'}
-              </span>
-            </div>
-          </div>
-          <Image
-            src={image}
-            alt={product.name}
-            fill
-            sizes="(min-width: 1024px) 22vw, 45vw"
-            className="object-cover transition-transform duration-700 group-hover:scale-110"
-          />
-        </div>
-      </Link>
-
-      <div className="flex flex-1 flex-col p-3 pt-3.5">
-        {product.brand && (
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-300">
-            {product.brand}
-          </p>
-        )}
-        <Link href={`/product/${product.slug}`}>
-          <h3 className="group-hover:text-brand-blue mb-2 line-clamp-2 text-[14px] font-bold leading-tight text-gray-900 transition-colors">
-            {product.name}
-          </h3>
-        </Link>
-
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#ddd] pt-2.5">
-          <p className="text-brand-blue text-[16px] font-black tracking-tight">
-            {kes(Number(product.price_kes))}
-          </p>
-          <Link
-            href={`/product/${product.slug}`}
-            className="whitespace-nowrap rounded-full bg-[#E53935] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-red-600 active:scale-95"
-          >
-            View
-          </Link>
-        </div>
-      </div>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { kes } from '@/lib/money';
+import Price from '@/components/ui/Price';
 import { describeLens } from '@/lib/lenses';
 import { getProductImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
@@ -426,7 +427,7 @@ export default function Page() {
         <div className="overflow-hidden rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]">
           {/* Header strip */}
           <div className="bg-brand-blue px-6 py-5 sm:px-10 sm:py-7">
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-blue-200">
+            <p className="mb-1 text-[12px] font-bold uppercase tracking-widest text-blue-200">
               Optex Opticians
             </p>
             <p className="text-[13px] font-medium text-blue-100">Order Receipt</p>
@@ -452,22 +453,26 @@ export default function Page() {
 
               {/* Order number */}
               <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-[#f4f6f8] px-5 py-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                <span className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
                   Order
                 </span>
                 <span className="text-brand-blue text-[16px] font-black">{order.order_number}</span>
               </div>
             </div>
 
-            {/* Badges row */}
+            {/* Badges row. A cash-on-delivery order used to show "Cash on
+                Delivery" beside "Pay on delivery" (phone audit R15); the
+                status chip says both, so the method chip is left out. */}
             <div className="mb-8 flex flex-wrap items-center justify-center gap-2">
+              {psBadgeKey !== 'cod' && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider ${pmBadge.cls}`}
+                >
+                  {pmBadge.label}
+                </span>
+              )}
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${pmBadge.cls}`}
-              >
-                {pmBadge.label}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${psBadge.cls}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider ${psBadge.cls}`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${state === 'paid' ? 'bg-green-500' : state === 'failed' || state === 'expired' || state === 'cancelled' ? 'bg-red-500' : 'bg-yellow-500'}`}
@@ -513,7 +518,7 @@ export default function Page() {
 
             {/* Order items */}
             <div className="mb-8">
-              <h3 className="mb-5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+              <h3 className="mb-5 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                 Items Ordered
               </h3>
               <div className="flex flex-col gap-4">
@@ -566,7 +571,7 @@ export default function Page() {
                 </span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
-                <span className="font-medium text-gray-500">Shipping</span>
+                <span className="font-medium text-gray-500">Delivery</span>
                 <span className="font-medium text-gray-500">
                   {Number(order.shipping_kes) > 0
                     ? kes(Number(order.shipping_kes), { precise: true })
@@ -579,14 +584,8 @@ export default function Page() {
               </div>
               <div className="flex items-end justify-between border-t border-gray-200 pt-3">
                 <span className="text-brand-blue text-[16px] font-bold">Total</span>
-                <div className="flex items-center gap-1">
-                  <span className="mb-0.5 text-[11px] font-bold uppercase tracking-tight text-gray-500">
-                    KES
-                  </span>
-                  <span className="text-brand-blue text-[22px] font-black">
-                    {formatKesNumber(total)}
-                  </span>
-                </div>
+                {/* R7: "KES" the same size as the number. */}
+                <Price amount={total} size="lg" precise />
               </div>
               {refunded > 0 && (
                 <div className="flex items-center justify-between text-[13px]">
@@ -603,7 +602,7 @@ export default function Page() {
               <div className="mb-8">
                 <div className="mb-3 flex items-center gap-2">
                   <LocationIcon />
-                  <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <h3 className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Shipping Address
                   </h3>
                 </div>
@@ -636,7 +635,7 @@ export default function Page() {
               <button
                 type="button"
                 onClick={() => router.push('/shop')}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#c1272d] py-4 text-[14px] font-bold text-white shadow-lg shadow-red-500/20 transition-colors hover:bg-red-800"
+                className="bg-brand-blue hover:bg-brand-blue-deep flex flex-1 items-center justify-center gap-2 rounded-full py-4 text-[14px] font-bold text-white shadow-lg transition-colors"
               >
                 <ShoppingBagIcon />
                 Continue Shopping

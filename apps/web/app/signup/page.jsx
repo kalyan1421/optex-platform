@@ -212,7 +212,7 @@ const Signup = () => {
               tagline, not the heading. Purely semantic — the styling is inline
               and unchanged. */}
           <h1
-            className="m-0 text-[#141776]"
+            className="text-brand-blue m-0"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '36px',
@@ -420,7 +420,7 @@ const Signup = () => {
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
-              className="relative mt-[2px] flex h-[22.5px] w-[22.5px] shrink-0 cursor-pointer appearance-none items-center justify-center rounded-[18px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] after:absolute after:-mt-[2px] after:h-[10px] after:w-[6px] after:rotate-45 after:border-b-[2px] after:border-r-[2px] after:border-white after:opacity-0 after:content-[''] checked:bg-[#141776] checked:after:opacity-100"
+              className="checked:bg-brand-blue relative mt-[2px] flex h-[22.5px] w-[22.5px] shrink-0 cursor-pointer appearance-none items-center justify-center rounded-[18px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] after:absolute after:-mt-[2px] after:h-[10px] after:w-[6px] after:rotate-45 after:border-b-[2px] after:border-r-[2px] after:border-white after:opacity-0 after:content-[''] checked:after:opacity-100"
             />
             <p
               className="pt-[2.25px] text-[#1A1C1E]"
@@ -436,7 +436,7 @@ const Signup = () => {
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline hover:text-[#141776]"
+                className="hover:text-brand-blue underline"
               >
                 Terms of Service
               </a>{' '}
@@ -445,7 +445,7 @@ const Signup = () => {
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline hover:text-[#141776]"
+                className="hover:text-brand-blue underline"
               >
                 Privacy Policy
               </a>
@@ -456,7 +456,7 @@ const Signup = () => {
           <button
             type="submit"
             disabled={loading || !!success}
-            className="hover:bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] bg-[#141776] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            className="hover:bg-brand-blue-deep bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '15.75px',
@@ -483,7 +483,7 @@ const Signup = () => {
           </p>
           <Link
             href="/login"
-            className="text-[#141776] underline"
+            className="text-brand-blue underline"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '18px',

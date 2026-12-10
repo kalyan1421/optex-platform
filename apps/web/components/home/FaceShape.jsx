@@ -1,162 +1,150 @@
 import React from 'react';
-import Image from 'next/image';
+import Link from 'next/link';
 
-const FaceShape = () => {
-  const shapes = [
-    {
-      id: 'oval',
-      title: 'Oval',
-      description:
-        'Balanced proportions. Suits most frame shapes, especially rectangular and square.',
-      linkText: 'Shop For Oval',
-      // Using a placeholder icon style for Oval as seen in the screenshot
-      image: null,
-    },
-    {
-      id: 'round',
-      title: 'Round',
-      description:
-        'Soft curves. Angular frames like rectangular or geometric help define features.',
-      linkText: 'Shop For Round',
-      image:
-        'https://images.unsplash.com/photo-1591076482161-42ce6da69f67?q=80&w=800&auto=format&fit=crop',
-    },
-    {
-      id: 'square',
-      title: 'Square',
-      description: 'Strong jawline. Round or oval frames soften angular lines for a balanced look.',
-      linkText: 'Shop For Square',
-      image:
-        'https://images.unsplash.com/photo-1572635196237-14b3f281503f?q=80&w=800&auto=format&fit=crop',
-    },
-    {
-      id: 'heart',
-      title: 'Heart',
-      description: 'Wide forehead. Bottom-heavy frames or cat-eye shapes complement your face.',
-      linkText: 'Shop For Heart',
-      // Using a placeholder icon style for Heart as seen in the screenshot
-      image: null,
-    },
-  ];
+/**
+ * Shop by face shape. Each card draws the face outline in code, wearing the
+ * frame shape it suits, and links to the shop filtered to that frame shape.
+ *
+ * Phone audit R18: two cards showed a grey placeholder icon and two hotlinked
+ * photos from images.unsplash.com, and every "Shop for …" link pointed at an
+ * anchor that does not exist on the page.
+ */
+const LENSES = {
+  rectangle: (
+    <>
+      <rect x="27" y="57" width="28" height="17" rx="4" />
+      <rect x="65" y="57" width="28" height="17" rx="4" />
+    </>
+  ),
+  round: (
+    <>
+      <circle cx="41" cy="65" r="12" />
+      <circle cx="79" cy="65" r="12" />
+    </>
+  ),
+  catEye: (
+    <>
+      <path d="M26 59 Q41 52 56 57 L54 70 Q41 78 29 70 Z" />
+      <path d="M94 59 Q79 52 64 57 L66 70 Q79 78 91 70 Z" />
+    </>
+  ),
+};
 
+const FACES = {
+  oval: <ellipse cx="60" cy="72" rx="38" ry="52" />,
+  round: <ellipse cx="60" cy="72" rx="47" ry="48" />,
+  square: <rect x="14" y="22" width="92" height="100" rx="20" />,
+  heart: (
+    <path d="M60 126 C41 117 19 93 16 60 C14 35 33 20 60 20 C87 20 106 35 104 60 C101 93 79 117 60 126 Z" />
+  ),
+};
+
+const SHAPES = [
+  {
+    id: 'oval',
+    title: 'Oval',
+    description: 'Balanced proportions. Most frame shapes suit you.',
+    lenses: 'rectangle',
+    href: '/shop',
+    linkText: 'Shop all frames',
+  },
+  {
+    id: 'round',
+    title: 'Round',
+    description: 'Soft curves. Angular frames add definition.',
+    lenses: 'rectangle',
+    href: '/shop?shape=Rectangle',
+    linkText: 'Shop rectangle frames',
+  },
+  {
+    id: 'square',
+    title: 'Square',
+    description: 'Strong jawline. Round frames soften the angles.',
+    lenses: 'round',
+    href: '/shop?shape=Round',
+    linkText: 'Shop round frames',
+  },
+  {
+    id: 'heart',
+    title: 'Heart',
+    description: 'Wide forehead. Cat-eye frames balance a narrower chin.',
+    lenses: 'catEye',
+    href: '/shop?shape=Cat-Eye',
+    linkText: 'Shop cat-eye frames',
+  },
+];
+
+function FaceIllustration({ face, lenses }) {
   return (
-    <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-6 xl:px-[100px] xl:pb-[100px] xl:pt-[100px]">
-      <div className="flex w-full flex-col xl:w-[1240px] xl:gap-[60px]">
-        {/* Header Row */}
-        <div className="flex flex-col items-center justify-center xl:h-[142px] xl:w-[1240px] xl:gap-[16px]">
+    <svg viewBox="0 0 120 140" className="h-full w-auto" aria-hidden="true">
+      <g fill="#FFFFFF" stroke="#2E3192" strokeWidth="2.5">
+        {FACES[face]}
+      </g>
+      <g fill="#E8EAF6" stroke="#1A1A2E" strokeWidth="2.5" strokeLinejoin="round">
+        {LENSES[lenses]}
+      </g>
+      <path d="M55 63 Q60 59 65 63" fill="none" stroke="#1A1A2E" strokeWidth="2.5" />
+      <path d="M52 100 Q60 105 68 100" fill="none" stroke="#2E3192" strokeWidth="2" />
+    </svg>
+  );
+}
+
+export default function FaceShape() {
+  return (
+    <section className="flex w-full flex-col items-center bg-[#F9F9F9] px-4 py-12 sm:px-6 xl:px-[100px] xl:py-[100px]">
+      <div className="flex w-full flex-col gap-8 xl:w-[1240px] xl:gap-[60px]">
+        <div className="flex flex-col items-center gap-2 xl:gap-[16px]">
           <h2
-            className="text-center capitalize text-[#000000]"
+            className="text-center text-[#000000]"
             style={{
               fontFamily: 'var(--font-poppins), sans-serif',
               fontWeight: 700,
               fontSize: 'clamp(28px, 6vw, 48px)',
-              lineHeight: 1.5,
+              lineHeight: 1.3,
             }}
           >
             Shop by Face Shape
           </h2>
           <p
-            className="text-center text-[#717182] xl:h-[54px] xl:w-[600px]"
-            style={{
-              fontFamily: 'var(--font-montserrat), sans-serif',
-              fontWeight: 400,
-              fontSize: '18px',
-              lineHeight: '27px',
-            }}
+            className="text-ink-muted max-w-[600px] text-center text-[16px] leading-[24px] xl:text-[18px] xl:leading-[27px]"
+            style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
           >
-            Not sure which frames suit you best? Find the perfect match based on your unique facial
-            features.
+            Not sure which frames suit you best? Start from the shape of your face.
           </p>
         </div>
 
-        {/* Grid Row */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:flex xl:h-[476px] xl:w-[1240px] xl:flex-row xl:justify-center xl:gap-[24px]">
-          {shapes.map((shape, index) => (
-            <div
+        <ul className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
+          {SHAPES.map((shape) => (
+            <li
               key={shape.id}
-              className="group flex cursor-pointer flex-col items-center bg-[#FFFFFF] p-[1px] transition-transform duration-500 hover:-translate-y-1 xl:h-[476px] xl:w-[267.75px]"
-              style={{
-                borderRadius: '32px',
-                border: '1px solid #E5E7EB',
-                boxShadow: '0px 1px 3px 0px rgba(0,0,0,0.1)',
-              }}
+              className="border-line flex flex-col overflow-hidden rounded-[20px] border bg-white sm:rounded-[28px]"
             >
-              <div
-                className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F3F4F6] xl:h-[265.75px] xl:w-[265.75px]"
-                style={{ borderRadius: '31px 31px 0 0' }}
-              >
-                {shape.image ? (
-                  <Image
-                    src={shape.image}
-                    alt={shape.title}
-                    fill
-                    sizes="266px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center opacity-50">
-                    <svg
-                      width="70"
-                      height="70"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-gray-900"
-                    >
-                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                      <circle cx="8.5" cy="8.5" r="1.5" />
-                      <polyline points="21 15 16 10 5 21" />
-                    </svg>
-                  </div>
-                )}
+              <div className="flex h-[120px] items-center justify-center bg-[#F3F4F6] py-3 sm:h-[200px] xl:h-[240px]">
+                <FaceIllustration face={shape.id} lenses={shape.lenses} />
               </div>
-
-              <div className="flex w-full flex-col items-center gap-2 pb-6 pt-6 xl:w-[265.75px]">
+              <div className="flex flex-1 flex-col gap-1 p-3 sm:gap-2 sm:p-5">
                 <h3
-                  className="text-center text-[#000000]"
-                  style={{
-                    fontFamily: 'var(--font-poppins), sans-serif',
-                    fontWeight: 600,
-                    fontSize: '22px',
-                    lineHeight: '33px',
-                  }}
+                  className="text-brand-dark text-[16px] font-semibold leading-[22px] sm:text-[20px] sm:leading-[28px]"
+                  style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
                 >
                   {shape.title}
                 </h3>
-                <p
-                  className="w-full px-[24px] text-center text-[#717182]"
-                  style={{
-                    fontFamily: 'var(--font-montserrat), sans-serif',
-                    fontWeight: 400,
-                    fontSize: '14px',
-                    lineHeight: '22.75px',
-                  }}
-                >
+                <p className="text-ink-muted text-[13px] leading-[19px] sm:text-[14px] sm:leading-[22px]">
                   {shape.description}
                 </p>
-                <a
-                  href={`#shop-${shape.id}`}
-                  className="text-brand-blue mt-2 text-center transition-colors hover:border-[#E53935] hover:text-[#E53935]"
-                  style={{
-                    fontFamily: 'var(--font-poppins), sans-serif',
-                    fontWeight: 700,
-                    fontSize: '16px',
-                    lineHeight: '24px',
-                    borderBottom: '2px solid #2E3192',
-                  }}
+                <Link
+                  href={shape.href}
+                  className="text-brand-blue mt-auto flex min-h-[44px] items-center gap-1 pt-1 text-[14px] font-semibold hover:underline"
+                  style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
                 >
                   {shape.linkText}
-                </a>
+                  <span aria-hidden="true">→</span>
+                </Link>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );
-};
-
-export default FaceShape;
+}

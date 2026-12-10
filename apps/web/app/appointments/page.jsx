@@ -3,6 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { distanceLabel, filterBranches, formatHoursLine, sortByDistance } from '@/lib/maps';
+import { useNearMe } from '@/components/branches/useNearMe';
+import BranchSearchBar from '@/components/branches/BranchSearchBar';
 import { useAuth } from '@/context/AuthContext';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
 import SlotPicker, { useAvailableSlots } from '@/components/appointments/SlotPicker';
@@ -193,7 +196,7 @@ function ProgressBar({ step }) {
                 )}
               </div>
               <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${active ? 'text-brand-blue' : done ? 'text-green-600' : 'text-gray-400'}`}
+                className={`text-[12px] font-bold uppercase tracking-wider ${active ? 'text-brand-blue' : done ? 'text-green-600' : 'text-gray-400'}`}
               >
                 {label}
               </span>
@@ -213,40 +216,12 @@ function ProgressBar({ step }) {
 // ─── Branch Hours display ─────────────────────────────────────────────────────
 
 function BranchHoursSummary({ hours }) {
-  if (!hours) return <span className="text-gray-400">Hours not listed</span>;
-  const hoursOn = (day) =>
-    Array.isArray(hours[day]) && hours[day].length >= 2 ? hours[day] : null;
-  const same = (a, b) => Boolean(a && b && a[0] === b[0] && a[1] === b[1]);
-  const mon = hoursOn('mon');
-  const uniform = mon && ['tue', 'wed', 'thu', 'fri'].every((d) => same(hoursOn(d), mon));
-  const sat = hoursOn('sat');
-  const sun = hoursOn('sun');
-  // Sunday is always named, open or closed. It used to be left out, which read
-  // as closed while the branches keep Sunday hours (migrations 0076–0077); the
-  // app's booking cards say the same (clinic_branch.dart `hoursSummary`).
-  const sunPart = sun ? `Sun ${sun[0]}–${sun[1]}` : 'Sun closed';
-  if (uniform) {
-    if (same(sat, mon)) {
-      return (
-        <span>
-          Mon–Sat {mon[0]}–{mon[1]}, {sunPart}
-        </span>
-      );
-    }
-    return (
-      <span>
-        Mon–Fri {mon[0]}–{mon[1]}, {sat ? `Sat ${sat[0]}–${sat[1]}` : 'Sat closed'}, {sunPart}
-      </span>
-    );
-  }
-  // Weekdays differ: count the open days rather than claim a pattern.
-  const open = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].filter(hoursOn).length;
-  if (open === 0) return <span className="text-gray-400">Hours not listed</span>;
-  return (
-    <span>
-      Open {open} {open === 1 ? 'day' : 'days'} a week
-    </span>
-  );
+  // The shared one-line week (lib/maps.js), so booking and the branch
+  // locator print hours the same way; it always names Sunday (the app's
+  // booking cards do too, clinic_branch.dart `hoursSummary`).
+  const line = formatHoursLine(hours);
+  if (!line) return <span className="text-gray-500">Hours not listed</span>;
+  return <span>{line}</span>;
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -264,8 +239,12 @@ export default function Page() {
 
   const [step, setStep] = useState(1);
   const [branches, setBranches] = useState([]);
+  const [branchQuery, setBranchQuery] = useState('');
+  const nearMe = useNearMe();
   const [branchLoading, setBranchLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState(null);
+  // R10: step 1 narrows 28 branches by name or town, or nearest first.
+  const visibleBranches = sortByDistance(filterBranches(branches, branchQuery), nearMe.position);
 
   // Step 2
   const [apptType, setApptType] = useState('eye_test');
@@ -508,7 +487,7 @@ export default function Page() {
               <div className="flex items-start gap-3">
                 <MapPinIcon />
                 <div>
-                  <p className="mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="mb-0.5 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Branch
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{bookedData.branchName}</p>
@@ -517,7 +496,7 @@ export default function Page() {
               <div className="flex items-start gap-3">
                 <ClockIcon />
                 <div>
-                  <p className="mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="mb-0.5 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Type
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{bookedData.type}</p>
@@ -526,7 +505,7 @@ export default function Page() {
               <div className="flex items-start gap-3">
                 <ClockIcon />
                 <div>
-                  <p className="mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="mb-0.5 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Date & Time
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{bookedData.datetime}</p>
@@ -535,7 +514,7 @@ export default function Page() {
               <div className="flex items-start gap-3">
                 <ClockIcon />
                 <div>
-                  <p className="mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="mb-0.5 text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Payment
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{bookedData.payment}</p>
@@ -620,77 +599,97 @@ export default function Page() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {branches.map((branch) => {
-                  const isSelected = selectedBranch?.id === branch.id;
-                  return (
-                    <button
-                      key={branch.id}
-                      onClick={() => {
-                        setSelectedBranch(branch);
-                        setStep(2);
-                      }}
-                      className={`rounded-2xl border-2 bg-white p-5 text-left shadow-sm transition-all hover:shadow-md sm:p-6 ${
-                        isSelected
-                          ? 'border-brand-blue shadow-[0_0_0_3px_rgba(46,49,146,0.12)]'
-                          : 'hover:border-brand-blue/40 border-gray-100'
-                      }`}
-                    >
-                      {/* Branch name */}
-                      <div className="mb-3 flex items-start justify-between">
-                        <h3 className="text-brand-blue pr-2 text-[16px] font-black leading-tight">
-                          {branch.name}
-                        </h3>
-                        {isSelected && (
-                          <div className="bg-brand-blue flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                            <svg
-                              className="h-3 w-3 text-white"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="3"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M5 13l4 4L19 7"
-                              />
-                            </svg>
+              <>
+                <BranchSearchBar
+                  query={branchQuery}
+                  onQuery={setBranchQuery}
+                  nearMe={nearMe}
+                  count={visibleBranches.length}
+                  className="mb-5"
+                />
+                {visibleBranches.length === 0 && (
+                  <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center text-[14px] text-gray-600">
+                    No branch matches that search. Try a town such as Nairobi or Kisii.
+                  </p>
+                )}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {visibleBranches.map((branch) => {
+                    const isSelected = selectedBranch?.id === branch.id;
+                    const away = distanceLabel(nearMe.position, branch);
+                    return (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        data-testid="booking-branch"
+                        onClick={() => {
+                          setSelectedBranch(branch);
+                          setStep(2);
+                        }}
+                        className={`rounded-2xl border-2 bg-white p-5 text-left shadow-sm transition-all hover:shadow-md sm:p-6 ${
+                          isSelected
+                            ? 'border-brand-blue shadow-[0_0_0_3px_rgba(46,49,146,0.12)]'
+                            : 'hover:border-brand-blue/40 border-gray-100'
+                        }`}
+                      >
+                        {/* Branch name */}
+                        <div className="mb-3 flex items-start justify-between">
+                          <h3 className="text-brand-blue pr-2 text-[16px] font-black leading-tight">
+                            {branch.name}
+                          </h3>
+                          {isSelected && (
+                            <div className="bg-brand-blue flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
+                              <svg
+                                className="h-3 w-3 text-white"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M5 13l4 4L19 7"
+                                />
+                              </svg>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Address */}
+                        {branch.address && (
+                          <div className="mb-2 flex items-start gap-2">
+                            <MapPinIcon />
+                            <span className="text-[13px] leading-snug text-gray-600">
+                              {branch.address}
+                            </span>
                           </div>
                         )}
-                      </div>
 
-                      {/* Address */}
-                      {branch.address && (
-                        <div className="mb-2 flex items-start gap-2">
-                          <MapPinIcon />
-                          <span className="text-[13px] leading-snug text-gray-600">
-                            {branch.address}
-                          </span>
-                        </div>
-                      )}
+                        {/* Phone */}
+                        {branch.phone && (
+                          <div className="mb-2 flex items-center gap-2">
+                            <PhoneIcon />
+                            <span className="text-[13px] text-gray-600">{branch.phone}</span>
+                          </div>
+                        )}
 
-                      {/* Phone */}
-                      {branch.phone && (
-                        <div className="mb-2 flex items-center gap-2">
-                          <PhoneIcon />
-                          <span className="text-[13px] text-gray-600">{branch.phone}</span>
-                        </div>
-                      )}
-
-                      {/* Hours */}
-                      {branch.hours && (
-                        <div className="flex items-center gap-2">
-                          <ClockIcon />
-                          <span className="text-[12px] text-gray-500">
-                            <BranchHoursSummary hours={branch.hours} />
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                        {/* Hours */}
+                        {branch.hours && (
+                          <div className="flex items-center gap-2">
+                            <ClockIcon />
+                            <span className="text-[12px] text-gray-500">
+                              <BranchHoursSummary hours={branch.hours} />
+                            </span>
+                          </div>
+                        )}
+                        {away && (
+                          <p className="text-brand-blue mt-2 text-[12px] font-semibold">{away}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -703,7 +702,7 @@ export default function Page() {
               <div className="mb-6 flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3">
                 <MapPinIcon />
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                  <p className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
                     Selected Branch
                   </p>
                   <p className="text-brand-blue text-[14px] font-bold">{selectedBranch.name}</p>
@@ -745,7 +744,7 @@ export default function Page() {
                         >
                           {label}
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-snug text-gray-400">{desc}</p>
+                        <p className="mt-0.5 text-[12px] leading-snug text-gray-400">{desc}</p>
                       </div>
                     </button>
                   );
@@ -878,16 +877,16 @@ export default function Page() {
             {/* Summary pills */}
             <div className="mb-6 flex flex-wrap gap-2">
               {selectedBranch && (
-                <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold">
+                <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[12px] font-bold">
                   <MapPinIcon />
                   {selectedBranch.name}
                 </span>
               )}
-              <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold">
+              <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[12px] font-bold">
                 {APPT_TYPES.find((t) => t.value === apptType)?.label}
               </span>
               {date && time && (
-                <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold">
+                <span className="text-brand-blue inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[12px] font-bold">
                   <ClockIcon />
                   {formatApptDate(date, time)}
                 </span>
@@ -980,7 +979,7 @@ export default function Page() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex items-center justify-center gap-2 rounded-full bg-[#c1272d] px-8 py-3.5 text-[14px] font-bold text-white shadow-lg shadow-red-500/20 transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="bg-brand-blue hover:bg-brand-blue-deep flex items-center justify-center gap-2 rounded-full px-8 py-3.5 text-[14px] font-bold text-white shadow-lg transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? (
                     <>

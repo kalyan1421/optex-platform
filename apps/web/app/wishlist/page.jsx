@@ -168,7 +168,7 @@ export default function WishlistPage() {
                   className="relative block bg-[#F5F5F5] p-6"
                 >
                   {unavailable && (
-                    <span className="absolute left-3 top-3 z-10 rounded-full bg-[#0A0A0A]/80 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <span className="absolute left-3 top-3 z-10 rounded-full bg-[#0A0A0A]/80 px-2.5 py-1 text-[12px] font-semibold text-white">
                       Unavailable
                     </span>
                   )}
@@ -185,7 +185,7 @@ export default function WishlistPage() {
 
                 <div className="flex flex-1 flex-col p-5">
                   {item.product.brand && (
-                    <span className="font-inter mb-1 text-[11px] font-bold uppercase tracking-wider text-[#717182]">
+                    <span className="font-inter mb-1 text-[12px] font-bold uppercase tracking-wider text-[#717182]">
                       {item.product.brand}
                     </span>
                   )}

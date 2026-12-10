@@ -183,7 +183,7 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
             <div key={m.key} className="flex flex-col gap-1">
               <label
                 htmlFor={`${inputId}-${m.key}`}
-                className="text-[11px] font-semibold text-gray-600"
+                className="text-[12px] font-semibold text-gray-600"
               >
                 {m.label}
               </label>

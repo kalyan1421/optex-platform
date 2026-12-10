@@ -243,7 +243,12 @@ const Footer = () => {
               <ul className="flex flex-col text-white/60" style={LINK_LIST_STYLE}>
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="transition-colors hover:text-white">
+                    {/* -my-3 py-3: a 45 px tall tap area on a 21 px line, with
+                        the list's spacing unchanged (phone audit C19). */}
+                    <Link
+                      href={link.href}
+                      className="-my-3 inline-block py-3 transition-colors hover:text-white"
+                    >
                       {link.label}
                     </Link>
                   </li>
@@ -295,7 +300,7 @@ const Footer = () => {
         {/* ROW 3: Copyright & Socials */}
         <div className="flex w-full flex-col-reverse items-center justify-between gap-6 border-t border-white/10 pt-[32px] xl:h-[72.8px] xl:flex-row xl:gap-0">
           <p
-            className="text-white/40"
+            className="text-white/70"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontWeight: 400,
@@ -307,7 +312,7 @@ const Footer = () => {
           </p>
 
           <p
-            className="text-white/40"
+            className="text-white/70"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',

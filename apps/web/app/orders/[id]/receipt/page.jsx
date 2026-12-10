@@ -91,10 +91,10 @@ export default function ReceiptPage() {
       </div>
 
       <article
-        className="mx-auto max-w-2xl rounded-[16px] border border-gray-200 bg-white p-8 text-[13px] text-gray-800 print:max-w-none print:rounded-none print:border-0 print:p-0"
+        className="mx-auto max-w-2xl rounded-[16px] border border-gray-200 bg-white p-5 text-[14px] text-gray-800 sm:p-8 sm:text-[13px] print:max-w-none print:rounded-none print:border-0 print:p-0"
         data-testid="order-receipt"
       >
-        <header className="mb-6 flex items-start justify-between border-b border-gray-200 pb-4">
+        <header className="mb-6 flex flex-col gap-4 border-b border-gray-200 pb-4 sm:flex-row sm:items-start sm:justify-between print:flex-row print:items-start print:justify-between">
           <div>
             <p className="text-brand-blue text-[20px] font-black">{BUSINESS.name}</p>
             <p>{BUSINESS.address}</p>
@@ -102,16 +102,16 @@ export default function ReceiptPage() {
               {BUSINESS.phone} · {BUSINESS.email}
             </p>
           </div>
-          <div className="text-right">
-            <p className="text-[16px] font-black uppercase tracking-wide">Receipt</p>
-            <p>Order {order.orderNumber}</p>
+          <div className="sm:text-right print:text-right">
+            <h1 className="text-[16px] font-black uppercase tracking-wide">Receipt</h1>
+            <p className="whitespace-nowrap">Order {order.orderNumber}</p>
             <p>{formatDateTime(order.createdAt)}</p>
           </div>
         </header>
 
-        <section className="mb-6 grid grid-cols-2 gap-6">
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 print:grid-cols-2">
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-500">
+            <p className="mb-1 text-[12px] font-bold uppercase tracking-widest text-gray-500">
               Customer
             </p>
             {shipping.name ? <p className="font-semibold">{shipping.name}</p> : null}
@@ -126,7 +126,7 @@ export default function ReceiptPage() {
             ) : null}
           </div>
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-500">
+            <p className="mb-1 text-[12px] font-bold uppercase tracking-widest text-gray-500">
               Payment
             </p>
             <p>{METHOD[order.paymentMethod] ?? order.paymentMethod ?? '—'}</p>
@@ -135,9 +135,29 @@ export default function ReceiptPage() {
           </div>
         </section>
 
-        <table className="mb-6 w-full border-collapse">
+        {/* On a phone the four-column table broke the order number and prices
+            across lines (phone audit R16): each item is its name over
+            "quantity × unit price" and the amount. Print keeps the table. */}
+        <ul className="mb-6 border-t border-gray-300 sm:hidden print:hidden">
+          {(order.items ?? []).map((item) => (
+            <li key={item.id} className="border-b border-gray-100 py-3">
+              <p className="font-semibold">{item.product?.name ?? 'Item'}</p>
+              {item.lens && <p className="text-[12px] text-gray-500">{describeLens(item.lens)}</p>}
+              <p className="mt-1 flex justify-between gap-3">
+                <span className="text-gray-600">
+                  {item.quantity} × {money(item.unitPriceKes)}
+                </span>
+                <span className="whitespace-nowrap font-semibold">
+                  {money(Number(item.unitPriceKes) * item.quantity)}
+                </span>
+              </p>
+            </li>
+          ))}
+        </ul>
+
+        <table className="mb-6 hidden w-full border-collapse sm:table print:table">
           <thead>
-            <tr className="border-b border-gray-300 text-left text-[11px] uppercase tracking-wider text-gray-500">
+            <tr className="border-b border-gray-300 text-left text-[12px] uppercase tracking-wider text-gray-500">
               <th className="py-2">Item</th>
               <th className="py-2 text-right">Qty</th>
               <th className="py-2 text-right">Unit price</th>
@@ -150,7 +170,7 @@ export default function ReceiptPage() {
                 <td className="py-2">
                   {item.product?.name ?? 'Item'}
                   {item.lens && (
-                    <div className="text-[11px] text-gray-500">{describeLens(item.lens)}</div>
+                    <div className="text-[12px] text-gray-500">{describeLens(item.lens)}</div>
                   )}
                 </td>
                 <td className="py-2 text-right">{item.quantity}</td>
@@ -163,7 +183,7 @@ export default function ReceiptPage() {
           </tbody>
         </table>
 
-        <dl className="ml-auto w-full max-w-xs space-y-1">
+        <dl className="ml-auto w-full space-y-1 sm:max-w-xs">
           <Row label="Subtotal" value={money(order.subtotalKes)} />
           {Number(order.discountKes) > 0 ? (
             <Row
@@ -182,7 +202,7 @@ export default function ReceiptPage() {
           </div>
         </dl>
 
-        <p className="mt-8 text-[11px] text-gray-500">
+        <p className="mt-8 text-[12px] text-gray-500">
           All amounts in Kenyan Shillings (KES). Thank you for shopping with {BUSINESS.name}.
         </p>
       </article>

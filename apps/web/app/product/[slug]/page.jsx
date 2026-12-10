@@ -199,8 +199,12 @@ export default async function Page(props) {
       {/* SPEC-12 D: WhatsApp with the product name prefilled (hidden when unset). */}
       <WhatsAppButton number={whatsappNumber} message={productWhatsappMessage(product.name)} />
       <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px]">
-        {/* Breadcrumb */}
-        <div className="mx-auto mb-[38px] flex w-full max-w-[1240px] items-center gap-[8px]">
+        {/* Breadcrumb. On a phone the product name is the heading a few
+            pixels below, so the trail stops at Shop (phone audit R12). */}
+        <nav
+          aria-label="Breadcrumb"
+          className="mx-auto mb-6 flex w-full max-w-[1240px] items-center gap-[8px] sm:mb-[38px]"
+        >
           <Link
             href="/"
             className="hover:text-brand-blue text-[#717182]"
@@ -237,7 +241,8 @@ export default async function Page(props) {
             Shop
           </Link>
           <span
-            className="text-[#717182]"
+            aria-hidden="true"
+            className="hidden text-[#717182] sm:inline"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
@@ -248,7 +253,8 @@ export default async function Page(props) {
             /
           </span>
           <span
-            className="text-[#000000]"
+            aria-current="page"
+            className="hidden min-w-0 truncate text-[#000000] sm:inline"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
               fontSize: '14px',
@@ -258,7 +264,7 @@ export default async function Page(props) {
           >
             {product.name}
           </span>
-        </div>
+        </nav>
 
         {/* Product Section */}
         <div className="mx-auto mb-[60px] flex w-full max-w-[1240px] flex-col gap-[60px] lg:flex-row">
@@ -557,19 +563,24 @@ export default async function Page(props) {
 
         {/* Customer Reviews */}
         <section className="mx-auto mt-[12px] w-full max-w-[1240px] border-t-[0.8px] border-[#D4D4D4] pt-[40px]">
-          <div className="mb-10">
-            <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.2em] text-[#E53935]">
+          <div className="mb-6 sm:mb-10">
+            <p className="text-danger mb-2 text-[12px] font-bold uppercase tracking-[0.2em]">
               FEEDBACK
             </p>
-            <h2 className="text-[32px] font-black text-gray-900">Customer Reviews</h2>
+            <h2 className="text-[24px] font-black text-gray-900 sm:text-[32px]">
+              Customer Reviews
+            </h2>
           </div>
 
           {reviews.length === 0 ? (
-            <div className="mb-10 rounded-[20px] bg-[#f8f9fa] px-8 py-12 text-center">
-              <p className="text-[15px] font-semibold text-gray-400">
-                No reviews yet. Be the first!
-              </p>
-            </div>
+            // One line, not a large grey box: on a phone the empty box took a
+            // whole screen before the review form (phone audit R13).
+            <p className="mb-8 text-[15px] text-gray-600">
+              No reviews yet.{' '}
+              <a href="#write-review" className="text-brand-blue font-semibold underline">
+                Write a review
+              </a>
+            </p>
           ) : (
             <div className="mb-12 space-y-4">
               {reviews.map((review) => (
@@ -591,7 +602,7 @@ export default async function Page(props) {
                               it — an unbadged review is not hidden or ranked
                               down, the reader is just told which is which. */}
                           {review.verified_purchase ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-green-700">
                               <svg
                                 className="h-3 w-3"
                                 fill="none"
@@ -610,7 +621,7 @@ export default async function Page(props) {
                             </span>
                           ) : null}
                         </p>
-                        <p className="text-[11px] font-medium text-gray-400">
+                        <p className="text-[12px] font-medium text-gray-400">
                           {formatReviewDate(review.created_at)}
                         </p>
                       </div>
@@ -625,7 +636,7 @@ export default async function Page(props) {
                       and the reply would exist only in the database. */}
                   {review.admin_reply && (
                     <div className="border-brand-blue mt-3 rounded-[14px] border-l-[3px] bg-[#f8f9fa] px-4 py-3">
-                      <p className="text-brand-blue mb-1 text-[11px] font-bold uppercase tracking-wide">
+                      <p className="text-brand-blue mb-1 text-[12px] font-bold uppercase tracking-wide">
                         Response from Optex Opticians
                       </p>
                       <p className="text-[13px] leading-relaxed text-gray-600">
