@@ -37,7 +37,12 @@ class RecentSearches extends Notifier<List<String>> {
 
   /// Puts [term] first. Repeats (in any letter case) move to the front
   /// instead of appearing twice; the oldest falls off past the cap.
+  ///
+  /// Ignored once the provider is gone: the search screen records its last
+  /// term just after it closes, which can land after the whole app (or a
+  /// test) has torn its providers down.
   void add(String term) {
+    if (!ref.mounted) return;
     final String t = term.trim();
     if (t.length < kMinRecentSearchLength) return;
     _set(_dedupe(<String>[t, ...state]));

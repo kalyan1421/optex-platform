@@ -259,8 +259,11 @@ const Cart = () => {
                   {/* Product Info */}
                   <div className="box-border flex min-w-0 flex-1 flex-col justify-between gap-3 sm:h-[180px]">
                     <div className="flex flex-col">
-                      <div className="flex items-start justify-between">
-                        <div className="flex flex-col">
+                      {/* Name over price on a phone. Side by side at 375px the
+                          27px name wrapped to six lines in a narrow column and
+                          the price ran into the card's edge. */}
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div className="flex min-w-0 flex-col">
                           {(item.badge || item.brand) && (
                             <p
                               className="mb-[4px] uppercase text-[#B51A13]"
@@ -279,15 +282,15 @@ const Cart = () => {
                             className="m-0 text-[#141776]"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
-                              fontSize: '27px',
-                              lineHeight: '37.8px',
+                              fontSize: 'clamp(20px, 5.4vw, 27px)',
+                              lineHeight: 1.4,
                               fontWeight: 700,
                             }}
                           >
                             {item.title}
                           </h3>
                         </div>
-                        <div className="flex items-end gap-1">
+                        <div className="flex shrink-0 items-end gap-1 whitespace-nowrap">
                           <span
                             className="mb-[3px] text-[#141776]"
                             style={{

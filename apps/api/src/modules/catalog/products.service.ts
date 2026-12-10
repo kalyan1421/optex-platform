@@ -90,8 +90,13 @@ export class ProductsService {
       builder = builder.or(`name.ilike.*${term}*,sku.ilike.*${term}*,brand.ilike.*${term}*`);
     }
 
+    // `id` breaks ties: rows sharing a sort value (a migration or a CSV import
+    // inserts many with one created_at; every launch frame costs KES 3,500)
+    // came back in no fixed order, so offset pages repeated some products and
+    // skipped others. The admin list showed it as duplicate React keys.
     const { data, error, count } = await builder
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to);
 
     if (error) throw toHttpException(error);
@@ -164,6 +169,7 @@ export class ProductsService {
         .eq(curationColumn, true)
         .order('homepage_sort', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(from, to);
 
       if (error) throw toHttpException(error);
@@ -205,7 +211,8 @@ export class ProductsService {
                 .order('created_at', { ascending: false })
             : builder.order('created_at', { ascending: false });
 
-    const { data, error, count } = await sorted.range(from, to);
+    // `id` last, so ties (same price, same created_at) page deterministically.
+    const { data, error, count } = await sorted.order('id', { ascending: false }).range(from, to);
     if (error) throw toHttpException(error);
 
     return {
@@ -242,6 +249,7 @@ export class ProductsService {
       .eq('is_active', true)
       .textSearch('search_tsv', q, { type: 'websearch', config: TSV_CONFIG })
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to);
 
     if (tsError) throw toHttpException(tsError);
@@ -271,6 +279,7 @@ export class ProductsService {
       .eq('is_active', true)
       .or(`name.ilike.${pattern},brand.ilike.${pattern}`)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to);
 
     if (ilError) throw toHttpException(ilError);

@@ -59,11 +59,11 @@ export default function ReceiptPage() {
   }, [authLoading, userId, id]);
 
   if (error) {
-    return <p className="mx-auto max-w-2xl px-4 pt-32 text-center text-red-600">{error}</p>;
+    return <p className="mx-auto max-w-2xl px-4 pt-16 text-center text-red-600">{error}</p>;
   }
   if (!order) {
     return (
-      <p className="mx-auto max-w-2xl px-4 pt-32 text-center text-gray-500">Loading receipt…</p>
+      <p className="mx-auto max-w-2xl px-4 pt-16 text-center text-gray-500">Loading receipt…</p>
     );
   }
 
@@ -73,7 +73,7 @@ export default function ReceiptPage() {
   const money = (n) => kes(Number(n ?? 0), { precise: true });
 
   return (
-    <div className="bg-[#f4f6f8] px-4 pb-16 pt-28 print:bg-white print:p-0">
+    <div className="bg-[#f4f6f8] px-4 pb-16 pt-8 print:bg-white print:p-0">
       <div className="mx-auto mb-4 flex max-w-2xl justify-between print:hidden">
         <Link
           href={`/order-confirmation/${order.id}`}

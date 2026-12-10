@@ -82,6 +82,7 @@ export class CancellationAnalyticsService {
         .gte('cancelled_at', fromIso)
         .lte('cancelled_at', toIso)
         .order('cancelled_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(offset, offset + CHUNK - 1);
       if (branch) oq = oq.eq('branch_id', branch);
       const { data, error } = await oq;
@@ -104,6 +105,7 @@ export class CancellationAnalyticsService {
         .gte('created_at', fromIso)
         .lte('created_at', toIso)
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(offset, offset + CHUNK - 1);
       if (branch) rq = rq.eq('order.branch_id', branch);
       const { data, error } = await rq;

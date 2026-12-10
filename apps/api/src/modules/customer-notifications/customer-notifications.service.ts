@@ -160,6 +160,7 @@ export class CustomerNotificationsService {
       .select('id, category, title, body, link, read_at, created_at', { count: 'exact' })
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to);
 
     if (query.category) builder = builder.eq('category', query.category);

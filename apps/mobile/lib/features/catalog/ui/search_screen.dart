@@ -71,7 +71,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     // What was still searched when the customer left is worth offering again.
-    if (_committed.isNotEmpty) _recent.add(_committed);
+    // After the frame, not here: Riverpod forbids changing a provider while
+    // the tree is being torn down ("Tried to modify a provider while the
+    // widget tree was building"). The notifier outlives this screen
+    // (`recentSearchesProvider` is not auto-disposed), so the late call is safe.
+    final String term = _committed;
+    final RecentSearches recent = _recent;
+    if (term.isNotEmpty) Future<void>.microtask(() => recent.add(term));
     _input.dispose();
     super.dispose();
   }

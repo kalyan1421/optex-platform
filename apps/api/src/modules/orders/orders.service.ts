@@ -614,6 +614,7 @@ export class OrdersService {
       )
       .eq('customer_id', customer.id)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to);
     if (error) throw toHttpException(error);
 
@@ -901,7 +902,9 @@ export class OrdersService {
         `,
         withCount ? { count: 'exact' } : undefined,
       )
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      // Tie-breaker so offset pages and export chunks neither repeat nor skip.
+      .order('id', { ascending: false });
 
     if (user.branchId) builder = builder.eq('branch_id', user.branchId);
     if (query.status) builder = builder.eq('status', query.status);

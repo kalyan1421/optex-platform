@@ -541,7 +541,7 @@ export default function Page() {
 
   if (placed) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] pb-16 pt-32 lg:pt-[50px]">
+      <div className="min-h-screen bg-[#F8F9FA] pb-16 pt-8 lg:pt-[50px]">
         <div className="mx-auto max-w-2xl space-y-5 px-4">
           <TestModeBanner />
           <div className="rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:p-10">
@@ -597,7 +597,7 @@ export default function Page() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-10 pt-32 lg:bg-white lg:pb-[50px] lg:pt-[50px]">
+    <div className="min-h-screen bg-[#F8F9FA] pb-10 pt-8 lg:bg-white lg:pb-[50px] lg:pt-[50px]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px]">
         <TestModeBanner className="mb-6" />
         {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown.

@@ -140,6 +140,40 @@ void main() {
       expect(store.saved, isEmpty);
     });
 
+    testWidgets('a term still typed on leaving is remembered, without error', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      final MemoryRecentSearchesStore store = MemoryRecentSearchesStore();
+      await tester.pumpWidget(
+        catalogApp(
+          catalogOverrides(FakeCatalogRepository(), recentSearches: store),
+          Builder(
+            builder: (BuildContext context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SearchScreen()),
+              ),
+              child: const Text('open search'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open search'));
+      await settle(tester);
+
+      // Typed and left to settle, never submitted.
+      await tester.enterText(find.byType(TextField), 'round');
+      await settle(tester);
+      expect(store.saved, isEmpty);
+
+      // Saving from dispose() threw "Tried to modify a provider while the
+      // widget tree was building"; it now runs once the screen is gone.
+      Navigator.of(tester.element(find.byType(SearchScreen))).pop();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(store.saved, <String>['round']);
+    });
+
     test('dedupes by letter case, skips one-letter terms, keeps 8', () async {
       final ProviderContainer c = ProviderContainer(
         overrides: [

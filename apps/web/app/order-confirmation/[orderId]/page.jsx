@@ -415,7 +415,7 @@ export default function Page() {
   const refunded = Number(order.refunded_kes ?? 0);
 
   return (
-    <div key="order" className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
+    <div key="order" className="min-h-screen bg-[#f4f6f8] pb-16 pt-8 sm:pb-24 sm:pt-12">
       <div className="site-container mx-auto max-w-2xl px-4">
         <TestModeBanner className="mb-5" />
         {/* ── Confirmation Card ── */}

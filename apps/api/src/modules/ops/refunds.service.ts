@@ -230,7 +230,9 @@ export class RefundsService {
     let q = this.db
       .from('order_refunds')
       .select(COLUMNS, withCount ? { count: 'exact' } : undefined)
-      .order('refunded_at', { ascending: query.sortDir === 'asc' });
+      .order('refunded_at', { ascending: query.sortDir === 'asc' })
+      // Tie-breaker so pages and export chunks neither repeat nor skip.
+      .order('id', { ascending: query.sortDir === 'asc' });
     if (query.method) q = q.eq('method', query.method);
     // Business days in Nairobi, like the reports.
     if (query.from) q = q.gte('refunded_at', nairobiMidnightIso(query.from));

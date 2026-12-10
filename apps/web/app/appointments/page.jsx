@@ -465,7 +465,7 @@ export default function Page() {
   // ── Success screen ────────────────────────────────────────────────────────
   if (success && bookedData) {
     return (
-      <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
+      <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-8 sm:pb-24 sm:pt-12">
         <div className="site-container mx-auto max-w-lg px-4">
           <div className="rounded-[24px] border border-gray-100 bg-white p-8 text-center shadow-sm sm:rounded-[32px] sm:p-12">
             <div className="mb-4 flex justify-center">
@@ -530,7 +530,7 @@ export default function Page() {
 
   // ── Main wizard ───────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-28 sm:pb-24 sm:pt-36">
+    <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-8 sm:pb-24 sm:pt-12">
       {consentDialog}
       <div className="site-container mx-auto max-w-2xl px-4">
         {/* Page header */}

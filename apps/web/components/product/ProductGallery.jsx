@@ -14,7 +14,11 @@ export default function ProductGallery({ product }) {
 
   return (
     <div className="flex flex-col gap-[16px] lg:w-[590px]">
-      <div className="relative w-full overflow-hidden rounded-[40px] border-[0.8px] border-[#D4D4D4] bg-[#F5F5F5] p-[0.8px] lg:h-[459.6px]">
+      {/* The image fills this box, so the box needs its own height. Below
+          lg it had none and collapsed to 0px: on a phone the product page
+          showed the thumbnails but no main photo. Same proportions as the
+          desktop box (590 x 459.6). */}
+      <div className="relative aspect-[590/460] w-full overflow-hidden rounded-[40px] border-[0.8px] border-[#D4D4D4] bg-[#F5F5F5] p-[0.8px] lg:aspect-auto lg:h-[459.6px]">
         <Image
           src={selectedImage}
           alt={product.name}

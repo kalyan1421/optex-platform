@@ -392,6 +392,27 @@ describe('Admin data tools (e2e)', () => {
       expect((audit!.metadata as { updated: number }).updated).toBe(120);
     });
 
+    it('pages through the 120 imported products without repeats or gaps', async () => {
+      // One import is one transaction, so all 120 share a created_at. Ordered
+      // by created_at alone, offset pages came back in no fixed order and
+      // repeated some products while skipping others (duplicate React keys in
+      // the admin list). `id` now breaks the tie.
+      const seen: string[] = [];
+      let total = 0;
+      for (let page = 1; page <= 30; page += 1) {
+        const res = await request(app.getHttpServer())
+          .get(`/api/products/admin/all?search=${SKU_PREFIX}&page=${page}&limit=7`)
+          .set(auth(superToken))
+          .expect(200);
+        total = res.body.total;
+        seen.push(...(res.body.items as { id: string }[]).map((p) => p.id));
+        if (res.body.items.length < 7) break;
+      }
+      expect(total).toBe(120);
+      expect(seen).toHaveLength(120);
+      expect(new Set(seen).size).toBe(120);
+    });
+
     it('opening stock for a new product goes through serials and the ledger', async () => {
       const rows = [
         [...header, `stock_${branchASlug}`],

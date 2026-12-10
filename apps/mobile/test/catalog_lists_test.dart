@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/features/catalog/catalog_links.dart';
+import 'package:optex_mobile/features/catalog/domain/category.dart';
 import 'package:optex_mobile/features/catalog/domain/product_filters.dart';
 import 'package:optex_mobile/features/catalog/ui/category_screen.dart';
 import 'package:optex_mobile/features/catalog/ui/shop_screen.dart';
@@ -188,6 +189,61 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('No frames match these filters'), findsOneWidget);
       expect(find.text('Clear filters'), findsOneWidget);
+    });
+  });
+
+  group('Shop title', () {
+    const List<Category> cats = <Category>[
+      Category(id: 'c1', slug: 'sunglasses', name: 'Sunglasses', sortOrder: 1),
+    ];
+
+    test('names the one shape or category narrowing the list', () {
+      expect(shopTitleFor(const ProductFilters(), cats), 'All frames');
+      expect(
+        shopTitleFor(const ProductFilters(shape: 'Wayfarer'), cats),
+        'Wayfarer',
+      );
+      expect(
+        shopTitleFor(const ProductFilters(categorySlug: 'sunglasses'), cats),
+        'Sunglasses',
+      );
+      // Not loaded (or retired): the generic title, never a raw slug.
+      expect(
+        shopTitleFor(const ProductFilters(categorySlug: 'kids'), cats),
+        'All frames',
+      );
+      // Two filters: no single name fits.
+      expect(
+        shopTitleFor(
+          const ProductFilters(shape: 'Wayfarer', gender: 'women'),
+          cats,
+        ),
+        'All frames',
+      );
+    });
+
+    testWidgets('a shape link titles the list by its shape', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        catalogApp(
+          catalogOverrides(FakeCatalogRepository()),
+          ShopScreen(
+            preset: ListPreset.fromQuery(<String, String>{'shape': 'Wayfarer'}),
+          ),
+        ),
+      );
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Wayfarer'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

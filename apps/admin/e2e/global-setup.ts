@@ -124,10 +124,15 @@ export default async function globalSetup(): Promise<void> {
 
   // The browser's sign-in is a brand-new session, aal1 — middleware.ts sends
   // it to /mfa-challenge regardless of the anon-client enrollment above.
-  await page.waitForURL('**/mfa-challenge', { timeout: 20_000 });
-  await page.getByPlaceholder('123456').fill(computeTotp(enrolled.totp.secret));
-  await page.getByRole('button', { name: /^verify$/i }).click();
-  await page.waitForURL('**/dashboard', { timeout: 20_000 });
+  // With the step-up switched off (`MFA_ENFORCEMENT_ENABLED=false`, the owner's
+  // 2026-12-09 decision, also the local default since then) it goes straight to
+  // /dashboard, so accept either; CI keeps the step-up on and still drives it.
+  await page.waitForURL(/\/(mfa-challenge|dashboard)(\?|$)/, { timeout: 20_000 });
+  if (new URL(page.url()).pathname === '/mfa-challenge') {
+    await page.getByPlaceholder('123456').fill(computeTotp(enrolled.totp.secret));
+    await page.getByRole('button', { name: /^verify$/i }).click();
+    await page.waitForURL('**/dashboard', { timeout: 20_000 });
+  }
 
   fs.mkdirSync(path.dirname(STORAGE_STATE_PATH), { recursive: true });
   await page.context().storageState({ path: STORAGE_STATE_PATH });

@@ -101,6 +101,40 @@ so no booking was made.
   now follow the ones in stock. On a phone the sort menu ran off the right
   edge; the row now wraps.
 
+## Fixes, third pass (2026-12-10)
+
+- **App, search.** Leaving Search with a term still typed saved it from
+  `dispose()`, which Riverpod refuses ("Tried to modify a provider while the
+  widget tree was building"). The save now runs just after the screen closes,
+  and is skipped if the app's providers are already gone. Covered by a test
+  that failed before the fix.
+- **App, product list (S05).** A Home shape tile opened a list titled "All
+  frames" over two wayfarers. The title now names the shape or category when
+  it is the only filter (`shopTitleFor`).
+- **API, paged lists.** Product lists (admin, shop, curated, search), the
+  customer's orders, admin orders, notifications, refunds and the
+  cancellation analytics reads sorted only by a column that ties (one
+  `created_at` per import or migration, one price for every frame), so offset
+  pages repeated some rows and skipped others. `id` now breaks ties. The admin
+  product list showed 113 of 120 imported products before.
+- **Website.** Product page on a phone had no main photo (its box had no
+  height below 1024px since 31 Aug). Cart items on a phone put a 27px name
+  beside the price; they now stack. Checkout, booking, order confirmation and
+  receipt no longer add a second header-sized gap on top of the layout's.
+  `/orders` (the app's Orders path) redirected to a 404; it now opens the
+  order history on /profile.
+- **Admin e2e setup.** Waited for the 2FA challenge, which no longer appears
+  with 2FA off; it now accepts either screen.
+
+## Gates (third pass, 2026-12-10)
+
+- `flutter analyze`: no issues. `flutter test`: 425 pass. `dart format`: clean.
+- API: 780 unit, 440 e2e (36 files): all pass. Lint and Prettier clean.
+- Web lint, typecheck and Prettier: clean.
+- Simulator: bag → delivery choice → branch picker (Nairobi hours) → chosen
+  branch card; shape tile list titled "Wayfarer".
+- Admin: all 42 pages open signed in with no failed request and no error text.
+
 ## Gates (second pass, 2026-12-10)
 
 - `flutter analyze`: no issues. `flutter test`: 422 pass. `dart format`: clean.

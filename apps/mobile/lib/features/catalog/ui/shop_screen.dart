@@ -7,6 +7,9 @@ import '../../support/fallback_back.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../catalog_links.dart';
 import '../catalog_strings.dart';
+import '../domain/category.dart';
+import '../domain/product_filters.dart';
+import '../state/catalog_providers.dart';
 import '../state/product_list_controller.dart';
 import 'widgets/product_list_view.dart';
 
@@ -49,10 +52,15 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProductFilters filters = ref.watch(
+      browseListProvider(_id).select((ProductListState s) => s.filters),
+    );
+    final List<Category> categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.home),
-        title: const Text(CatalogStrings.shopTitle),
+        title: Text(shopTitleFor(filters, categories)),
         actions: const <Widget>[
           CompareTrayButton(),
           HeaderActions(showSearch: true),
@@ -64,4 +72,22 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       ),
     );
   }
+}
+
+/// The shop's title for the filters it has: the shape or the category when
+/// that is the only thing narrowing the list ("Wayfarer" from a Home shape
+/// tile), otherwise "All frames". It used to say "All frames" over a list
+/// filtered to two wayfarers. A category not in the loaded list (still
+/// loading, or retired) falls back to the generic title.
+String shopTitleFor(ProductFilters f, List<Category> categories) {
+  if (f.activeCount != 1) return CatalogStrings.shopTitle;
+  final String? shape = f.shape?.trim();
+  if (shape != null && shape.isNotEmpty) return shape;
+  final String? slug = f.categorySlug;
+  if (slug != null) {
+    for (final Category c in categories) {
+      if (c.slug == slug || c.id == slug) return c.name;
+    }
+  }
+  return CatalogStrings.shopTitle;
 }
