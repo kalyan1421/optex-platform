@@ -289,12 +289,15 @@ export class InventoryService {
     // come back now (normally none), read a page at a time in key order, and
     // `checked` counts every comparison made.
     const args = { p_branch_id: user.branchId ?? null };
-    // A one-row page with an exact count, not `head: true`: a HEAD request
-    // sends the arguments in the query string, where a null branch id
-    // arrives as the text "null" and the call fails.
-    const counted = this.supabase.client
-      .rpc('inventory_reconciliation_report', args, { count: 'exact' })
-      .range(0, 0);
+    // The report has exactly one row per `inventory` row in scope (it inner
+    // joins products and branches, which the foreign keys guarantee), so
+    // `checked` is that row count. Counting the table directly saves running
+    // the whole report a second time just to count it, which pushed the
+    // request past five seconds on CI's runners.
+    let counted = this.supabase.client
+      .from('inventory')
+      .select('product_id', { count: 'exact', head: true });
+    if (user.branchId) counted = counted.eq('branch_id', user.branchId);
     const items: InventoryReconciliationItemDto[] = [];
     for (let offset = 0; offset < MAX_ROWS * 1000; offset += MAX_ROWS) {
       const { data, error } = await this.supabase.client

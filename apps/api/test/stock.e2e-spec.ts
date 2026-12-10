@@ -243,6 +243,8 @@ describe('Checkout stock enforcement (e2e)', () => {
     expect((data ?? []).length).toBeGreaterThan(0);
   });
 
+  // Reads the whole catalogue × 28 branches, and the fixture signs up a staff
+  // account first: more than Jest's default 5 s on a CI runner.
   it('reports cache/serial divergence instead of hiding it behind the stock grid', async () => {
     const productId = await newProduct('reconciliation', 0);
     const token = await newBranchManager();
@@ -275,7 +277,7 @@ describe('Checkout stock enforcement (e2e)', () => {
         }),
       ]),
     );
-  });
+  }, 30_000);
 
   it('refuses checkout for a product with no stock, and says so', async () => {
     const token = await newAccount();
