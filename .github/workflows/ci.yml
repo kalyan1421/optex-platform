@@ -13,8 +13,15 @@ on:
   workflow_call:
 
 concurrency:
-  # A new push to the same branch supersedes the run in flight.
-  group: ci-${{ github.ref }}
+  # A new push to the same branch supersedes the run in flight. The group also
+  # names the workflow that started the run: cd.yml runs this file as its
+  # `verify` gate, and in a called workflow `github.workflow` is the caller's
+  # name ("CD"). With one shared group, a push to main started this file twice
+  # (its own CI run and CD's gate) and whichever started second cancelled the
+  # other. When CD lost, nothing was built or deployed (064e964, 2026-12-11).
+  # Keep the `ci-` prefix: group names ignore case, and a bare `CD-<ref>`
+  # would match cd.yml's own `cd-<ref>` group and wait on itself for ever.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -196,8 +203,8 @@ jobs:
         run: |
           cfg=$(curl -fsS http://localhost:1111/api/payments/config)
           echo "payments config: $cfg"
-          echo "$cfg" | grep -q '"mode":"mock"' || { echo "API is not in PAYMENTS_MODE=mock"; exit 1; }
-          echo "$cfg" | grep -q '"cod"' || { echo "API does not offer cash on delivery"; exit 1; }
+          grep -q '"mode":"mock"' <<<"$cfg" || { echo "API is not in PAYMENTS_MODE=mock"; exit 1; }
+          grep -q '"cod"' <<<"$cfg" || { echo "API does not offer cash on delivery"; exit 1; }
 
       # The suite walks shop → PDP → cart → checkout against a production
       # build (Playwright's webServer runs `pnpm build && pnpm start`), which
