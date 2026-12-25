@@ -31,10 +31,13 @@ class HomeAvatar extends ConsumerWidget {
     final bool signedIn = auth.isAuthenticated;
     final String initials = signedIn ? initialsOf(customerName(ref, auth)) : '';
 
+    void open() => context.push(signedIn ? Routes.account : Routes.login);
+
     return Semantics(
       button: true,
       label: signedIn ? CatalogStrings.openAccount : CatalogStrings.signIn,
       excludeSemantics: true,
+      onTap: open,
       child: PressScale(
         child: Material(
           color: signedIn
@@ -43,7 +46,7 @@ class HomeAvatar extends ConsumerWidget {
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: () => context.push(signedIn ? Routes.account : Routes.login),
+            onTap: open,
             child: SizedBox.square(
               dimension: CatalogSizes.avatar,
               child: Center(
@@ -55,7 +58,10 @@ class HomeAvatar extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       )
-                    : Icon(AppIcons.user, color: scheme.primary),
+                    : Icon(
+                        AppIcons.user,
+                        color: signedIn ? scheme.onPrimary : scheme.primary,
+                      ),
               ),
             ),
           ),
@@ -72,7 +78,7 @@ class HomeAvatar extends ConsumerWidget {
 /// falls back to the email's local part, which reads badly in a greeting, so
 /// it comes last.
 String? customerName(WidgetRef ref, AuthState auth) {
-  final MeProfile? profile = ref.watch(profileProvider).value;
+  final MeProfile? profile = ref.watch(profileProvider).ownValue;
   for (final String? candidate in <String?>[
     profile?.fullName,
     auth.user?.fullName,
@@ -99,31 +105,38 @@ class HomeGreeting extends ConsumerWidget {
     final String? name = full == null || full.isEmpty
         ? null
         : _capitalised(full.split(' ').first);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          name == null
-              ? CatalogStrings.greetingSignedOut
-              : CatalogStrings.greetingFor(name),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
+    // Part of the same target as the avatar: people tap the words too.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () =>
+          context.push(auth.isAuthenticated ? Routes.account : Routes.login),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            name == null
+                ? CatalogStrings.greetingSignedOut
+                : CatalogStrings.greetingFor(name),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
-        Text(
-          name == null
-              ? CatalogStrings.greetingSubSignedOut
-              : CatalogStrings.greetingSubSignedIn,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          Text(
+            name == null
+                ? CatalogStrings.greetingSubSignedOut
+                : CatalogStrings.greetingSubSignedIn,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -204,7 +217,15 @@ class _HomeSearchPillState extends ConsumerState<HomeSearchPill> {
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: AnimatedSwitcher(
-                            duration: AppMotion.medium,
+                            duration: AppMotion.slow,
+                            // One hint leaves before the next arrives: drawn
+                            // together, the two lines of text overlap.
+                            switchInCurve: const Interval(
+                              0.5,
+                              1,
+                              curve: AppMotion.enter,
+                            ),
+                            switchOutCurve: const Interval(0.5, 1),
                             transitionBuilder:
                                 (Widget child, Animation<double> a) =>
                                     FadeTransition(
@@ -382,7 +403,7 @@ class TestimonialsSection extends ConsumerWidget {
       children: <Widget>[
         const SectionTitle(title: CatalogStrings.testimonialsTitle),
         SizedBox(
-          height: MediaQuery.textScalerOf(context).scale(176),
+          height: textBoxHeight(context, fixed: 72, text: 104),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

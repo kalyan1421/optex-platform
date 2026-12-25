@@ -178,6 +178,8 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 SlotGrid(
                   branchId: _branchId,
                   date: _date,
+                  optometristId: current.optometristId,
+                  consultationTypeId: current.consultationTypeId,
                   selected: _time,
                   excludeTime: _date == current.dateKey
                       ? current.timeKey
@@ -193,9 +195,10 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(
+                    FirstLineIcon(
                       PhosphorIconsLight.storefront,
                       size: 16,
+                      style: theme.textTheme.bodySmall,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.sm),

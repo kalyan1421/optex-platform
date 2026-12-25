@@ -28,14 +28,14 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  globalSetup: require.resolve('./e2e/global-setup.ts'),
-  globalTeardown: require.resolve('./e2e/global-teardown.ts'),
+  globalSetup: './e2e/global-setup.ts',
+  globalTeardown: './e2e/global-teardown.ts',
 
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:1113',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    storageState: path.join(__dirname, 'e2e/.auth/admin.json'),
+    storageState: path.join(import.meta.dirname, 'e2e/.auth/admin.json'),
   },
 
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

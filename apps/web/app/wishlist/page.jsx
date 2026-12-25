@@ -36,8 +36,12 @@ export default function WishlistPage() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
+  // Keyed on the id: Supabase issues a new user object on every token refresh,
+  // and a second load finishing after a removal would bring the item back.
+  const userId = user?.id ?? null;
+
   const load = useCallback(() => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     api.wishlist
       .list()
@@ -50,7 +54,7 @@ export default function WishlistPage() {
         setError('We could not load your wishlist. Please try again.');
       })
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     if (!authLoading) load();

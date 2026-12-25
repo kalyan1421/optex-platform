@@ -8,6 +8,7 @@ enum AppointmentStatus {
   rescheduled,
   cancelled,
   completed,
+  noShow,
   unknown;
 
   static AppointmentStatus fromWire(String? value) => switch (value) {
@@ -16,6 +17,7 @@ enum AppointmentStatus {
     'rescheduled' => AppointmentStatus.rescheduled,
     'cancelled' => AppointmentStatus.cancelled,
     'completed' => AppointmentStatus.completed,
+    'no_show' => AppointmentStatus.noShow,
     _ => AppointmentStatus.unknown,
   };
 
@@ -25,6 +27,7 @@ enum AppointmentStatus {
     AppointmentStatus.rescheduled => 'Rescheduled',
     AppointmentStatus.cancelled => 'Cancelled',
     AppointmentStatus.completed => 'Completed',
+    AppointmentStatus.noShow => 'Missed',
     AppointmentStatus.unknown => 'Booked',
   };
 
@@ -32,7 +35,8 @@ enum AppointmentStatus {
   /// (`AppointmentsService.cancelOwn` / `rescheduleOwn` both 409 on these).
   bool get isClosed =>
       this == AppointmentStatus.cancelled ||
-      this == AppointmentStatus.completed;
+      this == AppointmentStatus.completed ||
+      this == AppointmentStatus.noShow;
 }
 
 /// The three appointment kinds the SOW recognises (`APPOINTMENT_TYPES`).
@@ -82,6 +86,8 @@ class Appointment {
     this.contactName,
     this.contactPhone,
     this.notes,
+    this.consultationTypeId,
+    this.optometristId,
   });
 
   final String id;
@@ -94,6 +100,11 @@ class Appointment {
   final String? contactName;
   final String? contactPhone;
   final String? notes;
+
+  /// Carried so a move asks for times that fit the same kind of visit with
+  /// the same optometrist: the API checks both again when the visit moves.
+  final String? consultationTypeId;
+  final String? optometristId;
 
   /// The Nairobi calendar date this booking sits on — the `date` half of what
   /// the API expects back on a reschedule.
@@ -109,9 +120,9 @@ class Appointment {
 
   /// Whether `PATCH /appointments/:id/cancel` would be accepted.
   ///
-  /// The service refuses only `cancelled` and `completed`; it does NOT refuse a
-  /// booking whose time has passed. That is deliberate on the server's part —
-  /// a no-show still needs closing out — so the button stays live here too.
+  /// The service refuses only closed bookings (cancelled, completed, no-show);
+  /// it does NOT refuse one whose time has passed, so the button stays live
+  /// here too.
   bool get canCancel => !status.isClosed;
 
   /// Whether `PATCH /appointments/:id/reschedule` would be accepted.
@@ -132,6 +143,9 @@ class Appointment {
     if (status == AppointmentStatus.completed) {
       return 'This visit is already complete.';
     }
+    if (status == AppointmentStatus.noShow) {
+      return 'This visit was missed. Book a new one when you are ready.';
+    }
     if (isPast) {
       return 'This appointment time passed ${formatRelative(scheduledAt)}. '
           'Call the branch and they will rearrange it for you.';
@@ -150,6 +164,8 @@ class Appointment {
     contactName: asText(json['contact_name']),
     contactPhone: asText(json['contact_phone']),
     notes: asText(json['notes']),
+    consultationTypeId: asText(json['consultation_type_id']),
+    optometristId: asText(json['optometrist_id']),
   );
 }
 

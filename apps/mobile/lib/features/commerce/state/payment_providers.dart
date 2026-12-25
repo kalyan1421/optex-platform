@@ -63,7 +63,13 @@ String? paymentErrorCopy(ApiException e) => switch (e.code) {
 ///     which is recoverable and never claims an outcome.
 class PaymentController extends Notifier<PaymentAttempt> {
   @override
-  PaymentAttempt build() => PaymentAttempt.idle;
+  PaymentAttempt build() {
+    // Another customer signed in: stop following the last one's payment.
+    ref.watch(customerIdProvider);
+    _generation++;
+    _mpesaDeadline = null;
+    return PaymentAttempt.idle;
+  }
 
   /// Cancels superseded poll loops. Every loop captures the value at its start
   /// and stops the moment it no longer matches, so a retry can never have two
@@ -147,7 +153,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
     final MpesaPush push;
     try {
       push = await _repo.startStkPush(orderId: orderId, phone: phone);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (generation != _generation) return;
       await _initiationFailed(e);
       return;
@@ -208,7 +215,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
           return;
         }
         // resultCode == null is Daraja's "still being processed". Keep waiting.
-      } on ApiException catch (e) {
+      } catch (error, stack) {
+        final ApiException e = ApiException.from(error, stack);
         if (generation != _generation) return;
         // Deliberately not a failure. We know nothing about the money from a
         // query that did not reach a verdict, so the loop continues and, if it
@@ -256,7 +264,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
         pendingSince: DateTime.now(),
       );
       return init.redirectUrl;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (generation != _generation) return null;
       await _initiationFailed(e);
       return null;
@@ -295,7 +304,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
           );
           return;
         }
-      } on ApiException catch (e) {
+      } catch (error, stack) {
+        final ApiException e = ApiException.from(error, stack);
         if (generation != _generation) return;
         state = state.copyWith(message: e.message);
       }
@@ -323,7 +333,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
     if (reference == null || state.busy) return;
     try {
       await _repo.mockComplete(reference: reference, success: success);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       state = state.copyWith(message: e.message);
       return;
     }
@@ -421,7 +432,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
             'been paid yet — keep checking, resend the request, or pay '
             'another way.',
       );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (generation != _generation) return;
       // Never restore `pending`: this method has already superseded whatever
       // loop was running, so `pending` would promise a poller that no longer

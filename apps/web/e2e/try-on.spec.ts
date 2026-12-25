@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import manifest from '../lib/tryon-manifest.json';
+import manifest from '../lib/tryon-manifest.json' with { type: 'json' };
 
 /**
  * Virtual try-on (/try-on) and its entry point on the PDP.

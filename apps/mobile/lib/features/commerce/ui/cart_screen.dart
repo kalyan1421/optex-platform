@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -72,7 +74,7 @@ class CartScreen extends ConsumerWidget {
                     'check out.',
                 action: FilledButton.icon(
                   key: const Key('bag-browse-frames'),
-                  onPressed: () => context.go(Routes.shop),
+                  onPressed: () => context.go(shopLocation(everything: true)),
                   icon: const Icon(AppIcons.eyeglasses),
                   label: const Text('Browse frames'),
                 ),
@@ -185,7 +187,8 @@ class _BagBodyState extends ConsumerState<_BagBody> {
   Future<void> _moveToWishlist(CartLine line) async {
     try {
       await ref.read(wishlistProvider.notifier).add(line.productId);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (!mounted) return;
       _snack(
         '${customerErrorCopy(e)} ${line.product.name} is still in your bag.',
@@ -291,7 +294,7 @@ class _BagBodyState extends ConsumerState<_BagBody> {
     final CheckoutState checkout = ref.watch(checkoutControllerProvider);
     final SavedAddress? address = chosenSavedAddress(
       checkout,
-      ref.watch(savedAddressesProvider).value ?? const <SavedAddress>[],
+      ref.watch(savedAddressesProvider).ownValue ?? const <SavedAddress>[],
       lastUsedId: ref.watch(lastUsedAddressIdProvider).value,
     );
     final DeliveryPromise promise = deliveryPromise(
@@ -463,7 +466,8 @@ class _BagActionBar extends ConsumerWidget {
     final CheckoutState checkout = ref.watch(checkoutControllerProvider);
     final DeliveryChoiceSummary summary = deliveryChoiceSummary(
       checkout: checkout,
-      saved: ref.watch(savedAddressesProvider).value ?? const <SavedAddress>[],
+      saved:
+          ref.watch(savedAddressesProvider).ownValue ?? const <SavedAddress>[],
       lastUsedId: ref.watch(lastUsedAddressIdProvider).value,
       options: ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none,
     );
@@ -475,6 +479,7 @@ class _BagActionBar extends ConsumerWidget {
             ? null
             : () => showDeliveryChoiceSheet(context),
       ),
+      secondaryIsButton: false,
       secondary: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

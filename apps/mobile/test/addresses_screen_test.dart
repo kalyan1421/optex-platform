@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:optex_mobile/core/network/api_exception.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
 import 'package:optex_mobile/features/account/data/account_repository.dart';
 import 'package:optex_mobile/features/account/domain/address.dart';
@@ -126,4 +127,65 @@ void main() {
     expect(find.byKey(const Key('addresses-add')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('an address that is refused stays in the form with the reason', (
+    WidgetTester tester,
+  ) async {
+    _phone(tester);
+    final _Refusing repo = _Refusing(<Map<String, dynamic>>[
+      _row('a1', isDefault: true, label: 'Home'),
+    ]);
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Address options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit address'));
+    await tester.pumpAndSettle();
+
+    // The default moves to another address; it is not switched off here.
+    final Finder save = find.text('Save changes');
+    await tester.scrollUntilVisible(
+      save,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+      isNull,
+    );
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('That phone number is not valid.'), findsOneWidget);
+    expect(save, findsOneWidget);
+
+    repo.refuse = false;
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(save, findsNothing);
+    expect(find.text('Address updated'), findsOneWidget);
+  });
+}
+
+class _Refusing extends _Repo {
+  _Refusing(super.rows);
+
+  bool refuse = true;
+
+  @override
+  Future<Address> updateAddress(String id, AddressInput input) async {
+    if (refuse) {
+      throw const ApiException(
+        statusCode: 400,
+        message: 'That phone number is not valid.',
+      );
+    }
+    return Address.fromJson(rows.first);
+  }
 }

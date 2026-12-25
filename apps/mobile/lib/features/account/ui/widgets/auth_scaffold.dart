@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/auth/auth_models.dart';
 import '../../../../core/widgets/optex_logo.dart';
 
 import '../../../../core/router/routes.dart';
@@ -42,42 +43,35 @@ class AuthScaffold extends StatelessWidget {
         leading: showBack ? fallbackBack(context, backTo) : null,
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const _BrandMark(),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    ...children,
-                  ],
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const _BrandMark(),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                title,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            );
-          },
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              ...children,
+            ],
+          ),
         ),
       ),
     );
@@ -94,6 +88,53 @@ class _BrandMark extends StatelessWidget {
       child: FadeSlideIn(child: OptexLogo(height: 44)),
     );
   }
+}
+
+/// The line under the form that leads to the other screen: "New to OPTEX?
+/// Create an account". The link drops to its own line when the two do not fit
+/// side by side (a narrow phone, or large text).
+class AuthSwitchLine extends StatelessWidget {
+  const AuthSwitchLine({
+    super.key,
+    required this.question,
+    required this.action,
+    required this.onPressed,
+  });
+
+  final String question;
+  final String action;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Text(
+            question,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          TextButton(onPressed: onPressed, child: Text(action)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Said once a sign-in has gone through. Closing the login page alone is easy
+/// to miss: the page underneath looks the same as before.
+String signedInMessage(AuthUser user) {
+  final String name = (user.fullName ?? '').trim();
+  return name.isEmpty
+      ? 'You are signed in'
+      : 'Signed in as ${name.split(RegExp(r'\s+')).first}';
 }
 
 /// A one-line error banner for a whole form, as opposed to a field.
@@ -121,9 +162,10 @@ class FormErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(
+          FirstLineIcon(
             PhosphorIconsLight.warningCircle,
             size: 20,
+            style: theme.textTheme.bodySmall,
             color: theme.colorScheme.error,
           ),
           const SizedBox(width: AppSpacing.sm),

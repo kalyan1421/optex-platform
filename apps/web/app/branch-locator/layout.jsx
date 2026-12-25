@@ -16,6 +16,7 @@ export const metadata = {
     description: 'Addresses, opening hours and directions for every Optex branch in Kenya.',
     url: '/branch-locator',
     type: 'website',
+    images: ['/opengraph-image.jpg'], // setting openGraph drops the default card
   },
 };
 

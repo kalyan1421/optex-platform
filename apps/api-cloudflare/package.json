@@ -1,0 +1,20 @@
+{
+  "name": "@optex/api-cloudflare",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cf:dev": "cf dev",
+    "cf:build": "cf build",
+    "cf:deploy": "cf deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^20.16.11",
+    "cf": "^1.4.0",
+    "typescript": "^5.6.3",
+    "vite": "^8.4.6"
+  }
+}

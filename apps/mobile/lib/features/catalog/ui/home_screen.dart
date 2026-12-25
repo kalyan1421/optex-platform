@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +56,11 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    // Tall enough for the greeting's two lines at the customer's text size.
+    final double toolbar = math.max(
+      kToolbarHeight,
+      textBoxHeight(context, fixed: AppSpacing.md, text: 40),
+    );
     final List<Widget> sections = <Widget>[
       const HomeHero(),
       const PromoStrip(),
@@ -68,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () => _refresh(ref),
-        edgeOffset: kToolbarHeight + CatalogSizes.searchPill,
+        edgeOffset: toolbar + CatalogSizes.searchPill,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: <Widget>[
@@ -78,6 +85,7 @@ class HomeScreen extends ConsumerWidget {
               backgroundColor: theme.scaffoldBackgroundColor,
               surfaceTintColor: Colors.transparent,
               titleSpacing: AppSpacing.md,
+              toolbarHeight: toolbar,
               title: const Row(
                 children: <Widget>[
                   HomeAvatar(),
@@ -138,7 +146,7 @@ class _NeedSection extends ConsumerWidget {
           title: CatalogStrings.shopByNeed,
           subtitle: CatalogStrings.shopByNeedSubtitle,
           actionLabel: CatalogStrings.seeAll,
-          onAction: () => context.push(shopLocation()),
+          onAction: () => context.push(shopLocation(everything: true)),
         ),
         categories.when(
           loading: () => const NeedTilesSkeleton(),

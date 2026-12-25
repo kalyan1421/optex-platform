@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Mirrors `AuthUserView` in `apps/api/src/modules/auth/dto/auth-views.ts`.
 ///
 /// Every field except `id` is nullable server-side, and a social signup really
@@ -35,6 +37,45 @@ class AuthUser {
     if (mail != null && mail.contains('@')) return mail.split('@').first;
     return 'There';
   }
+
+  /// The customer an access token was issued to, read from the token itself.
+  ///
+  /// Lets the app know who is signed in the moment it starts, with no call to
+  /// the server. For display and for keeping one customer's data apart from
+  /// another's on this phone only: the server checks every token itself.
+  /// Null when [token] is not a token we can read.
+  static AuthUser? fromAccessToken(String? token) {
+    final List<String> parts = (token ?? '').split('.');
+    if (parts.length != 3) return null;
+    try {
+      final Object? claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (claims is! Map<String, dynamic>) return null;
+      final Object? id = claims['sub'];
+      if (id is! String || id.isEmpty) return null;
+      final Object? meta = claims['user_metadata'];
+      final Object? name = meta is Map ? meta['full_name'] : null;
+      final Object? email = claims['email'];
+      return AuthUser(
+        id: id,
+        email: email is String && email.isNotEmpty ? email : null,
+        fullName: name is String ? name : null,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// [newer], keeping what it leaves out. `GET /auth/me` never sends a name.
+  AuthUser updatedWith(AuthUser newer) => AuthUser(
+    id: newer.id,
+    email: newer.email ?? email,
+    fullName: newer.fullName ?? fullName,
+    role: newer.role,
+    branchId: newer.branchId,
+    permissions: newer.permissions,
+  );
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
     id: json['id'] as String,

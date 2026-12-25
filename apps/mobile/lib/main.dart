@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/crash/crash_reporting.dart';
 import 'core/env/app_env.dart';
+import 'core/network/load_retry.dart';
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/router/deep_links.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   }
 
   final ProviderContainer container = ProviderContainer(
+    retry: loadRetry,
     overrides: [
       // Connects the catalog's add-to-cart button to the commerce cart.
       addToCartHandlerProvider.overrideWith(buildAddToCartHandler),

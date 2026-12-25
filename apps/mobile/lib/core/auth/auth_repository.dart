@@ -67,7 +67,7 @@ class AuthRepository {
 
   // ── Session lifecycle ───────────────────────────────────────────────────
 
-  /// Exchanges a refresh token for a new session.
+  /// Exchanges a refresh token for a new session, or null when it was refused.
   ///
   /// The first consumer `POST /auth/refresh` has ever had — it was built for
   /// the web and never wired up (see docs/API-MIGRATION-PLAN.md §4).
@@ -79,10 +79,13 @@ class AuthRepository {
         auth: false,
       );
       return AuthResult.fromJson(json).session;
-    } on ApiException {
+    } on ApiException catch (e) {
       // A rejected refresh is a normal end-of-session, not an error worth
-      // surfacing. The caller signs the user out.
-      return null;
+      // surfacing. The caller signs the user out. Anything else (no signal, a
+      // server still waking up) says nothing about the session, so it is
+      // passed on and the customer stays signed in.
+      if (const <int>{400, 401, 403}.contains(e.statusCode)) return null;
+      rethrow;
     }
   }
 

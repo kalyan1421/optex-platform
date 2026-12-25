@@ -147,9 +147,7 @@ class NeedTilesSkeleton extends StatelessWidget {
 
 /// Height of the "Shop by need" row: the square photo and one label line.
 double needTilesHeight(BuildContext context) =>
-    CatalogSizes.needTile +
-    AppSpacing.sm +
-    MediaQuery.textScalerOf(context).scale(20);
+    CatalogSizes.needTile + AppSpacing.sm + textBoxHeight(context, text: 20);
 
 /// The product grid's first page, as a sliver, at the real grid's geometry.
 class ProductGridSkeleton extends StatelessWidget {

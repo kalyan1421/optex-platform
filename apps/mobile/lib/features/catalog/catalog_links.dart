@@ -72,19 +72,22 @@ class ListPreset {
 }
 
 /// `/shop`, optionally preset. With no arguments it is the plain shop link,
-/// which keeps whatever the shop list already had.
+/// which keeps whatever the shop list already had. [everything] clears any
+/// filters it was left with: "See all" and "Browse frames" mean every frame,
+/// not the last shape somebody looked at.
 String shopLocation({
   String? categorySlug,
   String? gender,
   String? shape,
   ProductSortOption? sort,
+  bool everything = false,
 }) {
   final Map<String, String> query = ListPreset(
     categorySlug: categorySlug,
     gender: gender,
     shape: shape,
     sort: sort,
-  )._toQuery();
+  )._toQuery(all: everything);
   return Uri(
     path: Routes.shop,
     queryParameters: query.isEmpty ? null : query,

@@ -518,9 +518,11 @@ class MetaLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 16, color: tone),
+        FirstLineIcon(
+          icon,
+          size: 16,
+          style: theme.textTheme.bodySmall,
+          color: tone,
         ),
         const SizedBox(width: AppSpacing.xs + 2),
         Expanded(

@@ -132,9 +132,49 @@ void main() {
 
     expect(t.takeException(), isNull);
     expect(find.text('Tab child'), findsOneWidget);
+    // Back leads to the page it was opened from, then on to Home.
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('Over'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Over'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('over the shell: system back returns there too, every time', (
+    WidgetTester t,
+  ) async {
+    await t.pumpWidget(MaterialApp.router(routerConfig: shellRouter('/home')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open over'));
+    await t.pumpAndSettle();
+    for (int i = 0; i < 2; i++) {
+      await t.tap(find.text('open tab child'));
+      await t.pumpAndSettle();
+      expect(await t.binding.handlePopRoute(), isTrue);
+      await t.pumpAndSettle();
+      expect(find.text('Over'), findsOneWidget);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('after moving on by the tab bar, back uses the usual parent', (
+    WidgetTester t,
+  ) async {
+    final GoRouter r = shellRouter('/home');
+    await t.pumpWidget(MaterialApp.router(routerConfig: r));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open over'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open tab child'));
+    await t.pumpAndSettle();
+    forgetDetour(r); // What the tab bar does.
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Over'), findsNothing);
   });
 
   testWidgets('opened cold over nothing: the arrow goes back to that page', (

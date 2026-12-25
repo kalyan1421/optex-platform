@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../network/api_exception.dart';
+import '../router/routes.dart';
 import '../theme/app_spacing.dart';
 
 /// Full-screen loading state.
@@ -45,6 +47,9 @@ class AppErrorView extends StatelessWidget {
     final String message =
         api?.message ?? 'Something went wrong. Please try again.';
     final bool canRetry = onRetry != null && (api?.isRetryable ?? true);
+    final GoRouter? router = (api?.isUnauthorized ?? false)
+        ? GoRouter.maybeOf(context)
+        : null;
 
     return Center(
       // Scrollable, not Padding: this is not always given a full screen. The
@@ -76,6 +81,15 @@ class AppErrorView extends StatelessWidget {
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Try again'),
+              ),
+            ],
+            // The way forward when the session has ended. The page loads again
+            // by itself once somebody is signed in.
+            if (router != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () => router.push(Routes.login),
+                child: const Text('Sign in'),
               ),
             ],
           ],

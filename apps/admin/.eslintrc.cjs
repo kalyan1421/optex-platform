@@ -1,4 +1,4 @@
-// Audit F-24 — see apps/web/.eslintrc.js for the background.
+// Audit F-24 — see apps/web/.eslintrc.cjs for the background.
 //
 // The admin panel is TypeScript throughout and uses shadcn primitives, which
 // already carry correct ARIA. The a11y rules stay on regardless: the panel is a
@@ -31,7 +31,7 @@ module.exports = {
           {
             group: ['@optex/db', '@optex/db/*'],
             message:
-              'Do not query Supabase from the app. Use `@optex/api-client` so the request goes through apps/api, where authorization and audit logging live. Auth flows are the only exception — see the allowlist in .eslintrc.js.',
+              'Do not query Supabase from the app. Use `@optex/api-client` so the request goes through apps/api, where authorization and audit logging live. Auth flows are the only exception — see the allowlist in .eslintrc.cjs.',
           },
         ],
       },
@@ -52,5 +52,13 @@ module.exports = {
       rules: { 'no-restricted-imports': 'off' },
     },
   ],
-  ignorePatterns: ['.next/**', 'node_modules/**', 'e2e/**', 'components/ui/**'],
+  ignorePatterns: [
+    '.next/**',
+    '.cloudflare/**',
+    '.vinext/**',
+    'dist/**',
+    'node_modules/**',
+    'e2e/**',
+    'components/ui/**',
+  ],
 };

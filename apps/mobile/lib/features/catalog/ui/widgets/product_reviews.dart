@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/providers.dart';
-import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../ui_kit/phosphor.dart';
+import '../../../support/sign_in_first.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 import '../../domain/product.dart';
@@ -35,11 +33,7 @@ class ProductReviewsSection extends ConsumerWidget {
   static const int _inline = 3;
 
   Future<void> _write(BuildContext context, WidgetRef ref) async {
-    if (!ref.read(authControllerProvider).isAuthenticated) {
-      final String from = Uri.encodeComponent(Routes.productOf(product.slug));
-      context.push('${Routes.login}?from=$from');
-      return;
-    }
+    if (!await signInFirst(context, ref) || !context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -447,7 +441,8 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
       messenger.showSnackBar(
         const SnackBar(content: Text(CatalogStrings.reviewSubmitted)),
       );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (mounted) {
         setState(() {
           _busy = false;

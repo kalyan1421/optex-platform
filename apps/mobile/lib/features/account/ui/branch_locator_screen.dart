@@ -450,14 +450,14 @@ class _LocationLine extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md + AppSpacing.xs,
-        AppSpacing.xs,
+        AppSpacing.md,
         AppSpacing.sm,
+        AppSpacing.md,
         0,
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(
@@ -501,7 +501,10 @@ class _FilterRow extends StatelessWidget {
     if (!anyHours && !sunday && towns.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      height: 36 + AppSpacing.md,
+      height:
+          textBoxHeight(context, fixed: 12, text: 24) +
+          AppSpacing.sm +
+          AppSpacing.xs,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(
@@ -574,7 +577,7 @@ class _FilterPill extends StatelessWidget {
             child: AnimatedContainer(
               duration: AppMotion.fast,
               curve: AppMotion.enter,
-              height: 36,
+              height: textBoxHeight(context, fixed: 12, text: 24),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               decoration: BoxDecoration(
                 color: selected ? scheme.primary : scheme.surface,
@@ -635,7 +638,7 @@ class _ViewToggle extends StatelessWidget {
           child: AnimatedContainer(
             duration: AppMotion.fast,
             curve: AppMotion.enter,
-            height: 32,
+            height: textBoxHeight(context, fixed: 8, text: 24),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
               color: on ? theme.colorScheme.primary : null,
@@ -793,6 +796,16 @@ class _BranchCardState extends ConsumerState<BranchCard> {
     final Branch branch = _branch;
     final bool hasAddress = branch.address?.trim().isNotEmpty ?? false;
     final bool hasPhone = branch.phone?.trim().isNotEmpty ?? false;
+    // Slimmer sides than the default, so "Directions" fits half a small phone.
+    final ButtonStyle tightButton = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+    );
+    final Widget directions = OutlinedButton.icon(
+      style: tightButton,
+      onPressed: _openMap,
+      icon: const Icon(AppIcons.directions, size: 18),
+      label: const Text('Directions'),
+    );
 
     final String? closure = ref
         .watch(
@@ -854,27 +867,20 @@ class _BranchCardState extends ConsumerState<BranchCard> {
             _InfoRow(icon: AppIcons.pin, text: branch.address!),
           ],
           const SizedBox(height: AppSpacing.md),
-          Row(
-            children: <Widget>[
-              if (hasPhone) ...<Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _dial,
-                    icon: const Icon(AppIcons.phone, size: 18),
-                    label: const Text('Call'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _openMap,
-                  icon: const Icon(AppIcons.directions, size: 18),
-                  label: const Text('Directions'),
-                ),
+          if (hasPhone)
+            ButtonPair(
+              minWidth: 104,
+              gap: AppSpacing.sm,
+              start: OutlinedButton.icon(
+                style: tightButton,
+                onPressed: _dial,
+                icon: const Icon(AppIcons.phone, size: 18),
+                label: const Text('Call'),
               ),
-            ],
-          ),
+              end: directions,
+            )
+          else
+            directions,
           const SizedBox(height: AppSpacing.sm),
           FilledButton.icon(
             onPressed: _book,
@@ -1118,7 +1124,8 @@ class _WeekHours extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   SizedBox(
-                    width: 104,
+                    // Room for "Wednesday" at any text size.
+                    width: 28 + 76 * textGrowth(context),
                     child: Text(
                       BranchHours.labelFor(day),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1160,13 +1167,11 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(
-            icon,
-            size: 16,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        FirstLineIcon(
+          icon,
+          size: 16,
+          style: theme.textTheme.bodyMedium,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),

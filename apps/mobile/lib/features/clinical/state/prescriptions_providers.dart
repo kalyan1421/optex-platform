@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers.dart';
 import '../data/scan_picker.dart';
 import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
@@ -14,9 +15,10 @@ import 'prescription_outbox.dart';
 /// visible flash of spinner at exactly the moment the customer wants to see
 /// their new row appear.
 final FutureProvider<List<Prescription>> prescriptionsProvider =
-    FutureProvider<List<Prescription>>(
-      (Ref ref) => ref.watch(prescriptionsRepositoryProvider).list(),
-    );
+    FutureProvider<List<Prescription>>((Ref ref) async {
+      loadForCustomer(ref, prescriptionsProvider);
+      return ref.watch(prescriptionsRepositoryProvider).list();
+    });
 
 /// Where an upload has got to.
 enum UploadPhase {
@@ -116,7 +118,10 @@ class PrescriptionUploadState {
 /// done step can keep following the queued job if the customer comes back.
 class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   @override
-  PrescriptionUploadState build() => const PrescriptionUploadState();
+  PrescriptionUploadState build() {
+    ref.watch(customerChangesProvider);
+    return const PrescriptionUploadState();
+  }
 
   /// Clears everything — called when the screen is opened fresh, so a previous
   /// session's finished upload is not still on screen.
@@ -128,6 +133,13 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   /// Drops the chosen file and returns to the source chooser. This is the
   /// "retake" half of the confirm step.
   void discard() => state = const PrescriptionUploadState();
+
+  /// Offers the camera and photos again. Called when the customer comes back
+  /// to the app, perhaps from Settings where they have just allowed them.
+  void clearBlock() {
+    if (state.block == PermissionBlock.none || state.isBusy) return;
+    state = state.copyWith(block: PermissionBlock.none, clearError: true);
+  }
 
   Future<void> pickFromCamera() => _pick(_Source.camera);
 

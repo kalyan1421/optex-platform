@@ -41,7 +41,8 @@ class _BuyAgainButtonState extends ConsumerState<BuyAgainButton> {
       unawaited(ref.read(cartControllerProvider.notifier).refresh());
       showAppMessage(result.summary, isError: result.added == 0);
       if (!mounted) return;
-      if (result.added > 0) context.go(Routes.cart);
+      // Pushed, so back returns to the order.
+      if (result.added > 0) unawaited(context.push(Routes.cart));
     } on ApiException catch (e) {
       showAppMessage(customerErrorCopy(e), isError: true);
     } catch (_) {

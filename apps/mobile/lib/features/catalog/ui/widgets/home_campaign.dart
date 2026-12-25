@@ -56,7 +56,7 @@ List<PromoItem> promoItems(DeliveryInfo? delivery) {
           icon: AppIcons.delivery,
           title: CatalogStrings.promoFreeDelivery(formatKes(free)),
           body: CatalogStrings.promoDeliveryBody,
-          location: Routes.shop,
+          location: shopLocation(everything: true),
         ),
       );
     } else if (flat != null && flat > 0) {
@@ -65,7 +65,7 @@ List<PromoItem> promoItems(DeliveryInfo? delivery) {
           icon: AppIcons.delivery,
           title: CatalogStrings.promoFlatDelivery(formatKes(flat)),
           body: CatalogStrings.promoDeliveryBody,
-          location: Routes.shop,
+          location: shopLocation(everything: true),
         ),
       );
     }
@@ -82,11 +82,11 @@ List<PromoItem> promoItems(DeliveryInfo? delivery) {
     );
   }
   items.add(
-    const PromoItem(
+    PromoItem(
       icon: AppIcons.prescription,
       title: CatalogStrings.promoPowerTitle,
       body: CatalogStrings.promoPowerBody,
-      location: Routes.shop,
+      location: shopLocation(everything: true),
     ),
   );
   return items;
@@ -107,7 +107,11 @@ class PromoStrip extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: SizedBox(
-        height: CatalogSizes.promoStrip,
+        height: textBoxHeight(
+          context,
+          fixed: CatalogSizes.promoStrip - 74,
+          text: 74,
+        ),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -162,7 +166,7 @@ class _PromoCardTile extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         item.title,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
@@ -475,7 +479,11 @@ class _ShapeTile extends StatelessWidget {
         child: GestureDetector(
           onTap: () => context.push(shopLocation(shape: entry.shape)),
           child: Container(
-            height: CatalogSizes.shapeTileHeight,
+            height: textBoxHeight(
+              context,
+              fixed: CatalogSizes.shapeTileHeight - 36,
+              text: 36,
+            ),
             padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
             decoration: BoxDecoration(
               color: tint,
@@ -553,7 +561,11 @@ class TryOnCampaignCard extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => context.push(Routes.tryOn),
             child: Container(
-              height: CatalogSizes.campaignCard,
+              height: textBoxHeight(
+                context,
+                fixed: CatalogSizes.campaignCard - 118,
+                text: 118,
+              ),
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.xl),

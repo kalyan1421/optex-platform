@@ -59,7 +59,7 @@ class OrderDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: FitTitle(
           loaded == null || loaded.orderNumber.isEmpty
               ? 'Your order'
               : 'Order ${loaded.orderNumber}',
@@ -151,7 +151,9 @@ class _Body extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             DetailRow(
-              label: 'Paid with',
+              label: order.paymentStatus == 'pending'
+                  ? 'Paying with'
+                  : 'Paid with',
               value: paymentMethodLabel(order.paymentMethod),
             ),
             if (order.paymentReference != null)
@@ -234,7 +236,7 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
+              FitTitle(
                 order.orderNumber.isEmpty ? 'Your order' : order.orderNumber,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -762,7 +764,10 @@ class _HelpCard extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.xs,
             ),
-            child: SectionTitle(title: 'Need help with this order?'),
+            child: SectionTitle(
+              title: 'Need help with this order?',
+              padding: EdgeInsets.zero,
+            ),
           ),
           if (digits != null)
             _HelpRow(

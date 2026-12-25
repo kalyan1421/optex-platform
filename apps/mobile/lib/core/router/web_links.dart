@@ -57,7 +57,10 @@ String? appRouteForPath(String path, {String query = ''}) {
     // Catalogue
     ['product', final String slug] => Routes.productOf(slug),
     ['category', final String slug] => Routes.categoryOf(slug),
-    ['shop'] => Routes.shop,
+    ['products', final String slug] => Routes.productOf(slug),
+    // `/offers` and `/products/<slug>` are what the admin's notification form
+    // suggests to staff.
+    ['shop'] || ['products'] || ['offers', ...] => Routes.shop,
     ['search'] => Routes.search,
     ['compare'] => Routes.compare,
     ['try-on'] => Routes.tryOn,

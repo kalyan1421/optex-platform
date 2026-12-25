@@ -124,7 +124,12 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     } else if (state == AppLifecycleState.resumed &&
         _resumeCameraOnForeground) {
       _resumeCameraOnForeground = false;
-      if (mounted && _phase == _Phase.camera) _startCamera();
+      // `starting` too: the phone's own permission question makes the app
+      // inactive, so the camera was let go while it was still opening.
+      // Restarting only from `camera` left "Starting camera…" up for good.
+      if (mounted && (_phase == _Phase.camera || _phase == _Phase.starting)) {
+        _startCamera();
+      }
     }
   }
 
@@ -482,7 +487,11 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
         if (!didPop) router?.go(Routes.shop);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        // Android otherwise lays a pale strip behind its own buttons.
+        value: SystemUiOverlayStyle.light.copyWith(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarContrastEnforced: false,
+        ),
         child: Scaffold(
           backgroundColor: AppColors.brandDark,
           body: Column(
@@ -1189,8 +1198,11 @@ class _Notice extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        FadeSlideIn(child: Center(child: art)),
-                        const SizedBox(height: AppSpacing.lg),
+                        // At large text the words need the picture's room.
+                        if (textGrowth(context) < 1.3) ...<Widget>[
+                          FadeSlideIn(child: Center(child: art)),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
                         FadeSlideIn(
                           index: 1,
                           child: Text(

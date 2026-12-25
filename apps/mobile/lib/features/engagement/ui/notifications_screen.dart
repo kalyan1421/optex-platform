@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../catalog/catalog_links.dart';
+import '../../../core/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -41,6 +45,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    // The list outlives this page, so opening it again looks for news.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(notificationsFeedProvider.notifier).freshen());
+      unawaited(ref.read(unreadCountProvider.notifier).reload());
+    });
   }
 
   @override
@@ -63,7 +73,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _loadMore() async {
     try {
       await ref.read(notificationsFeedProvider.notifier).loadMore();
-    } on ApiException catch (error) {
+    } catch (cause, stack) {
+      final ApiException error = ApiException.from(cause, stack);
       _toast(error.message);
     }
   }
@@ -75,30 +86,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _open(AppNotification notification) async {
-    // Read first, then navigate: if the route push fails the row is still
-    // marked, which matches what the customer just did. Skipped while offline —
-    // the write cannot succeed, and an optimistic tick that snaps back is a
-    // worse answer than leaving the row alone until there is a connection.
+  void _open(AppNotification notification) {
+    // Marked in the background: the tap opens its page at once, however slow
+    // the server is. Skipped while offline — the write cannot succeed, and an
+    // optimistic tick that snaps back is a worse answer than leaving the row
+    // alone until there is a connection.
     if (notification.isUnread && !ref.read(isOfflineProvider)) {
-      try {
-        await ref
-            .read(notificationsFeedProvider.notifier)
-            .markRead(notification.id);
-      } on ApiException catch (error) {
-        _toast(error.message);
-      }
+      unawaited(_markRead(notification.id));
     }
 
     final String? route = DeepLinks.resolve(notification.link);
-    if (!mounted || route == null) return;
-    openRoute(context, route);
+    if (route != null) openRoute(context, route);
+  }
+
+  Future<void> _markRead(String id) async {
+    try {
+      await ref.read(notificationsFeedProvider.notifier).markRead(id);
+    } catch (cause, stack) {
+      final ApiException error = ApiException.from(cause, stack);
+      _toast(error.message);
+    }
   }
 
   Future<void> _markAllRead() async {
     try {
       await ref.read(notificationsFeedProvider.notifier).markAllRead();
-    } on ApiException catch (error) {
+    } catch (cause, stack) {
+      final ApiException error = ApiException.from(cause, stack);
       _toast(error.message);
     }
   }
@@ -112,15 +126,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       notificationFilterProvider,
     );
     final bool offline = ref.watch(isOfflineProvider);
-    final bool hasUnread = (ref.watch(unreadCountProvider).value ?? 0) > 0;
-    final NotificationFeed? data = feed.value;
+    final bool hasUnread = (ref.watch(unreadCountProvider).ownValue ?? 0) > 0;
+    final NotificationFeed? data = feed.ownValue;
 
     final Widget content;
     if (data != null) {
       content = _buildList(data);
-    } else if (feed.hasError) {
+    } else if (feed.ownError != null) {
       content = AppErrorView(
-        error: feed.error!,
+        error: feed.ownError!,
         onRetry: () => ref.read(notificationsFeedProvider.notifier).refresh(),
       );
     } else {
@@ -135,14 +149,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         leading: fallbackBack(context, Routes.account),
         title: const Text('Notifications'),
         actions: <Widget>[
-          TextButton.icon(
-            key: const Key('notifications-mark-all'),
-            // Marking everything read is a write, so it is disabled offline
-            // with the reason stated below rather than failing on tap.
-            onPressed: (hasUnread && !offline) ? _markAllRead : null,
-            icon: const Icon(PhosphorIconsLight.checks, size: 18),
-            label: const Text('Mark all read'),
-          ),
+          // Marking everything read is a write, so it is disabled offline
+          // with the reason stated below rather than failing on tap. The words
+          // go when they would cut the screen's own title.
+          if (MediaQuery.sizeOf(context).width < 390 * textGrowth(context))
+            IconButton(
+              key: const Key('notifications-mark-all'),
+              tooltip: 'Mark all read',
+              onPressed: (hasUnread && !offline) ? _markAllRead : null,
+              icon: const Icon(PhosphorIconsLight.checks),
+            )
+          else
+            TextButton.icon(
+              key: const Key('notifications-mark-all'),
+              onPressed: (hasUnread && !offline) ? _markAllRead : null,
+              icon: const Icon(PhosphorIconsLight.checks, size: 18),
+              label: const Text('Mark all read'),
+            ),
           IconButton(
             tooltip: 'Notification settings',
             onPressed: () => context.push(Routes.settings),
@@ -201,7 +224,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                             child: const Text('Show everything'),
                           )
                         : FilledButton.icon(
-                            onPressed: () => context.go(Routes.shop),
+                            onPressed: () =>
+                                context.go(shopLocation(everything: true)),
                             icon: const Icon(AppIcons.eyeglasses),
                             label: const Text('Browse frames'),
                           ),

@@ -63,11 +63,13 @@ List<String> asTextList(dynamic value) {
 /// difference between "you left this blank" and "we ignored what you wrote".
 /// A blank cell is `ok: true` with a null value, because blank is a valid,
 /// expected answer on both the intake form and the upload measurements.
+///
+/// A comma counts as the decimal point: many number pads offer only that one.
 ({bool ok, double? value}) parseDecimalCell(String raw, {int decimals = 2}) {
   final String text = raw.trim();
   if (text.isEmpty) return (ok: true, value: null);
-  final double? parsed = double.tryParse(text);
-  if (parsed == null) return (ok: false, value: null);
+  final double? parsed = double.tryParse(text.replaceFirst(',', '.'));
+  if (parsed == null || !parsed.isFinite) return (ok: false, value: null);
   // Rounded to the column's precision so a value the customer typed at three
   // decimals cannot be rejected by `@IsNumber({ maxDecimalPlaces: 2 })`.
   return (ok: true, value: double.parse(parsed.toStringAsFixed(decimals)));

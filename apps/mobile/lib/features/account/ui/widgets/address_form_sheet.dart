@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../domain/address.dart';
+import 'auth_scaffold.dart' show FormErrorBanner;
 import 'kenya_counties.dart';
 import 'validators.dart';
 
@@ -11,33 +13,48 @@ import 'validators.dart';
 ///
 /// A sheet rather than a route: `Routes` has no constant for an address form
 /// and inventing a path literal would break the single-source-of-truth rule
-/// that keeps deep links honest. Returns the [AddressInput] to save, or null
-/// if dismissed — the caller owns the API call so this widget stays free of
-/// provider and error-handling concerns.
-Future<AddressInput?> showAddressFormSheet(
+/// that keeps deep links honest. [onSave] makes the API call; the sheet stays
+/// open while it runs and when it fails, so nothing typed is lost. Returns
+/// true once saved.
+Future<bool> showAddressFormSheet(
   BuildContext context, {
+  required Future<void> Function(AddressInput input) onSave,
   Address? existing,
   bool forceDefault = false,
-}) {
-  return showModalBottomSheet<AddressInput>(
+}) async {
+  final bool? saved = await showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (BuildContext ctx) =>
-        _AddressFormSheet(existing: existing, forceDefault: forceDefault),
+    builder: (BuildContext ctx) => _AddressFormSheet(
+      onSave: onSave,
+      existing: existing,
+      forceDefault: forceDefault,
+    ),
   );
+  return saved ?? false;
 }
 
 class _AddressFormSheet extends StatefulWidget {
-  const _AddressFormSheet({this.existing, this.forceDefault = false});
+  const _AddressFormSheet({
+    required this.onSave,
+    this.existing,
+    this.forceDefault = false,
+  });
 
+  final Future<void> Function(AddressInput input) onSave;
   final Address? existing;
 
   /// True when this is the customer's first address: it will be the default
   /// whatever the switch says, so the switch is locked on rather than offering
   /// a choice that the server would overrule anyway.
   final bool forceDefault;
+
+  /// The default cannot be switched off here, only moved to another address:
+  /// an account with addresses and no default has nothing to fill in at
+  /// checkout.
+  bool get lockDefault => forceDefault || (existing?.isDefault ?? false);
 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -66,8 +83,11 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   );
 
   late String? _county = _initialCounty;
-  late bool _isDefault =
-      widget.forceDefault || (widget.existing?.isDefault ?? false);
+  late bool _isDefault = widget.lockDefault;
+
+  bool _saving = false;
+  String? _error;
+  final GlobalKey _saveKey = GlobalKey();
 
   /// A county saved before this list existed (or typed on the web) may not be
   /// in it. Leaving the picker unset is better than silently rewriting the
@@ -89,20 +109,44 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(
-      AddressInput(
-        label: _label.text,
-        name: _name.text,
-        phone: _phone.text,
-        address: _address.text,
-        city: _city.text,
-        county: _county ?? '',
-        postal: _postal.text,
-        isDefault: _isDefault,
-      ),
-    );
+  Future<void> _submit() async {
+    if (_saving) return;
+    if (!validateForm(_formKey)) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(
+        AddressInput(
+          label: _label.text,
+          name: _name.text,
+          phone: _phone.text,
+          address: _address.text,
+          city: _city.text,
+          county: _county ?? '',
+          postal: _postal.text,
+          isDefault: _isDefault,
+        ),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+        // The message pushes the button down; keep both in sight.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final BuildContext? button = _saveKey.currentContext;
+          if (button != null && button.mounted) {
+            showOnPage(button, alignment: 1);
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -157,13 +201,13 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
               Expanded(
                 child: Form(
                   key: _formKey,
-                  child: ListView(
+                  child: FormListView(
                     controller: controller,
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       AppSpacing.md,
                       AppSpacing.md,
-                      AppSpacing.lg,
+                      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
                     ),
                     children: <Widget>[
                       TextFormField(
@@ -214,6 +258,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Street, building, estate',
                           hintText: 'Moi Avenue, Bruce House, 4th Floor',
+                          hintMaxLines: 1,
                           prefixIcon: Icon(PhosphorIconsLight.house),
                         ),
                         validator: Validators.required(
@@ -277,7 +322,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       const SizedBox(height: AppSpacing.sm),
                       SwitchListTile.adaptive(
                         value: _isDefault,
-                        onChanged: widget.forceDefault
+                        onChanged: widget.lockDefault
                             ? null
                             : (bool value) =>
                                   setState(() => _isDefault = value),
@@ -286,6 +331,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         subtitle: Text(
                           widget.forceDefault
                               ? 'Your first address is always the default.'
+                              : widget.lockDefault
+                              ? 'This is your default. To change it, make '
+                                    'another address the default.'
                               : 'Pre-filled at checkout.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.outline,
@@ -293,9 +341,13 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      FilledButton(
+                      if (_error != null) FormErrorBanner(message: _error!),
+                      BusyButton(
+                        key: _saveKey,
+                        label: editing ? 'Save changes' : 'Save address',
+                        busyLabel: 'Saving…',
+                        busy: _saving,
                         onPressed: _submit,
-                        child: Text(editing ? 'Save changes' : 'Save address'),
                       ),
                     ],
                   ),

@@ -1,5 +1,7 @@
 const SEED_MAP = {
   'classic_aviator.png': '/images/classic_aviator.webp',
+  'executive_pro.png': '/images/executive_pro.webp',
+  'retro_round.png': '/images/retro_round.webp',
 };
 
 /**

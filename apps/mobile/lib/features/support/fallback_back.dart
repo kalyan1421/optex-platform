@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'open_route.dart';
+
 /// A back arrow for screens that can be the first page on their stack.
 ///
 /// Routes are declared flat, so a screen opened by `go` (a deep link, a push
@@ -18,6 +20,9 @@ import 'package:go_router/go_router.dart';
 /// which only looks at that navigator, draws no arrow. The router can still
 /// pop back to the page underneath, so the arrow does that.
 ///
+/// When [openRoute] switched tabs to show this screen, the arrow returns to
+/// the page the customer was on (Account), not to [parent].
+///
 /// Returns null outside a [GoRouter] (a screen rendered on its own, as widget
 /// tests do), where the AppBar's own default applies.
 Widget? fallbackBack(BuildContext context, String parent) {
@@ -26,11 +31,15 @@ Widget? fallbackBack(BuildContext context, String parent) {
   // The AppBar draws its own arrow when this screen's navigator can pop.
   if (Navigator.maybeOf(context)?.canPop() ?? false) return null;
   if (router.canPop()) return BackButton(onPressed: router.pop);
+  void leave() {
+    if (!returnFromDetour(router)) router.go(parent);
+  }
+
   return PopScope(
     canPop: false,
     onPopInvokedWithResult: (bool didPop, Object? _) {
-      if (!didPop) router.go(parent);
+      if (!didPop) leave();
     },
-    child: BackButton(onPressed: () => router.go(parent)),
+    child: BackButton(onPressed: leave),
   );
 }

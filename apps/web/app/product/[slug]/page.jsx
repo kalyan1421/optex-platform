@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { publicApi } from '@/lib/api-server';
+import { productParams } from '@/lib/catalogue-server';
 import WhatsAppButton from '@/components/support/WhatsAppButton';
 import { loadWhatsappNumber } from '@/lib/support-server';
 import { productWhatsappMessage } from '@/lib/whatsapp';
@@ -72,6 +73,14 @@ async function loadExtras(productId) {
     }),
   ]);
   return { related, reviewsData };
+}
+
+/**
+ * Every product in the catalogue, so hosts that build pages ahead of time have
+ * them ready. A product added later is still rendered on its first visit.
+ */
+export async function generateStaticParams() {
+  return productParams();
 }
 
 export async function generateMetadata(props) {

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -31,7 +33,7 @@ class WishlistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<WishlistItem>> wishlist = ref.watch(wishlistProvider);
     final int bag = ref.watch(cartItemCountProvider);
-    final List<WishlistItem>? items = wishlist.value;
+    final List<WishlistItem>? items = wishlist.ownValue;
 
     final Widget body;
     if (items != null && items.isEmpty) {
@@ -42,7 +44,7 @@ class WishlistScreen extends ConsumerWidget {
             'Tap the heart on any pair of frames to keep it here while you '
             'decide.',
         action: FilledButton.icon(
-          onPressed: () => context.go(Routes.shop),
+          onPressed: () => context.go(shopLocation(everything: true)),
           icon: const Icon(AppIcons.eyeglasses),
           label: const Text('Browse frames'),
         ),
@@ -52,9 +54,9 @@ class WishlistScreen extends ConsumerWidget {
         onRefresh: () => ref.read(wishlistProvider.notifier).refresh(),
         child: _Grid(items: items),
       );
-    } else if (wishlist.hasError) {
+    } else if (wishlist.ownError != null) {
       body = AppErrorView(
-        error: wishlist.error!,
+        error: wishlist.ownError!,
         onRetry: () => ref.read(wishlistProvider.notifier).refresh(),
       );
     } else {
@@ -94,7 +96,10 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final SliverGridDelegate grid = wishlistGrid(constraints.maxWidth);
+        final SliverGridDelegate grid = wishlistGrid(
+          context,
+          constraints.maxWidth,
+        );
         return GridView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -114,9 +119,10 @@ class _Grid extends StatelessWidget {
 }
 
 /// Two columns on a phone, three on anything wider. Each tile is a square
-/// image plus a fixed block for brand, two lines of name, price and the
-/// button, so the height follows the width instead of clipping on a tablet.
-SliverGridDelegate wishlistGrid(double width) {
+/// image plus a block for brand, two lines of name, price and the button, so
+/// the height follows the width, and the block the customer's text size,
+/// instead of clipping.
+SliverGridDelegate wishlistGrid(BuildContext context, double width) {
   const double gap = AppSpacing.sm + AppSpacing.xs;
   final int columns = width >= 600 ? 3 : 2;
   final double tile =
@@ -125,7 +131,8 @@ SliverGridDelegate wishlistGrid(double width) {
     crossAxisCount: columns,
     mainAxisSpacing: AppSpacing.md,
     crossAxisSpacing: gap,
-    mainAxisExtent: tile - AppSpacing.sm * 2 + 160,
+    mainAxisExtent:
+        tile - AppSpacing.sm * 2 + textBoxHeight(context, fixed: 48, text: 112),
   );
 }
 
@@ -158,11 +165,19 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
             // Safe to fire and forget: `POST /wishlist/:id` is idempotent, so
             // an undo that arrives twice (or after a manual re-save) is a
             // no-op rather than a duplicate row.
-            onPressed: () => wishlist.add(item.productId),
+            onPressed: () async {
+              try {
+                await wishlist.add(item.productId);
+              } catch (error, stack) {
+                final ApiException e = ApiException.from(error, stack);
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            },
           ),
         ),
       );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
@@ -202,7 +217,8 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
                 ),
         ),
       );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _moving = false);
@@ -294,13 +310,13 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
                 const Spacer(),
                 if (unavailable)
                   Container(
-                    height: 36,
+                    height: textBoxHeight(context, fixed: 12, text: 24),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: theme.colorScheme.error.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: Text(
+                    child: FitTitle(
                       'No longer available',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.error,
@@ -310,7 +326,7 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
                   )
                 else if (handler != null)
                   SizedBox(
-                    height: 36,
+                    height: textBoxHeight(context, fixed: 12, text: 24),
                     child: OutlinedButton.icon(
                       key: ValueKey<String>('wishlist-move-${product.id}'),
                       onPressed: _moving ? null : () => _moveToBag(handler),
@@ -327,12 +343,13 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(AppIcons.bag, size: 16),
-                      label: const Text('Move to bag'),
+                      // One line always: two would not fit the button.
+                      label: const FitTitle('Move to bag'),
                     ),
                   )
                 else if (canOpen)
                   SizedBox(
-                    height: 36,
+                    height: textBoxHeight(context, fixed: 12, text: 24),
                     child: TextButton(
                       onPressed: () =>
                           openRoute(context, Routes.productOf(product.slug)),
@@ -410,7 +427,7 @@ class _GridSkeleton extends StatelessWidget {
               GridView.builder(
                 physics: const NeverScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.md),
-                gridDelegate: wishlistGrid(constraints.maxWidth),
+                gridDelegate: wishlistGrid(context, constraints.maxWidth),
                 itemCount: 4,
                 itemBuilder: (BuildContext context, int index) => const Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

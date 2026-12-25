@@ -356,8 +356,11 @@ Review and test access
 
 Creative
 - [ ] Real product photography (the owner said it will come later). Needed for screenshots
-      1–2 and the feature graphic
-- [ ] Decide who produces store screenshots and graphics (SPEC-11 Q7)
+      1–2
+- [x] Google Play feature graphic and 512 px icon (made 2026-12-24, in
+      `fastlane/metadata/android/en-US/images/`; replace the graphic if the client wants
+      its own photography)
+- [ ] Decide who produces store screenshots (SPEC-11 Q7)
 
 Legal and privacy (details in [`docs/LEGAL-COPY.md`](../../../docs/LEGAL-COPY.md))
 - [ ] Privacy policy reachable at a public URL with no login wall

@@ -27,7 +27,7 @@ import { computeTotp } from './lib/totp';
  * fixtures use) would not satisfy it.
  */
 const PASSWORD = 'TestPassword123!';
-const STORAGE_STATE_PATH = path.join(__dirname, '.auth/admin.json');
+const STORAGE_STATE_PATH = path.join(import.meta.dirname, '.auth/admin.json');
 
 /**
  * Fails fast when this suite and the API are pointed at different Supabase
@@ -49,7 +49,7 @@ const STORAGE_STATE_PATH = path.join(__dirname, '.auth/admin.json');
  * something this process can read.
  */
 function assertSupabaseMatchesApi(adminSupabaseUrl: string): void {
-  const apiEnvPath = path.join(__dirname, '../../api/.env');
+  const apiEnvPath = path.join(import.meta.dirname, '../../api/.env');
   let apiEnv: string;
   try {
     apiEnv = fs.readFileSync(apiEnvPath, 'utf-8');

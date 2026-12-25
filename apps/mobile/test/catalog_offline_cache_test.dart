@@ -76,7 +76,7 @@ void main() {
       'total': 2,
     });
     final ApiClient api = ApiClient(tokens: NoTokens());
-    api.raw.httpClientAdapter = adapter;
+    api.httpClientAdapter = adapter;
     // No sqflite on the test host: the cache runs in its in-memory mode.
     cache = OfflineCache(databaseName: 'catalog_test.db');
     repo = CatalogRepository(api, cache: cache);

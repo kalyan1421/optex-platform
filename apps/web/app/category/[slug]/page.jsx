@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { publicApi } from '@/lib/api-server';
+import { categoryParams } from '@/lib/catalogue-server';
 import ProductCard from '@/components/product/ProductCard';
 
 /**
@@ -31,6 +32,11 @@ async function loadCategory(slug) {
     if (err?.status === 404) return null;
     throw err;
   }
+}
+
+/** Every category, built ahead of time where the host supports it. */
+export async function generateStaticParams() {
+  return categoryParams();
 }
 
 export async function generateMetadata(props) {

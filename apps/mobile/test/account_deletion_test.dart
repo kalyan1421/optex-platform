@@ -142,7 +142,10 @@ void main() {
     );
 
     FilledButton button() => tester.widget<FilledButton>(
-      find.byKey(const Key('delete-account-submit')),
+      find.descendant(
+        of: find.byKey(const Key('delete-account-submit')),
+        matching: find.byType(FilledButton),
+      ),
     );
     expect(button().onPressed, isNull);
 

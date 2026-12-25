@@ -6,6 +6,7 @@ import '../../../../core/widgets/async_views.dart';
 import '../../../catalog/domain/lens_option.dart';
 import '../../../catalog/state/lens_providers.dart';
 import '../../../catalog/ui/widgets/lens_picker.dart';
+import '../../../ui_kit/surfaces.dart';
 import '../../domain/cart.dart';
 import '../../domain/lens_summary.dart';
 import '../../state/cart_providers.dart';
@@ -91,7 +92,7 @@ class _ChangeLensesSheetState extends ConsumerState<ChangeLensesSheet> {
         AppSpacing.md,
         0,
         AppSpacing.md,
-        AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
+        AppSpacing.md + sheetBottomInset(context),
       ),
       child: options.when(
         loading: () => const SizedBox(

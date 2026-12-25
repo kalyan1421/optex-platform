@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/widgets/async_views.dart';
+import '../support/customer_page.dart';
 import '../ui_kit/ui_kit.dart';
 import 'ui/order_detail_screen.dart';
 import 'ui/order_receipt_screen.dart';
@@ -27,7 +28,7 @@ List<RouteBase> ordersRoutes() => <RouteBase>[
   GoRoute(
     path: Routes.orders,
     builder: (BuildContext context, GoRouterState state) =>
-        const OrdersScreen(),
+        const CustomerPage(isTabRoot: true, child: OrdersScreen()),
   ),
   GoRoute(
     path: Routes.orderDetail,
@@ -35,7 +36,7 @@ List<RouteBase> ordersRoutes() => <RouteBase>[
       final String? id = _orderId(state);
       return id == null
           ? const _MissingOrder()
-          : OrderDetailScreen(orderId: id);
+          : CustomerPage(child: OrderDetailScreen(orderId: id));
     },
   ),
   GoRoute(
@@ -44,7 +45,7 @@ List<RouteBase> ordersRoutes() => <RouteBase>[
       final String? id = _orderId(state);
       return id == null
           ? const _MissingOrder()
-          : OrderTrackingScreen(orderId: id);
+          : CustomerPage(child: OrderTrackingScreen(orderId: id));
     },
   ),
   GoRoute(
@@ -53,7 +54,7 @@ List<RouteBase> ordersRoutes() => <RouteBase>[
       final String? id = _orderId(state);
       return id == null
           ? const _MissingOrder()
-          : OrderReceiptScreen(orderId: id);
+          : CustomerPage(child: OrderReceiptScreen(orderId: id));
     },
   ),
 ];

@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/ui/widgets/validators.dart';
+import '../../../core/providers.dart';
 import '../../../core/network/api_exception.dart';
+import '../../account/state/account_providers.dart'
+    show accountRepositoryProvider, profileProvider;
+import '../data/contact_profile_repository.dart' show ContactProfile;
 import '../domain/appointment.dart';
 import '../domain/booking_options.dart';
 import '../domain/clinic_branch.dart';
@@ -10,9 +15,10 @@ import 'clinical_providers.dart';
 
 /// The caller's bookings, soonest first (the API's own ordering).
 final FutureProvider<List<Appointment>> appointmentsProvider =
-    FutureProvider<List<Appointment>>(
-      (Ref ref) => ref.watch(appointmentsRepositoryProvider).list(),
-    );
+    FutureProvider<List<Appointment>>((Ref ref) async {
+      loadForCustomer(ref, appointmentsProvider);
+      return ref.watch(appointmentsRepositoryProvider).list();
+    });
 
 /// Active branches for the wizard's first step.
 final FutureProvider<List<ClinicBranch>> clinicBranchesProvider =
@@ -25,8 +31,14 @@ final FutureProvider<List<ClinicBranch>> clinicBranchesProvider =
 /// A record rather than two positional args because it is the family key, and
 /// `(branchId: …, date: …)` at every call site is far harder to transpose than
 /// two bare strings. [optometristId] narrows the slots to one optometrist's
-/// free times; null means any available optometrist.
-typedef SlotQuery = ({String branchId, String date, String? optometristId});
+/// free times; null means any available optometrist. [consultationTypeId]
+/// leaves only times long enough for that kind of visit.
+typedef SlotQuery = ({
+  String branchId,
+  String date,
+  String? optometristId,
+  String? consultationTypeId,
+});
 
 /// Free slots for a branch on a date.
 ///
@@ -41,6 +53,7 @@ final slotsProvider = FutureProvider.autoDispose
             branchId: query.branchId,
             date: query.date,
             optometristId: query.optometristId,
+            consultationTypeId: query.consultationTypeId,
           ),
     );
 
@@ -78,6 +91,7 @@ class BookingDraft {
     this.error,
     this.booked,
     this.prefilled = false,
+    this.contactChecked = false,
     this.consultationTypeId,
     this.optometristId,
   });
@@ -99,6 +113,14 @@ class BookingDraft {
   final String? error;
   final Appointment? booked;
   final bool prefilled;
+
+  /// Set once Confirm was pressed with contact details missing; from then on
+  /// [nameProblem] and [phoneProblem] are shown under the fields.
+  final bool contactChecked;
+
+  /// The branch confirms by text, so a visit needs somebody to reach.
+  String? get nameProblem => Validators.fullName(contactName);
+  String? get phoneProblem => Validators.addressPhone(contactPhone);
 
   /// The chosen consultation type; null means the first active one.
   final String? consultationTypeId;
@@ -131,6 +153,7 @@ class BookingDraft {
     String? error,
     Appointment? booked,
     bool? prefilled,
+    bool? contactChecked,
     String? consultationTypeId,
     String? optometristId,
     bool clearTime = false,
@@ -149,6 +172,7 @@ class BookingDraft {
     error: clearError ? null : (error ?? this.error),
     booked: booked ?? this.booked,
     prefilled: prefilled ?? this.prefilled,
+    contactChecked: contactChecked ?? this.contactChecked,
     consultationTypeId: consultationTypeId ?? this.consultationTypeId,
     optometristId: clearOptometrist
         ? null
@@ -162,7 +186,10 @@ class BookingDraft {
 /// the login screen partway through — does not lose the customer's choices.
 class BookingController extends Notifier<BookingDraft> {
   @override
-  BookingDraft build() => const BookingDraft();
+  BookingDraft build() {
+    ref.watch(customerChangesProvider);
+    return const BookingDraft();
+  }
 
   void reset() => state = const BookingDraft();
 
@@ -193,14 +220,30 @@ class BookingController extends Notifier<BookingDraft> {
     // Optometrists are per branch too.
     state = state.copyWith(
       branch: branch,
+      step: changed ? _stepWithoutTime() : null,
       clearTime: changed,
       clearOptometrist: changed,
       clearError: true,
     );
   }
 
-  void selectConsultationType(String id) =>
-      state = state.copyWith(consultationTypeId: id, clearError: true);
+  /// A longer visit has fewer free times, so the chosen time is cleared when
+  /// the kind of visit changes.
+  void selectConsultationType(String id) {
+    final bool changed = _consultationTypeId() != id;
+    state = state.copyWith(
+      consultationTypeId: id,
+      step: changed ? _stepWithoutTime() : null,
+      clearTime: changed,
+      clearError: true,
+    );
+  }
+
+  /// Where to stand once the time has been cleared. The confirm step cannot
+  /// be left standing: its button would do nothing without a time.
+  BookingStep _stepWithoutTime() => state.step == BookingStep.confirm
+      ? (state.date == null ? BookingStep.date : BookingStep.slot)
+      : state.step;
 
   /// Null means "any available". A different optometrist has different free
   /// times, so the chosen time is cleared when the choice changes.
@@ -256,6 +299,14 @@ class BookingController extends Notifier<BookingDraft> {
     return true;
   }
 
+  /// Whether there is a name and a number to reach the customer on. When not,
+  /// the fields say what is missing.
+  bool checkContact() {
+    if (state.nameProblem == null && state.phoneProblem == null) return true;
+    state = state.copyWith(contactChecked: true, clearError: true);
+    return false;
+  }
+
   /// Books the visit.
   ///
   /// Re-checks availability immediately before posting. The slot list the
@@ -269,19 +320,33 @@ class BookingController extends Notifier<BookingDraft> {
     final ClinicBranch? branch = state.branch;
     final String? date = state.date;
     final String? time = state.time;
-    if (branch == null || date == null || time == null || state.submitting) {
+    if (state.submitting) return false;
+    // Already booked: a second tap must not book the visit twice.
+    if (state.booked != null) return true;
+    if (branch == null || date == null || time == null) {
+      goTo(
+        branch == null
+            ? BookingStep.branch
+            : date == null
+            ? BookingStep.date
+            : BookingStep.slot,
+      );
       return false;
     }
+
+    if (!checkContact()) return false;
 
     state = state.copyWith(submitting: true, clearError: true);
     final repo = ref.read(appointmentsRepositoryProvider);
     final String? optometristId = state.optometristId;
+    final String? consultationTypeId = _consultationTypeId();
 
     try {
       final SlotAvailability fresh = await repo.slots(
         branchId: branch.id,
         date: date,
         optometristId: optometristId,
+        consultationTypeId: consultationTypeId,
       );
       if (!fresh.slots.contains(time)) {
         state = state.copyWith(
@@ -296,13 +361,15 @@ class BookingController extends Notifier<BookingDraft> {
         return false;
       }
 
+      await _savePhoneIfMissing();
+
       final Appointment created = await repo.create(
         branchId: branch.id,
         date: date,
         time: time,
         type: state.type,
         notes: _composeNotes(),
-        consultationTypeId: _consultationTypeId(),
+        consultationTypeId: consultationTypeId,
         optometristId: optometristId,
       );
 
@@ -310,7 +377,8 @@ class BookingController extends Notifier<BookingDraft> {
       ref.invalidate(appointmentsProvider);
       _refreshSlots(branch.id, date);
       return true;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       // 409 is the capacity trigger firing on a genuinely concurrent booking —
       // the case the re-check above cannot reach. Send them back to the grid
       // rather than leaving a dead Confirm button.
@@ -340,17 +408,31 @@ class BookingController extends Notifier<BookingDraft> {
       branchId: branchId,
       date: date,
       optometristId: state.optometristId,
+      consultationTypeId: _consultationTypeId(),
     )),
   );
 
-  /// The chosen type, else the first active one. Null when the API offers no
-  /// types (an API without the R5 follow-ups), so the field is left out.
-  String? _consultationTypeId() {
-    if (state.consultationTypeId != null) return state.consultationTypeId;
-    final List<ConsultationTypeOption> types =
-        ref.read(consultationTypesProvider).value ??
-        const <ConsultationTypeOption>[];
-    return types.isEmpty ? null : types.first.id;
+  String? _consultationTypeId() => effectiveConsultationTypeId(
+    state,
+    ref.read(consultationTypesProvider).value,
+  );
+
+  /// The booking text goes to the number on the account. A customer who has
+  /// none there and typed one here would otherwise never get it. Best effort:
+  /// the number is in the booking's notes either way.
+  Future<void> _savePhoneIfMissing() async {
+    // The account takes the number without spaces.
+    final String phone = state.contactPhone.replaceAll(' ', '');
+    final ContactProfile? profile = ref.read(contactProfileProvider).ownValue;
+    if (phone.isEmpty || profile == null) return;
+    if (profile.phone?.trim().isNotEmpty ?? false) return;
+    try {
+      await ref.read(accountRepositoryProvider).updateProfile(phone: phone);
+      ref.invalidate(contactProfileProvider);
+      ref.invalidate(profileProvider);
+    } on Object {
+      // Not a number the account accepts, or no connection: book anyway.
+    }
   }
 
   /// Mirrors the storefront's note format so branch staff reading the booking
@@ -370,6 +452,17 @@ class BookingController extends Notifier<BookingDraft> {
     return joined.length <= 1000 ? joined : joined.substring(0, 1000);
   }
 }
+
+/// The chosen consultation type, else the first active one. Null when the API
+/// offers no types (an API without the R5 follow-ups), so it is left out.
+///
+/// The times shown and the visit booked must use the same one.
+String? effectiveConsultationTypeId(
+  BookingDraft draft,
+  List<ConsultationTypeOption>? types,
+) =>
+    draft.consultationTypeId ??
+    (types == null || types.isEmpty ? null : types.first.id);
 
 final NotifierProvider<BookingController, BookingDraft>
 bookingControllerProvider = NotifierProvider<BookingController, BookingDraft>(
@@ -392,7 +485,8 @@ class AppointmentActionsController extends Notifier<bool> {
       await ref.read(appointmentsRepositoryProvider).cancel(id);
       ref.invalidate(appointmentsProvider);
       return null;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       return e.message;
     } finally {
       state = false;
@@ -409,32 +503,31 @@ class AppointmentActionsController extends Notifier<bool> {
     if (state) return null;
     state = true;
     final repo = ref.read(appointmentsRepositoryProvider);
+    final SlotQuery query = (
+      branchId: appointment.branchId,
+      date: date,
+      optometristId: appointment.optometristId,
+      consultationTypeId: appointment.consultationTypeId,
+    );
     try {
       final SlotAvailability fresh = await repo.slots(
-        branchId: appointment.branchId,
-        date: date,
+        branchId: query.branchId,
+        date: query.date,
+        optometristId: query.optometristId,
+        consultationTypeId: query.consultationTypeId,
       );
       if (!fresh.slots.contains(time)) {
-        ref.invalidate(
-          slotsProvider((
-            branchId: appointment.branchId,
-            date: date,
-            optometristId: null,
-          )),
-        );
+        ref.invalidate(slotsProvider(query));
         return 'That time has just been taken. Please choose another.';
       }
       await repo.reschedule(id: appointment.id, date: date, time: time);
       ref.invalidate(appointmentsProvider);
-      ref.invalidate(
-        slotsProvider((
-          branchId: appointment.branchId,
-          date: date,
-          optometristId: null,
-        )),
-      );
+      ref.invalidate(slotsProvider(query));
       return null;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
+      // The time may have gone in the last moment: show what is free now.
+      ref.invalidate(slotsProvider(query));
       return e.message;
     } finally {
       state = false;

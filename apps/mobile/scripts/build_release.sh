@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Builds a production OPTEX release: an Android App Bundle or an iOS IPA.
+# Builds a production OPTEX release: an Android App Bundle (Play), an APK
+# (installed directly on a phone) or an iOS IPA.
 #
 #   scripts/build_release.sh appbundle
+#   scripts/build_release.sh apk
 #   scripts/build_release.sh ipa
 #
 # Configuration comes from the environment (never hard-code keys here):
-#   API_BASE_URL       default https://optex-api.onrender.com/api
+#   API_BASE_URL       default https://optex-api.optexwork.workers.dev/api, the
+#                      fixed address in front of the API (docs/CLOUDFLARE.md)
 #   SUPABASE_URL       required, https://<ref>.supabase.co
 #   SUPABASE_ANON_KEY  required (public anon key — not the service-role key)
 #   OPTEX_WEB_URL      required, public storefront origin, no trailing slash.
@@ -14,6 +17,8 @@
 #                      without the define now refuses to start.
 #   GOOGLE_SERVER_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, APPLE_SIGN_IN_ENABLED  optional
 #   BUILD_NAME / BUILD_NUMBER  optional overrides of pubspec's version
+#   TARGET_PLATFORM    optional, e.g. android-arm64: an APK for one modern
+#                      phone, much smaller and quicker to copy than all three
 #
 # The same rules are enforced again at app startup by AppEnv.assertReleaseConfig()
 # (lib/core/env/app_env.dart); this script fails before spending a build on them.
@@ -23,11 +28,11 @@ cd "$(dirname "$0")/.."
 
 TARGET="${1:-}"
 case "$TARGET" in
-  appbundle|ipa) ;;
-  *) echo "usage: $0 appbundle|ipa" >&2; exit 64 ;;
+  appbundle|apk|ipa) ;;
+  *) echo "usage: $0 appbundle|apk|ipa" >&2; exit 64 ;;
 esac
 
-API_BASE_URL="${API_BASE_URL:-https://optex-api.onrender.com/api}"
+API_BASE_URL="${API_BASE_URL:-https://optex-api.optexwork.workers.dev/api}"
 SUPABASE_URL="${SUPABASE_URL:-}"
 SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}"
 OPTEX_WEB_URL="${OPTEX_WEB_URL:-}"
@@ -61,6 +66,9 @@ fi
 if [[ "$TARGET" == "appbundle" && ! -f android/key.properties ]]; then
   echo "WARNING: android/key.properties missing — the bundle will be DEBUG-signed and Play will reject it." >&2
 fi
+if [[ "$TARGET" == "apk" && ! -f android/key.properties ]]; then
+  echo "WARNING: android/key.properties missing — the APK will be DEBUG-signed: for testing only. Testers must uninstall it before installing a properly signed build." >&2
+fi
 
 DEFINES=(
   --dart-define=OPTEX_ENV=prod
@@ -76,6 +84,8 @@ DEFINES=(
 VERSION_ARGS=()
 [[ -n "${BUILD_NAME:-}" ]] && VERSION_ARGS+=(--build-name="$BUILD_NAME")
 [[ -n "${BUILD_NUMBER:-}" ]] && VERSION_ARGS+=(--build-number="$BUILD_NUMBER")
+
+[[ -n "${TARGET_PLATFORM:-}" ]] && VERSION_ARGS+=(--target-platform="$TARGET_PLATFORM")
 
 # Obfuscated Dart; the symbol files are what make Crashlytics traces readable.
 # Upload them afterwards — see README ("Crash reporting").

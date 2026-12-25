@@ -499,7 +499,7 @@ class _ShapeOptions extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: AppSpacing.sm,
               crossAxisSpacing: AppSpacing.sm,
-              mainAxisExtent: MediaQuery.textScalerOf(context).scale(84),
+              mainAxisExtent: textBoxHeight(context, fixed: 60, text: 24),
             ),
             delegate: SliverChildBuilderDelegate(
               (BuildContext context, int i) => _ShapeCard(

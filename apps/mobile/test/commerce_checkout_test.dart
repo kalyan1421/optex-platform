@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/features/commerce/domain/branch_choice.dart';
 import 'package:optex_mobile/features/commerce/domain/checkout_draft.dart';
+import 'package:optex_mobile/features/commerce/domain/order.dart';
 
 import 'support/checkout_harness.dart';
 
@@ -56,6 +57,52 @@ void main() {
     expect(repo.placed.single['method'], PaymentMethodOption.cod);
     expect(repo.placed.single['pickupBranchId'], isNull);
     expect(find.text('confirmation o1'), findsOneWidget);
+  });
+
+  testWidgets('placing the order works from the bottom of the page', (
+    WidgetTester tester,
+  ) async {
+    final FakeCheckoutRepo repo = FakeCheckoutRepo();
+    await pumpCheckout(
+      tester,
+      checkout: repo,
+      saved: <SavedAddress>[
+        savedAddress('home', '3 Ngong Rd', isDefault: true),
+      ],
+    );
+    // A short phone, scrolled past the address to the summary.
+    tester.view.physicalSize = const Size(375, 560);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('checkout-place-order')));
+    await tester.pumpAndSettle();
+    expect(repo.placed, hasLength(1));
+  });
+
+  testWidgets('an earlier order that was paid lets go of checkout', (
+    WidgetTester tester,
+  ) async {
+    final FakeCheckoutRepo repo = FakeCheckoutRepo()
+      ..current = Order.fromJson(
+        orderJson(id: 'old', paymentStatus: 'paid', method: 'mpesa'),
+      );
+    await pumpCheckout(
+      tester,
+      checkout: repo,
+      saved: <SavedAddress>[
+        savedAddress('home', '3 Ngong Rd', isDefault: true),
+      ],
+      holding: Order.fromJson(
+        orderJson(id: 'old', status: 'pending_payment', method: 'mpesa'),
+      ),
+    );
+    expect(
+      find.text('Order OPX-1001 is paid. This is a new order.'),
+      findsOneWidget,
+    );
+    expect(find.text('How you’ll get it'), findsOneWidget);
+    expect(find.byKey(const Key('checkout-place-order')), findsOneWidget);
   });
 
   testWidgets('collecting from a branch sends the branch id', (

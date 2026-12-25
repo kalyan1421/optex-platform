@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -24,7 +25,7 @@ class AddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Address>> addresses = ref.watch(addressesProvider);
-    final List<Address>? items = addresses.value;
+    final List<Address>? items = addresses.ownValue;
 
     final Widget body;
     if (items != null && items.isEmpty) {
@@ -66,9 +67,9 @@ class AddressesScreen extends ConsumerWidget {
           },
         ),
       );
-    } else if (addresses.hasError) {
+    } else if (addresses.ownError != null) {
       body = AppErrorView(
-        error: addresses.error!,
+        error: addresses.ownError!,
         onRetry: () => ref.read(addressesProvider.notifier).refresh(),
       );
     } else {
@@ -102,19 +103,14 @@ class AddressesScreen extends ConsumerWidget {
     WidgetRef ref, {
     required bool isFirst,
   }) async {
-    final AddressInput? input = await showAddressFormSheet(
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool saved = await showAddressFormSheet(
       context,
       forceDefault: isFirst,
+      onSave: ref.read(addressesProvider.notifier).create,
     );
-    if (input == null || !context.mounted) return;
-
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(addressesProvider.notifier).create(input);
-      messenger.showSnackBar(const SnackBar(content: Text('Address saved')));
-    } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-    }
+    if (!saved) return;
+    messenger.showSnackBar(const SnackBar(content: Text('Address saved')));
   }
 }
 
@@ -153,7 +149,8 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
     try {
       await action();
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -207,15 +204,16 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
   }
 
   Future<void> _edit() async {
-    final AddressInput? input = await showAddressFormSheet(
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AddressesController addresses = ref.read(addressesProvider.notifier);
+    final String id = widget.address.id;
+    final bool saved = await showAddressFormSheet(
       context,
       existing: widget.address,
+      onSave: (AddressInput input) => addresses.edit(id, input),
     );
-    if (input == null || !mounted) return;
-    await _run(
-      () => ref.read(addressesProvider.notifier).edit(widget.address.id, input),
-      'Address updated',
-    );
+    if (!saved) return;
+    messenger.showSnackBar(const SnackBar(content: Text('Address updated')));
   }
 
   Future<void> _setDefault() => _run(

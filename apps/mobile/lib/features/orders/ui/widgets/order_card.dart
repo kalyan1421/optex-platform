@@ -59,34 +59,21 @@ class OrderCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // The total drops to its own line when it does not fit beside
+                // the number. Cutting the number instead hides its last digits,
+                // the only part that tells two orders apart.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: AppSpacing.sm,
                   children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            order.orderNumber.isEmpty
-                                ? 'Order'
-                                : 'Order ${order.orderNumber}',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${formatOrderDate(order.createdAt)} · '
-                            '${order.itemCount} '
-                            '${order.itemCount == 1 ? 'item' : 'items'}',
-                            style: muted,
-                          ),
-                        ],
+                    Text(
+                      order.orderNumber.isEmpty
+                          ? 'Order'
+                          : 'Order ${order.orderNumber}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       formatKes(order.totalKes),
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -94,6 +81,13 @@ class OrderCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatOrderDate(order.createdAt)} · '
+                  '${order.itemCount} '
+                  '${order.itemCount == 1 ? 'item' : 'items'}',
+                  style: muted,
                 ),
                 const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
                 StatusStrip(status: order.status),

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/providers.dart' show OwnValue;
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
+import '../../../support/open_route.dart';
+import '../../../support/sign_in_first.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../domain/lens_option.dart';
@@ -66,7 +69,8 @@ void _offerEyeTest(BuildContext context) {
       primaryLabel: 'Book now',
       icon: PhosphorIconsLight.calendarPlus,
     );
-    if (book && context.mounted) router.push(Routes.appointmentBooking);
+    // From the bag this has to switch to the Eye test tab, see openRoute.
+    if (book && context.mounted) openRouteOn(router, Routes.appointmentBooking);
   });
 }
 
@@ -104,12 +108,40 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
   int _step = _typeStep;
   bool _forward = true;
   bool _seeded = false;
+  bool _prescriptionSeeded = false;
 
   LensOption? _vision;
   List<LensOption> _coatings = const <LensOption>[];
   PowerMode? _mode;
   String? _rxId;
   SavedPrescriptionRef? _rx;
+
+  @override
+  void initState() {
+    super.initState();
+    // Read again each time: one may have been sent, checked or issued since.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(lensPrescriptionsProvider);
+    });
+  }
+
+  /// Selects the prescription the customer came here to use, once the list
+  /// it is in has loaded. A choice they already made wins.
+  void _seedPrescription() {
+    if (_prescriptionSeeded) return;
+    final String? wanted = ref.watch(chosenPrescriptionProvider);
+    if (wanted == null || _mode != null) return;
+    final SavedPrescriptionRef? rx = ref
+        .watch(lensPrescriptionsProvider)
+        .ownValue
+        ?.where((SavedPrescriptionRef p) => p.id == wanted)
+        .firstOrNull;
+    if (rx == null) return;
+    _prescriptionSeeded = true;
+    _mode = PowerMode.saved;
+    _rxId = rx.id;
+    _rx = rx;
+  }
 
   /// Starts on the customer's previous choice (changing lenses in the bag),
   /// re-read from the live option list so prices are current. Options that
@@ -155,7 +187,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
         ? (_rx ??
               ref
                   .read(lensPrescriptionsProvider)
-                  .value
+                  .ownValue
                   ?.where((SavedPrescriptionRef p) => p.id == _rxId)
                   .firstOrNull)
         : null;
@@ -175,6 +207,9 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
 
   void _finish() {
     final LensChoice choice = _choice();
+    if (choice.prescriptionId != null) {
+      ref.read(chosenPrescriptionProvider.notifier).clear();
+    }
     Navigator.of(context).pop(
       LensFlowResult(
         choice,
@@ -234,7 +269,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
     final GoRouter? router = GoRouter.maybeOf(context);
     if (router == null) return;
     final Set<String> before =
-        (ref.read(lensPrescriptionsProvider).value ??
+        (ref.read(lensPrescriptionsProvider).ownValue ??
                 const <SavedPrescriptionRef>[])
             .map((SavedPrescriptionRef p) => p.id)
             .toSet();
@@ -294,6 +329,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
     final AsyncValue<List<LensOption>> options = ref.watch(lensOptionsProvider);
     final List<LensOption> all = options.value ?? const <LensOption>[];
     if (options.hasValue) _seed(all);
+    _seedPrescription();
     final List<LensOption> visions = all
         .where((LensOption o) => o.isVision)
         .toList();
@@ -314,19 +350,22 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
             onPressed: _back,
           ),
           titleSpacing: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const Text('Choose your lenses'),
-              Text(
-                widget.product.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+          title: Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Choose your lenses'),
+                Text(
+                  widget.product.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(_stepperHeight),
@@ -386,6 +425,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
         onSaved: _selectSaved,
         onTypeIn: _typeIn,
         onUpload: _upload,
+        onSignIn: () => signInFirst(context, ref),
       ),
       _ => PowerTypeStep(
         visions: visions,

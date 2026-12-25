@@ -40,6 +40,7 @@ class AppointmentsRepository {
     required String branchId,
     required String date,
     String? optometristId,
+    String? consultationTypeId,
   }) async {
     final Map<String, dynamic> data = await _api.get<Map<String, dynamic>>(
       '$_base/slots',
@@ -47,6 +48,8 @@ class AppointmentsRepository {
         'branchId': branchId,
         'date': date,
         'optometristId': ?optometristId,
+        // A visit longer than one slot needs every slot it covers to be free.
+        'consultationTypeId': ?consultationTypeId,
       },
       auth: false,
     );

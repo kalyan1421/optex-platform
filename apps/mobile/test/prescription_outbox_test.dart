@@ -68,7 +68,9 @@ const ApiException _refused = ApiException(
 
 Future<void> _settle() async {
   for (int i = 0; i < 20; i++) {
-    await Future<void>.delayed(Duration.zero);
+    // Real files are written here; with every suite running at once a bare
+    // turn of the event loop was sometimes too short.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }
 

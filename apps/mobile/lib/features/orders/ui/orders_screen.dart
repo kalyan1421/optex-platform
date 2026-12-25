@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -61,7 +63,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<OrdersFeed> feed = ref.watch(ordersFeedProvider);
-    final OrdersFeed? data = feed.value;
+    final OrdersFeed? data = feed.ownValue;
 
     final Widget body;
     if (data != null && data.isEmpty) {
@@ -73,7 +75,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               'When you order frames or lenses, you can follow each one '
               'here, from our workshop to your door.',
           action: FilledButton.icon(
-            onPressed: () => context.go(Routes.shop),
+            onPressed: () => context.go(shopLocation(everything: true)),
             icon: const Icon(AppIcons.eyeglasses),
             label: const Text('Browse frames'),
           ),
@@ -81,9 +83,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       );
     } else if (data != null) {
       body = _OrdersList(feed: data, controller: _scroll);
-    } else if (feed.error != null) {
+    } else if (feed.ownError != null) {
       body = _Pullable(
-        child: AppErrorView(error: feed.error!, onRetry: _refresh),
+        child: AppErrorView(error: feed.ownError!, onRetry: _refresh),
       );
     } else {
       body = const OrdersSkeleton();

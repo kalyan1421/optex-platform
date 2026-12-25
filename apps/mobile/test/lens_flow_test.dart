@@ -137,6 +137,7 @@ Future<_Outcome> _open(
   bool signedIn = true,
   LensChoice? initial,
   bool reduceMotion = false,
+  String? chosenPrescription,
 }) async {
   // A small phone, so anything that does not fit shows up as an overflow.
   tester.view.physicalSize = const Size(375, 812);
@@ -184,6 +185,11 @@ Future<_Outcome> _open(
       ),
     ),
   );
+  if (chosenPrescription != null) {
+    ProviderScope.containerOf(tester.element(find.text('Select lenses')))
+        .read(chosenPrescriptionProvider.notifier)
+        .choose(chosenPrescription);
+  }
   await tester.tap(find.text('Select lenses'));
   await tester.pumpAndSettle();
   return outcome;
@@ -632,6 +638,27 @@ void main() {
       expect(find.textContaining('Sign in to use a saved'), findsOneWidget);
       expect(find.text('Type it in'), findsNothing);
       expect(find.text('Send it after you order'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('power-sign-in')),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+    });
+
+    testWidgets('"Use this prescription" is selected when lenses are picked', (
+      WidgetTester tester,
+    ) async {
+      final _Outcome outcome = await _open(
+        tester,
+        chosenPrescription: 'rx-typed',
+      );
+      await tester.tap(find.text('Single vision'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue to your power'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(outcome.choice?.prescriptionId, 'rx-typed');
     });
 
     testWidgets('opens on the previous choice when changing lenses', (

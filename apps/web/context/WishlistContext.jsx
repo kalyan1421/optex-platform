@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
@@ -27,9 +27,13 @@ export const WishlistProvider = ({ children }) => {
   const { user, loading: authLoading } = useAuth();
   // Keyed on the id: Supabase issues a new user object on every token refresh.
   const userId = user?.id ?? null;
+  // Products toggled since the list was requested (id -> saved?). A click can
+  // land before the first list arrives, and that older list must not undo it.
+  const toggledRef = useRef(new Map());
 
   useEffect(() => {
     if (authLoading) return;
+    toggledRef.current.clear();
     if (!userId) {
       setSavedIds(new Set());
       setLoading(false);
@@ -41,7 +45,9 @@ export const WishlistProvider = ({ children }) => {
       .list()
       .then((items) => {
         if (cancelled) return;
-        setSavedIds(new Set(items.map((i) => i.productId)));
+        const ids = new Set(items.map((i) => i.productId));
+        toggledRef.current.forEach((saved, id) => (saved ? ids.add(id) : ids.delete(id)));
+        setSavedIds(ids);
       })
       .catch((err) => console.error('Wishlist load error:', err))
       .finally(() => {
@@ -67,6 +73,7 @@ export const WishlistProvider = ({ children }) => {
     if (!user) return { requiresLogin: true, saved: false };
 
     const wasSaved = savedIds.has(productId);
+    toggledRef.current.set(productId, !wasSaved);
     setSavedIds((prev) => {
       const next = new Set(prev);
       if (wasSaved) next.delete(productId);
@@ -80,6 +87,7 @@ export const WishlistProvider = ({ children }) => {
       return { requiresLogin: false, saved: !wasSaved };
     } catch (err) {
       console.error('Wishlist toggle error:', err);
+      toggledRef.current.delete(productId);
       setSavedIds((prev) => {
         const next = new Set(prev);
         if (wasSaved) next.add(productId);

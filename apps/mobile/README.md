@@ -55,7 +55,7 @@ flutter run --dart-define=OPTEX_ENV=dev
 # A physical device or the hosted API
 flutter run \
   --dart-define=OPTEX_ENV=staging \
-  --dart-define=API_BASE_URL=https://optex-api.onrender.com/api \
+  --dart-define=API_BASE_URL=https://optex-api.optexwork.workers.dev/api \
   --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon key>
 ```
@@ -63,6 +63,21 @@ flutter run \
 Payments are in test mode. With the API's `PAYMENTS_MODE=mock`, an M-Pesa
 number ending `000` fails, one ending `111` never confirms (shows the timeout
 screen), and any other number succeeds after about 8 seconds.
+
+## Layout rules
+
+- **Boxes that hold text:** size them with `textBoxHeight` / `textGrowth` from
+  `ui_kit/text_growth.dart`, never `textScaler.scale(<height>)`. Since Android
+  14 the system enlarges small text by half and large sizes hardly at all, so
+  such a box stays the same height while its text outgrows it.
+- **Bottom sheets and long lists:** leave room for the phone's own buttons with
+  `sheetBottomInset(context)` or `MediaQuery.paddingOf(context).bottom`.
+  `useSafeArea: true` on a sheet does not cover the bottom.
+- **Two buttons side by side:** `ButtonPair`, which stacks them when they do not
+  fit. **Titles that must stay whole** (order numbers): `FitTitle`.
+- `test/large_text_layout_test.dart` checks this at 320, 360 and 407 points
+  wide with Android's real 150% text sizes. Add a screen there when you build
+  one with fixed-height cards.
 
 ## Release builds
 
@@ -73,12 +88,14 @@ obfuscation and split debug info:
 export SUPABASE_URL=https://<project-ref>.supabase.co
 export SUPABASE_ANON_KEY=<anon key>
 export OPTEX_WEB_URL=https://<storefront origin>
-# optional: API_BASE_URL (defaults to https://optex-api.onrender.com/api),
+# optional: API_BASE_URL (defaults to https://optex-api.optexwork.workers.dev/api),
 #           GOOGLE_SERVER_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, APPLE_SIGN_IN_ENABLED,
 #           BUILD_NAME, BUILD_NUMBER
 
 scripts/build_release.sh appbundle   # -> build/app/outputs/bundle/release/app-release.aab
+scripts/build_release.sh apk         # -> build/app/outputs/flutter-apk/app-release.apk (install directly, for testers)
 scripts/build_release.sh ipa         # -> build/ios/ipa/  (needs an Apple team, see below)
+TARGET_PLATFORM=android-arm64 scripts/build_release.sh apk   # one modern phone: 56 MB instead of 97
 ```
 
 Equivalent raw commands:
@@ -86,7 +103,7 @@ Equivalent raw commands:
 ```bash
 flutter build appbundle --release \
   --dart-define=OPTEX_ENV=prod \
-  --dart-define=API_BASE_URL=https://optex-api.onrender.com/api \
+  --dart-define=API_BASE_URL=https://optex-api.optexwork.workers.dev/api \
   --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon key> \
   --dart-define=OPTEX_WEB_URL=https://<storefront origin> \
@@ -94,7 +111,7 @@ flutter build appbundle --release \
 
 flutter build ipa --release \
   --dart-define=OPTEX_ENV=prod \
-  --dart-define=API_BASE_URL=https://optex-api.onrender.com/api \
+  --dart-define=API_BASE_URL=https://optex-api.optexwork.workers.dev/api \
   --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon key> \
   --dart-define=OPTEX_WEB_URL=https://<storefront origin> \

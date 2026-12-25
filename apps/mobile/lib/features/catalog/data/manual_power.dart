@@ -116,6 +116,9 @@ class ManualPowerInput {
       if (hasCyl && axis == null) {
         out.add('Add the axis for your $eye eye. It goes with the cylinder.');
       }
+      if (axis != null && !hasCyl) {
+        out.add('Add the cylinder (CYL) for your $eye eye, or clear its axis.');
+      }
       if (axis != null &&
           (axis < PowerScale.axisMin || axis > PowerScale.axisMax)) {
         out.add('The axis for your $eye eye must be between 0 and 180.');
@@ -133,7 +136,7 @@ class ManualPowerInput {
   bool get isValid => problems().isEmpty;
 
   /// The body of `POST /prescriptions/manual`. An axis without a cylinder is
-  /// left out rather than sent, so it cannot be rejected for it.
+  /// left out; [problems] stops one from getting this far.
   Map<String, dynamic> toJson() {
     final bool cylR = cylRight != null && cylRight != 0;
     final bool cylL = cylLeft != null && cylLeft != 0;

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import 'auth/auth_models.dart';
 import 'auth/auth_repository.dart';
 import 'auth/session_manager.dart';
 import 'network/api_client.dart';
+import 'network/api_exception.dart';
 import 'storage/secure_store.dart';
 
 /// The shared object graph. Feature code depends on these, never on
@@ -81,10 +85,13 @@ final Provider<SessionCleanupRegistry> sessionCleanupProvider =
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthState {
-  const AuthState({required this.status, this.user});
+  const AuthState({required this.status, this.user, this.expired = false});
 
   final AuthStatus status;
   final AuthUser? user;
+
+  /// Signed out by the server (the session ended), not by the customer.
+  final bool expired;
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
   bool get isResolved => status != AuthStatus.unknown;
@@ -92,6 +99,10 @@ class AuthState {
   static const AuthState unknown = AuthState(status: AuthStatus.unknown);
   static const AuthState signedOut = AuthState(
     status: AuthStatus.unauthenticated,
+  );
+  static const AuthState sessionEnded = AuthState(
+    status: AuthStatus.unauthenticated,
+    expired: true,
   );
 }
 
@@ -103,36 +114,33 @@ class AuthController extends Notifier<AuthState> {
   SessionManager get _session => ref.read(sessionManagerProvider);
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
-  /// Restores a persisted session at startup.
+  /// Restores a persisted session at startup, from the phone alone.
   ///
-  /// A failure to fetch the profile is NOT treated as signed-out: the token may
-  /// be fine and the network merely down, and dumping a user to login because
-  /// their bus went through a tunnel is the wrong call. Only a rejected token
-  /// (handled by the interceptor) signs them out.
+  /// Never waits for the server: the app is not on screen yet, and a sleeping
+  /// API held the launch screen for up to 45 seconds. The stored token says who
+  /// is signed in; the server is asked afterwards, and only a rejected token
+  /// (handled by the interceptor) signs them out. A network failure does not.
   Future<void> restore() async {
     final bool had = await _session.restore();
     if (!had) {
       state = AuthState.signedOut;
       return;
     }
-    try {
-      final AuthUser user = await _repo.me();
-      state = AuthState(status: AuthStatus.authenticated, user: user);
-    } catch (_) {
-      state = _session.hasSession
-          ? const AuthState(status: AuthStatus.authenticated)
-          : AuthState.signedOut;
-    }
+    _signedIn(null);
   }
 
-  Future<void> _adopt(AuthSession session) async {
+  /// [user]: who the server just said this is, when it did.
+  Future<void> _adopt(AuthSession session, {AuthUser? user}) async {
     await _session.adopt(session);
-    try {
-      final AuthUser user = await _repo.me();
-      state = AuthState(status: AuthStatus.authenticated, user: user);
-    } catch (_) {
-      state = const AuthState(status: AuthStatus.authenticated);
-    }
+    _signedIn(user);
+  }
+
+  void _signedIn(AuthUser? user) {
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      user: user ?? AuthUser.fromAccessToken(_session.accessToken),
+    );
+    unawaited(refreshUser());
   }
 
   Future<AuthResult> login(String email, String password) async {
@@ -140,7 +148,9 @@ class AuthController extends Notifier<AuthState> {
       email: email,
       password: password,
     );
-    if (result.session != null) await _adopt(result.session!);
+    if (result.session != null) {
+      await _adopt(result.session!, user: result.user);
+    }
     return result;
   }
 
@@ -154,7 +164,9 @@ class AuthController extends Notifier<AuthState> {
       password: password,
       fullName: fullName,
     );
-    if (result.session != null) await _adopt(result.session!);
+    if (result.session != null) {
+      await _adopt(result.session!, user: result.user);
+    }
     return result;
   }
 
@@ -213,9 +225,19 @@ class AuthController extends Notifier<AuthState> {
   /// outcome than signing someone out because a refresh call timed out.
   Future<void> refreshUser() async {
     if (!state.isAuthenticated) return;
+    final String? asked = _session.accessToken;
     try {
       final AuthUser user = await _repo.me();
-      state = AuthState(status: AuthStatus.authenticated, user: user);
+      // Signed out, or someone else signed in, while this was on its way.
+      final AuthUser? now = state.user;
+      if (!ref.mounted || !state.isAuthenticated) return;
+      if (now == null ? asked != _session.accessToken : now.id != user.id) {
+        return;
+      }
+      state = AuthState(
+        status: AuthStatus.authenticated,
+        user: now?.updatedWith(user) ?? user,
+      );
     } catch (_) {
       // Keep the existing state.
     }
@@ -231,11 +253,116 @@ class AuthController extends Notifier<AuthState> {
       _repo.requestPasswordReset(email);
 
   /// Called by the interceptor when a refresh is rejected.
-  void markSignedOut() => state = AuthState.signedOut;
+  void markSignedOut() {
+    // Once: several requests can be refused together.
+    if (state.isResolved && !state.isAuthenticated) return;
+    state = AuthState.sessionEnded;
+  }
 }
 
 final NotifierProvider<AuthController, AuthState> authControllerProvider =
     NotifierProvider<AuthController, AuthState>(AuthController.new);
+
+/// The id of the signed-in customer, null while signed out.
+final Provider<String?> customerIdProvider = Provider<String?>(
+  (Ref ref) => ref.watch(
+    authControllerProvider.select(
+      (AuthState s) => s.isAuthenticated ? s.user?.id : null,
+    ),
+  ),
+);
+
+/// Everything that loads one customer's own data (see [watchCustomer]), told
+/// when the customer changes.
+final Provider<Set<ProviderOrFamily>> _personalProvider =
+    Provider<Set<ProviderOrFamily>>((Ref ref) {
+      final Set<ProviderOrFamily> all = <ProviderOrFamily>{};
+      final ProviderContainer container = ref.container;
+      final ProviderSubscription<String?> changes = container.listen<String?>(
+        customerIdProvider,
+        (String? _, String? _) {
+          for (final ProviderOrFamily provider in all) {
+            container.invalidate(provider, asReload: true);
+          }
+        },
+      );
+      ref.onDispose(changes.close);
+      return all;
+    });
+
+/// Loads [provider] again when the signed-in customer changes, and returns
+/// their id. Call it in the `build` of [provider], in place of
+/// `ref.watch(customerIdProvider)`, if it loads from the server.
+///
+/// Watching alone is not enough. A provider hears nothing while its page is
+/// hidden, nor once a refresh is waiting to run (tapping the Orders tab asks for
+/// one), and that refresh then passed the last customer's data off as current.
+String? watchCustomer(Ref ref, ProviderOrFamily provider) {
+  ref.read(_personalProvider).add(provider);
+  return ref.watch(customerIdProvider);
+}
+
+/// Ties a provider to the signed-in customer. Call it first in the `build` of
+/// anything that loads one customer's own data.
+///
+/// The data is loaded again when somebody else signs in, so on a shared phone
+/// the next customer never sees the last one's orders or prescriptions. While
+/// signed out it is not asked for at all: the page gets a 401, which
+/// `AppErrorView` shows with a "Sign in" button.
+void loadForCustomer(Ref ref, ProviderOrFamily provider) {
+  watchCustomer(ref, provider);
+  final AuthState auth = ref.read(authControllerProvider);
+  if (auth.isResolved && !auth.isAuthenticated) {
+    throw const ApiException(
+      message: 'Please sign in to see this.',
+      statusCode: 401,
+    );
+  }
+}
+
+/// Reading one customer's own data.
+extension OwnValue<T> on AsyncValue<T> {
+  /// The value, or null unless the last load worked and is the latest.
+  ///
+  /// Use this, never `value`, for anything loaded with [loadForCustomer] or
+  /// [watchCustomer].
+  /// Riverpod keeps the last value through a reload and also on the error that
+  /// follows one, so `value` can be the previous customer's: their orders, their
+  /// prescriptions. There is no telling those apart from a failed refresh of
+  /// this customer's own, so a page shows the error and its "Try again".
+  T? get ownValue => isReloading || hasError ? null : value;
+
+  /// The error, unless it is being loaded again for another customer. Riverpod
+  /// keeps that too: someone who has just signed in was told to sign in.
+  Object? get ownError => isReloading ? null : error;
+}
+
+/// Goes up when whatever the last customer left behind must go: pages left open
+/// in a tab, half-filled forms. Watch it in the `build` of anything that holds
+/// what a customer typed.
+///
+/// That is on sign-out, and when somebody else signs in. A guest who signs in
+/// to finish a booking keeps it, and so does a customer whose session ended and
+/// who signs in again.
+final NotifierProvider<CustomerChanges, int> customerChangesProvider =
+    NotifierProvider<CustomerChanges, int>(CustomerChanges.new);
+
+class CustomerChanges extends Notifier<int> {
+  String? _owner;
+  int _changes = 0;
+
+  @override
+  int build() {
+    final AuthState auth = ref.watch(authControllerProvider);
+    if (!auth.isResolved || (!auth.isAuthenticated && auth.expired)) {
+      return _changes;
+    }
+    final String? id = auth.isAuthenticated ? auth.user?.id : null;
+    if (_owner != null && _owner != id) _changes++;
+    _owner = id;
+    return _changes;
+  }
+}
 
 /// Connects the session manager's refresh hook to the repository, closing the
 /// loop the graph deliberately left open. Call once at startup.

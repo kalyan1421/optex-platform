@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -66,7 +66,14 @@ export class ContactController {
     const text = lines.join('\n');
     const html = lines.map((line) => (line === '' ? '<br/>' : escapeHtml(line))).join('<br/>');
 
-    await this.email.sendEmail({ to: inbox, subject, text, html });
+    const sent = await this.email.sendEmail({ to: inbox, subject, text, html });
+    // Saying "message sent" for one nobody will ever read is worse than an
+    // error: the customer waits for a reply that cannot come.
+    if (!sent.ok) {
+      throw new ServiceUnavailableException(
+        'We could not send your message just now. Please call us or try again later.',
+      );
+    }
 
     return { ok: true };
   }

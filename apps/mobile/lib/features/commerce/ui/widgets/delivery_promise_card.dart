@@ -66,17 +66,15 @@ class DeliveryPromiseCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Icon(
-                    note.startsWith('Same-day')
-                        ? AppIcons.clock
-                        : note.startsWith('Or collect')
-                        ? AppIcons.branches
-                        : AppIcons.info,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                FirstLineIcon(
+                  note.startsWith('Same-day')
+                      ? AppIcons.clock
+                      : note.startsWith('Or collect')
+                      ? AppIcons.branches
+                      : AppIcons.info,
+                  size: 16,
+                  style: theme.textTheme.bodySmall,
+                  color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(

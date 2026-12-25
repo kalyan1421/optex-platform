@@ -80,6 +80,9 @@ export const envSchema = z
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.enum(['x-real-ip']).optional(),
     ),
+    // Shared with the Cloudflare Worker in front of the API (apps/api-cloudflare).
+    // Only requests carrying it may state the visitor's address for rate limits.
+    API_GATEWAY_SECRET: z.preprocess(blankToUndefined, z.string().min(32).optional()),
 
     // --- Payments (launch-readiness sprint, C3/C5) ---
     // `mock` simulates BOTH rails with no provider account and no network call

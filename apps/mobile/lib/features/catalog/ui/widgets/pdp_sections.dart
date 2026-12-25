@@ -344,47 +344,50 @@ class ProductFacts extends StatelessWidget {
         AppSpacing.md,
         0,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          for (int i = 0; i < facts.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: theme.dividerColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(
-                      facts[i].$1,
-                      size: 20,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      facts[i].$2,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+      // Equal heights, so a fact that wraps does not leave its neighbours short.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < facts.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: theme.dividerColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        facts[i].$1,
+                        size: 20,
+                        color: theme.colorScheme.primary,
                       ),
-                    ),
-                    Text(
-                      facts[i].$3,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        facts[i].$2,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        facts[i].$3,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -406,7 +409,12 @@ class DeliveryCard extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          FirstLineIcon(
+            icon,
+            size: 20,
+            style: theme.textTheme.bodyMedium,
+            color: theme.colorScheme.primary,
+          ),
           const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
           Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
         ],

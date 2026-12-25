@@ -11,7 +11,9 @@ abstract class TokenProvider {
   /// Exchanges the stored refresh token for a new session.
   ///
   /// Returns the new access token, or null when the refresh token is revoked or
-  /// expired — which the interceptor treats as a hard sign-out.
+  /// expired — which the interceptor treats as a hard sign-out. Throws when the
+  /// server could not be asked (no connection, a server fault): the session may
+  /// be perfectly good, so nobody is signed out for that.
   Future<String?> refresh();
 
   /// Called when refresh fails, so the app can drop to a signed-out state.
@@ -79,13 +81,19 @@ class AuthInterceptor extends QueuedInterceptor {
       } else {
         freshToken = await _refreshOnce();
       }
-    } catch (_) {
-      // A throw here would escape `onError` without ever calling the handler,
-      // and Dio's QueuedInterceptor would leave this request's future
-      // unresolved forever — the caller's await never returns and everything
-      // queued behind it stalls, with no error to show. Treat any failure as
-      // "could not refresh" and fall through to the sign-out path below.
-      freshToken = null;
+    } catch (cause) {
+      // Always answer the handler: a throw escaping `onError` would leave this
+      // request's future unresolved forever, and everything queued behind it.
+      // Hand on why the refresh failed ("connection timed out", which offers
+      // "Try again"), not the 401 that led to it, and keep the session.
+      handler.next(
+        DioException(
+          requestOptions: request,
+          error: cause,
+          message: 'Could not renew the session',
+        ),
+      );
+      return;
     }
 
     if (freshToken == null || freshToken.isEmpty) {

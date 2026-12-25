@@ -16,6 +16,7 @@
  */
 
 import { publicApi } from '@/lib/api-server';
+import { listAllProducts } from '@/lib/catalogue-server';
 import { siteUrl } from '@/lib/site-url';
 
 /** Re-generate at most hourly; the catalogue changes far more slowly. */
@@ -48,23 +49,6 @@ const STATIC_ROUTES = [
   { path: '/terms', changeFrequency: 'yearly', priority: 0.2 },
   { path: '/account-deletion', changeFrequency: 'yearly', priority: 0.2 },
 ];
-
-/** The API caps `limit` at 100, so the catalogue is read page by page. */
-const PAGE_LIMIT = 100;
-/** Hard stop so a misbehaving `total` cannot loop forever (5,000 products). */
-const MAX_PAGES = 50;
-
-async function listAllProducts(api) {
-  const all = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await api.catalog.listProducts({ limit: PAGE_LIMIT, page });
-    const items = res?.items ?? [];
-    all.push(...items);
-    const total = Number(res?.total ?? 0);
-    if (items.length < PAGE_LIMIT || (total > 0 && all.length >= total)) break;
-  }
-  return all;
-}
 
 export default async function sitemap() {
   const base = siteUrl();

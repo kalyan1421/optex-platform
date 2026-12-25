@@ -14,7 +14,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  * failure.
  */
 function loadEnvLocal(): void {
-  const envPath = path.join(__dirname, '../../.env.local');
+  const envPath = path.join(import.meta.dirname, '../../.env.local');
   let content: string;
   try {
     content = fs.readFileSync(envPath, 'utf-8');

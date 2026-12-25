@@ -15,10 +15,12 @@ class CatalogSizes {
   /// Glyph size on those discs and on small pills.
   static const double discIcon = 18;
 
-  /// Height of a grid card's text block under its square photo: tag row,
-  /// brand, two lines of name and the price. Scaled with the text scale at
-  /// the call site so large text still fits.
-  static const double gridCardDetails = 116;
+  /// Height of a grid card's block under its square photo, in two parts: the
+  /// text lines (tag row, brand, two lines of name, the price), which grow
+  /// with the customer's text size, and the padding and gaps, which do not.
+  /// Added up by `textBoxHeight` at the call site.
+  static const double gridCardText = 92;
+  static const double gridCardGaps = 24;
 
   /// Width of a card in a horizontal rail: two and a bit fit a phone, which
   /// says "there is more this way".
@@ -88,6 +90,6 @@ class CatalogSizes {
   /// roughly two rows, about one request's time on 3G.
   static const double loadMoreThreshold = 600;
 
-  /// Space reserved under a rail card's photo; see [gridCardDetails].
+  /// Space reserved under a rail card's photo; see [gridCardText].
   static const double railHeightExtra = AppSpacing.xs;
 }

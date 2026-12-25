@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../env/app_env.dart';
@@ -57,6 +57,22 @@ class ApiClient {
 
   Dio get raw => _dio;
 
+  /// Sends all traffic, with and without a session, to [adapter]. For tests.
+  @visibleForTesting
+  set httpClientAdapter(HttpClientAdapter adapter) {
+    _dio.httpClientAdapter = adapter;
+    _retryClient.httpClientAdapter = adapter;
+  }
+
+  /// The client for a call: [_retryClient], which has no interceptor, for one
+  /// that carries no session (sign-in, sign-up, reset, refresh).
+  ///
+  /// Not only tidiness. [AuthInterceptor] handles one failure at a time, and
+  /// while it waits for `/auth/refresh` a failure of that very call would
+  /// queue behind it, each waiting for the other for good. The app then never
+  /// got past its launch screen once a saved session could not be renewed.
+  Dio _client(bool auth) => auth ? _dio : _retryClient;
+
   /// Stamps every request with the client version, per SPEC-11 §9.
   ///
   /// This is what makes a future breaking change surviveable: the API logs it
@@ -84,17 +100,22 @@ class ApiClient {
     bool auth = true,
   }) => _send<T>(
     () =>
-        _dio.get<T>(path, queryParameters: _clean(query), options: _opts(auth)),
+        _client(auth)
+            .get<T>(path, queryParameters: _clean(query), options: _opts(auth)),
   );
 
-  Future<T> post<T>(String path, {Object? body, bool auth = true}) =>
-      _send<T>(() => _dio.post<T>(path, data: body, options: _opts(auth)));
+  Future<T> post<T>(String path, {Object? body, bool auth = true}) => _send<T>(
+    () => _client(auth).post<T>(path, data: body, options: _opts(auth)),
+  );
 
-  Future<T> patch<T>(String path, {Object? body, bool auth = true}) =>
-      _send<T>(() => _dio.patch<T>(path, data: body, options: _opts(auth)));
+  Future<T> patch<T>(String path, {Object? body, bool auth = true}) => _send<T>(
+    () => _client(auth).patch<T>(path, data: body, options: _opts(auth)),
+  );
 
   Future<T> delete<T>(String path, {Object? body, bool auth = true}) =>
-      _send<T>(() => _dio.delete<T>(path, data: body, options: _opts(auth)));
+      _send<T>(
+        () => _client(auth).delete<T>(path, data: body, options: _opts(auth)),
+      );
 
   Future<T> upload<T>(
     String path, {
@@ -128,8 +149,10 @@ class ApiClient {
     try {
       final Response<T> res = await request();
       return res.data as T;
-    } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+    } catch (error, stack) {
+      // Includes an answer that is not the JSON we expect, such as a hosting
+      // page in place of the API.
+      throw ApiException.from(error, stack);
     }
   }
 }
