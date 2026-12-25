@@ -33,7 +33,7 @@ module.exports = {
           {
             group: ['@optex/db', '@optex/db/*'],
             message:
-              'Do not query Supabase from the app. Use `@optex/api-client` so the request goes through apps/api, where authorization and audit logging live. Auth flows are the only exception — see the allowlist in .eslintrc.js.',
+              'Do not query Supabase from the app. Use `@optex/api-client` so the request goes through apps/api, where authorization and audit logging live. Auth flows are the only exception — see the allowlist in .eslintrc.cjs.',
           },
         ],
       },
@@ -76,5 +76,12 @@ module.exports = {
       rules: { 'no-restricted-imports': 'warn' },
     },
   ],
-  ignorePatterns: ['.next/**', 'node_modules/**', 'e2e/**'],
+  ignorePatterns: [
+    '.next/**',
+    '.cloudflare/**',
+    '.vinext/**',
+    'dist/**',
+    'node_modules/**',
+    'e2e/**',
+  ],
 };

@@ -12,6 +12,7 @@ export const metadata = {
     description: 'Call, email or message us about frames, prescriptions, orders or appointments.',
     url: '/contact',
     type: 'website',
+    images: ['/opengraph-image.jpg'], // setting openGraph drops the default card
   },
 };
 

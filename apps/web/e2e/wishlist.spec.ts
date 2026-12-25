@@ -47,9 +47,10 @@ test('saving from the PDP, then removing from /wishlist, round-trips correctly',
   await expect(saveButton).toBeVisible();
   await saveButton.click();
 
-  // Toggling is optimistic but does hit the server; wait for the label to
-  // flip before trusting the save happened.
-  await expect(page.getByRole('button', { name: /remove from wishlist/i })).toBeVisible();
+  // Toggling is optimistic: the label flips before the request is sent, and the
+  // button stays disabled until the server has answered. Wait for that, or the
+  // page load below can cancel the save.
+  await expect(page.getByRole('button', { name: /remove from wishlist/i })).toBeEnabled();
 
   await page.goto('/wishlist');
   await expect(page.getByText(/1 saved item/i)).toBeVisible();

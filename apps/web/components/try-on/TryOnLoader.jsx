@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
+import TryOnPlaceholder from './TryOnPlaceholder';
 
 /**
  * Client-only boundary for the try-on studio. The studio touches the camera,
@@ -9,16 +11,14 @@ import dynamic from 'next/dynamic';
  */
 const TryOnStudio = dynamic(() => import('./TryOnStudio'), {
   ssr: false,
-  loading: () => (
-    <div
-      className="flex aspect-[4/3] w-full items-center justify-center rounded-[24px] bg-[#1A1A2E] text-white/80"
-      role="status"
-    >
-      Loading virtual try-on…
-    </div>
-  ),
+  loading: () => <TryOnPlaceholder />,
 });
 
-export default function TryOnLoader(props) {
-  return <TryOnStudio {...props} />;
+/** Opens on the frame named in `?product=`, or the first one. */
+export default function TryOnLoader({ frames }) {
+  const requested = useSearchParams().get('product');
+  const initialSlug = frames.some((f) => f.slug === requested)
+    ? requested
+    : (frames[0]?.slug ?? null);
+  return <TryOnStudio frames={frames} initialSlug={initialSlug} />;
 }

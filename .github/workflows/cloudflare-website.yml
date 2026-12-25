@@ -1,0 +1,51 @@
+name: Refresh Cloudflare website
+
+# On Cloudflare the public shop pages are files made at build time
+# (docs/CLOUDFLARE.md), so a price or product changed in the admin panel shows on
+# the website only after a rebuild. This rebuilds it every three hours. Run it by
+# hand (Actions > this workflow > Run workflow) to publish a change at once.
+#
+# Off until the repository variable CLOUDFLARE_DEPLOY is `true`. Scheduled
+# workflows run from the default branch only.
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-website
+  cancel-in-progress: false
+
+jobs:
+  website:
+    name: Build and deploy website
+    if: vars.CLOUDFLARE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Stops before publishing anything if the API is down (require-api.mjs), so
+      # a failed run leaves the current website in place.
+      - name: Build and deploy
+        run: pnpm --filter @optex/web deploy:vinext
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_API_URL: ${{ vars.CLOUDFLARE_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import { publicApi } from '@/lib/api-server';
 import { getTryOnAsset, tryOnSlugs } from '@/lib/tryon';
 import TryOnLoader from '@/components/try-on/TryOnLoader';
+import TryOnPlaceholder from '@/components/try-on/TryOnPlaceholder';
 
 export const metadata = {
   title: 'Virtual Try-On | Optex Opticians',
@@ -56,12 +58,12 @@ async function loadFrames() {
     }));
 }
 
-export default async function TryOnPage(props) {
-  const searchParams = await props.searchParams;
-  const requested = typeof searchParams?.product === 'string' ? searchParams.product : null;
+/**
+ * The same page for every visitor: `?product=` is read in the browser by
+ * `TryOnLoader`, so this can be built ahead of time and cached.
+ */
+export default async function TryOnPage() {
   const frames = await loadFrames();
-  const initialSlug =
-    requested && frames.some((f) => f.slug === requested) ? requested : (frames[0]?.slug ?? null);
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] pb-[80px] pt-[32px]">
@@ -76,7 +78,9 @@ export default async function TryOnPage(props) {
           See how our frames look on you, live from your camera or from a photo. Everything is
           processed on your device; nothing is uploaded.
         </p>
-        <TryOnLoader frames={frames} initialSlug={initialSlug} />
+        <Suspense fallback={<TryOnPlaceholder />}>
+          <TryOnLoader frames={frames} />
+        </Suspense>
       </div>
     </div>
   );

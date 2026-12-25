@@ -429,6 +429,28 @@ describe('clientIp (rate-limit key)', () => {
       '1.2.3.4',
     );
   });
+
+  describe('behind the Cloudflare Worker', () => {
+    const secret = 's'.repeat(40);
+    const from = (headers: Record<string, string>) => clientIp({ ip: '1.2.3.4', headers } as never);
+
+    it('believes the reported address only with the shared secret', () => {
+      process.env.API_GATEWAY_SECRET = secret;
+      expect(from({ 'x-optex-gateway': secret, 'x-optex-client-ip': '9.9.9.9' })).toBe('9.9.9.9');
+      expect(from({ 'x-optex-client-ip': '9.9.9.9' })).toBe('1.2.3.4');
+      expect(from({ 'x-optex-gateway': 'x'.repeat(40), 'x-optex-client-ip': '9.9.9.9' })).toBe(
+        '1.2.3.4',
+      );
+      expect(from({ 'x-optex-gateway': secret, 'x-optex-client-ip': 'junk value' })).toBe(
+        '1.2.3.4',
+      );
+    });
+
+    it('believes nobody when no secret is configured', () => {
+      delete process.env.API_GATEWAY_SECRET;
+      expect(from({ 'x-optex-gateway': '', 'x-optex-client-ip': '9.9.9.9' })).toBe('1.2.3.4');
+    });
+  });
 });
 
 // ─── C5 expiry cron ──────────────────────────────────────────────────────────

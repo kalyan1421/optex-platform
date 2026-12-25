@@ -246,6 +246,21 @@ function algOf(token: string): unknown {
   }
 }
 
+const IP_CHARS = /^[0-9a-fA-F:.]{2,45}$/;
+
+function single(value: string | string[] | undefined): string | undefined {
+  return (Array.isArray(value) ? value[0] : value)?.trim();
+}
+
+/** Did our own Cloudflare Worker send this request? Off when no secret is set. */
+function fromGateway(req: Request): boolean {
+  const expected = Buffer.from(process.env.API_GATEWAY_SECRET?.trim() ?? '');
+  const given = Buffer.from(single(req.headers?.['x-optex-gateway']) ?? '');
+  return (
+    expected.length > 0 && given.length === expected.length && timingSafeEqual(given, expected)
+  );
+}
+
 /**
  * The address the anonymous bucket is keyed on.
  *
@@ -259,14 +274,21 @@ function algOf(token: string): unknown {
  * header is used. Only enable it when the edge really overwrites the header:
  * otherwise a caller can set it and pick their own bucket. It is ignored when
  * `TRUST_PROXY_HOPS=0` (nothing in front of us is trusted).
+ *
+ * The Cloudflare Worker in front of this API (`apps/api-cloudflare`) is one more
+ * hop, but clients can also call this server directly, so no hop count is right
+ * for both. The Worker proves itself with `API_GATEWAY_SECRET` instead, and only
+ * then is the address it reports used.
  */
 export function clientIp(req: Request): string {
+  const reported = single(req.headers?.['x-optex-client-ip']);
+  if (reported && IP_CHARS.test(reported) && fromGateway(req)) return reported;
+
   const header = process.env.CLIENT_IP_HEADER?.trim().toLowerCase();
   const hops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
   if (header === 'x-real-ip' && hops > 0) {
-    const value = req.headers?.['x-real-ip'];
-    const ip = (Array.isArray(value) ? value[0] : value)?.trim();
-    if (ip && /^[0-9a-fA-F:.]{2,45}$/.test(ip)) return ip;
+    const ip = single(req.headers?.['x-real-ip']);
+    if (ip && IP_CHARS.test(ip)) return ip;
   }
   return req.ip ?? 'unknown';
 }

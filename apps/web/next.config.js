@@ -65,7 +65,8 @@ const nextConfig = {
   // node_modules it actually imports. Without it the Docker runtime stage has
   // to carry the whole pnpm workspace, which for this monorepo is most of the
   // image. Has no effect on `next dev` or on a non-Docker `next start`.
-  output: 'standalone',
+  // The Cloudflare build (`build:vinext`) makes its own bundle and fails with it on.
+  output: process.env.OPTEX_HOST === 'cloudflare' ? undefined : 'standalone',
 
   transpilePackages: [
     '@optex/ui',
@@ -75,6 +76,10 @@ const nextConfig = {
     '@optex/api-client',
   ],
   images: {
+    // Cloudflare's free plan stops resizing after 5,000 image sizes a month, and
+    // each resized image would count against the daily request limit. Our images
+    // are already small WebP files, so there they are served as they are.
+    unoptimized: process.env.OPTEX_HOST === 'cloudflare',
     remotePatterns: [
       // H-4 FIX: Supabase Storage — wildcard covers both hosted projects
       // (*.supabase.co) and self-hosted / custom CDN domains.
@@ -204,4 +209,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+export default nextConfig;

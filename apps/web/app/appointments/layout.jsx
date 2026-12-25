@@ -14,6 +14,7 @@ export const metadata = {
     description: 'Eye examinations, frame fittings and consultations at any Optex branch in Kenya.',
     url: '/appointments',
     type: 'website',
+    images: ['/opengraph-image.jpg'], // setting openGraph drops the default card
   },
 };
 

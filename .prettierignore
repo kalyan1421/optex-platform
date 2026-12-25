@@ -20,3 +20,7 @@ test-results/
 pnpm-lock.yaml
 *.min.js
 *.min.css
+
+# Cloudflare build output
+.cloudflare
+.vinext

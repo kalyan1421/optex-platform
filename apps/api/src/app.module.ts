@@ -85,7 +85,12 @@ import { SupabaseService } from './supabase/supabase.service';
                 options: { singleLine: true, colorize: true },
               },
         redact: {
-          paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+          paths: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'req.headers["x-optex-gateway"]',
+            'res.headers["set-cookie"]',
+          ],
           remove: true,
         },
       },

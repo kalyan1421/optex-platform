@@ -27,6 +27,7 @@ export const metadata = {
       'Browse eyewear at Optex Opticians Kenya — prescription frames, sunglasses and reading glasses.',
     url: '/shop',
     type: 'website',
+    images: ['/opengraph-image.jpg'], // setting openGraph drops the default card
   },
 };
 
