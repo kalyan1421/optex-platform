@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -23,7 +24,7 @@ class AppointmentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<Appointment>> async = ref.watch(appointmentsProvider);
-    final bool hasAny = async.value?.isNotEmpty ?? false;
+    final bool hasAny = async.ownValue?.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(

@@ -86,7 +86,7 @@ class OrdersFeedController extends AsyncNotifier<OrdersFeed> {
 
   @override
   Future<OrdersFeed> build() async {
-    loadForCustomer(ref);
+    loadForCustomer(ref, ordersFeedProvider);
     return _firstPage(ref.watch(ordersRepositoryProvider));
   }
 
@@ -115,7 +115,7 @@ class OrdersFeedController extends AsyncNotifier<OrdersFeed> {
   /// Appends the next page. A no-op when one is already in flight or the
   /// server has nothing left, so a fast scroll cannot queue four requests.
   Future<void> loadMore() async {
-    final OrdersFeed? current = state.value;
+    final OrdersFeed? current = state.ownValue;
     if (current == null || current.isLoadingMore || !current.hasMore) return;
 
     state = AsyncValue<OrdersFeed>.data(

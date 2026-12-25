@@ -83,7 +83,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       AsyncValue<ContactProfile>? _,
       AsyncValue<ContactProfile> next,
     ) {
-      final ContactProfile? profile = next.value;
+      final ContactProfile? profile = next.ownValue;
       if (profile == null) return;
       void fill(TextEditingController c, String? value) {
         if (c.text.trim().isEmpty && value != null && value.isNotEmpty) {

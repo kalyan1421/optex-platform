@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/providers.dart' show OwnValue;
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
@@ -132,7 +133,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
     if (wanted == null || _mode != null) return;
     final SavedPrescriptionRef? rx = ref
         .watch(lensPrescriptionsProvider)
-        .value
+        .ownValue
         ?.where((SavedPrescriptionRef p) => p.id == wanted)
         .firstOrNull;
     if (rx == null) return;
@@ -186,7 +187,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
         ? (_rx ??
               ref
                   .read(lensPrescriptionsProvider)
-                  .value
+                  .ownValue
                   ?.where((SavedPrescriptionRef p) => p.id == _rxId)
                   .firstOrNull)
         : null;
@@ -268,7 +269,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
     final GoRouter? router = GoRouter.maybeOf(context);
     if (router == null) return;
     final Set<String> before =
-        (ref.read(lensPrescriptionsProvider).value ??
+        (ref.read(lensPrescriptionsProvider).ownValue ??
                 const <SavedPrescriptionRef>[])
             .map((SavedPrescriptionRef p) => p.id)
             .toSet();

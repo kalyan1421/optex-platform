@@ -26,7 +26,7 @@ final Provider<CheckoutRepository> checkoutRepositoryProvider =
 final FutureProvider<List<SavedAddress>> savedAddressesProvider =
     FutureProvider<List<SavedAddress>>(
       (Ref ref) {
-        ref.watch(customerIdProvider);
+        watchCustomer(ref, savedAddressesProvider);
         return ref.watch(checkoutRepositoryProvider).savedAddresses();
       },
       // Read again each time the bag or checkout opens: an address may have

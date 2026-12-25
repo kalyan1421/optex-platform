@@ -39,6 +39,7 @@ class CartController extends AsyncNotifier<Cart> {
     // The cart belongs to whoever is signed in. Rebuild on sign-in, sign-out,
     // account deletion or a switch of account, or the tab badge keeps showing
     // the previous customer's items.
+    watchCustomer(ref, cartControllerProvider);
     final ({bool signedIn, String? userId}) who = ref.watch(
       authControllerProvider.select(
         (AuthState s) => (signedIn: s.isAuthenticated, userId: s.user?.id),

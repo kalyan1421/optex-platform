@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers.dart' show OwnValue;
 import '../../../../core/theme/app_spacing.dart';
 import '../../../account/state/branch_providers.dart';
 import '../../../clinical/domain/nairobi_time.dart';
@@ -384,7 +385,7 @@ class DeliveryChoiceBody extends ConsumerWidget {
     final DeliveryOptions options =
         ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
     final List<SavedAddress> saved =
-        ref.watch(savedAddressesProvider).value ?? const <SavedAddress>[];
+        ref.watch(savedAddressesProvider).ownValue ?? const <SavedAddress>[];
     final String? lastUsed = ref.watch(lastUsedAddressIdProvider).value;
     final SavedAddress? chosen = chosenSavedAddress(
       checkout,

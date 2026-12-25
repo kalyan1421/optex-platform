@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import 'auth/auth_models.dart';
 import 'auth/auth_repository.dart';
@@ -271,6 +272,36 @@ final Provider<String?> customerIdProvider = Provider<String?>(
   ),
 );
 
+/// Everything that loads one customer's own data (see [watchCustomer]), told
+/// when the customer changes.
+final Provider<Set<ProviderOrFamily>> _personalProvider =
+    Provider<Set<ProviderOrFamily>>((Ref ref) {
+      final Set<ProviderOrFamily> all = <ProviderOrFamily>{};
+      final ProviderContainer container = ref.container;
+      final ProviderSubscription<String?> changes = container.listen<String?>(
+        customerIdProvider,
+        (String? _, String? _) {
+          for (final ProviderOrFamily provider in all) {
+            container.invalidate(provider, asReload: true);
+          }
+        },
+      );
+      ref.onDispose(changes.close);
+      return all;
+    });
+
+/// Loads [provider] again when the signed-in customer changes, and returns
+/// their id. Call it in the `build` of [provider], in place of
+/// `ref.watch(customerIdProvider)`, if it loads from the server.
+///
+/// Watching alone is not enough. A provider hears nothing while its page is
+/// hidden, nor once a refresh is waiting to run (tapping the Orders tab asks for
+/// one), and that refresh then passed the last customer's data off as current.
+String? watchCustomer(Ref ref, ProviderOrFamily provider) {
+  ref.read(_personalProvider).add(provider);
+  return ref.watch(customerIdProvider);
+}
+
 /// Ties a provider to the signed-in customer. Call it first in the `build` of
 /// anything that loads one customer's own data.
 ///
@@ -278,8 +309,8 @@ final Provider<String?> customerIdProvider = Provider<String?>(
 /// the next customer never sees the last one's orders or prescriptions. While
 /// signed out it is not asked for at all: the page gets a 401, which
 /// `AppErrorView` shows with a "Sign in" button.
-void loadForCustomer(Ref ref) {
-  ref.watch(customerIdProvider);
+void loadForCustomer(Ref ref, ProviderOrFamily provider) {
+  watchCustomer(ref, provider);
   final AuthState auth = ref.read(authControllerProvider);
   if (auth.isResolved && !auth.isAuthenticated) {
     throw const ApiException(
@@ -289,11 +320,44 @@ void loadForCustomer(Ref ref) {
   }
 }
 
-/// Reading one customer's own data where there is no loading state to show.
+/// Reading one customer's own data.
 extension OwnValue<T> on AsyncValue<T> {
-  /// The value, or null while it is being loaded again for another customer
-  /// (Riverpod keeps handing out the last one's meanwhile).
-  T? get ownValue => isReloading ? null : value;
+  /// The value, or null unless the last load worked and is the latest.
+  ///
+  /// Use this, never `value`, for anything loaded with [loadForCustomer] or
+  /// [watchCustomer].
+  /// Riverpod keeps the last value through a reload and also on the error that
+  /// follows one, so `value` can be the previous customer's: their orders, their
+  /// prescriptions. There is no telling those apart from a failed refresh of
+  /// this customer's own, so a page shows the error and its "Try again".
+  T? get ownValue => isReloading || hasError ? null : value;
+}
+
+/// Goes up when whatever the last customer left behind must go: pages left open
+/// in a tab, half-filled forms. Watch it in the `build` of anything that holds
+/// what a customer typed.
+///
+/// That is on sign-out, and when somebody else signs in. A guest who signs in
+/// to finish a booking keeps it, and so does a customer whose session ended and
+/// who signs in again.
+final NotifierProvider<CustomerChanges, int> customerChangesProvider =
+    NotifierProvider<CustomerChanges, int>(CustomerChanges.new);
+
+class CustomerChanges extends Notifier<int> {
+  String? _owner;
+  int _changes = 0;
+
+  @override
+  int build() {
+    final AuthState auth = ref.watch(authControllerProvider);
+    if (!auth.isResolved || (!auth.isAuthenticated && auth.expired)) {
+      return _changes;
+    }
+    final String? id = auth.isAuthenticated ? auth.user?.id : null;
+    if (_owner != null && _owner != id) _changes++;
+    _owner = id;
+    return _changes;
+  }
 }
 
 /// Connects the session manager's refresh hook to the repository, closing the

@@ -127,7 +127,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     );
     final bool offline = ref.watch(isOfflineProvider);
     final bool hasUnread = (ref.watch(unreadCountProvider).ownValue ?? 0) > 0;
-    final NotificationFeed? data = feed.value;
+    final NotificationFeed? data = feed.ownValue;
 
     final Widget content;
     if (data != null) {

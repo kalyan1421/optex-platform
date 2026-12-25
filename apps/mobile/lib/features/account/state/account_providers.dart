@@ -21,7 +21,7 @@ class ProfileController extends AsyncNotifier<MeProfile> {
 
   @override
   Future<MeProfile> build() async {
-    loadForCustomer(ref);
+    loadForCustomer(ref, profileProvider);
     return _repo.getProfile();
   }
 
@@ -61,12 +61,15 @@ class AddressesController extends AsyncNotifier<List<Address>> {
 
   @override
   Future<List<Address>> build() async {
-    loadForCustomer(ref);
+    loadForCustomer(ref, addressesProvider);
     return _repo.listAddresses();
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue<List<Address>>.loading();
+    // A list already on screen stays there meanwhile.
+    if (state.ownValue == null) {
+      state = const AsyncValue<List<Address>>.loading();
+    }
     state = await AsyncValue.guard(_repo.listAddresses);
   }
 

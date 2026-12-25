@@ -43,25 +43,28 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
 
   @override
   Future<NotificationFeed> build() async {
-    loadForCustomer(ref);
+    loadForCustomer(ref, notificationsFeedProvider);
     final NotificationCategory? category = ref.watch(
       notificationFilterProvider,
     );
     return _loadFirstPage(category);
   }
 
-  static String cacheKeyFor(NotificationCategory? category) =>
-      'notifications:v1:${category?.wire ?? 'all'}:page1';
+  /// Holds the customer's id: a session that ends by itself does not clear the
+  /// cache, and the next customer must not be shown the last one's messages.
+  static String cacheKeyFor(NotificationCategory? category, String? customer) =>
+      'notifications:v2:$customer:${category?.wire ?? 'all'}:page1';
 
   Future<NotificationFeed> _loadFirstPage(
     NotificationCategory? category,
   ) async {
+    final String key = cacheKeyFor(category, ref.read(customerIdProvider));
     try {
       final NotificationFeed feed = await _repository.list(
         category: category,
         pageSize: _pageSize,
       );
-      unawaited(_cache.write(cacheKeyFor(category), _encode(feed)));
+      unawaited(_cache.write(key, _encode(feed)));
       return feed;
     } catch (cause, stack) {
       final ApiException error = ApiException.from(cause, stack);
@@ -69,9 +72,7 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
 
       // Offline. A saved copy, labelled as such, beats an error screen on a
       // list the customer has already read once.
-      final CachedDocument? cached = await _cache.readStale(
-        cacheKeyFor(category),
-      );
+      final CachedDocument? cached = await _cache.readStale(key);
       if (cached == null) rethrow;
 
       final NotificationFeed feed = NotificationsRepository.feedFromJson(
@@ -121,7 +122,7 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
   /// list, or when the current page came from the cache — paging a cached page
   /// would interleave saved and live rows.
   Future<void> loadMore() async {
-    final NotificationFeed? current = state.value;
+    final NotificationFeed? current = state.ownValue;
     if (current == null) return;
     if (current.loadingMore || !current.hasMore || current.servedFromCache) {
       return;
@@ -167,7 +168,7 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
   /// Marks one read, optimistically. Idempotent server-side, so a double tap
   /// is harmless.
   Future<void> markRead(String id) async {
-    final NotificationFeed? current = state.value;
+    final NotificationFeed? current = state.ownValue;
     if (current == null) return;
 
     final AppNotification? target = current.items
@@ -191,7 +192,7 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
   }
 
   Future<void> markAllRead() async {
-    final NotificationFeed? current = state.value;
+    final NotificationFeed? current = state.ownValue;
     if (current == null) return;
 
     final DateTime now = DateTime.now();
@@ -238,7 +239,7 @@ notificationsFeedProvider =
 class UnreadCountController extends AsyncNotifier<int> {
   @override
   Future<int> build() async {
-    loadForCustomer(ref);
+    loadForCustomer(ref, unreadCountProvider);
     return ref.watch(notificationsRepositoryProvider).unreadCount();
   }
 
@@ -252,7 +253,7 @@ class UnreadCountController extends AsyncNotifier<int> {
 
   /// Optimistic local adjustment, clamped at zero.
   void adjust(int delta) {
-    final int? current = state.value;
+    final int? current = state.ownValue;
     if (current == null) return;
     final int next = current + delta;
     state = AsyncValue<int>.data(next < 0 ? 0 : next);

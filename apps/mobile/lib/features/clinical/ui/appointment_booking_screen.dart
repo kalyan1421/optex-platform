@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/models/money.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -73,7 +74,7 @@ class _AppointmentBookingScreenState
       AsyncValue<ContactProfile>? _,
       AsyncValue<ContactProfile> next,
     ) {
-      final ContactProfile? profile = next.value;
+      final ContactProfile? profile = next.ownValue;
       if (profile == null) return;
       Future<void>.microtask(() {
         if (!mounted) return;

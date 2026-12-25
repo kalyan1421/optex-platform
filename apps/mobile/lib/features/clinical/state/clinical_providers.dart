@@ -46,6 +46,6 @@ final Provider<ScanPicker> scanPickerProvider = Provider<ScanPicker>(
 /// intake form, and re-fetching it on every step would be pointless traffic.
 final FutureProvider<ContactProfile> contactProfileProvider =
     FutureProvider<ContactProfile>((Ref ref) async {
-      loadForCustomer(ref);
+      loadForCustomer(ref, contactProfileProvider);
       return ref.watch(contactProfileRepositoryProvider).load();
     });

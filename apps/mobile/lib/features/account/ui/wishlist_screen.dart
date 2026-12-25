@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -32,7 +33,7 @@ class WishlistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<WishlistItem>> wishlist = ref.watch(wishlistProvider);
     final int bag = ref.watch(cartItemCountProvider);
-    final List<WishlistItem>? items = wishlist.value;
+    final List<WishlistItem>? items = wishlist.ownValue;
 
     final Widget body;
     if (items != null && items.isEmpty) {

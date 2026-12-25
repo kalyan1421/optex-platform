@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../catalog/catalog_links.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
@@ -62,7 +63,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<OrdersFeed> feed = ref.watch(ordersFeedProvider);
-    final OrdersFeed? data = feed.value;
+    final OrdersFeed? data = feed.ownValue;
 
     final Widget body;
     if (data != null && data.isEmpty) {

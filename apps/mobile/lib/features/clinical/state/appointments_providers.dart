@@ -16,7 +16,7 @@ import 'clinical_providers.dart';
 /// The caller's bookings, soonest first (the API's own ordering).
 final FutureProvider<List<Appointment>> appointmentsProvider =
     FutureProvider<List<Appointment>>((Ref ref) async {
-      loadForCustomer(ref);
+      loadForCustomer(ref, appointmentsProvider);
       return ref.watch(appointmentsRepositoryProvider).list();
     });
 
@@ -186,7 +186,10 @@ class BookingDraft {
 /// the login screen partway through — does not lose the customer's choices.
 class BookingController extends Notifier<BookingDraft> {
   @override
-  BookingDraft build() => const BookingDraft();
+  BookingDraft build() {
+    ref.watch(customerChangesProvider);
+    return const BookingDraft();
+  }
 
   void reset() => state = const BookingDraft();
 
@@ -420,7 +423,7 @@ class BookingController extends Notifier<BookingDraft> {
   Future<void> _savePhoneIfMissing() async {
     // The account takes the number without spaces.
     final String phone = state.contactPhone.replaceAll(' ', '');
-    final ContactProfile? profile = ref.read(contactProfileProvider).value;
+    final ContactProfile? profile = ref.read(contactProfileProvider).ownValue;
     if (phone.isEmpty || profile == null) return;
     if (profile.phone?.trim().isNotEmpty ?? false) return;
     try {

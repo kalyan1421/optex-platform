@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/models/money.dart';
+import '../../../../core/providers.dart' show OwnValue;
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/lens_option.dart';
@@ -175,7 +176,7 @@ class _PrescriptionStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<SavedPrescriptionRef> saved =
-        ref.watch(lensPrescriptionsProvider).value ??
+        ref.watch(lensPrescriptionsProvider).ownValue ??
         const <SavedPrescriptionRef>[];
     final String mode = choice.prescriptionId != null ? 'saved' : 'later';
 

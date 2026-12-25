@@ -19,7 +19,7 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
 
   @override
   Future<List<WishlistItem>> build() async {
-    ref.watch(customerIdProvider);
+    watchCustomer(ref, wishlistProvider);
     final bool signedIn = ref.watch(
       authControllerProvider.select((AuthState s) => s.isAuthenticated),
     );
@@ -28,7 +28,10 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue<List<WishlistItem>>.loading();
+    // A list already on screen stays there meanwhile.
+    if (state.ownValue == null) {
+      state = const AsyncValue<List<WishlistItem>>.loading();
+    }
     state = await AsyncValue.guard(_repo.list);
   }
 
@@ -38,7 +41,7 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
   /// instant; because the endpoint is idempotent, an undo is just an `add`
   /// with no bookkeeping.
   Future<void> remove(String productId) async {
-    final List<WishlistItem>? previous = state.value;
+    final List<WishlistItem>? previous = state.ownValue;
     if (previous == null) return;
 
     state = AsyncValue<List<WishlistItem>>.data(
@@ -71,15 +74,16 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
     // Still loading (a tap right after opening the app): wait for the real
     // list. Guessing "empty" would show a wishlist of one, and would save again
     // a frame the customer meant to remove.
-    if (!state.hasValue && state.isLoading) {
+    if (state.ownValue == null && state.isLoading) {
       try {
         await future;
       } catch (_) {
         // Could not be read. The save itself may still go through.
       }
     }
-    final bool known = state.hasValue;
-    final List<WishlistItem> previous = state.value ?? const <WishlistItem>[];
+    final bool known = state.ownValue != null;
+    final List<WishlistItem> previous =
+        state.ownValue ?? const <WishlistItem>[];
     final bool saved = previous.any(
       (WishlistItem i) => i.productId == productId,
     );
@@ -116,6 +120,8 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
     } catch (_) {
       if (ref.mounted) {
         state = AsyncValue<List<WishlistItem>>.data(previous);
+        // Not "an empty wishlist": we never had the list.
+        if (!known) ref.invalidateSelf();
       }
       rethrow;
     }

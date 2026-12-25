@@ -8,7 +8,7 @@ import 'clinical_providers.dart';
 /// The caller's submitted intake records, newest first.
 final FutureProvider<List<EyeRecord>> eyeRecordsProvider =
     FutureProvider<List<EyeRecord>>((Ref ref) async {
-      loadForCustomer(ref);
+      loadForCustomer(ref, eyeRecordsProvider);
       return ref.watch(eyeRecordsRepositoryProvider).list();
     });
 
@@ -102,7 +102,10 @@ class IntakeState {
 /// decision (DPA 2019) that belongs with the client, not with this slice.
 class IntakeController extends Notifier<IntakeState> {
   @override
-  IntakeState build() => const IntakeState();
+  IntakeState build() {
+    ref.watch(customerChangesProvider);
+    return const IntakeState();
+  }
 
   void reset() => state = const IntakeState();
 

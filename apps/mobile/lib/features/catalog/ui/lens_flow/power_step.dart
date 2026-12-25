@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers.dart' show OwnValue;
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
 import '../../../ui_kit/phosphor.dart';
@@ -61,7 +62,7 @@ class PowerStep extends ConsumerWidget {
       lensPrescriptionsProvider,
     );
     final List<SavedPrescriptionRef> rows =
-        saved.value ?? const <SavedPrescriptionRef>[];
+        saved.ownValue ?? const <SavedPrescriptionRef>[];
 
     final String? group = switch (mode) {
       PowerMode.later => _later,

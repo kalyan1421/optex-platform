@@ -552,7 +552,8 @@ class _FormStage extends ConsumerWidget {
       savedAddressesProvider,
     );
     final AsyncValue<String?> lastUsed = ref.watch(lastUsedAddressIdProvider);
-    final List<SavedAddress> saved = savedAsync.value ?? const <SavedAddress>[];
+    final List<SavedAddress> saved =
+        savedAsync.ownValue ?? const <SavedAddress>[];
     final SavedAddress? preferred = preferredSavedAddress(
       saved,
       lastUsedId: lastUsed.value,

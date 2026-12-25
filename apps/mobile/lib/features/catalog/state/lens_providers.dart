@@ -33,7 +33,7 @@ final Provider<bool> lensSignedInProvider = Provider<bool>(
 final FutureProvider<List<SavedPrescriptionRef>> lensPrescriptionsProvider =
     FutureProvider<List<SavedPrescriptionRef>>((Ref ref) async {
       // One customer's prescriptions must never be offered to the next.
-      ref.watch(customerIdProvider);
+      watchCustomer(ref, lensPrescriptionsProvider);
       if (!ref.watch(lensSignedInProvider)) {
         return const <SavedPrescriptionRef>[];
       }

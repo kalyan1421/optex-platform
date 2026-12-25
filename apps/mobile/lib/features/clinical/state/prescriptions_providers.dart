@@ -16,7 +16,7 @@ import 'prescription_outbox.dart';
 /// their new row appear.
 final FutureProvider<List<Prescription>> prescriptionsProvider =
     FutureProvider<List<Prescription>>((Ref ref) async {
-      loadForCustomer(ref);
+      loadForCustomer(ref, prescriptionsProvider);
       return ref.watch(prescriptionsRepositoryProvider).list();
     });
 
@@ -118,7 +118,10 @@ class PrescriptionUploadState {
 /// done step can keep following the queued job if the customer comes back.
 class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   @override
-  PrescriptionUploadState build() => const PrescriptionUploadState();
+  PrescriptionUploadState build() {
+    ref.watch(customerChangesProvider);
+    return const PrescriptionUploadState();
+  }
 
   /// Clears everything — called when the screen is opened fresh, so a previous
   /// session's finished upload is not still on screen.

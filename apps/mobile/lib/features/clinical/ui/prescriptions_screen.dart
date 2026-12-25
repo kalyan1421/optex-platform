@@ -81,15 +81,15 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
     ];
 
     final bool firstLoad = all.any(
-      (AsyncValue<Object> a) => a.isLoading && !a.hasValue,
+      (AsyncValue<Object> a) => a.isLoading && a.ownValue == null,
     );
     final List<_Entry> entries = <_Entry>[
       for (final IssuedPrescription rx
-          in issued.value ?? <IssuedPrescription>[])
+          in issued.ownValue ?? <IssuedPrescription>[])
         _IssuedEntry(rx),
-      for (final Prescription p in uploaded.value ?? <Prescription>[])
+      for (final Prescription p in uploaded.ownValue ?? <Prescription>[])
         _UploadEntry(p),
-      for (final EyeRecord r in records.value ?? <EyeRecord>[])
+      for (final EyeRecord r in records.ownValue ?? <EyeRecord>[])
         if (r.hasPrescription) _TypedEntry(r),
     ]..sort((_Entry a, _Entry b) => b.date.compareTo(a.date));
     final Set<RxSource> present = <RxSource>{

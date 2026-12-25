@@ -6,8 +6,15 @@ import '../../features/orders/state/orders_providers.dart'
     show ordersFeedProvider;
 import '../../features/support/open_route.dart';
 import '../../features/ui_kit/ui_kit.dart';
+import '../providers.dart';
 import '../theme/app_spacing.dart';
 import 'routes.dart';
+
+/// The tabs the current customer has used. A new, empty set when that changes.
+final Provider<Set<int>> _usedTabsProvider = Provider<Set<int>>((Ref ref) {
+  ref.watch(customerChangesProvider);
+  return <int>{};
+});
 
 /// The five-tab bar every primary screen sits above.
 ///
@@ -118,7 +125,14 @@ class AppShell extends ConsumerWidget {
     if (slot == _ordersSlot && branch != shell.currentIndex) {
       ref.invalidate(ordersFeedProvider);
     }
-    shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+    // A tab keeps the page left open in it, and that may be the last
+    // customer's order. The first time this customer comes to a tab, it opens
+    // on its front page.
+    final Set<int> used = ref.read(_usedTabsProvider)..add(shell.currentIndex);
+    shell.goBranch(
+      branch,
+      initialLocation: used.add(branch) || branch == shell.currentIndex,
+    );
   }
 }
 
