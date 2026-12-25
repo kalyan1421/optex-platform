@@ -44,9 +44,10 @@ class DeepLinks {
     if (!value.startsWith('/')) return null;
 
     // Storefront aliases (`/profile`, `/order-confirmation/<id>`) become app
-    // routes; app paths map to themselves; anything unknown passes through.
-    return appRouteForPath(uri.path, query: uri.query) ??
-        _withQuery(uri.path, uri.query);
+    // routes and app paths map to themselves. A page the app does not have
+    // opens Home: staff type these links by hand, and a customer who taps a
+    // notification should never land on "Page not found".
+    return appRouteForPath(uri.path, query: uri.query) ?? Routes.home;
   }
 
   /// Builds a route from a `type` + `id` pair, the generic shape a sender can

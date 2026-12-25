@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -73,7 +74,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               'When you order frames or lenses, you can follow each one '
               'here, from our workshop to your door.',
           action: FilledButton.icon(
-            onPressed: () => context.go(Routes.shop),
+            onPressed: () => context.go(shopLocation(everything: true)),
             icon: const Icon(AppIcons.eyeglasses),
             label: const Text('Browse frames'),
           ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -108,6 +110,8 @@ class _TimelineRow extends StatelessWidget {
     final bool current = stage.current && !dimmed;
     final Color active = theme.colorScheme.primary;
     final Color idle = theme.colorScheme.outline;
+    // The 32-point dot and the first line of the label share one centre.
+    final double line = lineHeightOf(context, theme.textTheme.bodyLarge);
 
     return IntrinsicHeight(
       child: Row(
@@ -117,6 +121,7 @@ class _TimelineRow extends StatelessWidget {
             width: 32,
             child: Column(
               children: <Widget>[
+                SizedBox(height: math.max(0, (line - 32) / 2)),
                 _Node(reached: reached, current: current, position: position),
                 if (!isLast)
                   Expanded(
@@ -138,7 +143,7 @@ class _TimelineRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                top: AppSpacing.xs,
+                top: math.max(0, (32 - line) / 2),
                 bottom: isLast ? 0 : AppSpacing.lg,
               ),
               child: Column(
@@ -249,6 +254,9 @@ class TrackingProgressBar extends StatelessWidget {
 
   static const double _dot = 14;
 
+  /// Width of the longest usual label at normal text size.
+  static const double _labelRoom = 66;
+
   @override
   Widget build(BuildContext context) {
     if (stages.isEmpty) return const SizedBox.shrink();
@@ -269,6 +277,10 @@ class TrackingProgressBar extends StatelessWidget {
             final double slot = width / n;
             final double trackStart = slot / 2;
             final double trackLength = width - slot;
+            // All four labels stop growing together where the longest one
+            // ("Processing", "Dispatched") would no longer fit its quarter.
+            final TextScaler labelScaler = MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: math.max(1, slot / _labelRoom));
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,6 +338,7 @@ class TrackingProgressBar extends StatelessWidget {
                               ? 'Stage ${i + 1}'
                               : stages[i].label,
                           textAlign: TextAlign.center,
+                          textScaler: labelScaler,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(

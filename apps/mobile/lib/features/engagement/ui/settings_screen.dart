@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -17,11 +21,34 @@ import '../state/push_providers.dart';
 /// Also where the permission prompt lives, deliberately: this is the only place
 /// in the app where the customer has just expressed an interest in being
 /// notified, which is what "in context" means. Nothing prompts at cold start.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(
+        ref.read(pushControllerProvider.notifier).recheckPermission(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<PushState> push = ref.watch(pushControllerProvider);
 
     return Scaffold(
@@ -63,20 +90,31 @@ class _SettingsBody extends ConsumerWidget {
 
     final List<NotificationCategory> categories = NotificationCategory.values;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+      ),
       children: <Widget>[
         FadeSlideIn(child: _StatusCard(state: state)),
         const SizedBox(height: AppSpacing.lg),
-        const SectionTitle(title: 'What to notify me about'),
+        const SectionTitle(
+          title: 'What to notify me about',
+          padding: EdgeInsets.zero,
+        ),
         const SizedBox(height: AppSpacing.sm),
         FadeSlideIn(
           index: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+          // A Material, not a coloured box: the rows draw their press ripple on
+          // the nearest Material, and a coloured box would hide it.
+          child: Material(
+            color: theme.colorScheme.surface,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: theme.dividerColor),
+              side: BorderSide(color: theme.dividerColor),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: <Widget>[
                 for (int i = 0; i < categories.length; i++) ...<Widget>[
@@ -118,8 +156,8 @@ class _SettingsBody extends ConsumerWidget {
               // Honest rather than reassuring: push genuinely does not work in
               // this build, and saying otherwise would send the customer
               // looking for a fault in their phone.
-              'Push delivery is not set up in this build yet, so these '
-              'preferences are saved but not yet used.',
+              'Push notifications are not available yet. Your choices are '
+              'saved for when they are.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -196,8 +234,8 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
       final PushState s when !s.available => (
         PhosphorIconsLight.cloudSlash,
         'Push notifications unavailable',
-        'This build has no push configuration yet. Everything still reaches '
-            'your notification centre, and reminders still go out by SMS.',
+        'Your updates are in the notification centre in the app, and visit '
+            'reminders come by SMS.',
       ),
       final PushState s when s.isEnabled => (
         PhosphorIconsLight.bellRinging,
@@ -273,7 +311,18 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
                     : const Text('Turn on notifications'),
               ),
             ],
-            if (!state.available &&
+            if (state.available &&
+                state.permission ==
+                    PushPermission.permanentlyDenied) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                key: const ValueKey<String>('push-open-settings'),
+                onPressed: () => unawaited(ph.openAppSettings()),
+                child: const Text('Open phone settings'),
+              ),
+            ],
+            if (kDebugMode &&
+                !state.available &&
                 FirebaseBootstrap.lastError != null) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),
               Text(

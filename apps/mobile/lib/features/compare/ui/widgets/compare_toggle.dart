@@ -21,6 +21,8 @@ void toggleCompare(BuildContext context, WidgetRef ref, Product product) {
       .read(compareProvider.notifier)
       .toggle(product);
   final int count = ref.read(compareProvider).length;
+  // Held now: the note outlives the page it was shown from.
+  final GoRouter? router = GoRouter.maybeOf(context);
 
   final String message = switch (result) {
     CompareToggleResult.added => 'Added to compare ($count of $kMaxCompare)',
@@ -40,7 +42,7 @@ void toggleCompare(BuildContext context, WidgetRef ref, Product product) {
         action: count > 0
             ? SnackBarAction(
                 label: 'Compare',
-                onPressed: () => context.push(Routes.compare),
+                onPressed: () => router?.push(Routes.compare),
               )
             : null,
       ),

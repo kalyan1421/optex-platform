@@ -64,6 +64,6 @@ class CapturingAdapter implements HttpClientAdapter {
 /// An [ApiClient] whose traffic goes to [adapter].
 ApiClient apiClientWith(CapturingAdapter adapter) {
   final ApiClient client = ApiClient(tokens: NoTokens());
-  client.raw.httpClientAdapter = adapter;
+  client.httpClientAdapter = adapter;
   return client;
 }

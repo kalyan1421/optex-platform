@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
@@ -190,7 +191,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
         title: CatalogStrings.productNotFound,
         message: CatalogStrings.productNotFoundBody,
         action: FilledButton(
-          onPressed: () => context.go(Routes.shop),
+          onPressed: () => context.go(shopLocation(everything: true)),
           child: const Text(CatalogStrings.backToShop),
         ),
       );

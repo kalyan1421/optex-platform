@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/checkout_draft.dart';
 import '../../domain/delivery_options.dart';
+import '../../../ui_kit/form_list.dart';
 
 /// Who is receiving the order and — for a typed address — where it goes.
 ///
@@ -142,7 +143,7 @@ class ShippingAddressFormState extends State<ShippingAddressForm> {
   /// same mapping the web checkout uses, so an order reads identically
   /// wherever it was placed.
   ShippingAddress? read() {
-    if (!(_formKey.currentState?.validate() ?? false)) return null;
+    if (!validateForm(_formKey)) return null;
 
     switch (widget.delivery) {
       case DeliveryOption.station:

@@ -36,6 +36,7 @@ class PowerStep extends ConsumerWidget {
     required this.onSaved,
     required this.onTypeIn,
     required this.onUpload,
+    required this.onSignIn,
   });
 
   final PowerMode? mode;
@@ -47,6 +48,7 @@ class PowerStep extends ConsumerWidget {
   final ValueChanged<SavedPrescriptionRef> onSaved;
   final VoidCallback onTypeIn;
   final VoidCallback onUpload;
+  final VoidCallback onSignIn;
 
   static const String _later = 'later';
   static const String _eyeTest = 'eye-test';
@@ -121,14 +123,20 @@ class PowerStep extends ConsumerWidget {
             ),
           ),
           const FlowGroupLabel('I know my power'),
-          if (!signedIn)
+          if (!signedIn) ...<Widget>[
             const _Note(
               icon: AppIcons.user,
               text:
                   'Sign in to use a saved prescription, type yours in or '
                   'upload a photo of it.',
-            )
-          else ...<Widget>[
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              key: const ValueKey<String>('power-sign-in'),
+              onPressed: onSignIn,
+              child: const Text('Sign in'),
+            ),
+          ] else ...<Widget>[
             ...saved.when(
               skipLoadingOnRefresh: true,
               loading: () => const <Widget>[_SavedSkeleton()],
@@ -289,7 +297,7 @@ class SavedPowerCard extends StatelessWidget {
                     if (date != null || rx.reference != null)
                       Text(
                         <String>[?date, ?rx.reference].join(' · '),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -307,7 +315,13 @@ class SavedPowerCard extends StatelessWidget {
           ],
           const SizedBox(height: AppSpacing.sm),
           if (rx.hasValues)
-            PowerTable(prescription: rx)
+            Padding(
+              // The card's right side is slim to suit the radio button.
+              padding: const EdgeInsets.only(
+                right: AppSpacing.md - AppSpacing.xs,
+              ),
+              child: PowerTable(prescription: rx),
+            )
           else
             Text(
               "We'll read the numbers from your photo.",

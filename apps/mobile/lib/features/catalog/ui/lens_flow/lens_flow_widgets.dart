@@ -324,8 +324,12 @@ class FrameLensPrice extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Frame ${formatKes(frameKes)} · $lenses',
-                    maxLines: 1,
+                    // Wraps between the two parts, never inside a price.
+                    <String>[
+                      'Frame ${formatKes(frameKes)}',
+                      '· $lenses',
+                    ].map((String s) => s.replaceAll(' ', '\u00A0')).join(' '),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -383,16 +387,63 @@ class PowerTable extends StatelessWidget {
           ),
         );
 
-    TableRow eye(String label, EyePower p) => TableRow(
-      children: <Widget>[
-        text(label, head, start: true),
-        text(formatPower(p.sphere), cell),
-        text(formatPower(p.cylinder), cell),
-        text(formatAxis(p.axis), cell),
-        if (add) text(formatPower(p.add), cell),
-        if (pdPerEye) text(formatPd(p.pd), cell),
-      ],
-    );
+    final List<String> columns = <String>[
+      'SPH',
+      'CYL',
+      'AXIS',
+      if (add) 'ADD',
+      if (pdPerEye) 'PD',
+    ];
+    List<String> values(EyePower p) => <String>[
+      formatPower(p.sphere),
+      formatPower(p.cylinder),
+      formatAxis(p.axis),
+      if (add) formatPower(p.add),
+      if (pdPerEye) formatPd(p.pd),
+    ];
+    final List<String> right = values(rx.right);
+    final List<String> left = values(rx.left);
+
+    // One row per eye while the figures have room between them; otherwise one
+    // row per measurement, so they are never cut or run together.
+    List<TableRow> rows({required bool perEye}) => perEye
+        ? <TableRow>[
+            TableRow(
+              children: <Widget>[
+                text('', head),
+                for (final String c in columns) text(c, head),
+              ],
+            ),
+            TableRow(
+              children: <Widget>[
+                text('Right', head, start: true),
+                for (final String v in right) text(v, cell),
+              ],
+            ),
+            TableRow(
+              children: <Widget>[
+                text('Left', head, start: true),
+                for (final String v in left) text(v, cell),
+              ],
+            ),
+          ]
+        : <TableRow>[
+            TableRow(
+              children: <Widget>[
+                text('', head),
+                text('Right', head),
+                text('Left', head),
+              ],
+            ),
+            for (int i = 0; i < columns.length; i++)
+              TableRow(
+                children: <Widget>[
+                  text(columns[i], head, start: true),
+                  text(right[i], cell),
+                  text(left[i], cell),
+                ],
+              ),
+          ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,25 +455,18 @@ class PowerTable extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: theme.dividerColor),
           ),
-          child: Table(
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            columnWidths: const <int, TableColumnWidth>{
-              0: FlexColumnWidth(1.3),
-            },
-            children: <TableRow>[
-              TableRow(
-                children: <Widget>[
-                  text('', head),
-                  text('SPH', head),
-                  text('CYL', head),
-                  text('AXIS', head),
-                  if (add) text('ADD', head),
-                  if (pdPerEye) text('PD', head),
-                ],
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) => Table(
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              columnWidths: const <int, TableColumnWidth>{
+                0: FlexColumnWidth(1.3),
+              },
+              children: rows(
+                perEye:
+                    (columns.length + 1.3) * 40 * textGrowth(context) <=
+                    box.maxWidth,
               ),
-              eye('Right', rx.right),
-              eye('Left', rx.left),
-            ],
+            ),
           ),
         ),
         if (rx.pd != null)

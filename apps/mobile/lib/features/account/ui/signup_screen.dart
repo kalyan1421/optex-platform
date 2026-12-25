@@ -7,6 +7,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_messenger.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'widgets/auth_scaffold.dart';
@@ -54,7 +55,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   Future<void> _submit() async {
     if (_submitting || _socialBusy) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateForm(_formKey)) return;
 
     FocusScope.of(context).unfocus();
     setState(() {
@@ -66,14 +67,18 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       final AuthResult result = await ref
           .read(authControllerProvider.notifier)
           .signup(_email.text.trim(), _password.text, _name.text.trim());
+      if (!result.needsEmailConfirmation) {
+        showAppMessage(signedInMessage(result.user));
+      }
       if (!mounted) return;
       if (result.needsEmailConfirmation) {
         setState(
           () => _confirmationEmail = result.user.email ?? _email.text.trim(),
         );
       }
-      // Otherwise a session was adopted and the router redirect navigates.
-    } on ApiException catch (e) {
+      // Otherwise a session was adopted and the router closes this page.
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -85,10 +90,18 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     final String target = from == null || from.isEmpty
         ? Routes.login
         : '${Routes.login}?from=${Uri.encodeComponent(from)}';
-    // Replace rather than push: arriving here from login and then pushing
-    // login again would build a stack the back button walks in circles.
-    if (context.canPop()) {
+    // Back to the login page when that is where this was opened from: another
+    // copy on top would build a stack the back button walks in circles.
+    // Opened from Account, there is no login page underneath to go back to.
+    final List<RouteMatchBase> stack = GoRouter.of(context)
+        .routerDelegate
+        .currentConfiguration
+        .matches;
+    if (stack.length > 1 &&
+        stack[stack.length - 2].matchedLocation == Routes.login) {
       context.pop();
+    } else if (context.canPop()) {
+      context.pushReplacement(target);
     } else {
       context.go(target);
     }
@@ -103,7 +116,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       );
     }
 
-    final ThemeData theme = Theme.of(context);
     final bool busy = _submitting || _socialBusy;
 
     return AuthScaffold(
@@ -184,43 +196,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(
+              BusyButton(
+                label: 'Create account',
+                busyLabel: 'Creating your account…',
+                busy: _submitting,
                 onPressed: busy ? null : _submit,
-                child: _submitting
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Text('Create account'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
         SocialAuthButtons(
           onBusyChanged: (bool value) {
             if (mounted) setState(() => _socialBusy = value);
           },
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Text(
-              'Already have an account?',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-            TextButton(
-              onPressed: busy ? null : _goToLogin,
-              child: const Text('Sign in'),
-            ),
-          ],
+        AuthSwitchLine(
+          question: 'Already have an account?',
+          action: 'Sign in',
+          onPressed: busy ? null : _goToLogin,
         ),
       ],
     );

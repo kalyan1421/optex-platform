@@ -74,11 +74,15 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
 
   bool get _dirty =>
       _name.text.trim() != (widget.profile.fullName ?? '').trim() ||
-      _phone.text.trim() != (widget.profile.phone ?? '').trim();
+      _typedPhone != (widget.profile.phone ?? '').trim();
+
+  /// Spaces are allowed while typing ("0712 345 678" is how people write it)
+  /// but `UpdateMeDto`'s regex has no room for them, so they come out here.
+  String get _typedPhone => _phone.text.replaceAll(' ', '');
 
   Future<void> _save() async {
     if (_saving) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateForm(_formKey)) return;
 
     FocusScope.of(context).unfocus();
     setState(() {
@@ -86,9 +90,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       _error = null;
     });
 
-    // Spaces are allowed while typing ("0712 345 678" is how people write it)
-    // but `UpdateMeDto`'s regex has no room for them, so they come out here.
-    final String phone = _phone.text.replaceAll(' ', '').trim();
+    final String phone = _typedPhone;
     try {
       await ref
           .read(profileProvider.notifier)
@@ -103,7 +105,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Profile updated')));
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -114,12 +117,12 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
-    return ListView(
+    return FormListView(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.md,
         AppSpacing.md,
-        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        AppSpacing.xl + sheetBottomInset(context),
       ),
       children: <Widget>[
         FadeSlideIn(child: _Identity(profile: widget.profile)),
@@ -200,18 +203,11 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 onFieldSubmitted: (_) => _save(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: (!_dirty || _saving) ? null : _save,
-                child: _saving
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: theme.colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Text('Save changes'),
+              BusyButton(
+                label: 'Save changes',
+                busyLabel: 'Saving…',
+                busy: _saving,
+                onPressed: _dirty ? _save : null,
               ),
             ],
           ),

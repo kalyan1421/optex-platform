@@ -16,7 +16,10 @@ typedef RxCell = ({String label, String value});
 /// Columns that are blank for both eyes are dropped by default — a distance
 /// prescription with no ADD reads better as four columns than as five with a
 /// row of dashes — so SPH, CYL, AXIS, ADD and PD fit a 375 px phone without
-/// scrolling.
+/// scrolling. Where they do not fit (a very small phone, or large text) the
+/// table is turned: a row for each measurement, a column for each eye. Side by
+/// side the figures would touch, and "-1.25-0.50" is not a prescription anyone
+/// should have to read.
 class MeasurementTable extends StatelessWidget {
   const MeasurementTable({
     super.key,
@@ -40,6 +43,10 @@ class MeasurementTable extends StatelessWidget {
   final bool keepEmptyColumns;
 
   static const String _blank = '—';
+
+  /// Width the eye column and one value column need at normal text size.
+  static const double _eyeWidth = 46;
+  static const double _valueWidth = 42;
 
   String _at(List<String> values, int i) => i < values.length ? values[i] : '—';
 
@@ -79,16 +86,18 @@ class MeasurementTable extends StatelessWidget {
       ),
     );
 
+    Widget eyeName(String label, String semantics) => Semantics(
+      label: semantics,
+      excludeSemantics: true,
+      child: value(label, eye),
+    );
+
     TableRow row(String label, String semantics, List<String> values) =>
         TableRow(
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.sm),
-              child: Semantics(
-                label: semantics,
-                excludeSemantics: true,
-                child: value(label, eye),
-              ),
+              child: eyeName(label, semantics),
             ),
             for (final int i in shown) value(_at(values, i), cell),
           ],
@@ -101,23 +110,53 @@ class MeasurementTable extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: theme.dividerColor),
       ),
-      child: Table(
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const <int, TableColumnWidth>{0: IntrinsicColumnWidth()},
-        defaultColumnWidth: const FlexColumnWidth(),
-        border: TableBorder(
-          horizontalInside: BorderSide(color: theme.dividerColor, width: 0.5),
-        ),
-        children: <TableRow>[
-          TableRow(
-            children: <Widget>[
-              value('EYE', head),
-              for (final int i in shown) value(columns[i], head),
-            ],
-          ),
-          row('Right', 'Right eye (OD)', rightEye),
-          row('Left', 'Left eye (OS)', leftEye),
-        ],
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final bool fits =
+              (_eyeWidth + shown.length * _valueWidth) * textGrowth(context) <=
+              box.maxWidth;
+          return Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            columnWidths: const <int, TableColumnWidth>{
+              0: IntrinsicColumnWidth(),
+            },
+            defaultColumnWidth: const FlexColumnWidth(),
+            border: TableBorder(
+              horizontalInside: BorderSide(
+                color: theme.dividerColor,
+                width: 0.5,
+              ),
+            ),
+            children: fits
+                ? <TableRow>[
+                    TableRow(
+                      children: <Widget>[
+                        value('EYE', head),
+                        for (final int i in shown) value(columns[i], head),
+                      ],
+                    ),
+                    row('Right', 'Right eye (OD)', rightEye),
+                    row('Left', 'Left eye (OS)', leftEye),
+                  ]
+                : <TableRow>[
+                    TableRow(
+                      children: <Widget>[
+                        value('EYE', head),
+                        eyeName('Right', 'Right eye (OD)'),
+                        eyeName('Left', 'Left eye (OS)'),
+                      ],
+                    ),
+                    for (final int i in shown)
+                      TableRow(
+                        children: <Widget>[
+                          value(columns[i], head),
+                          value(_at(rightEye, i), cell),
+                          value(_at(leftEye, i), cell),
+                        ],
+                      ),
+                  ],
+          );
+        },
       ),
     );
   }

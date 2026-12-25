@@ -81,7 +81,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
     ];
 
     final bool firstLoad = all.any(
-      (AsyncValue<Object> a) => a.isLoading && !a.hasValue && !a.hasError,
+      (AsyncValue<Object> a) => a.isLoading && !a.hasValue,
     );
     final List<_Entry> entries = <_Entry>[
       for (final IssuedPrescription rx

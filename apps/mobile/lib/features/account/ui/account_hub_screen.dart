@@ -120,11 +120,11 @@ class AccountHubScreen extends ConsumerWidget {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
-            AppSpacing.xl,
+            AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
           ),
           children: <Widget>[
             for (int i = 0; i < sections.length; i++) ...<Widget>[
@@ -151,7 +151,7 @@ class _ProfileCard extends ConsumerWidget {
     // The profile is the better source (it reflects an edit made on this
     // device), but the token identity is already in memory, so it carries the
     // card while /me loads rather than leaving it blank.
-    final MeProfile? me = profile.value;
+    final MeProfile? me = profile.ownValue;
     final String name =
         me?.displayName ?? auth.user?.displayName ?? 'Your account';
     final String initials =
@@ -199,7 +199,7 @@ class _ProfileCard extends ConsumerWidget {
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       for (final String line in contact)
@@ -256,9 +256,12 @@ class _ProfileCard extends ConsumerWidget {
 class _QuickActions extends ConsumerWidget {
   const _QuickActions();
 
+  /// Width the longest label needs at normal text size.
+  static const double _tileWidth = 96;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final int unread = ref.watch(unreadCountProvider).value ?? 0;
+    final int unread = ref.watch(unreadCountProvider).ownValue ?? 0;
     final List<_Quick> actions = <_Quick>[
       _Quick(AppIcons.orders, 'Orders', Routes.orders),
       _Quick(AppIcons.wishlist, 'Wishlist', Routes.wishlist),
@@ -276,7 +279,12 @@ class _QuickActions extends ConsumerWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         const double gap = AppSpacing.sm + AppSpacing.xs;
-        final double width = (constraints.maxWidth - gap * 2) / 3;
+        // Three across, or two when "Prescriptions" and "Notifications" would
+        // not fit a third: a small phone, or large text.
+        double width = (constraints.maxWidth - gap * 2) / 3;
+        if (width < _tileWidth * textGrowth(context)) {
+          width = (constraints.maxWidth - gap) / 2;
+        }
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -403,7 +411,7 @@ class _Group extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SectionTitle(title: title),
+        SectionTitle(title: title, padding: EdgeInsets.zero),
         const SizedBox(height: AppSpacing.sm),
         DecoratedBox(
           decoration: BoxDecoration(

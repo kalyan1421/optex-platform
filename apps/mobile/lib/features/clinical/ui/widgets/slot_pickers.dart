@@ -64,7 +64,7 @@ class DateStrip extends StatefulWidget {
 }
 
 class _DateStripState extends State<DateStrip> {
-  static const double _chipWidth = 64;
+  double get _chipWidth => 28 + 36 * textGrowth(context);
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: _offsetFor(widget.selected),
   );
@@ -135,7 +135,7 @@ class _DateStripState extends State<DateStrip> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SizedBox(
-          height: 84,
+          height: textBoxHeight(context, fixed: 24, text: 60),
           child: ListView.separated(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
@@ -279,6 +279,7 @@ class SlotGrid extends ConsumerWidget {
     required this.onSelected,
     this.excludeTime,
     this.optometristId,
+    this.consultationTypeId,
   });
 
   final String branchId;
@@ -286,6 +287,9 @@ class SlotGrid extends ConsumerWidget {
 
   /// Narrows the grid to one optometrist's free times; null means any.
   final String? optometristId;
+
+  /// Leaves only times long enough for this kind of visit.
+  final String? consultationTypeId;
   final String? selected;
   final ValueChanged<String> onSelected;
 
@@ -301,6 +305,7 @@ class SlotGrid extends ConsumerWidget {
       branchId: branchId,
       date: date,
       optometristId: optometristId,
+      consultationTypeId: consultationTypeId,
     );
     final AsyncValue<SlotAvailability> async = ref.watch(slotsProvider(query));
 

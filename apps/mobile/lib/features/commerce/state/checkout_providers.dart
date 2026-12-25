@@ -12,6 +12,7 @@ import '../domain/checkout_draft.dart';
 import '../domain/customer_error_copy.dart';
 import '../domain/delivery_options.dart';
 import '../domain/order.dart';
+import '../../orders/state/orders_providers.dart' show ordersFeedProvider;
 import 'cart_providers.dart';
 import 'payment_providers.dart';
 
@@ -24,7 +25,13 @@ final Provider<CheckoutRepository> checkoutRepositoryProvider =
 /// repository swallows its own failure and returns an empty list.
 final FutureProvider<List<SavedAddress>> savedAddressesProvider =
     FutureProvider<List<SavedAddress>>(
-      (Ref ref) => ref.watch(checkoutRepositoryProvider).savedAddresses(),
+      (Ref ref) {
+        ref.watch(customerIdProvider);
+        return ref.watch(checkoutRepositoryProvider).savedAddresses();
+      },
+      // Read again each time the bag or checkout opens: an address may have
+      // been added, changed or deleted under Account since.
+      isAutoDispose: true,
     );
 
 const String _lastAddressKey = 'checkout.lastAddressId';
@@ -61,10 +68,11 @@ Future<void> rememberLastUsedAddress(String addressId) async {
 /// feature (SPEC-11 P0-5).
 // Type left to inference: `FutureProviderFamily` is not among the symbols
 // flutter_riverpod re-exports, so it cannot be written down here.
-final confirmationOrderProvider = FutureProvider.family<Order, String>(
-  (Ref ref, String orderId) =>
-      ref.watch(checkoutRepositoryProvider).fetchOrder(orderId),
-);
+final confirmationOrderProvider = FutureProvider.autoDispose
+    .family<Order, String>(
+      (Ref ref, String orderId) =>
+          ref.watch(checkoutRepositoryProvider).fetchOrder(orderId),
+    );
 
 /// Branches available for pickup. Loaded lazily — a customer who is having it
 /// delivered never triggers the call.
@@ -106,6 +114,9 @@ final FutureProvider<GeoPoint?> pickupOriginProvider =
 final FutureProvider<DeliveryOptions> deliveryOptionsProvider =
     FutureProvider<DeliveryOptions>(
       (Ref ref) => ref.watch(checkoutRepositoryProvider).deliveryOptions(),
+      // One failed read must not hide pickup stations and zone fees for the
+      // rest of the session.
+      isAutoDispose: true,
     );
 
 /// Checkout as the customer sees it: a form, then an order, then a payment.
@@ -228,7 +239,12 @@ class CheckoutState {
 /// true rather than a thing the UI politely tries not to do.
 class CheckoutController extends Notifier<CheckoutState> {
   @override
-  CheckoutState build() => const CheckoutState();
+  CheckoutState build() {
+    // Starts empty for whoever signs in next: the order, the address and the
+    // branch in here belong to one customer.
+    ref.watch(customerIdProvider);
+    return const CheckoutState();
+  }
 
   CheckoutRepository get _repo => ref.read(checkoutRepositoryProvider);
 
@@ -323,9 +339,12 @@ class CheckoutController extends Notifier<CheckoutState> {
       // local copy is stale the moment this returns.
       unawaited(ref.read(cartControllerProvider.notifier).refresh());
 
+      ref.invalidate(ordersFeedProvider);
+
       state = state.copyWith(order: result.order, placing: false);
       return result.order;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       // 409 is the stock guard (0020) or a race in `deduct_stock_fifo`. Its
       // message names the item and the shortfall; it is shown verbatim.
       // TOO_MANY_PENDING_ORDERS and COD_LIMIT carry stable codes (C5/C8)
@@ -424,6 +443,7 @@ class CheckoutController extends Notifier<CheckoutState> {
   /// that eventually forgot would have shipped that bug, so the pairing lives
   /// here instead.
   void _clear() {
+    ref.invalidate(ordersFeedProvider);
     ref.read(paymentControllerProvider.notifier).reset();
     state = const CheckoutState();
   }

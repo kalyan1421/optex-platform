@@ -60,7 +60,8 @@ class AccountDeletionController extends Notifier<AccountDeletionState> {
     state = const AccountDeletionState(phase: AccountDeletionPhase.deleting);
     try {
       await ref.read(accountRepositoryProvider).deleteAccount();
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (e.code == ApiException.openOrders || e.statusCode == 409) {
         state = const AccountDeletionState(
           phase: AccountDeletionPhase.blockedByOpenOrders,
@@ -92,4 +93,6 @@ final NotifierProvider<AccountDeletionController, AccountDeletionState>
 accountDeletionProvider =
     NotifierProvider<AccountDeletionController, AccountDeletionState>(
       AccountDeletionController.new,
+      // Starts clean each time the page opens, not on last week's error.
+      isAutoDispose: true,
     );

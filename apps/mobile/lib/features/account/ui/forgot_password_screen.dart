@@ -48,7 +48,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _submit() async {
     if (_submitting) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateForm(_formKey)) return;
 
     FocusScope.of(context).unfocus();
     setState(() {
@@ -61,7 +61,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           .read(authRepositoryProvider)
           .requestPasswordReset(_email.text.trim());
       if (mounted) setState(() => _sent = true);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       // Only a transport/throttle failure reaches here — the endpoint itself
       // succeeds regardless of whether the address exists.
       if (mounted) setState(() => _error = e.message);
@@ -154,18 +155,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Text('Send reset link'),
+              BusyButton(
+                label: 'Send reset link',
+                busyLabel: 'Sending…',
+                busy: _submitting,
+                onPressed: _submit,
               ),
             ],
           ),

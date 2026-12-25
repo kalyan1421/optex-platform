@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/orders/state/orders_providers.dart'
+    show ordersFeedProvider;
+import '../../features/support/open_route.dart';
 import '../../features/ui_kit/ui_kit.dart';
 import '../theme/app_spacing.dart';
 import 'routes.dart';
@@ -19,7 +23,7 @@ import 'routes.dart';
 /// Search is not a tab — it lives in the Home header. Notifications are not a
 /// tab either: a badge-bearing tab for a notification feed is an engagement
 /// pattern, not a navigation one.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   /// Provided by `StatefulShellRoute.indexedStack`. Each branch keeps its own
@@ -30,60 +34,70 @@ class AppShell extends StatelessWidget {
   /// Bar position of the try-on button, which has no branch behind it.
   static const int _tryOnSlot = 2;
 
+  static const int _ordersSlot = 4;
+
   static int _slotForBranch(int branch) =>
       branch >= _tryOnSlot ? branch + 1 : branch;
 
   static int _branchForSlot(int slot) => slot > _tryOnSlot ? slot - 1 : slot;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    return Scaffold(
-      body: shell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: theme.dividerColor)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _slotForBranch(shell.currentIndex),
-          onDestinationSelected: (int slot) => _onTap(context, slot),
-          // Always visible. Icon-only tabs assume a vocabulary a first-time
-          // customer has not learned yet, and they are worse for screen
-          // readers.
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          // The filled icon and bold label mark the current tab; a tinted
-          // pill behind it as well was one signal too many.
-          indicatorColor: Colors.transparent,
-          elevation: 0,
-          height: kAppShellBarHeight - AppSpacing.sm,
-          destinations: const <NavigationDestination>[
-            NavigationDestination(
-              icon: Icon(AppIcons.home),
-              selectedIcon: _PopIn(child: Icon(AppIcons.homeFilled)),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.branches),
-              selectedIcon: _PopIn(child: Icon(AppIcons.branchesFilled)),
-              label: 'Branches',
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.tryOn),
-              selectedIcon: Icon(AppIcons.tryOnFilled),
-              label: 'Try on',
-              tooltip: 'Try frames on with your camera',
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.eyeTest),
-              selectedIcon: _PopIn(child: Icon(AppIcons.eyeTestFilled)),
-              label: 'Eye test',
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.orders),
-              selectedIcon: _PopIn(child: Icon(AppIcons.ordersFilled)),
-              label: 'Orders',
-            ),
-          ],
+    return PopScope(
+      // Back on another tab's front page goes to Home first; only Home leaves
+      // the app.
+      canPop: shell.currentIndex == 0,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: Scaffold(
+        body: shell,
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: theme.dividerColor)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _slotForBranch(shell.currentIndex),
+            onDestinationSelected: (int slot) => _onTap(context, ref, slot),
+            // Always visible. Icon-only tabs assume a vocabulary a first-time
+            // customer has not learned yet, and they are worse for screen
+            // readers.
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            // The filled icon and bold label mark the current tab; a tinted
+            // pill behind it as well was one signal too many.
+            indicatorColor: Colors.transparent,
+            elevation: 0,
+            height: kAppShellBarHeight - AppSpacing.sm,
+            destinations: const <NavigationDestination>[
+              NavigationDestination(
+                icon: Icon(AppIcons.home),
+                selectedIcon: _PopIn(child: Icon(AppIcons.homeFilled)),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.branches),
+                selectedIcon: _PopIn(child: Icon(AppIcons.branchesFilled)),
+                label: 'Branches',
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.tryOn),
+                selectedIcon: Icon(AppIcons.tryOnFilled),
+                label: 'Try on',
+                tooltip: 'Try frames on with your camera',
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.eyeTest),
+                selectedIcon: _PopIn(child: Icon(AppIcons.eyeTestFilled)),
+                label: 'Eye test',
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.orders),
+                selectedIcon: _PopIn(child: Icon(AppIcons.ordersFilled)),
+                label: 'Orders',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -92,12 +106,18 @@ class AppShell extends StatelessWidget {
   /// Tapping the tab you are already on pops that branch back to its root —
   /// the behaviour every major app has trained people to expect, and the only
   /// way out of a deep stack without repeated back presses.
-  void _onTap(BuildContext context, int slot) {
+  void _onTap(BuildContext context, WidgetRef ref, int slot) {
     if (slot == _tryOnSlot) {
       context.push(Routes.tryOn);
       return;
     }
+    forgetDetour(GoRouter.of(context));
     final int branch = _branchForSlot(slot);
+    // Every tab stays alive, so without this Orders would show the list as it
+    // was when first opened. The old list stays up while the new one loads.
+    if (slot == _ordersSlot && branch != shell.currentIndex) {
+      ref.invalidate(ordersFeedProvider);
+    }
     shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
   }
 }

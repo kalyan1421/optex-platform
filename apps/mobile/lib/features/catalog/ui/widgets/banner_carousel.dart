@@ -112,7 +112,7 @@ List<StorySlide> builtInStories({
             ? CatalogStrings.storyFramesBody(count, formatKes(from))
             : CatalogStrings.shapeCount(count),
         cta: CatalogStrings.storyFramesCta,
-        location: Routes.shop,
+        location: shopLocation(everything: true),
         tone: StoryTone.brand,
         cutouts: varied,
       ),

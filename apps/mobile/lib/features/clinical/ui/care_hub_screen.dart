@@ -712,7 +712,12 @@ class _PrivacyLine extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(AppIcons.shield, size: 18, color: theme.colorScheme.primary),
+            FirstLineIcon(
+              AppIcons.shield,
+              size: 18,
+              style: theme.textTheme.bodySmall,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

@@ -19,6 +19,7 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
 
   @override
   Future<List<WishlistItem>> build() async {
+    ref.watch(customerIdProvider);
     final bool signedIn = ref.watch(
       authControllerProvider.select((AuthState s) => s.isAuthenticated),
     );
@@ -67,6 +68,17 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
   /// screen can render it before the server's copy arrives. Returns whether
   /// the product is saved afterwards.
   Future<bool> toggle(String productId, {WishlistProduct? preview}) async {
+    // Still loading (a tap right after opening the app): wait for the real
+    // list. Guessing "empty" would show a wishlist of one, and would save again
+    // a frame the customer meant to remove.
+    if (!state.hasValue && state.isLoading) {
+      try {
+        await future;
+      } catch (_) {
+        // Could not be read. The save itself may still go through.
+      }
+    }
+    final bool known = state.hasValue;
     final List<WishlistItem> previous = state.value ?? const <WishlistItem>[];
     final bool saved = previous.any(
       (WishlistItem i) => i.productId == productId,
@@ -107,6 +119,8 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
       }
       rethrow;
     }
+    // The list never loaded, so all we hold is this one row. Read it again.
+    if (!known && ref.mounted) ref.invalidateSelf();
     return !saved;
   }
 }
@@ -129,6 +143,6 @@ final Provider<Set<String>> wishlistIdsProvider = Provider<Set<String>>((
     return const <String>{};
   }
   final List<WishlistItem> items =
-      ref.watch(wishlistProvider).value ?? const <WishlistItem>[];
+      ref.watch(wishlistProvider).ownValue ?? const <WishlistItem>[];
   return <String>{for (final WishlistItem i in items) i.productId};
 });

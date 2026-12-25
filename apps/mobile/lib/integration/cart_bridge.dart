@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../core/providers.dart';
 import '../core/router/app_router.dart';
 import '../core/router/routes.dart';
 import '../core/widgets/app_messenger.dart';
+import '../features/catalog/catalog_strings.dart';
 import '../features/catalog/state/add_to_cart.dart';
 import '../features/commerce/state/cart_providers.dart';
 
@@ -66,7 +69,16 @@ AddToCartHandler buildAddToCartHandler(Ref ref) {
 
       // Pushed, not `go`: replacing the stack left nothing under sign-in, so
       // Android's back closed the app instead of returning to the product.
-      router.push('${Routes.login}?from=${Uri.encodeComponent(target)}');
+      unawaited(
+        router.push<void>('${Routes.login}?from=${Uri.encodeComponent(target)}')
+        // Went back without signing in: they no longer want it. Left
+        // parked, it would slip into the bag at some later sign-in.
+        .then((_) {
+          if (!ref.read(authControllerProvider).isAuthenticated) {
+            ref.read(pendingAddToCartProvider.notifier).park(null);
+          }
+        }),
+      );
       return;
     }
 
@@ -122,16 +134,15 @@ class _CartBridgeState extends ConsumerState<CartBridge> {
       // Reported, not swallowed. Someone who signed up specifically to add a
       // frame that then sold out would otherwise land back on the product
       // page with an empty cart and no explanation.
-      _add(ref.read(cartControllerProvider.notifier), pending).catchError((
-        Object error,
-      ) {
-        showAppMessage(
+      _add(ref.read(cartControllerProvider.notifier), pending).then(
+        (_) => showAppMessage(CatalogStrings.addedTitle),
+        onError: (Object error) => showAppMessage(
           error is ApiException
               ? error.message
-              : 'We could not add that to your cart. Please try again.',
+              : 'We could not add that to your bag. Please try again.',
           isError: true,
-        );
-      });
+        ),
+      );
     });
 
     return widget.child;

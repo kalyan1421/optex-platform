@@ -244,7 +244,8 @@ class ProductListController extends Notifier<ProductListState> {
         error: null,
         loadMoreError: null,
       );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (!ref.mounted || token != _requestToken) return;
       state = replace
           ? state.copyWith(

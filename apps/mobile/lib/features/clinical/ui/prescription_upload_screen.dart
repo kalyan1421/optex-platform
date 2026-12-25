@@ -13,6 +13,7 @@ import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
 import '../state/prescription_outbox.dart';
 import '../state/prescriptions_providers.dart';
+import '../../support/open_route.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'widgets/clinical_chrome.dart';
@@ -36,9 +37,29 @@ class PrescriptionUploadScreen extends ConsumerStatefulWidget {
 
 class _PrescriptionUploadScreenState
     extends ConsumerState<PrescriptionUploadScreen> {
+  /// The phone's own permission question only makes the app inactive. Really
+  /// leaving it (for Settings) also hides it, and only that counts here.
+  bool _wasHidden = false;
+
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onHide: () => _wasHidden = true,
+    onResume: () {
+      if (!_wasHidden) return;
+      _wasHidden = false;
+      ref.read(prescriptionUploadControllerProvider.notifier).clearBlock();
+    },
+  );
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _lifecycle;
     // The controller outlives this screen (so an upload survives navigating
     // away), which means arriving here fresh must clear whatever the last
     // visit left behind.
@@ -52,7 +73,7 @@ class _PrescriptionUploadScreenState
   void _close() {
     if (context.canPop()) {
       context.pop();
-    } else {
+    } else if (!returnFromDetour(GoRouter.of(context))) {
       // Reached by deep link with nothing behind it. `go` rather than `pop`
       // so the back affordance always leads somewhere.
       context.go(Routes.prescriptions);
@@ -268,37 +289,45 @@ class _PhotoTips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Row(
-      children: <Widget>[
-        for (int i = 0; i < _tips.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Column(
-                children: <Widget>[
-                  Icon(_tips[i].$1, size: 20, color: theme.colorScheme.primary),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    _tips[i].$2,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+    // Equal heights, so a tip that wraps does not leave its neighbours short.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < _tips.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    Icon(
+                      _tips[i].$1,
+                      size: 20,
+                      color: theme.colorScheme.primary,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      _tips[i].$2,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -494,9 +523,10 @@ class _PrivacyNote extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(
+        FirstLineIcon(
           AppIcons.shield,
           size: 16,
+          style: theme.textTheme.labelMedium,
           color: theme.colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -516,14 +546,36 @@ class _PrivacyNote extends StatelessWidget {
 
 // ─── Step 2: look at it, then send it ────────────────────────────────────────
 
-class _ConfirmStep extends ConsumerWidget {
+class _ConfirmStep extends ConsumerStatefulWidget {
   const _ConfirmStep({required this.state, required this.onDone});
 
   final PrescriptionUploadState state;
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ConfirmStep> createState() => _ConfirmStepState();
+}
+
+class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
+  /// Covers the consent check, which asks the server before sending starts.
+  bool _sending = false;
+
+  Future<void> _send() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      // Health-data consent, once per consent version.
+      if (!await ensureHealthConsent(context, ref)) return;
+      if (!mounted) return;
+      await ref.read(prescriptionUploadControllerProvider.notifier).upload();
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PrescriptionUploadState state = widget.state;
     final ThemeData theme = Theme.of(context);
     final PrescriptionUploadController controller = ref.read(
       prescriptionUploadControllerProvider.notifier,
@@ -531,12 +583,12 @@ class _ConfirmStep extends ConsumerWidget {
     final ScanFile? scan = state.scan;
     if (scan == null) return const SizedBox.shrink();
 
-    final bool uploading = state.phase == UploadPhase.uploading;
+    final bool uploading = _sending || state.phase == UploadPhase.uploading;
 
     return Column(
       children: <Widget>[
         Expanded(
-          child: ListView(
+          child: FormListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: <Widget>[
               Text(
@@ -597,13 +649,7 @@ class _ConfirmStep extends ConsumerWidget {
           // No navigation on success: the controller moves the phase to `done`
           // and this screen swaps to the confirmation. "It worked" should be
           // seen, not inferred from a screen vanishing.
-          onSend: uploading
-              ? null
-              : () => unawaited(() async {
-                  // Health-data consent, once per consent version.
-                  if (!await ensureHealthConsent(context, ref)) return;
-                  await controller.upload();
-                }()),
+          onSend: uploading ? null : () => unawaited(_send()),
         ),
       ],
     );

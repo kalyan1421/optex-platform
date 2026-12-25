@@ -63,7 +63,8 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
       } else {
         _snack('This order can no longer be paid for. Pull down to refresh.');
       }
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       _snack(paymentErrorCopy(e) ?? e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -79,7 +80,6 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final OrderSummary order = widget.order;
 
     if (order.isCashOnDelivery &&
@@ -110,19 +110,12 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
       detail: order.expiresAt == null
           ? 'This order is not paid yet.'
           : payByLabel(order.expiresAt!),
-      action: FilledButton(
+      action: BusyButton(
         key: const Key('order-pay-now'),
-        onPressed: _busy ? null : _payNow,
-        child: _busy
-            ? SizedBox(
-                height: 18,
-                width: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              )
-            : Text('Pay ${formatKes(order.totalKes)} now'),
+        label: 'Pay ${formatKes(order.totalKes)} now',
+        busyLabel: 'Opening payment…',
+        busy: _busy,
+        onPressed: _payNow,
       ),
     );
   }

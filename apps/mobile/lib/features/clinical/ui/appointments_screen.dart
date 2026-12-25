@@ -168,6 +168,7 @@ class AppointmentCard extends ConsumerWidget {
     AppointmentStatus.confirmed => StatusTone.positive,
     AppointmentStatus.cancelled => StatusTone.muted,
     AppointmentStatus.completed => StatusTone.muted,
+    AppointmentStatus.noShow => StatusTone.muted,
     AppointmentStatus.pending => StatusTone.progress,
     AppointmentStatus.rescheduled => StatusTone.progress,
     AppointmentStatus.unknown => StatusTone.neutral,
@@ -199,6 +200,15 @@ class AppointmentCard extends ConsumerWidget {
               .firstOrNull,
           orElse: () => null,
         );
+
+    final Widget pill = StatusPill(
+      label: appointment.status.label,
+      tone: _tone,
+    );
+    // "Awaiting confirmation" beside the title leaves the branch name a few
+    // letters on a small phone or at large text; it goes underneath there.
+    final bool tight =
+        MediaQuery.sizeOf(context).width < 390 * textGrowth(context);
 
     return ClinicalCard(
       child: Column(
@@ -255,11 +265,18 @@ class AppointmentCard extends ConsumerWidget {
                           ],
                         ),
                       ),
+                    if (tight)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: pill,
+                      ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              StatusPill(label: appointment.status.label, tone: _tone),
+              if (!tight) ...<Widget>[
+                const SizedBox(width: AppSpacing.sm),
+                pill,
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -295,36 +312,31 @@ class AppointmentCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             const Divider(height: 1),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    // Shown-but-disabled rather than hidden: a customer looking
-                    // for "move this" must find out why it is unavailable, not
-                    // conclude the app cannot do it. The reason is spelled out
-                    // in the notice directly above.
-                    onPressed: acting || !appointment.canReschedule
-                        ? null
-                        : () => openRescheduleSheet(context, appointment),
-                    icon: const Icon(AppIcons.returns, size: 18),
-                    label: const Text('Reschedule'),
-                  ),
+            ButtonPair(
+              minWidth: 136,
+              gap: AppSpacing.sm,
+              start: OutlinedButton.icon(
+                // Shown-but-disabled rather than hidden: a customer looking
+                // for "move this" must find out why it is unavailable, not
+                // conclude the app cannot do it. The reason is spelled out
+                // in the notice directly above.
+                onPressed: acting || !appointment.canReschedule
+                    ? null
+                    : () => openRescheduleSheet(context, appointment),
+                icon: const Icon(AppIcons.returns, size: 18),
+                label: const Text('Reschedule'),
+              ),
+              end: TextButton.icon(
+                onPressed: acting || !appointment.canCancel
+                    ? null
+                    : () => _confirmCancel(context, ref),
+                icon: const Icon(AppIcons.close, size: 18),
+                label: const Text('Cancel'),
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.error,
+                  minimumSize: const Size(64, AppSpacing.minTapTarget),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: acting || !appointment.canCancel
-                        ? null
-                        : () => _confirmCancel(context, ref),
-                    icon: const Icon(AppIcons.close, size: 18),
-                    label: const Text('Cancel'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.error,
-                      minimumSize: const Size(64, AppSpacing.minTapTarget),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
           // Only for a visit still ahead: a past or closed booking in the

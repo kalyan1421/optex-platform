@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../data/notifications_repository.dart';
 import '../data/offline_cache.dart';
@@ -42,6 +43,7 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
 
   @override
   Future<NotificationFeed> build() async {
+    loadForCustomer(ref);
     final NotificationCategory? category = ref.watch(
       notificationFilterProvider,
     );
@@ -61,7 +63,8 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
       );
       unawaited(_cache.write(cacheKeyFor(category), _encode(feed)));
       return feed;
-    } on ApiException catch (error) {
+    } catch (cause, stack) {
+      final ApiException error = ApiException.from(cause, stack);
       if (!error.isNetwork) rethrow;
 
       // Offline. A saved copy, labelled as such, beats an error screen on a
@@ -95,6 +98,23 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
   Future<void> refresh() async {
     final NotificationCategory? category = ref.read(notificationFilterProvider);
     state = await AsyncValue.guard(() => _loadFirstPage(category));
+  }
+
+  /// Looks for news without disturbing the list: nothing changes on screen
+  /// unless the server answers. A list still loading is left to finish.
+  Future<void> freshen() async {
+    if (state.isLoading || !state.hasValue) return;
+    final NotificationCategory? category = ref.read(notificationFilterProvider);
+    try {
+      final NotificationFeed feed = await _loadFirstPage(category);
+      if (!ref.mounted || feed.servedFromCache) return;
+      if (state.isLoading || ref.read(notificationFilterProvider) != category) {
+        return;
+      }
+      state = AsyncValue<NotificationFeed>.data(feed);
+    } on Object {
+      // The list on screen is still the best answer there is.
+    }
   }
 
   /// Appends the next page. A no-op while one is in flight, at the end of the
@@ -217,11 +237,14 @@ notificationsFeedProvider =
 /// The badge count, from `GET /notifications/unread-count`.
 class UnreadCountController extends AsyncNotifier<int> {
   @override
-  Future<int> build() =>
-      ref.watch(notificationsRepositoryProvider).unreadCount();
+  Future<int> build() async {
+    loadForCustomer(ref);
+    return ref.watch(notificationsRepositoryProvider).unreadCount();
+  }
 
   /// Refetches. Called on foreground (P0-11) and after a reconnect.
   Future<void> reload() async {
+    if (!ref.read(authControllerProvider).isAuthenticated) return;
     state = await AsyncValue.guard(
       () => ref.read(notificationsRepositoryProvider).unreadCount(),
     );

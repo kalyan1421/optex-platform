@@ -298,7 +298,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
       padding: EdgeInsets.only(
         left: AppSpacing.md,
         right: AppSpacing.md,
-        bottom: AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+        bottom: AppSpacing.lg + sheetBottomInset(context),
       ),
       child: SingleChildScrollView(
         child: Column(

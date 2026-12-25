@@ -98,8 +98,29 @@ class FakeCheckoutCartRepo extends Fake implements CartRepository {
   Future<Cart> fetch() async => checkoutCart;
 }
 
+Map<String, dynamic> orderJson({
+  String id = 'o1',
+  String status = 'received',
+  String paymentStatus = 'pending',
+  String method = 'cod',
+}) => <String, dynamic>{
+  'id': id,
+  'orderNumber': 'OPX-1001',
+  'status': status,
+  'paymentStatus': paymentStatus,
+  'paymentMethod': method,
+  'totalKes': 8120,
+  'items': <dynamic>[],
+};
+
 class FakeCheckoutRepo extends Fake implements CheckoutRepository {
   final List<Map<String, Object?>> placed = <Map<String, Object?>>[];
+
+  /// What the server says about an order now.
+  Order? current;
+
+  @override
+  Future<Order> fetchOrder(String id) async => current!;
 
   @override
   Future<CheckoutResult> placeOrder({
@@ -140,11 +161,25 @@ class SignedInAuth extends AuthController {
   );
 }
 
+/// Checkout already holding [_order], as after leaving a payment half done.
+class _HoldingCheckout extends CheckoutController {
+  _HoldingCheckout(this._order);
+
+  final Order _order;
+
+  @override
+  CheckoutState build() {
+    super.build();
+    return CheckoutState(method: PaymentMethodOption.mpesa, order: _order);
+  }
+}
+
 Future<void> pumpCheckout(
   WidgetTester tester, {
   List<SavedAddress> saved = const <SavedAddress>[],
   String? lastUsed,
   FakeCheckoutRepo? checkout,
+  Order? holding,
 }) async {
   tester.view.physicalSize = const Size(375, 812);
   tester.view.devicePixelRatio = 1;
@@ -169,6 +204,10 @@ Future<void> pumpCheckout(
     ProviderScope(
       overrides: [
         authControllerProvider.overrideWith(SignedInAuth.new),
+        if (holding != null)
+          checkoutControllerProvider.overrideWith(
+            () => _HoldingCheckout(holding),
+          ),
         cartRepositoryProvider.overrideWithValue(FakeCheckoutCartRepo()),
         checkoutRepositoryProvider.overrideWithValue(
           checkout ?? FakeCheckoutRepo(),

@@ -114,7 +114,8 @@ class CartController extends AsyncNotifier<Cart> {
     try {
       state = AsyncValue<Cart>.data(await action());
       return const CartActionResult.ok();
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       // The previous cart stays on screen. Every mutation endpoint either
       // applies fully or throws before touching anything, so what is rendered
       // is still what the server holds — the total "reverts" by never having

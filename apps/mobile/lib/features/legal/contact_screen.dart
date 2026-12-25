@@ -112,7 +112,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   }
 
   Future<void> _send() async {
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _sending = true;
       _error = null;
@@ -128,7 +128,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             message: _message.text,
           );
       if (mounted) setState(() => _sent = true);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (mounted) {
         setState(
           () => _error = e.statusCode == 429
@@ -155,7 +156,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             ? _Sent(onDone: () => context.go(Routes.home))
             : Form(
                 key: _form,
-                child: ListView(
+                child: FormListView(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   children: <Widget>[
                     FadeSlideIn(
@@ -173,6 +174,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     const SectionTitle(
                       title: 'Send us a message',
                       subtitle: 'We reply by email.',
+                      padding: EdgeInsets.zero,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     if (_error != null) FormErrorBanner(message: _error!),
@@ -239,23 +241,13 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                           : null,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    FilledButton.icon(
+                    BusyButton(
                       key: const Key('contact-send'),
-                      onPressed: _sending ? null : _send,
-                      icon: _sending
-                          ? SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: theme.colorScheme.onPrimary,
-                              ),
-                            )
-                          : const Icon(
-                              PhosphorIconsLight.paperPlaneTilt,
-                              size: 18,
-                            ),
-                      label: const Text('Send message'),
+                      label: 'Send message',
+                      busyLabel: 'Sending…',
+                      icon: PhosphorIconsLight.paperPlaneTilt,
+                      busy: _sending,
+                      onPressed: _send,
                     ),
                   ],
                 ),

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../catalog/state/lens_providers.dart'
+    show chosenPrescriptionProvider;
 import '../domain/issued_prescription.dart';
 import '../domain/nairobi_time.dart';
 import '../state/issued_prescriptions_providers.dart';
@@ -15,6 +16,7 @@ import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
 import 'widgets/rx_source.dart';
 import '../../support/fallback_back.dart';
+import '../../support/open_route.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 
@@ -57,13 +59,13 @@ class IssuedPrescriptionDetailScreen extends ConsumerWidget {
   }
 }
 
-class _Detail extends StatelessWidget {
+class _Detail extends ConsumerWidget {
   const _Detail({required this.rx});
 
   final IssuedPrescription rx;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final TextStyle? muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -144,9 +146,11 @@ class _Detail extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         if (rx.isUsableAt(DateTime.now()))
           FilledButton.icon(
-            // A lens configurator is being built separately; until it reads
-            // this, the customer lands on the eyeglasses listing.
-            onPressed: () => context.push(Routes.categoryOf('eyeglasses')),
+            // Pick a frame next; its lens step then has this one selected.
+            onPressed: () {
+              ref.read(chosenPrescriptionProvider.notifier).choose(rx.id);
+              openRoute(context, Routes.categoryOf('eyeglasses'));
+            },
             icon: const Icon(AppIcons.eyeglasses),
             label: const Text('Use this prescription'),
           ),

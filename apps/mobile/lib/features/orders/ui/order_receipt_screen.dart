@@ -179,37 +179,36 @@ class _Receipt extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                // Only the logo shares the chip's row: beside the chip, the
+                // address had half the card and the email broke mid-word.
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          const OptexLogo(height: 28),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            ReceiptBusiness.name,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(ReceiptBusiness.address, style: muted),
-                          Text(ReceiptBusiness.phone, style: muted),
-                          Text(ReceiptBusiness.email, style: muted),
-                        ],
-                      ),
-                    ),
+                    const OptexLogo(height: 28),
                     const SizedBox(width: AppSpacing.sm),
-                    StatusChip(
-                      label: state,
-                      color: stateColor,
-                      icon: state == 'Paid'
-                          ? PhosphorIconsLight.sealCheck
-                          : PhosphorIconsLight.info,
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: StatusChip(
+                          label: state,
+                          color: stateColor,
+                          icon: state == 'Paid'
+                              ? PhosphorIconsLight.sealCheck
+                              : PhosphorIconsLight.info,
+                        ),
+                      ),
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  ReceiptBusiness.name,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(ReceiptBusiness.address, style: muted),
+                Text(ReceiptBusiness.phone, style: muted),
+                Text(ReceiptBusiness.email, style: muted),
                 const _Rule(),
                 Text(
                   'RECEIPT',

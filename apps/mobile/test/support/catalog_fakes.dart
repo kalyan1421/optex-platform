@@ -202,19 +202,22 @@ class _SignedIn extends AuthController {
 /// Overrides that make a catalogue screen render without a network: the
 /// fake repository, a customer (signed out unless [signedIn]), a try-on
 /// manifest holding [tryOnSlugs], the shop's WhatsApp number, and the
-/// add-to-bag [handler] when given.
+/// add-to-bag [handler] when given. [realAuth] leaves the app's own auth
+/// controller in place, for tests that sign in.
 List<dynamic> catalogOverrides(
   FakeCatalogRepository repo, {
   Set<String> tryOnSlugs = const <String>{},
   bool signedIn = false,
+  bool realAuth = false,
   String? whatsapp,
   AddToCartHandler? handler,
   MemoryRecentSearchesStore? recentSearches,
 }) => <dynamic>[
   catalogRepositoryProvider.overrideWithValue(repo),
-  authControllerProvider.overrideWith(
-    signedIn ? _SignedIn.new : _SignedOut.new,
-  ),
+  if (!realAuth)
+    authControllerProvider.overrideWith(
+      signedIn ? _SignedIn.new : _SignedOut.new,
+    ),
   // The header badges read these; signed in they would fetch the server.
   wishlistIdsProvider.overrideWithValue(<String>{}),
   cartItemCountProvider.overrideWithValue(0),

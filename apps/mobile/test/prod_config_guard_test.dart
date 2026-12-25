@@ -140,7 +140,10 @@ void main() {
         resolveProductImageUrl('/products/aviator/angle.webp'),
         '${AppEnv.webBaseUrl}/products/aviator/angle.webp',
       );
-      expect(resolveProductImageUrl('/seed/classic_aviator.png'), isNull);
+      expect(
+        resolveProductImageUrl('/seed/classic_aviator.png'),
+        '${AppEnv.webBaseUrl}/seed/classic_aviator.png',
+      );
       expect(
         resolveProductImageUrl('https://x.supabase.co/a.jpg'),
         'https://x.supabase.co/a.jpg',

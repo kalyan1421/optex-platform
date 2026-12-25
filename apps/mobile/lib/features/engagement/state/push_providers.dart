@@ -123,6 +123,15 @@ class PushController extends AsyncNotifier<PushState> {
     return permission;
   }
 
+  /// Asks the phone again. The customer may be back from its settings, where
+  /// they turned notifications on or off.
+  Future<void> recheckPermission() async {
+    final PushState? current = state.value;
+    if (current == null || !current.available || state.isLoading) return;
+    final PushPermission now = await _service.currentPermission();
+    if (ref.mounted && now != current.permission) ref.invalidateSelf();
+  }
+
   /// Per-category opt-out.
   ///
   /// Honoured server-side (SPEC-11 P0-10): [PushService.syncPreferences] sends

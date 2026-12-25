@@ -94,7 +94,8 @@ class _ManualPowerScreenState extends ConsumerState<ManualPowerScreen> {
           .read(lensPowerRepositoryProvider)
           .saveManual(input);
       if (mounted) Navigator.of(context).pop(saved);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (mounted) {
         setState(() {
           _saving = false;

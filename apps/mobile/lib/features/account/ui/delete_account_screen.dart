@@ -57,7 +57,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       // A short page, built in full: the submit button must exist for
       // assistive tech and tests even before it is scrolled into view.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -160,23 +165,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.md),
-            FilledButton(
+            BusyButton(
               key: const Key('delete-account-submit'),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
-                foregroundColor: theme.colorScheme.onError,
-              ),
-              onPressed: confirmed && !state.busy ? _delete : null,
-              child: state.busy
-                  ? SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onError,
-                      ),
-                    )
-                  : const Text('Permanently delete my account'),
+              label: 'Permanently delete my account',
+              busyLabel: 'Deleting your account…',
+              busy: state.busy,
+              backgroundColor: theme.colorScheme.error,
+              foregroundColor: theme.colorScheme.onError,
+              onPressed: confirmed ? _delete : null,
             ),
             const SizedBox(height: AppSpacing.md),
             TextButton.icon(
@@ -236,13 +232,11 @@ class _Bullets extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Icon(
-                      AppIcons.check,
-                      size: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  FirstLineIcon(
+                    AppIcons.check,
+                    size: 14,
+                    style: theme.textTheme.bodyMedium,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(

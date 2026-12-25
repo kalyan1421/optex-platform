@@ -26,7 +26,11 @@ String productHeroTag(String productId) => 'product-image-$productId';
 /// block, which grows with the customer's text size so nothing clips.
 double productCardExtent(BuildContext context, double width) =>
     width +
-    MediaQuery.textScalerOf(context).scale(CatalogSizes.gridCardDetails);
+    textBoxHeight(
+      context,
+      fixed: CatalogSizes.gridCardGaps,
+      text: CatalogSizes.gridCardText,
+    );
 
 /// Whether [product] can be tried on with the camera. The native try-on can
 /// only draw frames in its bundled manifest, so that — not the catalogue's

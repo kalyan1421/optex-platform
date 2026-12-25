@@ -71,7 +71,8 @@ class _HealthConsentDialogState extends ConsumerState<_HealthConsentDialog> {
           .read(healthConsentCacheProvider.notifier)
           .markAccepted(_consent.version);
       if (mounted) Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (e.code == 'CONSENT_VERSION_OUTDATED') {
         // The text changed while it was being read: show the new version and
         // ask again rather than recording consent to words nobody saw.

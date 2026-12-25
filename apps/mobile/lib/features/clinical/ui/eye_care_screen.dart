@@ -12,6 +12,7 @@ import '../domain/nairobi_time.dart';
 import '../state/appointments_providers.dart';
 import '../state/clinical_providers.dart';
 import '../state/eye_care_providers.dart';
+import '../../support/fallback_back.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'widgets/clinical_chrome.dart';
@@ -102,7 +103,10 @@ class _EyeCareHome extends ConsumerWidget {
     final AsyncValue<List<EyeRecord>> async = ref.watch(eyeRecordsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Eye care')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.care),
+        title: const Text('Eye care'),
+      ),
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(eyeRecordsProvider.future),
         child: ListView(
@@ -116,8 +120,8 @@ class _EyeCareHome extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Fill this in before you visit and your optometrist reads your '
-              'file before you sit down. One record, every branch.',
+              'Fill this in and link it to your visit, and your optometrist '
+              'reads it before you sit down.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -172,8 +176,8 @@ class _EyeCareHome extends ConsumerWidget {
                       art: EmptyArt.prescriptions,
                       title: 'Nothing on file yet',
                       message:
-                          'Once you send your first record it will live '
-                          'here, and at every Optex branch.',
+                          'Once you send your first record you will find it '
+                          'here.',
                     )
                   : Column(
                       children: <Widget>[
@@ -276,14 +280,47 @@ class _RecordCard extends StatelessWidget {
 
 // ─── The form ────────────────────────────────────────────────────────────────
 
-class _IntakeForm extends ConsumerWidget {
+class _IntakeForm extends ConsumerStatefulWidget {
   const _IntakeForm({required this.state, required this.onExit});
 
   final IntakeState state;
   final VoidCallback onExit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_IntakeForm> createState() => _IntakeFormState();
+}
+
+class _IntakeFormState extends ConsumerState<_IntakeForm> {
+  /// Covers the consent check, which asks the server before sending starts.
+  bool _sending = false;
+
+  Future<void> _send() async {
+    if (_sending) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _sending = true);
+    try {
+      // Health-data consent, once per consent version.
+      if (!await ensureHealthConsent(context, ref)) return;
+      if (!mounted) return;
+      final bool ok = await ref
+          .read(intakeControllerProvider.notifier)
+          .submit();
+      if (ok || !mounted) return;
+      final String? error = ref.read(intakeControllerProvider).submitError;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(error ?? 'Please check the highlighted answers.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final IntakeState state = widget.state;
+    final bool busy = _sending || state.submitting;
     final ThemeData theme = Theme.of(context);
     final IntakeController controller = ref.read(
       intakeControllerProvider.notifier,
@@ -291,10 +328,12 @@ class _IntakeForm extends ConsumerWidget {
     final bool last = state.step == IntakeStep.review;
 
     return PopScope(
-      canPop: state.step == IntakeStep.about,
+      // The form is part of this screen, not a page of its own: back from its
+      // first step closes the form, as the cross does.
+      canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (didPop) return;
-        controller.back();
+        if (!controller.back()) widget.onExit();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -304,7 +343,7 @@ class _IntakeForm extends ConsumerWidget {
               state.step == IntakeStep.about ? AppIcons.close : AppIcons.back,
             ),
             onPressed: () {
-              if (!controller.back()) onExit();
+              if (!controller.back()) widget.onExit();
             },
           ),
         ),
@@ -334,36 +373,13 @@ class _IntakeForm extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: FilledButton(
-                    onPressed: state.submitting
+                    onPressed: busy
                         ? null
-                        : () async {
-                            if (!last) {
-                              controller.next();
-                              return;
-                            }
-                            final ScaffoldMessengerState messenger =
-                                ScaffoldMessenger.of(context);
-                            // Health-data consent, once per consent version.
-                            if (!await ensureHealthConsent(context, ref)) {
-                              return;
-                            }
-                            final bool ok = await controller.submit();
-                            if (!ok) {
-                              final String? error = ref
-                                  .read(intakeControllerProvider)
-                                  .submitError;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    error ??
-                                        'Please check the highlighted answers.',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
+                        : last
+                        ? _send
+                        : controller.next,
                     child: Text(
-                      state.submitting
+                      busy
                           ? 'Sending…'
                           : last
                           ? 'Send to the clinic'
@@ -659,7 +675,8 @@ class _SubmittedScreen extends StatelessWidget {
             Text(
               record.branchId != null
                   ? 'The branch team will read it before your visit.'
-                  : 'It is on your file at every Optex branch.',
+                  : 'It is saved on your account. Link your next one to a '
+                        'visit and the branch team reads it before you arrive.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

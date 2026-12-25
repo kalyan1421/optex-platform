@@ -23,7 +23,7 @@ import '../../../ui_kit/phosphor.dart';
 ///    together on iOS.
 /// 3. **Unconfigured providers are hidden entirely** — no OAuth client IDs
 ///    means no Google button. If neither provider is available the widget
-///    renders nothing.
+///    renders nothing and takes no room, so it brings its own space above.
 class SocialAuthButtons extends ConsumerStatefulWidget {
   const SocialAuthButtons({super.key, this.onBusyChanged});
 
@@ -92,6 +92,7 @@ class _SocialAuthButtonsState extends ConsumerState<SocialAuthButtons> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        const SizedBox(height: AppSpacing.lg),
         Row(
           children: <Widget>[
             const Expanded(child: Divider()),

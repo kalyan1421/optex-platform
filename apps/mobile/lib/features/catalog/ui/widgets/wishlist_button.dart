@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers.dart';
-import '../../../../core/router/routes.dart';
 import '../../../account/domain/wishlist_item.dart';
 import '../../../account/state/wishlist_providers.dart';
+import '../../../support/sign_in_first.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_strings.dart';
 import '../../domain/product.dart';
@@ -31,28 +30,32 @@ class WishlistButton extends ConsumerWidget {
   final bool compact;
 
   Future<void> _onTap(BuildContext context, WidgetRef ref) async {
-    if (!ref.read(authControllerProvider).isAuthenticated) {
-      final String from = Uri.encodeComponent(Routes.productOf(product.slug));
-      context.push('${Routes.login}?from=$from');
-      return;
-    }
+    final bool wasSignedIn = ref.read(authControllerProvider).isAuthenticated;
+    if (!await signInFirst(context, ref) || !context.mounted) return;
 
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
-      final bool saved = await ref
-          .read(wishlistProvider.notifier)
-          .toggle(
-            product.id,
-            preview: WishlistProduct(
-              id: product.id,
-              slug: product.slug,
-              name: product.name,
-              brand: product.brand,
-              priceKes: product.priceKes,
-              image: product.primaryImageUrl,
-              isActive: product.isActive,
-            ),
-          );
+      final WishlistController wishlist = ref.read(wishlistProvider.notifier);
+      final bool saved;
+      if (wasSignedIn) {
+        saved = await wishlist.toggle(
+          product.id,
+          preview: WishlistProduct(
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            brand: product.brand,
+            priceKes: product.priceKes,
+            image: product.primaryImageUrl,
+            isActive: product.isActive,
+          ),
+        );
+      } else {
+        // The heart was empty because nobody was signed in. It may already be
+        // on this account's list, and a toggle would take it off.
+        await wishlist.add(product.id);
+        saved = true;
+      }
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -65,7 +68,8 @@ class WishlistButton extends ConsumerWidget {
             duration: const Duration(seconds: 2),
           ),
         );
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));

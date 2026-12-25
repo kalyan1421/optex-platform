@@ -1,14 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../domain/eye_record.dart';
 import 'clinical_providers.dart';
 
 /// The caller's submitted intake records, newest first.
 final FutureProvider<List<EyeRecord>> eyeRecordsProvider =
-    FutureProvider<List<EyeRecord>>(
-      (Ref ref) => ref.watch(eyeRecordsRepositoryProvider).list(),
-    );
+    FutureProvider<List<EyeRecord>>((Ref ref) async {
+      loadForCustomer(ref);
+      return ref.watch(eyeRecordsRepositoryProvider).list();
+    });
 
 /// The steps of the intake form.
 ///
@@ -50,6 +52,7 @@ class IntakeState {
     this.submitting = false,
     this.submitError,
     this.submitted,
+    this.unreadable = const <String>{},
   });
 
   final IntakeStep step;
@@ -58,6 +61,10 @@ class IntakeState {
   final bool submitting;
   final String? submitError;
   final EyeRecord? submitted;
+
+  /// Prescription cells (`od.sphere`) holding text that is not a number. The
+  /// draft cannot carry them, and moving on would quietly drop what was typed.
+  final Set<String> unreadable;
 
   /// 0..1 for the progress bar. The review step counts as complete.
   double get progress => (step.index + 1) / IntakeStep.values.length;
@@ -69,6 +76,7 @@ class IntakeState {
     bool? submitting,
     String? submitError,
     EyeRecord? submitted,
+    Set<String>? unreadable,
     bool clearSubmitError = false,
   }) => IntakeState(
     step: step ?? this.step,
@@ -77,6 +85,7 @@ class IntakeState {
     submitting: submitting ?? this.submitting,
     submitError: clearSubmitError ? null : (submitError ?? this.submitError),
     submitted: submitted ?? this.submitted,
+    unreadable: unreadable ?? this.unreadable,
   );
 }
 
@@ -134,9 +143,21 @@ class IntakeController extends Notifier<IntakeState> {
     update((EyeRecordDraft d) => d.copyWith(conditions: next));
   }
 
+  /// Records which cells of one eye (`od` or `os`) are not numbers.
+  void setUnreadable(String eye, Set<String> cells) => state = state.copyWith(
+    unreadable: <String>{
+      ...state.unreadable.where((String c) => !c.startsWith('$eye.')),
+      ...cells,
+    },
+  );
+
   /// Validates the current step and moves on. Returns false when it did not.
   bool next() {
-    final IntakeErrors found = validateStep(state.step, state.draft);
+    final IntakeErrors found = <String, String>{
+      ...validateStep(state.step, state.draft),
+      if (state.step == IntakeStep.prescription)
+        for (final String cell in state.unreadable) cell: 'Not a number',
+    };
     if (found.isNotEmpty) {
       state = state.copyWith(errors: found);
       return false;
@@ -160,12 +181,17 @@ class IntakeController extends Notifier<IntakeState> {
     state = state.copyWith(
       step: IntakeStep.values[index - 1],
       errors: const <String, String>{},
+      // The cells are filled from the draft again on the way back in.
+      unreadable: const <String>{},
     );
     return true;
   }
 
-  void goTo(IntakeStep step) =>
-      state = state.copyWith(step: step, errors: const <String, String>{});
+  void goTo(IntakeStep step) => state = state.copyWith(
+    step: step,
+    errors: const <String, String>{},
+    unreadable: const <String>{},
+  );
 
   /// Submits the record. Returns true on success.
   Future<bool> submit() async {
@@ -195,7 +221,8 @@ class IntakeController extends Notifier<IntakeState> {
       state = state.copyWith(submitting: false, submitted: created);
       ref.invalidate(eyeRecordsProvider);
       return true;
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       state = state.copyWith(submitting: false, submitError: e.message);
       return false;
     }

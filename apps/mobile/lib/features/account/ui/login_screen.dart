@@ -2,21 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/auth_models.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_messenger.dart';
 import '../../ui_kit/phosphor.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/social_auth_buttons.dart';
 import 'widgets/validators.dart';
 
 /// Email/password sign-in, plus the social providers.
 ///
-/// Navigation on success is deliberately absent: `app_router.dart`'s redirect
-/// watches [AuthState] and sends an authenticated user to `?from=` (the route
-/// they were trying to reach) or home. Pushing a route from here as well would
-/// race that redirect.
+/// Navigation on success is deliberately absent: `app_router.dart` watches
+/// [AuthState], closes the sign-in pages and sends the customer back to where
+/// they were, or on to `?from=` (the page they were trying to reach). Pushing a
+/// route from here as well would race it.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.from});
 
@@ -50,7 +53,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     if (_submitting || _socialBusy) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateForm(_formKey)) return;
 
     FocusScope.of(context).unfocus();
     setState(() {
@@ -59,12 +62,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      await ref
+      final AuthResult result = await ref
           .read(authControllerProvider.notifier)
           .login(_email.text.trim(), _password.text);
-      // No navigation here — the router redirect owns it.
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (result.session == null) {
+        // Accepted, but no session came back: the address is not confirmed.
+        if (mounted) {
+          setState(
+            () => _error =
+                'Open the confirmation link we emailed you, then sign in '
+                'again.',
+          );
+        }
+        return;
+      }
+      // No navigation here: the router closes this page (leaveAuthScreens).
+      showAppMessage(signedInMessage(result.user));
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
+      if (mounted) {
+        setState(
+          () => _error = e.message.contains('Invalid login credentials')
+              ? 'That email and password do not match. Check both and try '
+                    'again, or reset your password.'
+              : e.message,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -83,7 +106,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final bool busy = _submitting || _socialBusy;
 
     return AuthScaffold(
@@ -139,6 +161,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
+                  // No side padding: the words end where the field above ends.
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: busy
                       ? null
                       : () => context.push(Routes.forgotPassword),
@@ -146,43 +170,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              FilledButton(
+              BusyButton(
+                label: 'Sign in',
+                busyLabel: 'Signing in…',
+                busy: _submitting,
                 onPressed: busy ? null : _submit,
-                child: _submitting
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Text('Sign in'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
         SocialAuthButtons(
           onBusyChanged: (bool value) {
             if (mounted) setState(() => _socialBusy = value);
           },
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Text(
-              'New to OPTEX?',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-            TextButton(
-              onPressed: busy ? null : _goToSignup,
-              child: const Text('Create an account'),
-            ),
-          ],
+        AuthSwitchLine(
+          question: 'New to OPTEX?',
+          action: 'Create an account',
+          onPressed: busy ? null : _goToSignup,
         ),
       ],
     );

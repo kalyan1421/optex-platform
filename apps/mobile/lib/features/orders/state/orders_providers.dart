@@ -85,7 +85,10 @@ class OrdersFeedController extends AsyncNotifier<OrdersFeed> {
   static const int _pageSize = 20;
 
   @override
-  Future<OrdersFeed> build() => _firstPage(ref.watch(ordersRepositoryProvider));
+  Future<OrdersFeed> build() async {
+    loadForCustomer(ref);
+    return _firstPage(ref.watch(ordersRepositoryProvider));
+  }
 
   Future<OrdersFeed> _firstPage(OrdersRepository repo) async {
     final Paginated<OrderSummary> page = await repo.list(

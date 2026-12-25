@@ -4,6 +4,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../features/engagement/data/firebase_bootstrap.dart';
+import '../network/api_exception.dart';
 
 /// Wires Firebase Crashlytics into Flutter's two error funnels.
 ///
@@ -33,6 +34,8 @@ Future<void> initCrashReporting() async {
     if (kDebugMode) return;
 
     FlutterError.onError = crashlytics.recordFlutterFatalError;
+    ApiException.onUnexpected = (Object error, StackTrace stack) =>
+        crashlytics.recordError(error, stack);
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
       crashlytics.recordError(error, stack, fatal: true);
       return true;

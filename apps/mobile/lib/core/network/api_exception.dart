@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:dio/dio.dart';
 
 /// A failure from the OPTEX API, normalised into something the UI can render.
@@ -13,6 +15,33 @@ class ApiException implements Exception {
     this.isNetwork = false,
   });
 
+  /// Turns anything a server call can throw into something the screen can show.
+  ///
+  /// Most failures already are an [ApiException]. The rest are faults nobody
+  /// planned for (an answer in an unexpected shape, a plugin error). A handler
+  /// that only caught [ApiException] dropped those without a word: the button
+  /// stopped spinning and the customer was told nothing. They now get a
+  /// general message, and [onUnexpected] gets the real error.
+  factory ApiException.from(Object error, StackTrace stack) {
+    if (error is ApiException) return error;
+    if (error is DioException) return ApiException.fromDio(error);
+    onUnexpected?.call(error, stack);
+    developer.log(
+      'Unexpected error behind a customer action',
+      name: 'optex.api',
+      error: error,
+      stackTrace: stack,
+    );
+    return const ApiException(message: generic);
+  }
+
+  /// Receives every error [ApiException.from] had to replace. Set by crash
+  /// reporting, so a silent fault still reaches the dashboard.
+  static void Function(Object error, StackTrace stack)? onUnexpected;
+
+  /// Said when there is nothing better to say.
+  static const String generic = 'Something went wrong. Please try again.';
+
   final String message;
   final int? statusCode;
   final String? code;
@@ -27,6 +56,10 @@ class ApiException implements Exception {
       isNetwork || (statusCode != null && statusCode! >= 500);
 
   factory ApiException.fromDio(DioException e) {
+    // Already worked out further down, see AuthInterceptor.
+    final Object? cause = e.error;
+    if (cause is ApiException) return cause;
+
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
@@ -49,9 +82,7 @@ class ApiException implements Exception {
 
     final Response<dynamic>? res = e.response;
     return ApiException(
-      message:
-          _extractMessage(res?.data) ??
-          'Something went wrong. Please try again.',
+      message: _extractMessage(res?.data) ?? generic,
       statusCode: res?.statusCode,
       code: _extractCode(res?.data),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/ui_kit.dart';
 import '../../domain/notification_category.dart';
 
 /// The order / appointment / offer filter (SPEC-11 P0-11).
@@ -22,7 +23,7 @@ class CategoryFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: textBoxHeight(context, fixed: 32, text: 24),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

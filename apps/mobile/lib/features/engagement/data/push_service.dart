@@ -70,12 +70,16 @@ class PushService {
     required this._registrar,
     required this._preferences,
     required this._onDeepLink,
+    this.onReceived,
     FlutterLocalNotificationsPlugin? localNotifications,
   }) : _local = localNotifications ?? FlutterLocalNotificationsPlugin();
 
   final PushRegistrar _registrar;
   final NotificationPreferences _preferences;
   final PushDeepLinkHandler _onDeepLink;
+
+  /// Runs for every message that arrives while the app is open, muted or not.
+  final void Function()? onReceived;
   final FlutterLocalNotificationsPlugin _local;
 
   StreamSubscription<RemoteMessage>? _foregroundSub;
@@ -326,6 +330,7 @@ class PushService {
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
+    onReceived?.call();
     final PushPayload payload = PushPayload.fromData(message.data);
     if (!await _shouldDisplay(payload.category)) return;
 

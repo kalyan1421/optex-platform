@@ -7,6 +7,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
 import '../../engagement/ui/push_prompt.dart';
+import '../../support/open_route.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../data/contact_profile_repository.dart';
@@ -119,7 +120,7 @@ class _AppointmentBookingScreenState
   void _close() {
     if (context.canPop()) {
       context.pop();
-    } else {
+    } else if (!returnFromDetour(GoRouter.of(context))) {
       context.go(Routes.appointments);
     }
   }
@@ -600,6 +601,10 @@ class _SlotStep extends ConsumerWidget {
           selected: draft.time,
           onSelected: controller.selectTime,
           optometristId: draft.optometristId,
+          consultationTypeId: effectiveConsultationTypeId(
+            draft,
+            ref.watch(consultationTypesProvider).value,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         const LiveAvailabilityNote(),
@@ -763,9 +768,10 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
           controller: _name,
           textCapitalization: TextCapitalization.words,
           onChanged: controller.setContactName,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Full name',
-            prefixIcon: Icon(AppIcons.user, size: 20),
+            prefixIcon: const Icon(AppIcons.user, size: 20),
+            errorText: draft.contactChecked ? draft.nameProblem : null,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -775,10 +781,11 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
           // The phone pad has no Return key: a tap elsewhere closes it.
           onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           onChanged: controller.setContactPhone,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Phone',
-            hintText: '+254700123456',
-            prefixIcon: Icon(AppIcons.phone, size: 20),
+            hintText: '0712345678',
+            prefixIcon: const Icon(AppIcons.phone, size: 20),
+            errorText: draft.contactChecked ? draft.phoneProblem : null,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -808,13 +815,58 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
 
 // ─── Chrome ──────────────────────────────────────────────────────────────────
 
-class _BookingBar extends ConsumerWidget {
+class _BookingBar extends ConsumerStatefulWidget {
   const _BookingBar({required this.draft});
 
   final BookingDraft draft;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BookingBar> createState() => _BookingBarState();
+}
+
+class _BookingBarState extends ConsumerState<_BookingBar> {
+  /// Covers the consent check as well as the booking itself. The check asks
+  /// the server first, and a second tap in that gap would book twice.
+  bool _confirming = false;
+
+  Future<void> _confirm() async {
+    if (_confirming) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    if (!ref.read(bookingControllerProvider.notifier).checkContact()) {
+      messenger.showSnackBar(
+        const SnackBar(
+          // Short: it sits over the button that is needed next.
+          duration: Duration(seconds: 2),
+          content: Text('Please check the details marked in red.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _confirming = true);
+    try {
+      // Health-data consent, once per consent version.
+      if (!await ensureHealthConsent(context, ref)) return;
+      if (!mounted) return;
+      final bool ok = await ref
+          .read(bookingControllerProvider.notifier)
+          .submit();
+      if (ok || !mounted) return;
+      // The controller has already put the reason on screen and walked the
+      // wizard back where it needs to be; the snack bar is only for when the
+      // step body is scrolled past the notice.
+      final String? error = ref.read(bookingControllerProvider).error;
+      if (error != null) {
+        messenger.showSnackBar(SnackBar(content: Text(error)));
+      }
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BookingDraft draft = widget.draft;
+    final bool busy = _confirming || draft.submitting;
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,
     );
@@ -822,28 +874,10 @@ class _BookingBar extends ConsumerWidget {
 
     return StickyActionBar(
       primary: FilledButton(
-        onPressed: !draft.canAdvance
+        onPressed: !draft.canAdvance || busy
             ? null
             : last
-            ? () async {
-                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
-                  context,
-                );
-                // Health-data consent, once per consent version.
-                if (!await ensureHealthConsent(context, ref)) return;
-                final bool ok = await controller.submit();
-                if (!ok && context.mounted) {
-                  // The controller has already put the reason on screen and
-                  // walked the wizard back where it needs to be; the snack bar
-                  // is only for when the step body is scrolled past the notice.
-                  final String? error = ref
-                      .read(bookingControllerProvider)
-                      .error;
-                  if (error != null) {
-                    messenger.showSnackBar(SnackBar(content: Text(error)));
-                  }
-                }
-              }
+            ? _confirm
             : controller.next,
         child: Text(switch (draft.step) {
           BookingStep.branch =>
@@ -854,8 +888,7 @@ class _BookingBar extends ConsumerWidget {
             draft.time == null
                 ? 'Pick a time'
                 : 'Continue with ${formatSlotLabel(draft.time!)}',
-          BookingStep.confirm =>
-            draft.submitting ? 'Booking…' : 'Confirm booking',
+          BookingStep.confirm => busy ? 'Booking…' : 'Confirm booking',
         }),
       ),
     );

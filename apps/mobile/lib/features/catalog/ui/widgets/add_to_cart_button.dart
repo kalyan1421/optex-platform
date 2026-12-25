@@ -53,7 +53,8 @@ Future<bool> addToBag(
   final bool signedIn = ref.read(authControllerProvider).isAuthenticated;
   try {
     await handler(intent);
-  } on ApiException catch (e) {
+  } catch (error, stack) {
+    final ApiException e = ApiException.from(error, stack);
     // `message` is server-written and customer-safe (see `ApiException`).
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
     return false;

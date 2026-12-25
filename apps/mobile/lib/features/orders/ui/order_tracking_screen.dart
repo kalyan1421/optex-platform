@@ -195,9 +195,10 @@ class _HistoryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(
+          FirstLineIcon(
             style.icon,
             size: 18,
+            style: theme.textTheme.bodyMedium,
             color: latest ? style.color : theme.colorScheme.outline,
           ),
           const SizedBox(width: AppSpacing.sm),

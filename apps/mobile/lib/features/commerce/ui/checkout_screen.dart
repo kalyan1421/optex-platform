@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/routes.dart';
@@ -63,7 +64,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     // what state it is in before offering to pay for it again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(checkoutControllerProvider.notifier).refreshOrder();
+      unawaited(_settleEarlierOrder());
       // Re-read the payment mode: the methods on offer and the test banner
       // must reflect the server now, not the last time checkout was open.
       final AsyncValue<PaymentsConfig> config = ref.read(
@@ -95,10 +96,53 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     ref.read(checkoutControllerProvider.notifier).refreshOrder();
   }
 
+  /// Lets go of an order from an earlier visit once nothing is left to pay.
+  ///
+  /// It may have been paid, cancelled or expired after the customer walked
+  /// away. Holding on to it would show that old order here for the rest of
+  /// the session, with no way to buy what is in the bag now.
+  Future<void> _settleEarlierOrder() async {
+    final CheckoutController checkout = ref.read(
+      checkoutControllerProvider.notifier,
+    );
+    final Order? order = await checkout.refreshOrder();
+    if (!mounted || order == null) return;
+    final bool paid =
+        order.isPaid ||
+        ref.read(paymentControllerProvider).phase == PaymentPhase.success;
+    if (!paid && order.awaitsPayment) return;
+
+    checkout.completed();
+    await ref.read(cartControllerProvider.notifier).refresh();
+    if (!mounted) return;
+    if (ref.read(cartControllerProvider).value?.isEmpty ?? true) {
+      context.go(Routes.orderConfirmationOf(order.id));
+    } else {
+      _snack(
+        paid
+            ? 'Order ${order.orderNumber} is paid. This is a new order.'
+            : 'Order ${order.orderNumber} is closed. This is a new order.',
+      );
+    }
+  }
+
+  /// Opens an order that is settled, and frees checkout for the next one.
+  void _viewOrder(String orderId) {
+    ref.read(checkoutControllerProvider.notifier).completed();
+    context.go(Routes.orderConfirmationOf(orderId));
+  }
+
   Future<void> _placeOrder() async {
     final ShippingAddressFormState? form = _formKey.currentState;
     final ShippingAddress? address = form?.read();
     if (address == null) {
+      final BuildContext? page = _formKey.currentContext;
+      if (page != null &&
+          ((form?.isMissingBranch ?? false) ||
+              (form?.isMissingStation ?? false))) {
+        // The card to press sits just above the form.
+        showOnPage(page, alignment: 0.6);
+      }
       if (form?.isMissingBranch ?? false) {
         _snack('Choose the branch you want to collect from.');
       } else if (form?.isMissingStation ?? false) {
@@ -389,6 +433,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
             onRecheck: () =>
                 ref.read(paymentControllerProvider.notifier).recheck(),
             onStartOver: () => _confirmStartOver(checkout.order!),
+            onViewOrder: () => _viewOrder(checkout.order!.id),
             onSimulate:
                 (ref.watch(paymentsConfigProvider).value?.isMock ?? false)
                 ? (bool success) => ref
@@ -411,7 +456,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                         'Your bag is empty. Add a frame you like and come '
                         'back here to finish.',
                     action: FilledButton(
-                      onPressed: () => context.go(Routes.shop),
+                      onPressed: () =>
+                          context.go(shopLocation(everything: true)),
                       child: const Text('Browse frames'),
                     ),
                   )
@@ -550,7 +596,7 @@ class _FormStage extends ConsumerWidget {
     final bool enabled = !checkout.placing;
 
     int entrance = 0;
-    return ListView(
+    return FormListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         0,
@@ -920,6 +966,7 @@ class _PaymentStage extends StatelessWidget {
     required this.onStartPesapal,
     required this.onRecheck,
     required this.onStartOver,
+    required this.onViewOrder,
     this.onSimulate,
   });
 
@@ -933,6 +980,7 @@ class _PaymentStage extends StatelessWidget {
   final VoidCallback onStartPesapal;
   final VoidCallback onRecheck;
   final VoidCallback onStartOver;
+  final VoidCallback onViewOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -953,14 +1001,14 @@ class _PaymentStage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           FilledButton(
-            onPressed: () => context.go(Routes.orderConfirmationOf(order.id)),
+            onPressed: onViewOrder,
             child: const Text('View your order'),
           ),
         ],
       );
     }
 
-    return ListView(
+    return FormListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
         if (checkout.notice != null) ...<Widget>[
@@ -1032,7 +1080,12 @@ class _Banner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, color: tone, size: 20),
+          FirstLineIcon(
+            icon,
+            size: 20,
+            style: theme.textTheme.bodyMedium,
+            color: tone,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(message, style: theme.textTheme.bodyMedium)),
           ?action,

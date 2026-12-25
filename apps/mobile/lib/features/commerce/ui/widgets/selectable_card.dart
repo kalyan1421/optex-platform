@@ -172,19 +172,23 @@ class StepHeading extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$number',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onPrimary,
-                fontWeight: FontWeight.w700,
+          FirstLine(
+            style: theme.textTheme.titleMedium,
+            extent: 24,
+            child: Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$number',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

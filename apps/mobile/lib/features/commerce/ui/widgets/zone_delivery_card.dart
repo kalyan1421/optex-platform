@@ -49,67 +49,69 @@ class ZoneDeliveryCard extends StatelessWidget {
       sameDay: sameDay && sameDayOffered,
     );
 
-    return Container(
+    // A Material, so the switch row's press ripple shows on it.
+    return Material(
       key: const Key('zone-delivery-card'),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  isStation
-                      ? 'Pickup station${zone == null ? '' : ' · ${zone.name}'}'
-                      : 'Delivery${zone == null ? '' : ' · ${zone.name}'}',
-                  style: theme.textTheme.bodyMedium,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    isStation
+                        ? 'Pickup station${zone == null ? '' : ' · ${zone.name}'}'
+                        : 'Delivery${zone == null ? '' : ' · ${zone.name}'}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
                 ),
-              ),
+                Text(
+                  fee == null
+                      ? 'Choose a station'
+                      : fee == 0
+                      ? 'Free'
+                      : formatKes(fee),
+                  key: const Key('zone-delivery-fee'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            if (zone?.freeFromKes != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.xs),
               Text(
-                fee == null
-                    ? 'Choose a station'
-                    : fee == 0
-                    ? 'Free'
-                    : formatKes(fee),
-                key: const Key('zone-delivery-fee'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                'Free from ${formatKes(zone!.freeFromKes!)}'
+                '${sameDayOffered ? ' (same-day fee still applies)' : ''}.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (sameDayOffered) ...<Widget>[
+              const SizedBox(height: AppSpacing.xs),
+              SwitchListTile(
+                key: const Key('checkout-same-day'),
+                contentPadding: EdgeInsets.zero,
+                value: sameDay,
+                onChanged: onSameDayChanged,
+                title: const Text('Same-day delivery'),
+                subtitle: Text(
+                  <String>[
+                    if ((zone!.sameDayFeeKes ?? 0) > 0)
+                      '+${formatKes(zone.sameDayFeeKes!)}',
+                    if (zone.sameDayCutoff != null)
+                      'order before ${zone.sameDayCutoff} (Nairobi time)',
+                  ].join(' · '),
                 ),
               ),
             ],
-          ),
-          if (zone?.freeFromKes != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Free from ${formatKes(zone!.freeFromKes!)}'
-              '${sameDayOffered ? ' (same-day fee still applies)' : ''}.',
-              style: theme.textTheme.bodySmall,
-            ),
           ],
-          if (sameDayOffered) ...<Widget>[
-            const SizedBox(height: AppSpacing.xs),
-            SwitchListTile(
-              key: const Key('checkout-same-day'),
-              contentPadding: EdgeInsets.zero,
-              value: sameDay,
-              onChanged: onSameDayChanged,
-              title: const Text('Same-day delivery'),
-              subtitle: Text(
-                <String>[
-                  if ((zone!.sameDayFeeKes ?? 0) > 0)
-                    '+${formatKes(zone.sameDayFeeKes!)}',
-                  if (zone.sameDayCutoff != null)
-                    'order before ${zone.sameDayCutoff} (Nairobi time)',
-                ].join(' · '),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

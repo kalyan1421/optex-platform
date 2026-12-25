@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -44,7 +45,7 @@ class CompareScreen extends ConsumerWidget {
                   'Tap the compare icon on up to $kMaxCompare frames to see '
                   'them side by side.',
               action: FilledButton(
-                onPressed: () => context.go(Routes.shop),
+                onPressed: () => context.go(shopLocation(everything: true)),
                 child: const Text('Browse frames'),
               ),
             )
@@ -58,7 +59,6 @@ class _CompareTable extends StatelessWidget {
 
   final List<CompareItem> items;
 
-  static const double _labelWidth = 84;
   static const double _minColumnWidth = 120;
   static const double _maxColumnWidth = 220;
 
@@ -79,8 +79,10 @@ class _CompareTable extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        // Room for the longest label, "Material", at the phone's text size.
+        final double labelWidth = 24 + 60 * textGrowth(context);
         final double available =
-            constraints.maxWidth - _labelWidth - AppSpacing.md * 2;
+            constraints.maxWidth - labelWidth - AppSpacing.md * 2;
         final double columnWidth = (available / items.length).clamp(
           _minColumnWidth,
           _maxColumnWidth,
@@ -93,7 +95,7 @@ class _CompareTable extends StatelessWidget {
         );
 
         Widget label(String text) => Container(
-          width: _labelWidth,
+          width: labelWidth,
           padding: const EdgeInsets.all(AppSpacing.sm),
           child: Text(
             text,
@@ -106,98 +108,107 @@ class _CompareTable extends StatelessWidget {
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                // A card per frame: photo, name, remove.
-                Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const SizedBox(width: _labelWidth),
-                    for (int i = 0; i < items.length; i++)
-                      cell(
-                        FadeSlideIn(
-                          index: i,
-                          child: _Header(item: items[i]),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: Column(
+                    // A card per frame: photo, name, remove.
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        for (int r = 0; r < rows.length; r++)
-                          ColoredBox(
-                            color: r.isEven
-                                ? theme.colorScheme.surfaceContainerLow
-                                : theme.colorScheme.surface,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                label(rows[r].$1),
-                                for (final CompareItem item in items)
-                                  cell(
-                                    Text(
-                                      rows[r].$2(item),
-                                      style: _valueStyle(
-                                        theme,
-                                        rows[r].$1,
-                                        item,
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                        SizedBox(width: labelWidth),
+                        for (int i = 0; i < items.length; i++)
+                          cell(
+                            FadeSlideIn(
+                              index: i,
+                              child: _Header(item: items[i]),
                             ),
                           ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: <Widget>[
-                    const SizedBox(width: _labelWidth),
-                    for (final CompareItem item in items)
-                      cell(
-                        FilledButton.tonal(
-                          onPressed: () =>
-                              context.push(Routes.productOf(item.slug)),
-                          child: const Text('View'),
+                    const SizedBox(height: AppSpacing.sm),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: theme.dividerColor),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            for (int r = 0; r < rows.length; r++)
+                              ColoredBox(
+                                color: r.isEven
+                                    ? theme.colorScheme.surfaceContainerLow
+                                    : theme.colorScheme.surface,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    label(rows[r].$1),
+                                    for (final CompareItem item in items)
+                                      cell(
+                                        Text(
+                                          rows[r].$2(item),
+                                          style: _valueStyle(
+                                            theme,
+                                            rows[r].$1,
+                                            item,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: <Widget>[
+                        SizedBox(width: labelWidth),
+                        for (final CompareItem item in items)
+                          cell(
+                            FilledButton.tonal(
+                              onPressed: () =>
+                                  context.push(Routes.productOf(item.slug)),
+                              child: const Text('View'),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      AppIcons.info,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              // Outside the sideways scroll, so it wraps to the screen.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  FirstLineIcon(
+                    AppIcons.info,
+                    size: 16,
+                    style: theme.textTheme.bodySmall,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
                       'Prices and stock as when you added each frame. '
                       'Open a frame for the latest.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },

@@ -32,8 +32,28 @@ final Provider<bool> lensSignedInProvider = Provider<bool>(
 /// Empty when signed out.
 final FutureProvider<List<SavedPrescriptionRef>> lensPrescriptionsProvider =
     FutureProvider<List<SavedPrescriptionRef>>((Ref ref) async {
+      // One customer's prescriptions must never be offered to the next.
+      ref.watch(customerIdProvider);
       if (!ref.watch(lensSignedInProvider)) {
         return const <SavedPrescriptionRef>[];
       }
       return ref.watch(lensPowerRepositoryProvider).savedPrescriptions();
     });
+
+/// The prescription the customer chose with "Use this prescription", for the
+/// next pair of lenses they pick. Forgotten once used, and when somebody else
+/// signs in.
+final NotifierProvider<ChosenPrescription, String?> chosenPrescriptionProvider =
+    NotifierProvider<ChosenPrescription, String?>(ChosenPrescription.new);
+
+class ChosenPrescription extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(customerIdProvider);
+    return null;
+  }
+
+  void choose(String id) => state = id;
+
+  void clear() => state = null;
+}

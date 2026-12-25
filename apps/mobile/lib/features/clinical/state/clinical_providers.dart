@@ -45,6 +45,7 @@ final Provider<ScanPicker> scanPickerProvider = Provider<ScanPicker>(
 /// Cached for the session — it is read by both the booking wizard and the
 /// intake form, and re-fetching it on every step would be pointless traffic.
 final FutureProvider<ContactProfile> contactProfileProvider =
-    FutureProvider<ContactProfile>(
-      (Ref ref) => ref.watch(contactProfileRepositoryProvider).load(),
-    );
+    FutureProvider<ContactProfile>((Ref ref) async {
+      loadForCustomer(ref);
+      return ref.watch(contactProfileRepositoryProvider).load();
+    });

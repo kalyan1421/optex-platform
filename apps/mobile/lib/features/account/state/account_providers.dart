@@ -20,7 +20,10 @@ class ProfileController extends AsyncNotifier<MeProfile> {
   AccountRepository get _repo => ref.read(accountRepositoryProvider);
 
   @override
-  Future<MeProfile> build() => _repo.getProfile();
+  Future<MeProfile> build() async {
+    loadForCustomer(ref);
+    return _repo.getProfile();
+  }
 
   Future<void> refresh() async {
     state = const AsyncValue<MeProfile>.loading();
@@ -57,7 +60,10 @@ class AddressesController extends AsyncNotifier<List<Address>> {
   AccountRepository get _repo => ref.read(accountRepositoryProvider);
 
   @override
-  Future<List<Address>> build() => _repo.listAddresses();
+  Future<List<Address>> build() async {
+    loadForCustomer(ref);
+    return _repo.listAddresses();
+  }
 
   Future<void> refresh() async {
     state = const AsyncValue<List<Address>>.loading();
@@ -67,8 +73,15 @@ class AddressesController extends AsyncNotifier<List<Address>> {
   /// Reloads from the server rather than splicing the response into the local
   /// list. Setting a default mutates a *second* row (the old default), so a
   /// local patch would leave two addresses marked default on screen.
+  ///
+  /// Never throws. The change itself went through, so a list that could not be
+  /// read again must not be reported as an address that was not saved; the
+  /// screen shows the list's own error and a retry.
   Future<void> _reload() async {
-    state = AsyncValue<List<Address>>.data(await _repo.listAddresses());
+    final AsyncValue<List<Address>> next = await AsyncValue.guard(
+      _repo.listAddresses,
+    );
+    if (ref.mounted) state = next;
   }
 
   Future<void> create(AddressInput input) async {

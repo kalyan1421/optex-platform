@@ -253,7 +253,12 @@ class InlineNotice extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(icon ?? AppIcons.info, size: 18, color: colour),
+              FirstLineIcon(
+                icon ?? AppIcons.info,
+                size: 18,
+                style: theme.textTheme.bodySmall,
+                color: colour,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(message, style: theme.textTheme.bodySmall)),
             ],
@@ -290,11 +295,17 @@ class DetailRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+            FirstLineIcon(
+              icon!,
+              size: 16,
+              style: theme.textTheme.bodySmall,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: AppSpacing.sm),
           ],
           SizedBox(
-            width: 100,
+            // Room for "Optometrist" and a gap at any text size.
+            width: 36 + 64 * textGrowth(context),
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(

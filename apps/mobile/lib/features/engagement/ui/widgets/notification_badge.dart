@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/providers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../state/notifications_providers.dart';
@@ -20,7 +21,7 @@ class NotificationBell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final int count = ref.watch(unreadCountProvider).value ?? 0;
+    final int count = ref.watch(unreadCountProvider).ownValue ?? 0;
 
     return IconButton(
       tooltip: count > 0 ? '$count unread notifications' : 'Notifications',

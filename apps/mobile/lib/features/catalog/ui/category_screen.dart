@@ -68,7 +68,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.shop),
-        title: Text(category.value?.name ?? widget.slug),
+        title: FitTitle(category.value?.name ?? widget.slug),
         actions: const <Widget>[
           CompareTrayButton(),
           HeaderActions(showSearch: true),

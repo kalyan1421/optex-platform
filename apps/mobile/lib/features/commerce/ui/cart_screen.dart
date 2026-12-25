@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
@@ -72,7 +73,7 @@ class CartScreen extends ConsumerWidget {
                     'check out.',
                 action: FilledButton.icon(
                   key: const Key('bag-browse-frames'),
-                  onPressed: () => context.go(Routes.shop),
+                  onPressed: () => context.go(shopLocation(everything: true)),
                   icon: const Icon(AppIcons.eyeglasses),
                   label: const Text('Browse frames'),
                 ),
@@ -185,7 +186,8 @@ class _BagBodyState extends ConsumerState<_BagBody> {
   Future<void> _moveToWishlist(CartLine line) async {
     try {
       await ref.read(wishlistProvider.notifier).add(line.productId);
-    } on ApiException catch (e) {
+    } catch (error, stack) {
+      final ApiException e = ApiException.from(error, stack);
       if (!mounted) return;
       _snack(
         '${customerErrorCopy(e)} ${line.product.name} is still in your bag.',
@@ -475,6 +477,7 @@ class _BagActionBar extends ConsumerWidget {
             ? null
             : () => showDeliveryChoiceSheet(context),
       ),
+      secondaryIsButton: false,
       secondary: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

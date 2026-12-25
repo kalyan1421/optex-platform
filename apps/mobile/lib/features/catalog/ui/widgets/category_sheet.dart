@@ -112,13 +112,15 @@ class _CategorySheetBody extends ConsumerWidget {
           ],
           if (data.shapes.isNotEmpty) ...<Widget>[
             heading(CatalogStrings.sheetShape),
-            GridView.count(
-              crossAxisCount: 3,
+            GridView(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: AppSpacing.sm,
+                crossAxisSpacing: AppSpacing.sm,
+                mainAxisExtent: textBoxHeight(context, fixed: 76, text: 24),
+              ),
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: AppSpacing.sm,
-              crossAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 1.1,
               children: <Widget>[
                 for (final String s in data.shapes)
                   _ShapeTile(

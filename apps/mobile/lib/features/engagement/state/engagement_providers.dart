@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../data/notifications_repository.dart';
 import '../data/offline_cache.dart';
 import '../data/push_registrar.dart';
 import '../data/push_service.dart';
+import 'notifications_providers.dart';
 
 /// Shared wiring for the engagement slice.
 ///
@@ -77,6 +79,13 @@ final Provider<PushService> pushServiceProvider = Provider<PushService>((
     registrar: ref.watch(pushRegistrarProvider),
     preferences: ref.watch(notificationPreferencesProvider),
     onDeepLink: ref.watch(pushDeepLinkHandlerProvider),
+    // The badge and the list agree with the message that just arrived.
+    onReceived: () {
+      unawaited(ref.read(unreadCountProvider.notifier).reload());
+      if (ref.exists(notificationsFeedProvider)) {
+        unawaited(ref.read(notificationsFeedProvider.notifier).freshen());
+      }
+    },
   );
   ref.onDispose(service.dispose);
   return service;

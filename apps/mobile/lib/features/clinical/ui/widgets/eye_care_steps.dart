@@ -266,11 +266,6 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
   /// One controller per cell, keyed `<eye>.<column>`.
   late final Map<String, TextEditingController> _cells;
 
-  /// Cells whose text is present but unreadable as a number. Tracked
-  /// separately from the draft because an unparseable value has no home in a
-  /// typed model — and silently dropping it would be worse than saying so.
-  final Set<String> _unparseable = <String>{};
-
   static const List<String> _columns = <String>[
     'sphere',
     'cylinder',
@@ -345,12 +340,9 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
       pd: decimal('pd', decimals: 1),
     );
 
-    setState(() {
-      _unparseable
-        ..removeWhere((String key) => key.startsWith('$eye.'))
-        ..addAll(bad);
-    });
-
+    // Kept beside the draft, which has no place for text that is not a
+    // number: dropping it without a word would be worse than saying so.
+    controller.setUnreadable(eye, bad);
     controller.update(
       (EyeRecordDraft d) => eye == 'od'
           ? d.copyWith(rightEye: reading)
@@ -379,7 +371,7 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
           eye: 'od',
           cells: _cells,
           errors: errors,
-          unparseable: _unparseable,
+          unparseable: widget.state.unreadable,
           onChanged: () => _emit('od'),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -388,7 +380,7 @@ class _PrescriptionStepState extends ConsumerState<PrescriptionStep> {
           eye: 'os',
           cells: _cells,
           errors: errors,
-          unparseable: _unparseable,
+          unparseable: widget.state.unreadable,
           onChanged: () => _emit('os'),
         ),
         const SizedBox(height: AppSpacing.md),

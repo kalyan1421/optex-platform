@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -100,7 +103,7 @@ class _OrderConfirmationScreenState
           data: (Order order) => StickyActionBar(
             secondary: OutlinedButton(
               key: const Key('confirmation-keep-shopping'),
-              onPressed: () => context.go(Routes.shop),
+              onPressed: () => context.go(shopLocation(everything: true)),
               child: const Text('Keep shopping'),
             ),
             primary: FilledButton(
@@ -556,12 +559,15 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    // The 32-point dot and the first line of the title share one centre.
+    final double line = lineHeightOf(context, theme.textTheme.titleSmall);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Column(
             children: <Widget>[
+              SizedBox(height: math.max(0, (line - 32) / 2)),
               Container(
                 width: 32,
                 height: 32,
@@ -585,7 +591,7 @@ class _Step extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                top: AppSpacing.xs,
+                top: math.max(0, (32 - line) / 2),
                 bottom: last ? 0 : AppSpacing.md,
               ),
               child: Column(
