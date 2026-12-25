@@ -132,9 +132,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final Widget content;
     if (data != null) {
       content = _buildList(data);
-    } else if (feed.hasError) {
+    } else if (feed.ownError != null) {
       content = AppErrorView(
-        error: feed.error!,
+        error: feed.ownError!,
         onRetry: () => ref.read(notificationsFeedProvider.notifier).refresh(),
       );
     } else {

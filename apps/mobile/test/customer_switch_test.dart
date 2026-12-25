@@ -196,6 +196,8 @@ void main() {
     }
   }
 
+  const String signInFirst = 'Please sign in to see this.';
+
   for (final _Server mode in <_Server>[_Server.slow, _Server.down]) {
     group('Ben signs in and the server is ${mode.name}:', () {
       testWidgets('no order of Ann\'s', (WidgetTester tester) async {
@@ -209,14 +211,18 @@ void main() {
         auth().signOut();
         await frames(tester);
         expect(find.textContaining('OPX-ann'), findsNothing);
+        expect(find.text(signInFirst), findsOneWidget);
         backend
           ..customer = 'ben'
           ..mode = mode;
         auth().signIn('ben');
         await tester.pump();
         expect(find.textContaining('OPX-ann'), findsNothing);
+        // Nor may it go on telling him to sign in.
+        expect(find.text(signInFirst), findsNothing);
         await frames(tester);
         expect(find.textContaining('OPX-ann'), findsNothing);
+        expect(find.text(signInFirst), findsNothing);
 
         backend.mode = _Server.answers;
         container.invalidate(ordersFeedProvider);

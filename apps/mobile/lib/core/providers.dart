@@ -331,6 +331,10 @@ extension OwnValue<T> on AsyncValue<T> {
   /// prescriptions. There is no telling those apart from a failed refresh of
   /// this customer's own, so a page shows the error and its "Try again".
   T? get ownValue => isReloading || hasError ? null : value;
+
+  /// The error, unless it is being loaded again for another customer. Riverpod
+  /// keeps that too: someone who has just signed in was told to sign in.
+  Object? get ownError => isReloading ? null : error;
 }
 
 /// Goes up when whatever the last customer left behind must go: pages left open

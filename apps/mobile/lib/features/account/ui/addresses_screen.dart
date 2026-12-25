@@ -67,9 +67,9 @@ class AddressesScreen extends ConsumerWidget {
           },
         ),
       );
-    } else if (addresses.hasError) {
+    } else if (addresses.ownError != null) {
       body = AppErrorView(
-        error: addresses.error!,
+        error: addresses.ownError!,
         onRetry: () => ref.read(addressesProvider.notifier).refresh(),
       );
     } else {

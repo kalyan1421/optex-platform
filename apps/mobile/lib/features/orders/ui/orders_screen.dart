@@ -83,9 +83,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       );
     } else if (data != null) {
       body = _OrdersList(feed: data, controller: _scroll);
-    } else if (feed.error != null) {
+    } else if (feed.ownError != null) {
       body = _Pullable(
-        child: AppErrorView(error: feed.error!, onRetry: _refresh),
+        child: AppErrorView(error: feed.ownError!, onRetry: _refresh),
       );
     } else {
       body = const OrdersSkeleton();

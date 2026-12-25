@@ -54,9 +54,9 @@ class WishlistScreen extends ConsumerWidget {
         onRefresh: () => ref.read(wishlistProvider.notifier).refresh(),
         child: _Grid(items: items),
       );
-    } else if (wishlist.hasError) {
+    } else if (wishlist.ownError != null) {
       body = AppErrorView(
-        error: wishlist.error!,
+        error: wishlist.ownError!,
         onRetry: () => ref.read(wishlistProvider.notifier).refresh(),
       );
     } else {
