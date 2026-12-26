@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/product/ProductCard';
 import {
   useProductFacets,
@@ -17,6 +18,26 @@ const PAGE_SIZE = 12;
 const FACET_KEYS = ['category', 'brand', 'shape', 'gender', 'material', 'price'];
 const SORT_VALUES = ['featured', 'price-asc', 'price-desc', 'name-asc'];
 
+/** The address as it is now, written the way `useSearchParams` writes it. */
+const addressQuery = () => new URLSearchParams(window.location.search).toString();
+
+const keyOf = (selection) => FACET_KEYS.map((k) => selection[k] || 'All').join('|');
+
+/**
+ * Tells the grid what the address says, at first and whenever a link changes it:
+ * "Shop" in the header, pressed on a filtered shop, must clear the filters.
+ * On its own because `useSearchParams` takes everything inside its Suspense
+ * boundary out of the server-rendered page, and the grid has to stay in it.
+ */
+function WatchQuery({ onQuery }) {
+  const query = useSearchParams().toString();
+  useEffect(() => {
+    onQuery(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+  return null;
+}
+
 /**
  * The interactive half of /shop: facets, sort, pagination and add-to-cart.
  *
@@ -30,44 +51,40 @@ const SORT_VALUES = ['featured', 'price-asc', 'price-desc', 'name-asc'];
  */
 export default function ShopBrowser({ products, categories }) {
   const [sortBy, setSortBy] = useState('featured');
-  const [page, setPage] = useState(1);
+  // A page number belongs to the filters it was chosen under: page 4 of the
+  // whole catalogue is usually past the end of a filtered one.
+  const [paging, setPaging] = useState({ page: 1, key: keyOf({}) });
+  const topRef = useRef(null);
 
   const { filtered, activeFilters, clearFilters, selection, applySelection, sidebarProps } =
     useProductFacets(products, categories);
 
+  const selectionKey = keyOf(selection);
+  const page = paging.key === selectionKey ? paging.page : 1;
+
+  function goToPage(n) {
+    setPaging({ page: n, key: selectionKey });
+    topRef.current?.scrollIntoView({ block: 'start' });
+  }
+
   // ── URL sync ──────────────────────────────────────────────────────────────
   // Filters, sort and page live in the query string so a filtered view can be
-  // shared, bookmarked, and survives Back from a product page. Read once after
-  // mount rather than through `useSearchParams`: that hook would force a
-  // Suspense bail-out and drop the server-rendered grid from this static page.
+  // shared, bookmarked, and survives Back from a product page.
   const [urlReady, setUrlReady] = useState(false);
-  useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const fromUrl = {};
-    for (const key of FACET_KEYS) {
-      const value = sp.get(key);
-      if (value) fromUrl[key] = value;
-    }
+  const ownQuery = useRef(null);
+  function readQuery(query) {
+    // Written by the effect below, or already out of date.
+    if (query === ownQuery.current || query !== addressQuery()) return;
+    ownQuery.current = query;
+    const sp = new URLSearchParams(query);
+    const fromUrl = Object.fromEntries(FACET_KEYS.map((key) => [key, sp.get(key)]));
     applySelection(fromUrl);
     const sort = sp.get('sort');
-    if (sort && SORT_VALUES.includes(sort)) setSortBy(sort);
+    setSortBy(SORT_VALUES.includes(sort) ? sort : 'featured');
     const urlPage = Number.parseInt(sp.get('page') ?? '', 10);
-    if (Number.isFinite(urlPage) && urlPage > 1) setPage(urlPage);
+    setPaging({ page: urlPage > 1 ? urlPage : 1, key: keyOf(fromUrl) });
     setUrlReady(true);
-    // Mount-only by design: afterwards the state is the source of truth.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Any filter change invalidates the current page — page 4 of an unfiltered
-  // catalogue is usually past the end of a filtered one. Skips the change the
-  // URL itself just applied, so `?page=3` survives a reload.
-  const selectionKey = FACET_KEYS.map((k) => selection[k]).join('|');
-  const lastSelectionRef = useRef(null);
-  useEffect(() => {
-    if (!urlReady) return;
-    if (lastSelectionRef.current !== null && lastSelectionRef.current !== selectionKey) setPage(1);
-    lastSelectionRef.current = selectionKey;
-  }, [selectionKey, urlReady]);
+  }
 
   useEffect(() => {
     if (!urlReady) return;
@@ -80,11 +97,12 @@ export default function ShopBrowser({ products, categories }) {
     else sp.delete('sort');
     if (page > 1) sp.set('page', String(page));
     else sp.delete('page');
-    const qs = sp.toString();
-    const next = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) {
-      window.history.replaceState(window.history.state, '', next);
-    }
+    const query = sp.toString();
+    if (query === addressQuery()) return;
+    ownQuery.current = query;
+    // `null`, not the current state: that one tells Next to ignore the change,
+    // and a link back to the plain page would then not count as one.
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
     // `selection` is represented by `selectionKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectionKey, sortBy, page, urlReady]);
@@ -92,13 +110,15 @@ export default function ShopBrowser({ products, categories }) {
   const visible = sortProducts(filtered, sortBy);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  // Clamp rather than trust `page`: the reset effect runs after render, so for
-  // one frame `page` can still point past the end of a newly filtered list.
+  // Clamp rather than trust `page`: an old link can ask for one past the end.
   const safePage = Math.min(page, pageCount);
   const pageItems = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="mx-auto mb-12 w-full max-w-[1240px] px-6 xl:mb-[100px] xl:mt-[40px] xl:px-[16px]">
+      <Suspense fallback={null}>
+        <WatchQuery onQuery={readQuery} />
+      </Suspense>
       <div className="flex flex-col xl:flex-row xl:items-start xl:gap-[40px]">
         <ProductFilterSidebar {...sidebarProps} />
 
@@ -107,7 +127,10 @@ export default function ShopBrowser({ products, categories }) {
           {/* Top Header */}
           {/* Wraps on a phone: the count and the sort menu do not fit on one
               375px row, and the menu used to run off the right edge. */}
-          <div className="flex flex-wrap items-center justify-between gap-3 xl:h-[36px] xl:w-[918px]">
+          <div
+            ref={topRef}
+            className="flex scroll-mt-28 flex-wrap items-center justify-between gap-3 xl:h-[36px] xl:w-[918px]"
+          >
             <span
               className="flex items-center whitespace-nowrap text-[#717182] xl:h-[24px]"
               style={{
@@ -130,7 +153,9 @@ export default function ShopBrowser({ products, categories }) {
           {visible.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center xl:w-[918px]">
               <h2 className="font-poppins mb-[8px] text-[22px] font-semibold text-[#0A0A0A]">
-                No frames match these filters
+                {products.length === 0
+                  ? 'No frames to show at the moment'
+                  : 'No frames match these filters'}
               </h2>
               <p className="font-inter mb-[24px] max-w-[420px] text-[16px] text-[#717182]">
                 {products.length === 0
@@ -163,7 +188,7 @@ export default function ShopBrowser({ products, categories }) {
             ))}
           </div>
 
-          <Pagination page={safePage} pageCount={pageCount} onChange={setPage} />
+          <Pagination page={safePage} pageCount={pageCount} onChange={goToPage} />
         </section>
       </div>
     </div>

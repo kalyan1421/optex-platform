@@ -1,14 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
+import { kes } from '@/lib/money';
 
 /**
  * Features / Specifications / Shipping tab switcher. The only reason this is
  * a client component at all is the tab state itself — the content of every
  * panel is static, server-fetched `product` data.
  */
-export default function ProductTabs({ product }) {
+export default function ProductTabs({ product, delivery }) {
   const [activeTab, setActiveTab] = useState('Features');
+  // Only what the product row says. "Anti-reflective coating" used to be listed
+  // on every frame, although it is a lens extra the customer pays for.
+  const features = [
+    product.frame_material && `${product.frame_material} construction`,
+    product.frame_shape && `${product.frame_shape} frame shape`,
+  ].filter(Boolean);
 
   return (
     <div className="mx-auto mb-[60px] w-full max-w-[1240px]">
@@ -47,29 +54,22 @@ export default function ProductTabs({ product }) {
         >
           <div className="flex flex-col gap-[16px] py-[8px] md:w-[469.6px]">
             <ul className="flex flex-col gap-[16px]">
-              {[
-                product.frame_material && `${product.frame_material} construction`,
-                product.frame_shape && `${product.frame_shape} frame shape`,
-                'Anti-reflective coating',
-                'Lightweight design',
-              ]
-                .filter(Boolean)
-                .map((feat, i) => (
-                  <li key={i} className="flex items-center">
-                    <span className="mr-[12px] h-[8px] w-[8px] flex-shrink-0 rounded-[26843500px] bg-[#E53935]"></span>
-                    <span
-                      className="text-[#4A4A4A]"
-                      style={{
-                        fontFamily: 'var(--font-montserrat), sans-serif',
-                        fontSize: '16px',
-                        lineHeight: '24px',
-                        fontWeight: 400,
-                      }}
-                    >
-                      {feat}
-                    </span>
-                  </li>
-                ))}
+              {features.map((feat, i) => (
+                <li key={i} className="flex items-center">
+                  <span className="mr-[12px] h-[8px] w-[8px] flex-shrink-0 rounded-[26843500px] bg-[#E53935]"></span>
+                  <span
+                    className="text-[#4A4A4A]"
+                    style={{
+                      fontFamily: 'var(--font-montserrat), sans-serif',
+                      fontSize: '16px',
+                      lineHeight: '24px',
+                      fontWeight: 400,
+                    }}
+                  >
+                    {feat}
+                  </span>
+                </li>
+              ))}
             </ul>
           </div>
           <div className="md:ml-[40px] md:w-[469.6px]">
@@ -144,8 +144,15 @@ export default function ProductTabs({ product }) {
           }}
         >
           <p>
-            Delivery within Nairobi: 1-2 business days. Other counties: 3-5 business days. Delivery
-            is a flat KES 300 per order; collecting from a branch is free.
+            Delivery within Nairobi: 1-2 business days. Other counties: 3-5 business days.{' '}
+            {delivery.flatFeeKes > 0
+              ? `Delivery costs ${kes(delivery.flatFeeKes)} per order`
+              : 'Delivery is free'}
+            {delivery.flatFeeKes > 0 && delivery.freeOverKes
+              ? `, and is free when you spend ${kes(delivery.freeOverKes)} or more`
+              : ''}
+            .{delivery.pickupInStore ? ' Collecting from a branch is free.' : ''} Checkout shows the
+            exact fee for your address.
           </p>
         </div>
       )}

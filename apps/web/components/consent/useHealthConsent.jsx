@@ -2,6 +2,7 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { customerErrorMessage } from '@/lib/errors';
 
 /**
  * Health-data consent gate (R5 clinic follow-ups, migration 0084).
@@ -73,7 +74,7 @@ export function useHealthConsent() {
           setError('Could not load the updated consent text. Please try again.');
         }
       } else {
-        setError(err?.message || 'Could not save your consent. Please try again.');
+        setError(customerErrorMessage(err, 'Could not save your consent. Please try again.'));
       }
     } finally {
       setSaving(false);

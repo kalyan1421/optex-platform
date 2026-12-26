@@ -13,6 +13,8 @@
 
 import { createApiClient } from '@optex/api-client';
 import { createBrowserSupabase } from '@optex/db/browser';
+import { signOutHere } from './auth-session';
+import { signInPath } from './same-site-path';
 
 const baseUrl =
   typeof window !== 'undefined'
@@ -30,6 +32,9 @@ const baseUrl =
 // login instead. Guarded so a burst of parallel requests only does it once.
 let handlingExpiredSession = false;
 
+/** Pages that are no place to come back to after signing in. */
+const SIGNED_OUT_PAGES = ['/login', '/signup', '/forgot-password', '/reset-password'];
+
 export const api = createApiClient({
   baseUrl,
   getAccessToken: async () => {
@@ -39,11 +44,19 @@ export const api = createApiClient({
   },
   onUnauthorized: () => {
     if (typeof window === 'undefined' || handlingExpiredSession) return;
-    if (window.location.pathname.startsWith('/login')) return;
+    const { pathname, search } = window.location;
+    if (pathname.startsWith('/login')) return;
     handlingExpiredSession = true;
-    const supabase = createBrowserSupabase();
-    supabase.auth.signOut().finally(() => {
-      window.location.href = '/login?expired=1';
+    const login = signInPath(SIGNED_OUT_PAGES.includes(pathname) ? null : pathname + search);
+    signOutHere(createBrowserSupabase()).finally(() => {
+      window.location.href = `${login}${login.includes('?') ? '&' : '?'}expired=1`;
     });
   },
 });
+
+/**
+ * The same API without the customer's session, for checking a password. The
+ * API answers a wrong password with a 401, and `api` above takes a 401 on a
+ * signed-in call for a dead session: one typing mistake signed people out.
+ */
+export const guestApi = createApiClient({ baseUrl });

@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { api } from '@/lib/api';
 import { kes } from '@/lib/money';
+import { signInPath } from '@/lib/same-site-path';
 import { useAuth } from '@/context/AuthContext';
+import { Skeleton } from '@/components/ui/Skeleton';
 import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
 
 /**
@@ -19,8 +22,10 @@ import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
  * Reports upward through `onChange({ selection, view, valid, lensPriceKes })`:
  *   selection — the ids sent to `POST /cart/items` as `lens`
  *   view      — a priced copy in the API's `LensSelection` shape (guest cart)
- * Renders nothing (and reports `null`) when no options load, so the PDP
- * degrades to "frame as sold" exactly as before.
+ * and through `onStatus('loading' | 'failed' | 'ready')`. Only 'ready' with a
+ * `null` report means that no lenses are offered ("frame as sold", nothing is
+ * rendered). A failed load says so: it used to look the same, and customers who
+ * wanted lenses were sold a bare frame.
  */
 const FONT = { fontFamily: 'var(--font-montserrat), sans-serif' };
 
@@ -44,8 +49,11 @@ function optionPrice(priceKes) {
  * lenses" passes the line's current `lens` (API `LensSelection` shape). An
  * option that is no longer offered is simply not preselected.
  */
-export default function LensConfigurator({ onChange, initial = null }) {
+export default function LensConfigurator({ onChange, onStatus, initial = null }) {
   const { user } = useAuth();
+  const pathname = usePathname();
+  const [status, setStatus] = useState('loading');
+  const [loadRun, setLoadRun] = useState(0);
   const [options, setOptions] = useState([]);
   const [visionId, setVisionId] = useState('');
   const [coatingIds, setCoatingIds] = useState([]);
@@ -56,6 +64,7 @@ export default function LensConfigurator({ onChange, initial = null }) {
 
   useEffect(() => {
     let alive = true;
+    setStatus('loading');
     api.lenses
       .listOptions()
       .then((rows) => {
@@ -77,17 +86,25 @@ export default function LensConfigurator({ onChange, initial = null }) {
             setRxMode('later');
           }
         }
+        setStatus('ready');
       })
-      .catch(() => {
-        if (alive) setOptions([]);
+      .catch((err) => {
+        console.error('Lens options load error:', err);
+        if (alive) setStatus('failed');
       });
     return () => {
       alive = false;
     };
-    // Seeds from `initial` once, on mount; later prop changes must not reset
-    // what the customer has picked since.
+    // Seeds from `initial` when the options arrive; later prop changes must not
+    // reset what the customer has picked since.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadRun]);
+
+  useEffect(() => {
+    onStatus?.(status);
+    // onStatus is a stable setter in the parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   useEffect(() => {
     if (!user) {
@@ -155,6 +172,37 @@ export default function LensConfigurator({ onChange, initial = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vision, coatings, coatingIds, needsRx, rxMode, prescriptionId]);
 
+  if (status === 'loading') {
+    return (
+      <div key="loading" role="status" aria-label="Loading the lens choices" className="mb-[24px]">
+        <Skeleton className="mb-[14px] h-[24px] w-[200px]" />
+        <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-2">
+          <Skeleton className="h-[64px] rounded-[14px]" />
+          <Skeleton className="h-[64px] rounded-[14px]" />
+        </div>
+      </div>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <div
+        key="failed"
+        role="alert"
+        data-testid="lens-options-failed"
+        className="mb-[24px] rounded-[14px] border border-red-200 bg-red-50 p-[14px] text-[14px] text-red-700"
+        style={FONT}
+      >
+        <p className="m-0 mb-[10px]">We could not load the lens choices for this frame.</p>
+        <button
+          type="button"
+          onClick={() => setLoadRun((n) => n + 1)}
+          className="bg-brand-blue rounded-full px-5 py-2 text-[14px] font-semibold text-white"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (visions.length === 0) return null;
 
   function toggleCoating(id) {
@@ -167,7 +215,7 @@ export default function LensConfigurator({ onChange, initial = null }) {
     }`;
 
   return (
-    <section aria-labelledby="lens-config-title" className="mb-[24px]">
+    <section key="ready" aria-labelledby="lens-config-title" className="mb-[24px]">
       <h2
         id="lens-config-title"
         className="mb-[14px] text-[20px] font-bold text-[#1A1A2E]"
@@ -308,7 +356,7 @@ export default function LensConfigurator({ onChange, initial = null }) {
                     </span>
                   ) : (
                     <span className="mt-[6px] block text-[13px] text-[#464652]">
-                      <Link href="/login" className="text-brand-blue underline">
+                      <Link href={signInPath(pathname)} className="text-brand-blue underline">
                         Sign in
                       </Link>{' '}
                       to upload, or choose to send it later.

@@ -9,14 +9,18 @@ import {
   formatCountdown,
   isPayable,
   paymentErrorMessage,
+  paymentState,
   testPaymentUrl,
   useNow,
   usePaymentsConfig,
 } from '@/lib/payments';
+import { MPESA_NOT_SENT, mpesaPromptUnknown } from '@/lib/request-outcome';
+import BuyAgainButton from '@/components/orders/BuyAgainButton';
 
 /** How long the "check your phone" state waits for M-Pesa before giving up. */
 export const MPESA_WAIT_MS = 90_000;
 const POLL_MS = 3_000;
+const SLOW_POLL_MS = 15_000;
 
 const METHOD_LABELS = {
   mpesa: 'M-Pesa',
@@ -36,6 +40,7 @@ const METHOD_LABELS = {
  * @param {import('@optex/api-client').OrderDetail} props.order
  * @param {string|null} [props.initialReference] a CheckoutRequestID already pushed
  * @param {string} [props.initialError]
+ * @param {boolean} [props.initialUnsure] a prompt was asked for, and nobody can say if it went out
  * @param {(detail: import('@optex/api-client').OrderDetail) => void} [props.onPaid]
  * @param {(detail: import('@optex/api-client').OrderDetail) => void} [props.onOrderChange]
  */
@@ -43,6 +48,7 @@ export default function OrderPaymentPanel({
   order,
   initialReference = null,
   initialError = '',
+  initialUnsure = false,
   onPaid,
   onOrderChange,
 }) {
@@ -55,11 +61,13 @@ export default function OrderPaymentPanel({
     return n ? `0${n.slice(3)}` : raw;
   });
   const [phase, setPhase] = useState(
-    initialReference ? 'waiting' : initialError ? 'failed' : 'idle',
+    initialReference ? 'waiting' : initialUnsure ? 'unsure' : initialError ? 'failed' : 'idle',
   );
   const [reference, setReference] = useState(initialReference);
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkNote, setCheckNote] = useState('');
   const [waitStartedAt, setWaitStartedAt] = useState(() => (initialReference ? Date.now() : 0));
 
   const now = useNow(true);
@@ -71,34 +79,70 @@ export default function OrderPaymentPanel({
     if (onlineMethods.length && !onlineMethods.includes(method)) setMethod(onlineMethods[0]);
   }, [onlineMethods, method]);
 
+  // Read through a ref, so that a parent passing new functions on each render
+  // does not keep restarting the timers below.
+  const latest = useRef();
+  latest.current = { order, onPaid, onOrderChange };
+
   const refreshOrder = useCallback(async () => {
     try {
       const detail = await api.orders.get(order.id);
-      onOrderChange?.(detail);
+      latest.current.onOrderChange?.(detail);
       return detail;
     } catch {
       return null;
     }
-  }, [order.id, onOrderChange]);
+  }, [order.id]);
+
+  const settlePaid = useCallback((detail) => {
+    const { order: current, onPaid: paid } = latest.current;
+    setPhase('paid');
+    // The payment is confirmed even when the order could not be read again.
+    paid?.(
+      detail?.paymentStatus === 'paid' ? detail : { ...(detail ?? current), paymentStatus: 'paid' },
+    );
+  }, []);
+
+  /**
+   * Ask once. 'paid' and 'failed' are answers; 'open' means not paid so far;
+   * 'unreachable' means nobody could tell.
+   */
+  const checkPayment = useCallback(async () => {
+    if (reference) {
+      try {
+        const status = await api.payments.mpesaQuery({ checkoutRequestId: reference });
+        if (status.paid) return { result: 'paid', detail: await refreshOrder() };
+        if (status.status === 'failed') return { result: 'failed', reason: status.resultDesc };
+      } catch {
+        // The order below may still answer.
+      }
+    }
+    const detail = await refreshOrder();
+    if (!detail) return { result: 'unreachable' };
+    return { result: detail.paymentStatus === 'paid' ? 'paid' : 'open', detail };
+  }, [reference, refreshOrder]);
+
+  function showFailed(reason) {
+    setError(
+      reason
+        ? `M-Pesa payment was not completed: ${reason}.`
+        : 'M-Pesa payment was cancelled or failed.',
+    );
+    setPhase('failed');
+  }
 
   // ── M-Pesa wait: poll the STK status until paid, failed or timed out ──────
-  const pollingRef = useRef(false);
   useEffect(() => {
     if (phase !== 'waiting' || !reference) return undefined;
     let cancelled = false;
-    pollingRef.current = true;
 
     async function tick() {
       if (cancelled) return;
       if (Date.now() - waitStartedAt >= MPESA_WAIT_MS) {
         const detail = await refreshOrder();
         if (cancelled) return;
-        if (detail?.paymentStatus === 'paid') {
-          setPhase('paid');
-          onPaid?.(detail);
-        } else {
-          setPhase('timeout');
-        }
+        if (detail?.paymentStatus === 'paid') settlePaid(detail);
+        else setPhase('timeout');
         return;
       }
       try {
@@ -107,17 +151,11 @@ export default function OrderPaymentPanel({
         if (status.paid) {
           const detail = await refreshOrder();
           if (cancelled) return;
-          setPhase('paid');
-          if (detail) onPaid?.(detail);
+          settlePaid(detail);
           return;
         }
         if (status.status === 'failed') {
-          setError(
-            status.resultDesc
-              ? `M-Pesa payment was not completed: ${status.resultDesc}.`
-              : 'M-Pesa payment was cancelled or failed.',
-          );
-          setPhase('failed');
+          showFailed(status.resultDesc);
           void refreshOrder();
           return;
         }
@@ -130,12 +168,45 @@ export default function OrderPaymentPanel({
     let timer = setTimeout(tick, POLL_MS);
     return () => {
       cancelled = true;
-      pollingRef.current = false;
       clearTimeout(timer);
     };
-  }, [phase, reference, waitStartedAt, refreshOrder, onPaid]);
+  }, [phase, reference, waitStartedAt, refreshOrder, settlePaid]);
+
+  // ── After the wait: keep asking, slowly, while the page is open ───────────
+  // A PIN entered late, or a slow confirmation, still arrives; the page used to
+  // promise to update and had stopped asking.
+  const uncertain = phase === 'timeout' || phase === 'unsure';
+  useEffect(() => {
+    if (!uncertain) return undefined;
+    let cancelled = false;
+    let timer = setTimeout(tick, SLOW_POLL_MS);
+    async function tick() {
+      const { result, detail, reason } = await checkPayment();
+      if (cancelled) return;
+      if (result === 'paid') settlePaid(detail);
+      else if (result === 'failed') showFailed(reason);
+      else timer = setTimeout(tick, SLOW_POLL_MS);
+    }
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [uncertain, checkPayment, settlePaid]);
+
+  async function checkAgain() {
+    if (checking) return;
+    setChecking(true);
+    setCheckNote('');
+    const { result, detail, reason } = await checkPayment();
+    setChecking(false);
+    if (result === 'paid') settlePaid(detail);
+    else if (result === 'failed') showFailed(reason);
+    else if (result === 'open') setCheckNote('We checked just now. No payment has arrived yet.');
+    else setCheckNote('We could not check just now. Please try again in a moment.');
+  }
 
   async function sendMpesa() {
+    if (busy) return;
     const normalized = normalizeKenyanPhone(phone);
     if (!normalized) {
       setError(KENYAN_PHONE_HINT);
@@ -143,26 +214,34 @@ export default function OrderPaymentPanel({
     }
     setBusy(true);
     setError('');
+    setCheckNote('');
     try {
       const push = await api.payments.mpesaStkPush({ orderId: order.id, phone: normalized });
       setReference(push.checkoutRequestId);
       setWaitStartedAt(Date.now());
       setPhase('waiting');
     } catch (err) {
-      setError(paymentErrorMessage(err, 'Could not send the M-Pesa prompt. Please try again.'));
-      setPhase('failed');
-      if (err?.code === 'ORDER_NOT_PAYABLE') void refreshOrder();
+      if (mpesaPromptUnknown(err)) {
+        setPhase('unsure');
+      } else {
+        setError(paymentErrorMessage(err, MPESA_NOT_SENT));
+        setPhase('failed');
+        if (err?.code === 'ORDER_NOT_PAYABLE') void refreshOrder();
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function payWithPesapal() {
+    if (busy) return;
     setBusy(true);
     setError('');
+    let leaving = false;
     try {
       const init = await api.payments.pesapalInitiate({ orderId: order.id });
       if (init.redirectUrl) {
+        leaving = true;
         window.location.href = init.redirectUrl;
         return;
       }
@@ -171,11 +250,52 @@ export default function OrderPaymentPanel({
       setError(paymentErrorMessage(err, 'Could not start the Pesapal payment. Please try again.'));
       if (err?.code === 'ORDER_NOT_PAYABLE') void refreshOrder();
     } finally {
-      setBusy(false);
+      if (!leaving) setBusy(false);
     }
   }
 
+  // Back from Pesapal: the browser may show this page as it was left, with the
+  // button still busy.
+  useEffect(() => {
+    const onShow = (e) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
+  if (phase === 'paid') {
+    return (
+      <p
+        role="status"
+        className="rounded-2xl border border-green-200 bg-green-50 px-5 py-4 text-[14px] font-semibold text-green-800"
+        data-testid="payment-received"
+      >
+        Payment received. Thank you.{' '}
+        <Link href={`/order-confirmation/${order.id}`} className="underline">
+          View your order
+        </Link>
+      </p>
+    );
+  }
+
   if (!payable && phase !== 'waiting') {
+    if (paymentState(order, now) === 'expired') {
+      return (
+        <div
+          role="alert"
+          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[14px] text-amber-900"
+          data-testid="payment-time-passed"
+        >
+          <p className="text-[15px] font-bold">The time to pay for this order has passed</p>
+          <p>
+            The order will be cancelled. If you already paid, please do not pay again: contact us
+            and we will put it right. Otherwise you can put the same items back in your cart.
+          </p>
+          <BuyAgainButton orderId={order.id} />
+        </div>
+      );
+    }
     return error ? (
       <p
         role="alert"
@@ -245,18 +365,48 @@ export default function OrderPaymentPanel({
         </div>
       ) : null}
 
-      {phase === 'timeout' ? (
+      {uncertain ? (
         <div
           role="alert"
           className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[13px] text-amber-800"
-          data-testid="mpesa-timeout"
+          data-testid={phase === 'timeout' ? 'mpesa-timeout' : 'mpesa-unsure'}
         >
-          <p className="mb-0.5 text-[14px] font-bold">We haven&apos;t received confirmation yet</p>
-          <p>
-            If you entered your PIN, the payment may still come through — this page updates when it
-            does. If you didn&apos;t get the prompt or it expired, check the number below and send
-            it again.
-          </p>
+          {phase === 'timeout' ? (
+            <>
+              <p className="mb-0.5 text-[14px] font-bold">
+                We haven&apos;t received confirmation yet
+              </p>
+              <p>
+                If you entered your PIN, please do not pay again: the payment may still come
+                through. We keep checking, and this page changes when it does. If you didn&apos;t
+                get the prompt or it expired, check the number below and send it again.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mb-0.5 text-[14px] font-bold">
+                We are not sure the M-Pesa prompt was sent
+              </p>
+              <p>
+                If it appears on your phone, enter your PIN to pay. We keep checking, and this page
+                changes when the payment arrives. If nothing appears after a minute or two, send it
+                again below.
+              </p>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={checkAgain}
+            disabled={checking}
+            className="mt-3 rounded-full border border-amber-700 px-5 py-2 text-[13px] font-bold text-amber-900 disabled:opacity-60"
+          >
+            {checking ? 'Checking…' : 'Check again'}
+          </button>
+          {checkNote ? (
+            <p role="status" className="mt-2">
+              {checkNote}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -270,7 +420,7 @@ export default function OrderPaymentPanel({
         </p>
       ) : null}
 
-      {phase !== 'waiting' && phase !== 'paid' ? (
+      {phase !== 'waiting' ? (
         <div className="space-y-3 rounded-2xl border border-gray-100 bg-[#f8fafc] p-5">
           {onlineMethods.length > 1 ? (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Payment method">

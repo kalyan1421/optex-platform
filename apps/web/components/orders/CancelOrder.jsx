@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CANCELLATION_REASONS } from '@optex/api-client';
 import { api } from '@/lib/api';
+import { customerErrorMessage } from '@/lib/errors';
 
 /**
  * Request cancellation of an order — SPEC-06 R1, the customer half.
@@ -54,6 +55,10 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
       setError('Please choose a reason.');
       return;
     }
+    if (reasonCode === 'other' && !reason.trim()) {
+      setError('Please tell us why you want to cancel.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -66,7 +71,7 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
     } catch (e) {
       // The API returns a specific, readable reason — outside the window,
       // already dispatched, already pending. Show that, not a generic failure.
-      setError(e?.message ?? 'Could not submit that request. Please try again.');
+      setError(customerErrorMessage(e, 'Could not submit that request. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -210,13 +215,19 @@ export default function CancelOrder({ orderId, variant = 'block', onChanged }) {
               id="cancel-reason"
               rows={3}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError('');
+              }}
               placeholder="e.g. Ordered the wrong frame size"
               className="focus:border-brand-blue mb-4 w-full rounded-[12px] border border-[#C7C5D4] px-3 py-2 text-[15px] outline-none"
             />
 
             {error && (
-              <p className="mb-3 rounded-[10px] bg-red-50 px-3 py-2 text-[13px] text-red-700">
+              <p
+                role="alert"
+                className="mb-3 rounded-[10px] bg-red-50 px-3 py-2 text-[13px] text-red-700"
+              >
                 {error}
               </p>
             )}

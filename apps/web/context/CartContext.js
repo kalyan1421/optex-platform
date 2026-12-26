@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { resolveImageUrl } from '@/lib/product-image';
 import { describeLens } from '@/lib/lenses';
 import { customerErrorMessage } from '@/lib/errors';
+import { outcomeUnknown } from '@/lib/request-outcome';
 
 const CartContext = createContext();
 
@@ -85,7 +86,13 @@ function readGuestCart() {
   try {
     const raw = window.localStorage.getItem(GUEST_CART_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Lines stored by an older version can lack a quantity, which made every
+    // total on the cart page "NaN".
+    return parsed.map((line) => ({
+      ...line,
+      quantity: Math.min(100, Math.max(1, Math.trunc(Number(line.quantity)) || 1)),
+    }));
   } catch {
     // Corrupt or unavailable (private mode, quota) — an empty cart is a safe
     // fallback, and never worth breaking the page over.
@@ -128,6 +135,20 @@ export function summariseUnavailable(unavailable = []) {
   return sentences.join(' ');
 }
 
+/** Units of one product in an API cart, whatever lenses they have. */
+function unitsOf(cart, productId) {
+  return (cart?.items ?? []).reduce(
+    (sum, item) => (item.productId === productId ? sum + item.quantity : sum),
+    0,
+  );
+}
+
+function unitsIn(cart) {
+  return (cart?.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
+}
+
+const clampQuantity = (n) => Math.min(100, Math.max(1, n));
+
 export const CartProvider = ({ children }) => {
   const [items, setItems] = useState([]);
   const [cartId, setCartId] = useState(null);
@@ -148,27 +169,105 @@ export const CartProvider = ({ children }) => {
   // briefly `[]` for a customer who has one. Without this, any consumer that
   // renders an empty state shows it to everyone on first paint.
   const [loading, setLoading] = useState(true);
+  // The account cart could not be read. Without it a failed load looked like
+  // an empty cart, on the cart page and at checkout.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadRun, setLoadRun] = useState(0);
+  // Names of guest lines that did not reach the account cart yet.
+  const [waitingLines, setWaitingLines] = useState([]);
+  // Line id -> quantity asked for but not yet confirmed by the server.
+  const [wanted, setWanted] = useState({});
+  const [removing, setRemoving] = useState({});
   const { user, loading: authLoading } = useAuth();
   // Effects key on the id, not the user object: Supabase hands out a NEW user
   // object on every token refresh (`onAuthStateChange` → TOKEN_REFRESHED), and
   // keying on the object reloaded — and re-merged — the cart each time.
   const userId = user?.id ?? null;
 
+  // The latest values, for work that runs after an await.
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+  const cartRef = useRef(null); // the last `Cart` the API returned
+  const wantedRef = useRef({});
+
   /** Apply a `Cart` response — every mutation returns the full, current cart. */
   function applyCart(cart) {
+    cartRef.current = cart ?? null;
     setCartId(cart?.cartId ?? null);
     setItems((cart?.items ?? []).map(apiItemToCartItem));
     // Every cart endpoint returns the money alongside the lines. Dropping it
     // here is what left each consumer re-deriving the total for itself.
     setCartView(cart ?? null);
+    setLoadFailed(false);
   }
 
-  // Guards the merge below. A ref, not state, because it must be read and
-  // written synchronously inside the effect — a state flag would still be
-  // stale on a second invocation in the same tick, which is exactly the
-  // double-fire we are defending against (React 18 StrictMode runs effects
-  // twice in development).
-  const mergingRef = useRef(false);
+  // Account-cart calls run one at a time. Each answer is the whole cart, so two
+  // in flight could land in the wrong order and put an older cart on screen; it
+  // also makes an add wait for the cart (and the guest lines) to arrive first.
+  const queueRef = useRef(Promise.resolve());
+  function enqueue(task) {
+    const run = queueRef.current.then(task);
+    queueRef.current = run.catch(() => {});
+    return run;
+  }
+
+  // Adds whose answer was lost and could not be checked: key -> units in the
+  // cart before the add.
+  const doubtsRef = useRef(new Map());
+
+  /**
+   * Send an add so that it can only count once. When the answer is lost
+   * (time-out, 5xx) the cart itself says whether the add worked. If the cart
+   * cannot be read either, that is remembered, and the cart is read before the
+   * same add is ever sent again.
+   *
+   * @returns the current cart. Throws when nothing was added, or, with
+   *   `unconfirmed` set, when nobody can tell yet.
+   */
+  async function addOnce(key, title, send, unitsOfAdd) {
+    const doubts = doubtsRef.current;
+    const unconfirmed = () =>
+      Object.assign(
+        new Error(
+          `We could not confirm that ${title} was added to your cart. ` +
+            'Please try again in a moment. It will not be added twice.',
+        ),
+        { unconfirmed: true },
+      );
+
+    if (doubts.has(key) || !cartRef.current) {
+      let cart;
+      try {
+        cart = await api.cart.get();
+      } catch (err) {
+        if (doubts.has(key)) throw unconfirmed();
+        throw err; // nothing was sent
+      }
+      cartRef.current = cart;
+      if (doubts.has(key) && unitsOfAdd(cart) > doubts.get(key)) {
+        doubts.delete(key);
+        return cart;
+      }
+    }
+
+    const before = unitsOfAdd(cartRef.current);
+    doubts.set(key, before);
+    try {
+      const cart = await send();
+      doubts.delete(key);
+      return cart;
+    } catch (err) {
+      if (outcomeUnknown(err)) {
+        const cart = await api.cart.get().catch(() => null);
+        if (!cart) throw unconfirmed();
+        applyCart(cart);
+        doubts.delete(key);
+        if (unitsOfAdd(cart) > before) return cart;
+      }
+      doubts.delete(key);
+      throw err;
+    }
+  }
 
   // Distinguishes "not signed in yet" from "just signed out" — the effect below
   // sees `user == null` in both cases, but only the second should empty a cart.
@@ -193,6 +292,22 @@ export const CartProvider = ({ children }) => {
     setLoading(false);
   }, [userId, authLoading]);
 
+  // Lets an add made in the first moment of a page wait until it is known whose
+  // cart it belongs to. It used to go into the guest cart, which the stored or
+  // the account cart then replaced: "added to your cart", and gone.
+  const sessionKnownRef = useRef(null);
+  if (!sessionKnownRef.current) {
+    let resolve;
+    const promise = new Promise((done) => {
+      resolve = done;
+    });
+    sessionKnownRef.current = { promise, resolve };
+  }
+  // After the restore effect above, so the stored lines are already in place.
+  useEffect(() => {
+    if (!authLoading) sessionKnownRef.current.resolve();
+  }, [authLoading]);
+
   // Persist every guest-cart change. Skipped while signed in: that cart is the
   // server's, and mirroring it here would resurrect stale lines after sign-out.
   useEffect(() => {
@@ -200,10 +315,97 @@ export const CartProvider = ({ children }) => {
     writeGuestCart(items);
   }, [items, userId]);
 
+  /**
+   * Hand the guest cart over at sign-in.
+   *
+   * Orders require an account, so the customer who fills a cart signed out has
+   * to sign in to check out — the one moment this cart matters most.
+   *
+   * A line leaves the browser's storage only once the account cart has it. Each
+   * is marked with `unitsBefore` just before it is sent, so if the answer is
+   * lost, or the tab is closed, the next load can see from the account cart
+   * whether it arrived, instead of losing it or adding it twice.
+   *
+   * One at a time, not in parallel: concurrent writes to the same cart race on
+   * the line-merge rule the API owns.
+   */
+  async function mergeGuestLines(isCurrent) {
+    const kept = [];
+    const unavailable = [];
+    let left = readGuestCart();
+    // Not once signed out: that cleared the stored cart on purpose.
+    const save = () => {
+      if (isCurrent()) writeGuestCart([...kept, ...left]);
+    };
+
+    while (left.length > 0 && isCurrent()) {
+      const line = left[0];
+      const name = line.title || 'Item';
+      const productId = line.productId ?? line.id;
+      const key = `merge:${line.id}`;
+      const send = (lens) =>
+        addOnce(
+          key,
+          name,
+          () =>
+            api.cart.addItem({
+              productId,
+              quantity: line.quantity,
+              // Carry the line's configuration across. Without it, a guest who
+              // configured two different lens options on the same frame has
+              // both lines merged into one on sign-in — the API keys a line on
+              // (product, lens_option), so dropping it here collapses them.
+              lensOption: line.lensOption,
+              // The lens configurator choice (ids only — the server prices it).
+              lens,
+            }),
+          (cart) => unitsOf(cart, productId),
+        );
+
+      if (line.unitsBefore !== undefined) {
+        doubtsRef.current.set(key, line.unitsBefore);
+      } else {
+        line.unitsBefore = unitsOf(cartRef.current, productId);
+        save();
+      }
+
+      let stop = false;
+      let failure = null;
+      try {
+        cartRef.current = await send(line.lensSelection);
+      } catch (err) {
+        failure = err;
+      }
+      // Lenses that are no longer offered: the frame still goes in, and the
+      // customer is told, as "Buy again" does.
+      if (line.lensSelection && /^(LENS|PRESCRIPTION)_/.test(failure?.code ?? '')) {
+        try {
+          cartRef.current = await send(undefined);
+          failure = null;
+          unavailable.push({ name, reason: 'lens_unavailable' });
+        } catch (err) {
+          failure = err;
+        }
+      }
+      if (failure?.status === 404) {
+        unavailable.push({ name, reason: 'unavailable' });
+      } else if (failure) {
+        console.error('Cart merge: could not carry over a line:', failure);
+        stop = Boolean(failure.unconfirmed) || failure.status === 429;
+        if (!failure.unconfirmed) delete line.unitsBefore;
+        if (!stop) kept.push(line);
+      }
+      if (!stop) left = left.slice(1);
+      save();
+      if (stop) break;
+    }
+    return { waiting: [...kept, ...left].map((line) => line.title || 'Item'), unavailable };
+  }
+
   // Load the server cart on sign-in; clear it on sign-out. Auth state comes
   // from AuthContext rather than a second Supabase session listener.
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading) return undefined;
     if (!userId) {
       // Only clear on an actual sign-out. This branch also runs on first mount
       // for every signed-out visitor, and clearing there wiped the guest cart
@@ -211,88 +413,58 @@ export const CartProvider = ({ children }) => {
       // wrote the empty result back, so the cart never survived a reload.
       if (wasAuthedRef.current) {
         wasAuthedRef.current = false;
+        cartRef.current = null;
+        doubtsRef.current.clear();
+        wantedRef.current = {};
         setItems([]);
         setCartView(null);
+        setWaitingLines([]);
+        setWanted({});
+        setLoadFailed(false);
+        setLoading(false);
         writeGuestCart([]);
       }
       setCartId(null);
-      mergingRef.current = false;
-      return;
+      return undefined;
     }
     wasAuthedRef.current = true;
     setLoading(true);
+    setLoadFailed(false);
 
     let cancelled = false;
+    const isCurrent = () => !cancelled;
 
-    /**
-     * Hand the guest cart over at sign-in.
-     *
-     * Orders require an account, so the customer who fills a cart signed out
-     * has to sign in to check out — the one moment this cart matters most.
-     * Previously that sign-in replaced local state with the server cart and
-     * the guest lines were silently gone, losing the order at the last step.
-     *
-     * Lines are pushed one at a time rather than in parallel: `addItem`
-     * returns the whole recomputed cart, and concurrent writes to the same
-     * cart race on the line-merge rule the API owns. Sequential is slower and
-     * correct, and a guest cart is a handful of items.
-     *
-     * A failed line is logged and skipped rather than aborting: arriving with
-     * three of four items beats arriving with none. The server cart is applied
-     * either way, so what the customer sees is always what the server holds.
-     */
-    async function loadAndMerge() {
-      // Storage, not React state: `items` can already reflect the SERVER's
-      // cart by the time this runs (a concurrent `applyCart` call can win the
-      // race), and that is not an unmerged guest cart — re-adding it here
-      // silently doubled every line's quantity on a plain page reload/nav.
-      // `writeGuestCart` never writes while signed in, so storage is the one
-      // reliable signal that these lines genuinely predate this sign-in.
-      const stored = readGuestCart();
-      const shouldMerge = stored.length > 0 && !mergingRef.current;
-
-      if (shouldMerge) {
-        mergingRef.current = true;
-        // Clear before the requests, not after. A merge that fails halfway
-        // must not leave lines that a later sign-in would add a second time —
-        // losing a line is recoverable, silently doubling an order is not.
-        writeGuestCart([]);
-        for (const line of stored) {
-          if (cancelled) return;
-          try {
-            await api.cart.addItem({
-              productId: line.productId ?? line.id,
-              quantity: line.quantity ?? 1,
-              // Carry the line's configuration across. Without it, a guest who
-              // configured two different lens options on the same frame has
-              // both lines merged into one on sign-in — the API keys a line on
-              // (product, lens_option), so dropping it here collapses them.
-              lensOption: line.lensOption,
-              // The lens configurator choice (ids only — the server prices it).
-              lens: line.lensSelection,
-            });
-          } catch (err) {
-            console.error('Cart merge: could not carry over a line:', err);
-          }
-        }
-      }
-
+    void enqueue(async () => {
+      if (!isCurrent()) return;
       try {
-        const cart = await api.cart.get();
-        if (!cancelled) applyCart(cart);
+        cartRef.current = await api.cart.get();
+        const { waiting, unavailable } = await mergeGuestLines(isCurrent);
+        if (!isCurrent()) return;
+        applyCart(cartRef.current);
+        setWaitingLines(waiting);
+        if (unavailable.length > 0) setError(summariseUnavailable(unavailable));
       } catch (err) {
-        if (!cancelled) console.error('Cart load error:', err);
+        console.error('Cart load error:', err);
+        if (isCurrent()) setLoadFailed(true);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
-    }
-
-    void loadAndMerge();
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [userId, authLoading]);
+    // `mergeGuestLines` and `applyCart` read refs and setters only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, authLoading, loadRun]);
+
+  const dropWaitingLines = () => {
+    writeGuestCart([]);
+    setWaitingLines([]);
+  };
+
+  /** "Try again": read the account cart, and move any waiting guest lines. */
+  const reload = () => setLoadRun((n) => n + 1);
 
   /**
    * Re-read the server cart. Checkout empties the cart server-side inside
@@ -300,79 +472,100 @@ export const CartProvider = ({ children }) => {
    * old count until a full reload. No-op for a guest (no server cart).
    */
   const refresh = async () => {
-    if (!userId) return;
-    try {
-      applyCart(await api.cart.get());
-    } catch (err) {
-      console.error('Cart refresh error:', err);
-    }
+    if (!userIdRef.current) return;
+    await enqueue(async () => {
+      try {
+        applyCart(await api.cart.get());
+      } catch (err) {
+        console.error('Cart refresh error:', err);
+      }
+    });
   };
 
+  /**
+   * Add a product. Resolves to true once it is in the cart, or false when it is
+   * not (the reason is already on screen, in the error toast below). Callers
+   * must look at the answer before they say or do anything that relies on it.
+   */
   const addToCart = async (product) => {
-    if (user) {
-      try {
-        // The API owns availability, quantity bounds and the line-merge rule,
-        // and returns the recomputed cart — no second round-trip to reload.
-        const cart = await api.cart.addItem({
-          productId: product.id,
-          quantity: product.quantity ?? 1,
-          lensOption: product.lensOption,
-          lens: product.lensSelection,
-        });
-        applyCart(cart);
-        setError('');
-        setAddedNotice(`${product.title || 'Item'} added to your cart.`);
-      } catch (err) {
-        console.error('addItem error:', err);
-        setError(customerErrorMessage(err, 'Could not add that item to your cart.'));
-      }
-    } else {
-      // Guest — in-memory only, and not carried over at sign-in: the sign-in
-      // effect above replaces local state with the server cart, so a guest who
-      // fills a cart and then logs in to check out loses it. Orders require an
-      // account, so this is worth a proper merge (push local lines through
-      // api.cart.addItem before applying the server cart) — tracked separately.
-      // M-2 FIX: include the variant (lens option) in the match key so the same
-      // frame with different lens options is not collapsed into one cart item.
-      setItems((prev) => {
-        const variantKey = product.variant ?? '';
-        const existing = prev.find(
-          (i) => (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey,
-        );
-        if (existing) {
-          return prev.map((i) =>
-            (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey
-              ? { ...i, quantity: Math.min(100, i.quantity + (product.quantity ?? 1)) }
-              : i,
+    await sessionKnownRef.current.promise;
+    const title = product.title || 'Item';
+    if (userIdRef.current) {
+      return enqueue(async () => {
+        try {
+          // The API owns availability, quantity bounds and the line-merge rule,
+          // and returns the recomputed cart — no second round-trip to reload.
+          const cart = await addOnce(
+            `add:${product.id}`,
+            title,
+            () =>
+              api.cart.addItem({
+                productId: product.id,
+                quantity: product.quantity ?? 1,
+                lensOption: product.lensOption,
+                lens: product.lensSelection,
+              }),
+            (c) => unitsOf(c, product.id),
           );
+          applyCart(cart);
+          setError('');
+          setAddedNotice(`${title} added to your cart.`);
+          return true;
+        } catch (err) {
+          console.error('addItem error:', err);
+          setAddedNotice('');
+          setError(
+            err?.status === 404
+              ? `${title} is no longer available, so it was not added to your cart.`
+              : customerErrorMessage(err, `${title} was not added to your cart. Please try again.`),
+          );
+          return false;
         }
-        return [
-          ...prev,
-          {
-            ...product,
-            // The line id has to include the variant. Matching on
-            // (product, variant) above keeps two lens configurations of the
-            // same frame as separate lines — but storing both under the raw
-            // product id gave them the SAME id, so `updateQuantity`/
-            // `removeItem`, which look a line up by id, would always act on
-            // whichever came first.
-            id: `${product.id}:${encodeURIComponent(variantKey || 'default')}`,
-            // Keep the real product id for the sign-in merge, which posts
-            // `productId` to the API.
-            productId: product.id,
-            lensOption: product.lensOption,
-            // Lens choice: ids for the sign-in merge, priced copy for display
-            // (the PDP already folded the lens price into `price`).
-            lensSelection: product.lensSelection,
-            lens: product.lens ?? null,
-            // Same ceiling the API enforces, so a guest cannot build a line
-            // locally that the server will refuse to take at sign-in.
-            quantity: Math.min(100, product.quantity ?? 1),
-          },
-        ];
       });
-      setAddedNotice(`${product.title || 'Item'} added to your cart.`);
     }
+
+    // Guest: kept in this browser, and handed over by the merge at sign-in.
+    // M-2 FIX: include the variant (lens option) in the match key so the same
+    // frame with different lens options is not collapsed into one cart item.
+    setItems((prev) => {
+      const variantKey = product.variant ?? '';
+      const existing = prev.find(
+        (i) => (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey,
+      );
+      if (existing) {
+        return prev.map((i) =>
+          (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey
+            ? { ...i, quantity: Math.min(100, i.quantity + (product.quantity ?? 1)) }
+            : i,
+        );
+      }
+      return [
+        ...prev,
+        {
+          ...product,
+          // The line id has to include the variant. Matching on
+          // (product, variant) above keeps two lens configurations of the
+          // same frame as separate lines — but storing both under the raw
+          // product id gave them the SAME id, so `updateQuantity`/
+          // `removeItem`, which look a line up by id, would always act on
+          // whichever came first.
+          id: `${product.id}:${encodeURIComponent(variantKey || 'default')}`,
+          // Keep the real product id for the sign-in merge, which posts
+          // `productId` to the API.
+          productId: product.id,
+          lensOption: product.lensOption,
+          // Lens choice: ids for the sign-in merge, priced copy for display
+          // (the PDP already folded the lens price into `price`).
+          lensSelection: product.lensSelection,
+          lens: product.lens ?? null,
+          // Same ceiling the API enforces, so a guest cannot build a line
+          // locally that the server will refuse to take at sign-in.
+          quantity: Math.min(100, product.quantity ?? 1),
+        },
+      ];
+    });
+    setAddedNotice(`${title} added to your cart.`);
+    return true;
   };
 
   // Auto-dismiss the confirmation — unlike the error toast, which stays until
@@ -384,39 +577,96 @@ export const CartProvider = ({ children }) => {
     return () => clearTimeout(timer);
   }, [addedNotice]);
 
+  /**
+   * A change that can safely be sent twice (it sets a value). When its answer is
+   * lost the cart is read again, and `worked` says whether the change is in it.
+   */
+  async function changeLine(send, worked) {
+    try {
+      return await send();
+    } catch (err) {
+      // 404: the line is already gone, for example removed on another device.
+      if (!outcomeUnknown(err) && err.status !== 404) throw err;
+      const cart = await api.cart.get().catch(() => null);
+      if (!cart) throw err;
+      applyCart(cart);
+      if (worked(cart)) return cart;
+      throw err;
+    }
+  }
+
+  function setWantedQuantity(id, quantity) {
+    const next = { ...wantedRef.current };
+    if (quantity === undefined) delete next[id];
+    else next[id] = quantity;
+    wantedRef.current = next;
+    setWanted(next);
+  }
+
   const updateQuantity = async (id, delta) => {
-    const item = items.find((i) => i.id === id);
-    if (!item) return;
-    // Same 1–100 bounds the API enforces, so a guest line can never grow past
-    // what the server will accept when it is merged at sign-in.
-    const newQty = Math.min(100, Math.max(1, item.quantity + delta));
-    if (user) {
+    if (!userIdRef.current) {
+      // Same 1–100 bounds the API enforces, so a guest line can never grow past
+      // what the server will accept when it is merged at sign-in.
+      setItems((prev) =>
+        prev.map((i) => (i.id === id ? { ...i, quantity: clampQuantity(i.quantity + delta) } : i)),
+      );
+      return;
+    }
+    // Counted from what the customer last asked for, not from the last answer:
+    // two quick taps on "+" mean two more.
+    const sending = wantedRef.current[id] !== undefined;
+    const current = wantedRef.current[id] ?? items.find((i) => i.id === id)?.quantity;
+    if (current === undefined) return;
+    const next = clampQuantity(current + delta);
+    if (next === current) return;
+    setWantedQuantity(id, next);
+    if (sending) return; // the call below picks the new number up
+
+    await enqueue(async () => {
       try {
-        const cart = await api.cart.updateItem(id, { quantity: newQty });
-        applyCart(cart);
+        while (wantedRef.current[id] !== undefined) {
+          const quantity = wantedRef.current[id];
+          const cart = await changeLine(
+            () => api.cart.updateItem(id, { quantity }),
+            (c) => c.items.some((i) => i.id === id && i.quantity === quantity),
+          );
+          applyCart(cart);
+          if (wantedRef.current[id] === quantity) setWantedQuantity(id, undefined);
+        }
         setError('');
       } catch (err) {
         console.error('updateItem error:', err);
-        setError(customerErrorMessage(err, 'Could not update that item.'));
+        setWantedQuantity(id, undefined);
+        setError(
+          err?.status === 404
+            ? 'That item is no longer in your cart.'
+            : customerErrorMessage(err, 'The quantity was not changed. Please try again.'),
+        );
       }
-    } else {
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: newQty } : i)));
-    }
+    });
   };
 
   const removeItem = async (id) => {
-    if (user) {
+    if (!userIdRef.current) {
+      setItems((prev) => prev.filter((i) => i.id !== id));
+      return;
+    }
+    setRemoving((prev) => ({ ...prev, [id]: true }));
+    await enqueue(async () => {
       try {
-        const cart = await api.cart.removeItem(id);
+        const cart = await changeLine(
+          () => api.cart.removeItem(id),
+          (c) => !c.items.some((i) => i.id === id),
+        );
         applyCart(cart);
         setError('');
       } catch (err) {
         console.error('removeItem error:', err);
-        setError(customerErrorMessage(err, 'Could not remove that item.'));
+        setError(customerErrorMessage(err, 'That item was not removed. Please try again.'));
+      } finally {
+        setRemoving(({ [id]: _done, ...rest }) => rest);
       }
-    } else {
-      setItems((prev) => prev.filter((i) => i.id !== id));
-    }
+    });
   };
 
   /**
@@ -437,7 +687,7 @@ export const CartProvider = ({ children }) => {
    */
   const applyPromo = async (code) => {
     if (!user) throw new Error('Sign in to use a promo code.');
-    const cart = await api.cart.applyPromo({ code });
+    const cart = await enqueue(() => api.cart.applyPromo({ code }));
     applyCart(cart);
     setError('');
     return cart;
@@ -454,7 +704,9 @@ export const CartProvider = ({ children }) => {
    */
   const changeLenses = async (id, choice) => {
     if (user) {
-      const cart = await api.cart.updateItemLens(id, { lens: choice?.selection ?? null });
+      const cart = await enqueue(() =>
+        api.cart.updateItemLens(id, { lens: choice?.selection ?? null }),
+      );
       applyCart(cart);
       setError('');
       setAddedNotice('Lenses updated.');
@@ -482,7 +734,7 @@ export const CartProvider = ({ children }) => {
   /** Remove the applied promo from the signed-in customer's cart. */
   const clearPromo = async () => {
     if (!user) return null;
-    const cart = await api.cart.clearPromo();
+    const cart = await enqueue(() => api.cart.clearPromo());
     applyCart(cart);
     setError('');
     return cart;
@@ -497,8 +749,26 @@ export const CartProvider = ({ children }) => {
    */
   const reorder = async (orderId) => {
     if (!user) throw new Error('Sign in to reorder.');
-    const result = await api.orders.reorder(orderId);
-    applyCart(result.cart);
+    let result = null;
+    const cart = await enqueue(() =>
+      addOnce(
+        `reorder:${orderId}`,
+        'your order',
+        async () => {
+          result = await api.orders.reorder(orderId);
+          return result.cart;
+        },
+        unitsIn,
+      ),
+    );
+    applyCart(cart);
+    if (!result) {
+      // The answer was lost, but the items are in the cart. What could not be
+      // added is not known, so the customer is asked to look.
+      setError('');
+      setAddedNotice('The items are in your cart. Please check them before you pay.');
+      return { cart, added: unitsIn(cart), unavailable: [] };
+    }
     setError(summariseUnavailable(result.unavailable));
     if (result.added > 0) {
       setAddedNotice(
@@ -510,12 +780,16 @@ export const CartProvider = ({ children }) => {
     return result;
   };
 
-  const cartCount = items.reduce((count, item) => count + item.quantity, 0);
+  const shownItems =
+    Object.keys(wanted).length === 0
+      ? items
+      : items.map((i) => (wanted[i.id] === undefined ? i : { ...i, quantity: wanted[i.id] }));
+  const cartCount = shownItems.reduce((count, item) => count + item.quantity, 0);
 
   return (
     <CartContext.Provider
       value={{
-        items,
+        items: shownItems,
         addToCart,
         updateQuantity,
         removeItem,
@@ -527,7 +801,17 @@ export const CartProvider = ({ children }) => {
         cartId,
         cartView,
         error,
+        // For other global controls (the wishlist heart) whose failure would
+        // otherwise be silent.
+        notifyError: setError,
         loading,
+        loadFailed,
+        reload,
+        waitingLines,
+        dropWaitingLines,
+        // Lines with a change on its way to the server.
+        updatingLines: wanted,
+        removingLines: removing,
         refresh,
       }}
     >
@@ -540,7 +824,16 @@ export const CartProvider = ({ children }) => {
         own (or, as it was, none of them doing it at all).
       */}
       {(error || addedNotice) && (
-        <div className="fixed bottom-4 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 flex-col items-center gap-2">
+        // Above the cookie notice and the compare bar, which publish their height
+        // while they are open. The notice used to hide both messages from every
+        // first-time visitor.
+        <div
+          className="fixed left-1/2 z-[70] flex w-max max-w-[90vw] -translate-x-1/2 flex-col items-center gap-2"
+          style={{
+            bottom:
+              'calc(1rem + var(--cookie-notice-height, 0px) + var(--compare-tray-height, 0px))',
+          }}
+        >
           {/*
             The API owns availability and quantity bounds, so a rejected cart
             mutation is the only signal the customer gets that (say) stock ran

@@ -17,6 +17,7 @@ export default function EmptyCartState({
   title = 'Shopping Cart',
   heading = 'Your cart is empty',
   description = 'Nothing here yet. Browse the collection, or book an eye test and let an optometrist help you choose.',
+  notice = null,
 }) {
   return (
     <div className="min-h-screen bg-white">
@@ -32,6 +33,8 @@ export default function EmptyCartState({
         >
           {title}
         </h1>
+
+        {notice}
 
         <div className="mx-auto flex max-w-[736px] flex-col items-center rounded-[36px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white px-6 py-[72px] text-center">
           <div className="mb-[24px] flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#F3F3F6]">

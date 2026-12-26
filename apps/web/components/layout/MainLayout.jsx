@@ -1,10 +1,12 @@
 'use client';
 
+import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from './Header';
 import Footer from './Footer';
+import NavigationProgress from './NavigationProgress';
 
-export default function MainLayout({ children }) {
+export default function MainLayout({ children, categories }) {
   const pathname = usePathname();
   const isHomePage = pathname === '/';
   const isSpecialPage = ['/cart', '/profile', '/product'].some(
@@ -25,7 +27,12 @@ export default function MainLayout({ children }) {
       >
         Skip to main content
       </a>
-      {!hideNavFooter && <Header />}
+      {/* It reads the search params, which without this would make every page
+          in the site wait for the browser. */}
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
+      {!hideNavFooter && <Header categories={categories} />}
       <main
         id="main-content"
         // -1 so the skip link can move focus here without adding the whole
@@ -58,7 +65,7 @@ export default function MainLayout({ children }) {
       >
         {children}
       </main>
-      {!hideNavFooter && <Footer />}
+      {!hideNavFooter && <Footer categories={categories} />}
     </div>
   );
 }

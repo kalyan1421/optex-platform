@@ -1,10 +1,23 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import {
+  formatSlotLabel,
+  todayString,
+  useAvailableSlots,
+} from '@/components/appointments/SlotPicker';
+import { useBranches } from '@/components/branches/useBranches';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
+import { bookAppointment } from '@/lib/bookings';
+import { customerErrorMessage } from '@/lib/errors';
+import { saveEyeCareDraft, takeEyeCareDraft } from '@/lib/eye-care-draft';
+import { useTypedEarly } from '@/lib/use-typed-early';
+import { KENYAN_PHONE_HINT, isKenyanPhone } from '@/lib/phone';
+import { readRxNumber } from '@/lib/rx-number';
+import { signInPath } from '@/lib/same-site-path';
 
 /**
  * The eye-record intake form.
@@ -62,8 +75,19 @@ const emptyRx = () => ({
   os: { sph: '', cyl: '', axis: '', add: '', pd: '' },
 });
 
+/** `{ id, label, column, eye }` of every box of the prescription table. */
+const RX_CELLS = RX_EYES.flatMap((eye) =>
+  RX_COLUMNS.map((column) => ({
+    id: `rx-${eye.key}-${column.key}`,
+    label: `${eye.label} ${column.label}`,
+    placeholder: column.placeholder,
+    eye: eye.key,
+    column: column.key,
+  })),
+);
+
 /** Validation keys in visual order, so errors focus top-down. */
-const FIELD_ORDER = ['fullName', 'age', 'phone', 'email', 'branchId', 'date', 'time'];
+const FIELD_ORDER = ['fullName', 'age', 'phone', 'email', 'rx', 'branchId', 'date', 'time'];
 
 const FIELD_IDS = {
   fullName: 'eye-full-name',
@@ -109,14 +133,6 @@ function FieldError({ id, children }) {
   );
 }
 
-/** `'-1.25'` → `-1.25`; blank/garbage → undefined so the key is omitted. */
-function num(value) {
-  const t = String(value ?? '').trim();
-  if (!t) return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 /**
  * Map the form state onto `POST /eye-records`.
  *
@@ -135,20 +151,20 @@ function buildEyeRecord(
     conditions,
   };
   const maybe = {
-    age: num(age),
+    age: age.trim() ? Number(age) : undefined,
     email: email.trim() || undefined,
     gender: gender || undefined,
     historyNotes: historyNotes.trim() || undefined,
-    sphereOd: num(rx.od.sph),
-    sphereOs: num(rx.os.sph),
-    cylOd: num(rx.od.cyl),
-    cylOs: num(rx.os.cyl),
-    axisOd: num(rx.od.axis),
-    axisOs: num(rx.os.axis),
-    addOd: num(rx.od.add),
-    addOs: num(rx.os.add),
-    pdOd: num(rx.od.pd),
-    pdOs: num(rx.os.pd),
+    sphereOd: readRxNumber('sph', rx.od.sph),
+    sphereOs: readRxNumber('sph', rx.os.sph),
+    cylOd: readRxNumber('cyl', rx.od.cyl),
+    cylOs: readRxNumber('cyl', rx.os.cyl),
+    axisOd: readRxNumber('axis', rx.od.axis),
+    axisOs: readRxNumber('axis', rx.os.axis),
+    addOd: readRxNumber('add', rx.od.add),
+    addOs: readRxNumber('add', rx.os.add),
+    pdOd: readRxNumber('pd', rx.od.pd),
+    pdOs: readRxNumber('pd', rx.os.pd),
   };
   for (const [k, v] of Object.entries(maybe)) {
     if (v !== undefined) body[k] = v;
@@ -170,20 +186,42 @@ export default function EyeCareForm() {
   const [historyNotes, setHistoryNotes] = useState('');
   const [rx, setRx] = useState(emptyRx);
 
-  const [branches, setBranches] = useState([]);
+  const {
+    branches,
+    loading: branchesLoading,
+    failed: branchesFailed,
+    reload: reloadBranches,
+  } = useBranches();
   const [branchId, setBranchId] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
 
-  const [slots, setSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [slotsError, setSlotsError] = useState('');
+  // Real availability, so a customer cannot request a slot that is already
+  // taken or outside opening hours.
+  const {
+    slots,
+    loading: slotsLoading,
+    error: slotsError,
+    closedReason,
+    refresh: refreshSlots,
+  } = useAvailableSlots({ branchId, date });
 
   const [errors, setErrors] = useState({});
   const [focusTarget, setFocusTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [booked, setBooked] = useState(null);
+  const [restored, setRestored] = useState(false);
+  // A booking whose answer was lost: looked up before anything is sent again.
+  const unsure = useRef(null);
+
+  useTypedEarly({
+    'eye-full-name': setFullName,
+    'eye-age': setAge,
+    'eye-phone': setPhone,
+    'eye-email': setEmail,
+    'eye-history-notes': setHistoryNotes,
+  });
 
   // Prefill from the signed-in profile so a returning customer is not retyping
   // what we already hold.
@@ -204,63 +242,39 @@ export default function EyeCareForm() {
     };
   }, [user]);
 
+  // The page is built ahead of time, so its own "today" can be days old.
+  const [today, setToday] = useState('');
+  useEffect(() => setToday(todayString()), []);
+
+  // Back from signing in: put the answers back.
   useEffect(() => {
-    api.branches
-      .list()
-      .then((rows) => setBranches(rows ?? []))
-      .catch((err) => console.error('[eye-care] branch list failed:', err));
+    const draft = takeEyeCareDraft();
+    if (!draft) return;
+    setFullName(draft.fullName);
+    setAge(draft.age);
+    setPhone(draft.phone);
+    setEmail(draft.email);
+    setGender(draft.gender);
+    setConditions(draft.conditions);
+    setHistoryNotes(draft.historyNotes);
+    setRx(draft.rx);
+    setBranchId(draft.branchId);
+    setDate(draft.date);
+    setTime(draft.time);
+    setRestored(true);
   }, []);
 
-  // Real availability, so a customer cannot request a slot that is already
-  // taken or outside opening hours.
+  // Keep the chosen time only while it is still offered.
   useEffect(() => {
-    if (!branchId || !date) {
-      setSlots([]);
-      setSlotsError('');
-      return;
-    }
-    let cancelled = false;
-    setSlotsLoading(true);
-    setSlotsError('');
-    api.appointments
-      .slots({ branchId, date })
-      .then((res) => {
-        if (cancelled) return;
-        const available = res?.slots ?? [];
-        setSlots(available);
-        if (!available.length)
-          setSlotsError(
-            res?.closedReason
-              ? `Closed: ${res.closedReason}. Please pick another date.`
-              : 'No times left on this date — please pick another.',
-          );
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('[eye-care] slots lookup failed:', err);
-        setSlots([]);
-        setSlotsError('Could not load available times. Please try again.');
-      })
-      .finally(() => {
-        if (!cancelled) setSlotsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [branchId, date]);
-
-  // A slot chosen for one date must not survive a change of date or branch.
-  useEffect(() => {
-    setTime('');
-  }, [branchId, date]);
-
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+    if (!branchId || !date || slotsLoading) return;
+    setTime((current) => (slots.includes(current) ? current : ''));
+  }, [branchId, date, slots, slotsLoading]);
 
   // Runs after the commit that painted the error text, so the field is already
   // marked aria-invalid when it receives focus.
   useEffect(() => {
     if (!focusTarget) return;
-    document.getElementById(FIELD_IDS[focusTarget])?.focus();
+    document.getElementById(FIELD_IDS[focusTarget] ?? focusTarget)?.focus();
     setFocusTarget(null);
   }, [focusTarget]);
 
@@ -282,11 +296,15 @@ export default function EyeCareForm() {
     const next = {};
     if (!fullName.trim()) next.fullName = 'Please tell us your name.';
     if (!phone.trim()) next.phone = 'We need a phone number to confirm by SMS.';
-    else if (!/^[+\d][\d\s-]{6,}$/.test(phone.trim())) next.phone = 'Enter a valid phone number.';
+    else if (!isKenyanPhone(phone)) next.phone = KENYAN_PHONE_HINT;
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       next.email = 'Enter a valid email address.';
-    if (age.trim() && (Number.isNaN(Number(age)) || Number(age) < 0 || Number(age) > 120))
-      next.age = 'Enter an age between 0 and 120.';
+    if (age.trim() && (!/^\d{1,3}$/.test(age.trim()) || Number(age) > 120))
+      next.age = 'Enter an age between 0 and 120, in whole years.';
+    const unreadable = RX_CELLS.filter(
+      ({ eye, column }) => readRxNumber(column, rx[eye][column]) === null,
+    );
+    if (unreadable.length) next.rx = unreadable;
     if (!branchId) next.branchId = 'Choose the branch you would like to visit.';
     if (!date) next.date = 'Choose a preferred date.';
     if (!time) next.time = 'Choose an available time.';
@@ -294,8 +312,16 @@ export default function EyeCareForm() {
     return next;
   }
 
+  function keepAnswers() {
+    saveEyeCareDraft({
+      ...{ fullName, age, phone, email, gender, conditions, historyNotes, rx },
+      ...{ branchId, date, time },
+    });
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
+    if (submitting || authLoading) return;
     setSubmitError('');
 
     const found = validate();
@@ -304,31 +330,37 @@ export default function EyeCareForm() {
       // state flag consumed by an effect rather than a direct focus() call:
       // `aria-invalid` is not on the element yet at this point in the tick, and
       // a rAF callback would not run at all if the tab were backgrounded.
-      setFocusTarget(FIELD_ORDER.find((k) => found[k]) ?? null);
+      const first = FIELD_ORDER.find((k) => found[k]);
+      setFocusTarget(first === 'rx' ? found.rx[0].id : first);
       return;
     }
 
     if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent('/eye-care')}`);
+      keepAnswers();
+      router.push(signInPath('/eye-care#eye-care-form'));
       return;
     }
 
-    // Health-data consent, once per consent version (0084).
-    if (!(await ensureConsent())) {
-      setSubmitError('Please accept the health-data consent to book an eye examination.');
-      return;
-    }
-
+    // Busy from the first tap: the consent check asks the server too.
     setSubmitting(true);
     try {
+      // Health-data consent, once per consent version (0084).
+      if (!(await ensureConsent())) {
+        setSubmitError('Please accept the health-data consent to book an eye examination.');
+        return;
+      }
+
       // Book the visit first: it owns the slot, and the eye record links to it.
-      const appointment = await api.appointments.create({
-        branchId,
-        date,
-        time,
-        type: 'eye_test',
-        notes: 'Eye-care intake submitted — see the linked eye record.',
-      });
+      const appointment = await bookAppointment(
+        {
+          branchId,
+          date,
+          time,
+          type: 'eye_test',
+          notes: 'Eye-care intake submitted — see the linked eye record.',
+        },
+        unsure,
+      );
 
       // Then persist the clinical intake itself. If this second call fails the
       // appointment still stands, so the customer is told their visit is booked
@@ -338,7 +370,7 @@ export default function EyeCareForm() {
         await api.eyeRecords.create(
           buildEyeRecord(
             { fullName, age, phone, email, gender, conditions, historyNotes, rx },
-            appointment?.id,
+            appointment.id,
           ),
         );
       } catch (recordErr) {
@@ -346,25 +378,27 @@ export default function EyeCareForm() {
         console.error('[eye-care] eye record save failed:', recordErr);
       }
 
+      // From the booking itself: after a lost answer it can be the one from an
+      // earlier try, and the form may have been changed since.
       setBooked({
-        date,
-        time,
-        branch: branches.find((b) => b.id === branchId)?.name ?? '',
-        reference: appointment?.id ?? '',
+        when: new Intl.DateTimeFormat('en-KE', {
+          dateStyle: 'full',
+          timeStyle: 'short',
+          timeZone: 'Africa/Nairobi',
+        }).format(new Date(appointment.scheduled_at)),
+        branch: branches.find((b) => b.id === appointment.branch_id)?.name ?? 'your branch',
         recordSaved,
       });
     } catch (err) {
       console.error('[eye-care] submission failed:', err);
+      // The session ended: the page is about to go to sign-in and come back.
+      if (err?.status === 401) keepAnswers();
       setSubmitError(
-        err?.message || 'We could not submit your eye record. Please try again in a moment.',
+        customerErrorMessage(err, 'Your eye test was not booked. Please try again in a moment.'),
       );
-      // The slot may have been taken while the form was open.
-      if (branchId && date) {
-        api.appointments
-          .slots({ branchId, date })
-          .then((res) => setSlots(res?.slots ?? []))
-          .catch(() => {});
-      }
+      // The slot may have been taken while the form was open, by them if we do
+      // not know the outcome.
+      if (!unsure.current) void refreshSlots();
     } finally {
       setSubmitting(false);
     }
@@ -382,17 +416,16 @@ export default function EyeCareForm() {
           </svg>
         </div>
         <h2 className="font-poppins mt-6 text-[24px] font-bold text-[#0F0F0F]">
-          Your eye record is in
+          {booked.recordSaved ? 'Your eye record is in' : 'Your eye test is booked'}
         </h2>
         <p className="font-inter mt-3 max-w-[420px] text-[16px] leading-[24px] text-[#717182]">
-          We have booked your eye test at {booked.branch} on {booked.date} at {booked.time}. We will
-          confirm by SMS shortly. The eye test is paid at the branch on the day; nothing is charged
-          now.
+          We have booked your eye test at {booked.branch}, {booked.when}. We will confirm by SMS
+          shortly. The eye test is paid at the branch on the day; nothing is charged now.
         </p>
         {!booked.recordSaved ? (
           <p className="font-inter mt-4 max-w-[420px] rounded-[14px] bg-[#FFF6E5] px-4 py-3 text-[14px] leading-[20px] text-[#8A5A00]">
-            Your appointment is confirmed, but we could not save your health and prescription
-            details. Bring them with you and we will record them at the branch.
+            Your appointment stands, but we could not save your health and prescription details.
+            Bring them with you and we will record them at the branch.
           </p>
         ) : null}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -419,11 +452,20 @@ export default function EyeCareForm() {
   // out at 571px on a 375px screen, and /eye-care scrolled sideways.
   return (
     <form
+      id="eye-care-form"
       onSubmit={handleSubmit}
       noValidate
-      className="relative flex w-full min-w-0 flex-col rounded-[32px] border-t-[0.8px] border-[#F3F4F6] bg-white p-6 shadow-[0px_25px_56px_-12px_rgba(0,0,0,0.25)] lg:p-10 xl:w-[786px]"
+      className="relative flex w-full min-w-0 scroll-mt-28 flex-col rounded-[32px] border-t-[0.8px] border-[#F3F4F6] bg-white p-6 shadow-[0px_25px_56px_-12px_rgba(0,0,0,0.25)] lg:p-10 xl:w-[786px]"
     >
       {consentDialog}
+      {restored ? (
+        <p
+          role="status"
+          className="font-inter text-brand-blue mb-[24px] rounded-[14px] bg-[#EEF0FF] px-[16px] py-[12px] text-[14px] leading-[20px]"
+        >
+          You are signed in and we kept your answers. Check them, then submit your eye record.
+        </p>
+      ) : null}
       {/* ── 01 Personal details ─────────────────────────────────────────── */}
       <StepHeader number="01" title="Personal details" subtitle="Who we're seeing today" />
 
@@ -439,6 +481,7 @@ export default function EyeCareForm() {
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
+              maxLength={200}
               aria-invalid={errors.fullName ? 'true' : undefined}
               aria-describedby={errors.fullName ? 'eye-full-name-err' : undefined}
               placeholder="Enter your name"
@@ -548,7 +591,7 @@ export default function EyeCareForm() {
               return (
                 <label
                   key={label}
-                  className={`focus-within:ring-brand-blue/40 flex h-[44px] w-fit cursor-pointer items-center gap-[10px] rounded-[14px] border-[0.8px] px-[20px] py-[12px] transition-colors focus-within:ring-2 ${
+                  className={`focus-within:ring-brand-blue/40 flex min-h-[44px] w-fit max-w-full cursor-pointer items-center gap-[10px] rounded-[14px] border-[0.8px] px-[20px] py-[12px] transition-colors focus-within:ring-2 ${
                     checked ? 'border-brand-blue bg-[#EEF0FF]' : 'border-[#E5E7EB] bg-[#FBFBFF]'
                   }`}
                 >
@@ -556,9 +599,9 @@ export default function EyeCareForm() {
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleCondition(label)}
-                    className="accent-brand-blue h-[19px] w-[19px] cursor-pointer rounded-[4px] border-[0.8px] border-[#E5E7EB] bg-white"
+                    className="accent-brand-blue h-[19px] w-[19px] shrink-0 cursor-pointer rounded-[4px] border-[0.8px] border-[#E5E7EB] bg-white"
                   />
-                  <span className="font-inter whitespace-nowrap text-[16px] font-normal leading-[100%] text-[#0A0A0A]">
+                  <span className="font-inter text-[16px] font-normal leading-[1.25] text-[#0A0A0A]">
                     {label}
                   </span>
                 </label>
@@ -578,6 +621,7 @@ export default function EyeCareForm() {
             id="eye-history-notes"
             value={historyNotes}
             onChange={(e) => setHistoryNotes(e.target.value)}
+            maxLength={2000}
             placeholder="e.g. last tested in 2024"
             className="font-inter focus:border-brand-blue focus-visible:ring-brand-blue/40 h-[76px] w-full resize-none rounded-[14px] border-[0.8px] border-[#E5E7EB] bg-[#FBFBFF] px-[20px] py-[12px] text-[16px] font-normal transition-colors placeholder:text-[#0A0A0A]/50 focus-visible:outline-none focus-visible:ring-2"
           />
@@ -633,19 +677,21 @@ export default function EyeCareForm() {
                       </span>
                     </span>
                   </th>
-                  {RX_COLUMNS.map((c) => (
-                    <td key={c.key} className="px-[8px] py-[12px]">
-                      <label className="sr-only" htmlFor={`rx-${eye.key}-${c.key}`}>
-                        {eye.label} {c.label}
+                  {RX_CELLS.filter((cell) => cell.eye === eye.key).map((c) => (
+                    <td key={c.id} className="px-[8px] py-[12px]">
+                      <label className="sr-only" htmlFor={c.id}>
+                        {c.label}
                       </label>
+                      {/* No inputMode: the iPhone's number pad has no minus sign. */}
                       <input
-                        id={`rx-${eye.key}-${c.key}`}
+                        id={c.id}
                         type="text"
-                        inputMode="decimal"
-                        value={rx[eye.key][c.key]}
-                        onChange={(ev) => setRxValue(eye.key, c.key, ev.target.value)}
+                        value={rx[c.eye][c.column]}
+                        onChange={(ev) => setRxValue(c.eye, c.column, ev.target.value)}
+                        aria-invalid={errors.rx?.includes(c) ? 'true' : undefined}
+                        aria-describedby={errors.rx?.includes(c) ? 'eye-rx-err' : undefined}
                         placeholder={c.placeholder}
-                        className="font-inter focus:border-brand-blue focus-visible:ring-brand-blue/40 h-[38px] w-[76px] rounded-[8px] border-[0.8px] border-[#E5E7EB] bg-white px-[12px] text-[16px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2"
+                        className="font-inter focus:border-brand-blue focus-visible:ring-brand-blue/40 aria-[invalid]:border-danger h-[38px] w-[76px] rounded-[8px] border-[0.8px] border-[#E5E7EB] bg-white px-[12px] text-[16px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2"
                       />
                     </td>
                   ))}
@@ -654,6 +700,11 @@ export default function EyeCareForm() {
             </tbody>
           </table>
         </div>
+        <FieldError id="eye-rx-err">
+          {errors.rx
+            ? `Please check ${errors.rx.map((c) => c.label).join(', ')}. Use a number such as -1.25, or leave the box empty.`
+            : null}
+        </FieldError>
       </div>
 
       {/* ── 04 Preferred appointment ────────────────────────────────────── */}
@@ -672,19 +723,43 @@ export default function EyeCareForm() {
             <select
               id="eye-branch"
               value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
+              onChange={(e) => {
+                setBranchId(e.target.value);
+                setTime('');
+              }}
               aria-invalid={errors.branchId ? 'true' : undefined}
               aria-describedby={errors.branchId ? 'eye-branch-err' : undefined}
               className={`${FIELD} cursor-pointer bg-white text-[#0A0A0A]`}
             >
-              <option value="">{branches.length ? 'Select a branch' : 'Loading branches…'}</option>
+              <option value="">
+                {branches.length > 0
+                  ? 'Select a branch'
+                  : branchesLoading
+                    ? 'Loading branches…'
+                    : branchesFailed
+                      ? 'Branches could not be loaded'
+                      : 'No branch is taking online bookings'}
+              </option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
               ))}
             </select>
-            <FieldError id="eye-branch-err">{errors.branchId}</FieldError>
+            {branchesFailed && branches.length === 0 && !branchesLoading ? (
+              <p role="alert" className="font-inter text-danger text-[13px] leading-[18px]">
+                We could not load our branches.{' '}
+                <button
+                  type="button"
+                  onClick={() => void reloadBranches()}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Try again
+                </button>
+              </p>
+            ) : (
+              <FieldError id="eye-branch-err">{errors.branchId}</FieldError>
+            )}
           </div>
 
           <div className="flex w-full flex-col gap-[8px] md:w-[333px]">
@@ -694,9 +769,12 @@ export default function EyeCareForm() {
             <input
               id="eye-date"
               type="date"
-              min={today}
+              min={today || undefined}
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setTime('');
+              }}
               aria-invalid={errors.date ? 'true' : undefined}
               aria-describedby={errors.date ? 'eye-date-err' : undefined}
               className={`${FIELD} bg-transparent text-[#0A0A0A]`}
@@ -725,17 +803,36 @@ export default function EyeCareForm() {
                   ? 'Pick a branch and date first'
                   : slots.length
                     ? 'Select a time'
-                    : 'No times available'}
+                    : slotsError
+                      ? 'Times could not be loaded'
+                      : 'No times available'}
             </option>
             {slots.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {formatSlotLabel(s)}
               </option>
             ))}
           </select>
-          <p id="eye-time-hint" className="font-inter text-[13px] leading-[18px] text-[#898989]">
-            {slotsError || 'Only times the branch actually has free are listed.'}
-          </p>
+          {slotsError && !slotsLoading ? (
+            <p role="alert" className="font-inter text-danger text-[13px] leading-[18px]">
+              {slotsError}{' '}
+              <button
+                type="button"
+                onClick={() => void refreshSlots()}
+                className="font-semibold underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </p>
+          ) : (
+            <p id="eye-time-hint" className="font-inter text-ink-muted text-[13px] leading-[18px]">
+              {!branchId || !date || slotsLoading || slots.length > 0
+                ? 'Only times the branch actually has free are listed.'
+                : closedReason
+                  ? `Closed: ${closedReason}. Please pick another date.`
+                  : 'No times left on this date. Please pick another.'}
+            </p>
+          )}
           <FieldError id="eye-time-err">{errors.time}</FieldError>
         </div>
 
@@ -751,13 +848,13 @@ export default function EyeCareForm() {
         {!authLoading && !user ? (
           <p className="font-inter text-[14px] leading-[20px] text-[#717182]">
             You’ll be asked to sign in when you submit, so we can attach this record to your
-            account.
+            account. We keep your answers while you do.
           </p>
         ) : null}
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || authLoading}
           className="bg-brand-blue hover:bg-brand-blue-deep focus-visible:ring-brand-blue/40 mt-[16px] flex h-[54px] w-full items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="font-poppins text-center text-[20.25px] font-semibold leading-[30.38px] text-white">

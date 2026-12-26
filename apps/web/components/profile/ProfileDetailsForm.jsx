@@ -1,37 +1,33 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import LoadFailed from '@/components/support/LoadFailed';
 import { api } from '@/lib/api';
 import { normalizeKenyanPhone, KENYAN_PHONE_HINT } from '@/lib/phone';
+import { customerErrorMessage } from '@/lib/errors';
 
-/** Edit the account's own name and phone (`PATCH /me`). */
-export default function ProfileDetailsForm({ userId }) {
-  const [loaded, setLoaded] = useState(false);
+/**
+ * Edit the account's own name and phone (`PATCH /me`).
+ *
+ * @param {{ me: ReturnType<typeof import('@/components/support/useLoad').useLoad> }} props
+ *   The account as the profile page loaded it; its heading shows the same name.
+ */
+export default function ProfileDetailsForm({ me }) {
+  const loaded = me.data !== undefined;
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  // Fill the form once. Saving updates `me` too, and must not undo typing.
   useEffect(() => {
-    if (!userId) return undefined;
-    let cancelled = false;
-    api.account
-      .me()
-      .then((me) => {
-        if (cancelled) return;
-        setFullName(me.full_name ?? '');
-        const n = normalizeKenyanPhone(me.phone);
-        setPhone(n ? `0${n.slice(3)}` : (me.phone ?? ''));
-      })
-      .catch((err) => console.error('[profile] me fetch failed:', err))
-      .finally(() => {
-        if (!cancelled) setLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    if (!loaded) return;
+    setFullName(me.data.full_name ?? '');
+    const n = normalizeKenyanPhone(me.data.phone);
+    setPhone(n ? `0${n.slice(3)}` : (me.data.phone ?? ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -42,7 +38,8 @@ export default function ProfileDetailsForm({ userId }) {
       setError('Please enter your full name.');
       return;
     }
-    let normalized;
+    // null takes the number off the account.
+    let normalized = null;
     if (phone.trim()) {
       normalized = normalizeKenyanPhone(phone);
       if (!normalized) {
@@ -52,10 +49,11 @@ export default function ProfileDetailsForm({ userId }) {
     }
     setSaving(true);
     try {
-      await api.account.updateMe({ full_name: name, ...(normalized ? { phone: normalized } : {}) });
+      const saved = await api.account.updateMe({ full_name: name, phone: normalized });
+      me.setData((old) => ({ ...old, ...saved }));
       setMessage('Your details have been saved.');
     } catch (err) {
-      setError(err?.message || 'Could not save your details.');
+      setError(customerErrorMessage(err, 'Your details were not saved. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -72,44 +70,53 @@ export default function ProfileDetailsForm({ userId }) {
       >
         Your details
       </h2>
-      <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
-          Full name
-          <input
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            autoComplete="name"
-            disabled={!loaded}
-            className="focus:border-brand-blue rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal focus:bg-white focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
-          Phone (M-Pesa)
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            autoComplete="tel"
-            placeholder="0712 345 678"
-            disabled={!loaded}
-            className="focus:border-brand-blue rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal focus:bg-white focus:outline-none"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={saving || !loaded}
-          className="bg-brand-blue rounded-xl px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#1a1a5c] disabled:opacity-60"
+      {me.error && !loaded ? (
+        <LoadFailed title="We could not load your details" onRetry={me.reload} busy={me.busy}>
+          {me.error}
+        </LoadFailed>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
         >
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-      </form>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            Full name
+            <input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              autoComplete="name"
+              disabled={!loaded}
+              className="focus:border-brand-blue rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal focus:bg-white focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            Phone (M-Pesa)
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete="tel"
+              placeholder="0712 345 678"
+              disabled={!loaded}
+              className="focus:border-brand-blue rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal focus:bg-white focus:outline-none"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={saving || !loaded}
+            className="bg-brand-blue rounded-xl px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#1a1a5c] disabled:opacity-60"
+          >
+            {!loaded ? 'Loading…' : saving ? 'Saving…' : 'Save'}
+          </button>
+        </form>
+      )}
       {message ? (
         <p role="status" className="mt-3 text-sm text-green-700">
           {message}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="text-danger mt-3 text-sm">
           {error}
         </p>
       ) : null}

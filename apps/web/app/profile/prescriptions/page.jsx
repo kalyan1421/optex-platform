@@ -11,6 +11,9 @@ import {
   RxStatus,
   RxTable,
 } from '@/components/prescriptions/IssuedPrescriptionCard';
+import LoadFailed from '@/components/support/LoadFailed';
+import PageLoading from '@/components/support/PageLoading';
+import { useLoad } from '@/components/support/useLoad';
 
 const BackArrowIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -26,35 +29,18 @@ const BackArrowIcon = () => (
 export default function MyPrescriptionsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const issued = useLoad(
+    user?.id ?? null,
+    async () => (await api.issuedPrescriptions.list()) ?? [],
+    'your prescriptions',
+  );
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login?redirect=/profile/prescriptions');
   }, [authLoading, user, router]);
 
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    api.issuedPrescriptions
-      .list()
-      .then((rows) => {
-        if (!cancelled) setItems(rows ?? []);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err?.message ?? 'Could not load your prescriptions.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  if (authLoading) return null;
+  if (authLoading || !user) return <PageLoading />;
 
   const patientName = user?.user_metadata?.full_name ?? null;
 
@@ -75,11 +61,6 @@ export default function MyPrescriptionsPage() {
             Prescriptions issued to you by our optometrists after an eye test.
           </p>
 
-          {error && (
-            <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-              {error}
-            </p>
-          )}
           {notice && (
             <p
               role="status"
@@ -89,9 +70,17 @@ export default function MyPrescriptionsPage() {
             </p>
           )}
 
-          {loading ? (
-            <p className="py-10 text-center text-sm text-gray-400">Loading prescriptions…</p>
-          ) : items.length === 0 && !error ? (
+          {issued.loading ? (
+            <p className="text-ink-muted py-10 text-center text-sm">Loading prescriptions…</p>
+          ) : !issued.data ? (
+            <LoadFailed
+              title="We could not load your prescriptions"
+              onRetry={issued.reload}
+              busy={issued.busy}
+            >
+              {issued.error}
+            </LoadFailed>
+          ) : issued.data.length === 0 ? (
             <div className="py-10 text-center">
               <p className="mb-1 text-sm font-medium text-gray-500">No prescriptions yet</p>
               <p className="mb-4 text-sm text-gray-400">
@@ -106,7 +95,7 @@ export default function MyPrescriptionsPage() {
             </div>
           ) : (
             <ul className="flex flex-col gap-4">
-              {items.map((rx) => (
+              {issued.data.map((rx) => (
                 <li key={rx.id} className="rounded-2xl border border-gray-100 p-5">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[14px] font-bold text-[#1a1a1a]">

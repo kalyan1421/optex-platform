@@ -2,17 +2,21 @@ import Image from 'next/image';
 import Link from 'next/link';
 import React from 'react';
 import CookieSettingsLink from '@/components/consent/CookieSettingsLink';
+import { BUSINESS } from '@/lib/business';
+import { navCategories } from '@/lib/nav-categories';
 import NewsletterForm from './NewsletterForm';
 
+/** The Shop column holds this many categories before it outgrows the row. */
+const MAX_CATEGORIES = 5;
+
 /** Footer columns — every entry is a real page. */
-const COLUMNS = [
+const columns = (categories) => [
   {
     title: 'Shop',
     links: [
-      { label: 'Eyeglasses', href: '/category/eyeglasses' },
-      { label: 'Sunglasses', href: '/category/sunglasses' },
-      { label: 'Computer Glasses', href: '/category/computer-glasses' },
-      { label: 'Kids Eyewear', href: '/category/kids' },
+      ...navCategories(categories)
+        .slice(0, MAX_CATEGORIES)
+        .map((c) => ({ label: c.name, href: `/category/${c.slug}` })),
       { label: 'Wishlist', href: '/wishlist' },
     ],
   },
@@ -47,6 +51,9 @@ const COLUMNS = [
   },
 ];
 
+/** 45 px tall tap area on a 21 px line, like the link columns. */
+const CONTACT_LINK = '-my-3 inline-block py-3 transition-colors hover:text-white hover:underline';
+
 const LINK_LIST_STYLE = {
   gap: '16px',
   fontFamily: 'var(--font-montserrat), sans-serif',
@@ -55,7 +62,7 @@ const LINK_LIST_STYLE = {
   lineHeight: '21px',
 };
 
-const Footer = () => {
+const Footer = ({ categories }) => {
   return (
     <footer className="flex w-full flex-col items-center bg-[#1A1A1A] px-6 xl:px-[100px] xl:pb-[80px] xl:pt-[80px]">
       <div className="flex w-full flex-col xl:w-[1240px]" style={{ gap: '60px' }}>
@@ -125,7 +132,13 @@ const Footer = () => {
                     lineHeight: '21px',
                   }}
                 >
-                  +254 700 897 007 / +254 704 520 201
+                  <a href={BUSINESS.phoneHref} className={CONTACT_LINK}>
+                    {BUSINESS.phone}
+                  </a>{' '}
+                  /{' '}
+                  <a href={BUSINESS.phoneSecondaryHref} className={CONTACT_LINK}>
+                    {BUSINESS.phoneSecondary}
+                  </a>
                 </span>
               </div>
 
@@ -155,8 +168,9 @@ const Footer = () => {
                     />
                   </svg>
                 </div>
-                <span
-                  className="text-white/90"
+                <a
+                  href={`mailto:${BUSINESS.email}`}
+                  className={`text-white/90 ${CONTACT_LINK}`}
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontWeight: 400,
@@ -164,8 +178,8 @@ const Footer = () => {
                     lineHeight: '21px',
                   }}
                 >
-                  optexopticals@gmail.com
-                </span>
+                  {BUSINESS.email}
+                </a>
               </div>
 
               {/* Address */}
@@ -223,7 +237,7 @@ const Footer = () => {
           </div>
 
           {/* 3–6. Link columns */}
-          {COLUMNS.map((col) => (
+          {columns(categories).map((col) => (
             <nav
               key={col.title}
               aria-label={col.title}

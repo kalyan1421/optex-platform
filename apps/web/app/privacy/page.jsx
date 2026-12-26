@@ -11,7 +11,8 @@ export const metadata = {
 
 const PROCESSORS = [
   ['Supabase', 'Database, sign-in and private file storage (including prescription uploads).'],
-  ['Vercel', 'Hosting of this website.'],
+  ['Cloudflare', 'Hosting of this website and the connection to our ordering server.'],
+  ['Vercel', 'Hosting of a second copy of this website.'],
   ['Render', 'Hosting of our ordering and payments server (API).'],
   ['Safaricom (M-Pesa)', 'Processing M-Pesa payments you authorise on your phone.'],
   ['Pesapal', 'Processing card and other payments on its hosted payment page.'],
@@ -24,7 +25,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="7 December 2026"
+      updated="25 December 2026"
       intro={
         <>
           <p>
@@ -130,11 +131,11 @@ export default function PrivacyPage() {
       <Section title="5. Transfers outside Kenya">
         <p>
           Some of these providers store or process data on servers outside Kenya — for example, our
-          database and file storage (Supabase) and our website and API hosting (Vercel and Render).
-          Where data leaves Kenya we rely on the safeguards required by sections 48 to 50 of the
-          DPA, including contractual data-protection commitments from each provider, and we transfer
-          only what each provider needs. Health data is transferred only with your consent as
-          described above.
+          database and file storage (Supabase) and our website and API hosting (Cloudflare, Vercel
+          and Render). Where data leaves Kenya we rely on the safeguards required by sections 48 to
+          50 of the DPA, including contractual data-protection commitments from each provider, and
+          we transfer only what each provider needs. Health data is transferred only with your
+          consent as described above.
         </p>
       </Section>
 

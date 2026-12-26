@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { customerErrorCopy } from '@/lib/errors';
+import { customerErrorMessage } from '@/lib/errors';
 
 /**
  * Client-side payment helpers shared by checkout, the order page, the Pesapal
@@ -18,6 +18,7 @@ const DEFAULT_CONFIG = {
   methods: ['mpesa', 'pesapal'],
   promoCodes: false,
   loaded: false,
+  failed: false,
 };
 
 let configPromise = null;
@@ -32,6 +33,7 @@ export function loadPaymentsConfig() {
         methods: (cfg?.methods ?? DEFAULT_CONFIG.methods).filter((m) => KNOWN_METHODS.includes(m)),
         promoCodes: cfg?.promoCodes === true,
         loaded: true,
+        failed: false,
       }))
       .catch((err) => {
         // An API that predates C2 has no such route. Fall back to the methods
@@ -39,15 +41,20 @@ export function loadPaymentsConfig() {
         // banner claiming "test" over what might be live money.
         console.error('Could not load payment config:', err);
         configPromise = null;
-        return { ...DEFAULT_CONFIG, loaded: true };
+        return { ...DEFAULT_CONFIG, loaded: true, failed: true };
       });
   }
   return configPromise;
 }
 
-/** React hook around `loadPaymentsConfig`. `loaded` is false until it resolves. */
+/**
+ * React hook around `loadPaymentsConfig`. `loaded` is false until it resolves.
+ * `failed` means that these are the fallback methods, so one may be missing
+ * (cash on delivery always is): say so and offer `reload`.
+ */
 export function usePaymentsConfig() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [run, setRun] = useState(0);
   useEffect(() => {
     let cancelled = false;
     loadPaymentsConfig().then((cfg) => {
@@ -56,8 +63,8 @@ export function usePaymentsConfig() {
     return () => {
       cancelled = true;
     };
-  }, []);
-  return config;
+  }, [run]);
+  return { ...config, reload: () => setRun((n) => n + 1) };
 }
 
 /**
@@ -65,8 +72,6 @@ export function usePaymentsConfig() {
  * the stable `code` (contract C7), never on message text.
  */
 export function paymentErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
-  const coded = customerErrorCopy(err?.code);
-  if (coded) return coded;
   switch (err?.code) {
     case 'ORDER_NOT_PAYABLE':
       return 'This order can no longer be paid — it has already been paid, cancelled or has expired. Check the order status below or place a new order.';
@@ -81,12 +86,9 @@ export function paymentErrorMessage(err, fallback = 'Something went wrong. Pleas
     default:
       break;
   }
-  if (err?.status === 429)
-    return 'Too many attempts in a short time. Please wait a minute and try again.';
-  // 409 from the payment-attempt guard already explains where the live
-  // attempt is and how long to wait — that message is written for customers.
-  if (err?.status === 409 && err?.message) return err.message;
-  return err?.message || fallback;
+  // A 409 from the payment-attempt guard already explains where the live
+  // attempt is and how long to wait, and passes through as a refusal.
+  return customerErrorMessage(err, fallback);
 }
 
 /**

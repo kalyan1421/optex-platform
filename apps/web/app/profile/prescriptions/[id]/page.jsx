@@ -12,6 +12,9 @@ import {
   RxStatus,
   RxTable,
 } from '@/components/prescriptions/IssuedPrescriptionCard';
+import LoadFailed from '@/components/support/LoadFailed';
+import PageLoading from '@/components/support/PageLoading';
+import { useLoad } from '@/components/support/useLoad';
 
 const BackArrowIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -24,37 +27,27 @@ export default function PrescriptionDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const [rx, setRx] = useState(null);
-  const [error, setError] = useState('');
+  const found = useLoad(
+    user && id ? `${user.id}|${id}` : null,
+    async () => {
+      try {
+        return await api.issuedPrescriptions.get(String(id));
+      } catch (err) {
+        // Trying again cannot help: say that it is not there.
+        if (err?.status === 404) return null;
+        throw err;
+      }
+    },
+    'the prescription',
+  );
+  const rx = found.data;
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     if (!authLoading && !user) router.push(`/login?redirect=/profile/prescriptions/${id}`);
   }, [authLoading, user, router, id]);
 
-  useEffect(() => {
-    if (!user || !id) return;
-    let cancelled = false;
-    api.issuedPrescriptions
-      .get(String(id))
-      .then((row) => {
-        if (!cancelled) setRx(row);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(
-            err?.status === 404
-              ? 'We could not find that prescription.'
-              : (err?.message ?? 'Could not load the prescription.'),
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, id]);
-
-  if (authLoading) return null;
+  if (authLoading || !user) return <PageLoading />;
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
@@ -68,12 +61,20 @@ export default function PrescriptionDetailPage() {
         </Link>
 
         <div className="rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:rounded-[32px] sm:p-8">
-          {error ? (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-              {error}
+          {found.loading ? (
+            <p className="text-ink-muted py-10 text-center text-sm">Loading prescription…</p>
+          ) : rx === undefined ? (
+            <LoadFailed
+              title="We could not load this prescription"
+              onRetry={found.reload}
+              busy={found.busy}
+            >
+              {found.error}
+            </LoadFailed>
+          ) : rx === null ? (
+            <p role="alert" className="py-10 text-center text-sm font-medium text-gray-600">
+              We could not find that prescription. All of yours are under “My prescriptions” above.
             </p>
-          ) : !rx ? (
-            <p className="py-10 text-center text-sm text-gray-400">Loading prescription…</p>
           ) : (
             <>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

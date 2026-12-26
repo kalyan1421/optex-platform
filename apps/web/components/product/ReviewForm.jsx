@@ -2,8 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { signInPath } from '@/lib/same-site-path';
+import { customerErrorMessage } from '@/lib/errors';
+
+/** The API's limits (`CreateReviewDto`; the minimum is ours). */
+const MIN_LENGTH = 10;
+const MAX_LENGTH = 2000;
 
 function StarSelector({ value, onChange }) {
   const [hovered, setHovered] = useState(0);
@@ -41,6 +48,7 @@ function StarSelector({ value, onChange }) {
  * appears.
  */
 export default function ReviewForm({ productId }) {
+  const pathname = usePathname();
   const { user, loading: authLoading } = useAuth();
   const [rating, setRating] = useState(5);
   const [body, setBody] = useState('');
@@ -52,8 +60,8 @@ export default function ReviewForm({ productId }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setFormError('');
-    if (body.trim().length < 10) {
-      setFormError('Review must be at least 10 characters.');
+    if (body.trim().length < MIN_LENGTH) {
+      setFormError(`Review must be at least ${MIN_LENGTH} characters.`);
       return;
     }
     setSubmitting(true);
@@ -65,7 +73,7 @@ export default function ReviewForm({ productId }) {
       if (err?.status === 409) {
         setAlreadyReviewed(true);
       } else {
-        setFormError(err?.message ?? 'Something went wrong. Please try again.');
+        setFormError(customerErrorMessage(err, 'Something went wrong. Please try again.'));
       }
     } finally {
       setSubmitting(false);
@@ -97,7 +105,7 @@ export default function ReviewForm({ productId }) {
             />
           </svg>
           <p className="text-[14px] font-medium text-gray-600">
-            <Link href="/login" className="text-brand-blue font-bold hover:underline">
+            <Link href={signInPath(pathname)} className="text-brand-blue font-bold hover:underline">
               Login
             </Link>{' '}
             to write a review for this product.
@@ -177,7 +185,8 @@ export default function ReviewForm({ productId }) {
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={4}
-              minLength={10}
+              minLength={MIN_LENGTH}
+              maxLength={MAX_LENGTH}
               // Points at the character counter, so the length requirement is
               // read out with the field instead of being visual-only.
               aria-describedby="review-body-count"
@@ -186,7 +195,7 @@ export default function ReviewForm({ productId }) {
               className="focus:border-brand-blue w-full resize-none rounded-[14px] border border-gray-200 bg-[#fdfdfd] px-4 py-3 text-[14px] text-gray-900 outline-none transition-all duration-300 placeholder:text-gray-400 hover:border-gray-300 focus:shadow-sm disabled:opacity-60"
             />
             <p id="review-body-count" className="mt-1 text-right text-[12px] text-gray-400">
-              {body.length} chars — 10 minimum
+              {body.length} of {MAX_LENGTH} characters — {MIN_LENGTH} minimum
             </p>
           </div>
           <button

@@ -4,8 +4,12 @@ import Link from 'next/link';
 
 /**
  * Two promo cards. Both CTAs were `<button>` elements with no handler and no
- * href — they rendered as buttons and did nothing when clicked. They are
- * `<Link>`s to /shop now, which is where every other storefront CTA points.
+ * href — they rendered as buttons and did nothing when clicked. Each links to
+ * what its card is about.
+ *
+ * No discount is promised here: the shop has no sale prices, so "Up to 30%
+ * off" with "Explore sale" led to full-price frames. A real offer belongs in
+ * a banner staff publish and take down (admin, Promotions).
  *
  * The scrim behind the copy is split mobile/desktop on purpose: on desktop the
  * text sits in a 350px column on the left, so a horizontal gradient can fade
@@ -16,7 +20,7 @@ import Link from 'next/link';
 
 const CARDS = [
   {
-    href: '/shop',
+    href: '/category/sunglasses',
     bg: '#1A1A1A',
     image:
       'https://images.unsplash.com/photo-1572635196237-14b3f281503f?q=80&w=1000&auto=format&fit=crop',
@@ -33,7 +37,7 @@ const CARDS = [
       </>
     ),
     body: 'Protect your eyes in style with polarised sunglasses from our current range.',
-    cta: 'Shop Now',
+    cta: 'Shop Sunglasses',
     ctaClass: 'bg-[#FFFFFF] text-[#000000]',
   },
   {
@@ -50,11 +54,11 @@ const CARDS = [
     badgeClass: 'bg-[#FFFFFF] text-brand-blue',
     title: (
       <>
-        Up to 30% Off <br /> Designer Frames
+        New Designer <br /> Frames
       </>
     ),
     body: 'Elevate your look with premium frames from our curated collection, selected for comfort, fit, and everyday style.',
-    cta: 'Explore Sale',
+    cta: 'Explore Frames',
     ctaClass: 'bg-[#E53935] text-[#FFFFFF]',
   },
 ];

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import TopBar from './TopBar';
 import Navbar from './Navbar';
 
-export default function Header() {
+export default function Header({ categories }) {
   const pathname = usePathname();
   const isHomePage = pathname === '/';
   const [scrolled, setScrolled] = useState(false);
@@ -29,7 +29,7 @@ export default function Header() {
       className={`fixed left-0 top-0 z-50 flex w-full flex-col transition-colors duration-300 ${headerBg}`}
     >
       <TopBar />
-      <Navbar />
+      <Navbar categories={categories} />
     </header>
   );
 }

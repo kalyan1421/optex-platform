@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useTransition } from 'react';
 
 /**
  * Route-level error boundary (audit F-10).
@@ -16,6 +17,19 @@ import { useEffect } from 'react';
  * than a broken page.
  */
 export default function Error({ error, reset }) {
+  const router = useRouter();
+  const [retrying, startTransition] = useTransition();
+
+  // `reset()` alone draws the same failed answer again. The server has to be
+  // asked first, and both belong to one transition so the button stays busy
+  // until the new answer is on screen.
+  function tryAgain() {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  }
+
   useEffect(() => {
     // The overlay shows this in development; in production it is the only
     // signal that a customer hit this at all, until real error reporting is
@@ -36,10 +50,11 @@ export default function Error({ error, reset }) {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
-          onClick={reset}
-          className="bg-brand-blue focus-visible:outline-brand-blue rounded-md px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-[#232a6e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          onClick={tryAgain}
+          disabled={retrying}
+          className="bg-brand-blue focus-visible:outline-brand-blue rounded-md px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-[#232a6e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
         >
-          Try again
+          {retrying ? 'Trying again…' : 'Try again'}
         </button>
         <Link
           href="/"

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { moveAppointment } from '@/lib/bookings';
 import SlotPicker, { formatSlotLabel, useAvailableSlots } from './SlotPicker';
+import { customerErrorMessage } from '@/lib/errors';
 
 /** An ISO timestamp's Nairobi calendar date, `YYYY-MM-DD`. */
 function nairobiDate(iso) {
@@ -33,6 +34,8 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
   const [time, setTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // A move whose answer was lost: looked up before the customer is told it failed.
+  const unsure = useRef(null);
   const triggerRef = useRef(null);
   const dialogRef = useRef(null);
 
@@ -77,7 +80,7 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
     setSubmitting(true);
     setError('');
     try {
-      const updated = await api.appointments.reschedule(appointment.id, { date, time });
+      const updated = await moveAppointment(appointment.id, { date, time }, unsure);
       onRescheduled(updated);
       setOpen(false);
       triggerRef.current?.focus();
@@ -85,9 +88,9 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
       setError(
         err?.code === 'NO_OPTOMETRIST_AVAILABLE'
           ? `${err.message} Please pick another time.`
-          : err?.message || 'Could not reschedule. Please try another time.',
+          : customerErrorMessage(err, 'Your appointment was not moved. Please try again.'),
       );
-      void availability.refresh();
+      if (!unsure.current) void availability.refresh();
     } finally {
       setSubmitting(false);
     }
@@ -125,7 +128,10 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
             <SlotPicker
               idPrefix={`reschedule-${appointment.id}`}
               date={date}
-              onDateChange={setDate}
+              onDateChange={(next) => {
+                setDate(next);
+                setTime('');
+              }}
               time={time}
               onTimeChange={setTime}
               availability={availability}
@@ -134,10 +140,7 @@ export default function RescheduleAppointment({ appointment, onRescheduled }) {
             />
 
             {/* Reserved line so an error does not resize the dialog. */}
-            <p
-              role="alert"
-              className="m-0 mt-4 min-h-[20px] text-[13px] font-medium text-[#E53935]"
-            >
+            <p role="alert" className="text-danger m-0 mt-4 min-h-[20px] text-[13px] font-medium">
               {error}
             </p>
 

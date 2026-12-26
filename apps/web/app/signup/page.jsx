@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { createBrowserSupabase } from '@optex/db/browser';
 import { api } from '../../lib/api';
+import { customerErrorMessage } from '@/lib/errors';
+import { sameSitePath, signInPath } from '@/lib/same-site-path';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
 const UserIcon = () => (
   <svg
@@ -137,6 +140,20 @@ const Signup = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const ready = useTypedEarly({
+    'signup-name': setName,
+    'signup-email': setEmail,
+    'signup-password': setPassword,
+    'signup-confirm-password': setConfirmPassword,
+    'signup-agreed': setAgreed,
+  });
+  // The page the customer came from (`?redirect=`), so signing up at checkout
+  // ends at checkout. Read after mount: `useSearchParams` would take the form
+  // out of the page's HTML.
+  const [returnTo, setReturnTo] = useState(null);
+  useEffect(() => {
+    setReturnTo(sameSitePath(new URLSearchParams(window.location.search).get('redirect'), null));
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -164,13 +181,18 @@ const Signup = () => {
         });
         setSuccess('Account created! Logging you in...');
         setTimeout(() => {
-          router.push('/profile');
+          router.push(returnTo ?? '/profile');
         }, 1000);
       } else {
         setSuccess('Account created! Please check your email to confirm.');
       }
     } catch (err) {
-      setError(err.message || 'Signup failed');
+      setError(
+        customerErrorMessage(
+          err,
+          'We could not create your account just now. Please try again in a moment.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -351,7 +373,9 @@ const Signup = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={6}
+                minLength={8}
+                maxLength={72}
+                aria-describedby="signup-password-hint"
                 className="focus:border-brand-blue h-full w-full rounded-[11248px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] pl-[54px] pr-[54px] tracking-widest text-[#1A1C1E] outline-none transition-colors focus:bg-white"
                 style={{
                   fontFamily: 'var(--font-montserrat), sans-serif',
@@ -369,6 +393,9 @@ const Signup = () => {
                 {showPassword ? <EyeIcon /> : <EyeOffIcon />}
               </button>
             </div>
+            <p id="signup-password-hint" className="text-ink-muted pl-[18px] text-[13px]">
+              At least 8 characters.
+            </p>
           </div>
 
           <div className="flex flex-col gap-[5.4px]">
@@ -417,12 +444,14 @@ const Signup = () => {
 
           <div className="flex items-start gap-[13.5px] pb-[10.13px] pt-[1.13px]">
             <input
+              id="signup-agreed"
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
               className="checked:bg-brand-blue relative mt-[2px] flex h-[22.5px] w-[22.5px] shrink-0 cursor-pointer appearance-none items-center justify-center rounded-[18px] border-[1.13px] border-[#C7C5D4] bg-[#F9F9FC] after:absolute after:-mt-[2px] after:h-[10px] after:w-[6px] after:rotate-45 after:border-b-[2px] after:border-r-[2px] after:border-white after:opacity-0 after:content-[''] checked:after:opacity-100"
             />
-            <p
+            <label
+              htmlFor="signup-agreed"
               className="pt-[2.25px] text-[#1A1C1E]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
@@ -450,12 +479,12 @@ const Signup = () => {
                 Privacy Policy
               </a>
               .
-            </p>
+            </label>
           </div>
 
           <button
             type="submit"
-            disabled={loading || !!success}
+            disabled={loading || !!success || !ready}
             className="hover:bg-brand-blue-deep bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
@@ -482,7 +511,7 @@ const Signup = () => {
             Already have an account?
           </p>
           <Link
-            href="/login"
+            href={signInPath(returnTo)}
             className="text-brand-blue underline"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',

@@ -1,5 +1,5 @@
 import BranchLocatorView from '@/components/branches/BranchLocatorView';
-import { publicApi } from '@/lib/api-server';
+import { publicApi, readForStaticPage } from '@/lib/api-server';
 import { serializeJsonLd } from '@/lib/json-ld';
 
 /**
@@ -23,15 +23,17 @@ import { serializeJsonLd } from '@/lib/json-ld';
  */
 export const revalidate = 3600;
 
+/**
+ * Null when the read failed. This page is stored for an hour, and on Cloudflare
+ * until the next build, so "no branches" must not be what a failure becomes:
+ * with null the browser asks for the list itself.
+ */
 async function loadBranches() {
-  try {
-    return await publicApi({ revalidate, tags: ['branches'] }).branches.list();
-  } catch (err) {
-    // A locator with no branches is a bad page, but a 500 is a worse one — the
-    // static copy, directions text and contact route are still useful.
-    console.error('[branch-locator] failed to load branches:', err);
-    return [];
-  }
+  return readForStaticPage(
+    'branch-locator',
+    () => publicApi({ revalidate, tags: ['branches'] }).branches.list(),
+    null,
+  );
 }
 
 /**
@@ -67,7 +69,7 @@ export default async function BranchLocatorPage() {
 
   return (
     <>
-      {branches.length > 0 ? (
+      {branches?.length > 0 ? (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildJsonLd(branches)) }}

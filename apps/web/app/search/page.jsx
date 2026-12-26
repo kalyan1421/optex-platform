@@ -1,7 +1,11 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { publicApi } from '@/lib/api-server';
 import SearchBox from '@/components/search/SearchBox';
+import SearchFailed from '@/components/search/SearchFailed';
 import SearchResults from '@/components/search/SearchResults';
+import { ProductGridSkeleton, Skeleton } from '@/components/ui/Skeleton';
+import { searchQuery } from '@/lib/search-query';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
 
@@ -51,29 +55,38 @@ const ArrowRightIcon = () => (
 
 export async function generateMetadata(props) {
   const searchParams = await props.searchParams;
-  const q = searchParams?.q ?? '';
+  const q = searchQuery(searchParams?.q);
   return {
     title: q ? `Search: "${q}" | Optex Opticians` : 'Search Products | Optex Opticians',
   };
 }
 
-async function loadResults(q) {
-  if (!q.trim()) return [];
+async function Results({ query }) {
   const api = publicApi({ revalidate: 60, tags: ['catalogue'] });
+  let products;
   try {
-    const { items } = await api.catalog.searchProducts({ q: q.trim(), limit: 40 });
-    return items;
+    products = (await api.catalog.searchProducts({ q: query, limit: 40 })).items;
   } catch (err) {
     console.error('[search] search fetch failed:', err);
-    return [];
+    return <SearchFailed />;
   }
+  return <SearchResults products={products} query={query} />;
+}
+
+function Searching() {
+  return (
+    <div role="status">
+      <span className="sr-only">Searching…</span>
+      <Skeleton className="mb-6 h-5 w-52" />
+      <ProductGridSkeleton count={8} cols={4} label="Loading search results" />
+    </div>
+  );
 }
 
 export default async function SearchPage(props) {
   const searchParams = await props.searchParams;
-  const q = searchParams?.q ?? '';
-  const hasQuery = q.trim().length > 0;
-  const products = await loadResults(q);
+  const q = searchQuery(searchParams?.q);
+  const hasQuery = q.length > 0;
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 sm:pb-24">
@@ -101,7 +114,7 @@ export default async function SearchPage(props) {
             )}
           </h1>
 
-          <SearchBox initialQuery={q} />
+          <SearchBox key={q} initialQuery={q} />
         </div>
       </section>
 
@@ -129,7 +142,13 @@ export default async function SearchPage(props) {
           </div>
         )}
 
-        {hasQuery && <SearchResults products={products} query={q} />}
+        {/* Keyed, so a second search shows that it is searching and does not
+            start with the filters of the first. */}
+        {hasQuery && (
+          <Suspense key={q} fallback={<Searching />}>
+            <Results query={q} />
+          </Suspense>
+        )}
       </div>
     </div>
   );

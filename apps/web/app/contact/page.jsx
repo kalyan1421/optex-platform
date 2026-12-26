@@ -1,16 +1,20 @@
 'use client';
 import React, { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { api } from '../../lib/api';
-import { buildMapUrl } from '../../lib/maps';
+import { BUSINESS, mainBranch } from '@/lib/business';
+import { useBranches } from '@/components/branches/useBranches';
+import { buildMapUrl, formatHoursLine } from '../../lib/maps';
+import { customerErrorMessage } from '@/lib/errors';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
-// Optex Opticians headquarters, per the client (2026-08-20). Single copy so
-// the visible address and the embedded map can't drift apart. No lat/lng on
-// file for this address — buildMapUrl() falls back to geocoding the address
-// text itself, which is more accurate than a guessed coordinate pair.
-const MAIN_BRANCH = {
-  address: "Krishna Park, next to Doctor's Park, 3rd Parklands, Nairobi, Kenya",
-};
+// The client gave no coordinates for this address (2026-08-20): buildMapUrl()
+// looks the text up, which is more accurate than a guessed point.
+const MAIN_BRANCH = { address: BUSINESS.address };
+
+/** The longest message the API takes. */
+const MESSAGE_LIMIT = 5000;
 
 // SVG Icons for Contact Details
 const LocationIcon = () => (
@@ -70,10 +74,22 @@ const Contact = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState('');
+  const { branches } = useBranches();
+  const hours = formatHoursLine(mainBranch(branches)?.hours);
 
   function updateField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
+  const ready = useTypedEarly({
+    'contact-name': (value) => updateField('name', value),
+    'contact-email': (value) => updateField('email', value),
+    'contact-phone': (value) => updateField('phone', value),
+    'contact-subject': (value) => updateField('subject', value),
+    'contact-message': (value) => updateField('message', value),
+  });
+
+  /** The form is laid out to a fixed height, so the count shares the label's line. */
+  const nearLimit = form.message.length > MESSAGE_LIMIT - 500;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -88,7 +104,7 @@ const Contact = () => {
       setSubmitted(true);
       setForm({ name: '', email: '', phone: '', subject: '', message: '' });
     } catch (err) {
-      setFormError(err.message || 'Failed to send. Please try again.');
+      setFormError(customerErrorMessage(err, 'Your message was not sent. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -195,7 +211,10 @@ const Contact = () => {
                 className="flex flex-col gap-5 xl:h-[462.8px] xl:w-[436px] xl:gap-[24px]"
               >
                 {formError && (
-                  <div className="rounded-[12px] border border-red-100 bg-red-50 px-4 py-3 text-[13px] text-red-600">
+                  <div
+                    role="alert"
+                    className="rounded-[12px] border border-red-100 bg-red-50 px-4 py-3 text-[13px] text-red-600"
+                  >
                     {formError}
                   </div>
                 )}
@@ -220,6 +239,7 @@ const Contact = () => {
                       id="contact-name"
                       type="text"
                       value={form.name}
+                      maxLength={200}
                       onChange={(e) => updateField('name', e.target.value)}
                       placeholder="Enter your name"
                       required
@@ -284,6 +304,7 @@ const Contact = () => {
                       id="contact-phone"
                       type="tel"
                       value={form.phone}
+                      maxLength={50}
                       onChange={(e) => updateField('phone', e.target.value)}
                       placeholder="Enter your phone"
                       className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
@@ -313,6 +334,7 @@ const Contact = () => {
                       id="contact-subject"
                       type="text"
                       value={form.subject}
+                      maxLength={200}
                       onChange={(e) => updateField('subject', e.target.value)}
                       placeholder="Enter subject"
                       className="focus:border-brand-blue h-[48px] w-full bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[49.6px] xl:px-[16px] xl:py-[12px]"
@@ -339,6 +361,12 @@ const Contact = () => {
                     }}
                   >
                     Message
+                    {nearLimit && (
+                      <span className="text-ink-muted float-right text-[13px] font-normal">
+                        {form.message.length.toLocaleString('en-KE')} of{' '}
+                        {MESSAGE_LIMIT.toLocaleString('en-KE')} characters
+                      </span>
+                    )}
                   </label>
                   <textarea
                     id="contact-message"
@@ -346,6 +374,7 @@ const Contact = () => {
                     onChange={(e) => updateField('message', e.target.value)}
                     placeholder="Your message here..."
                     required
+                    maxLength={MESSAGE_LIMIT}
                     className="focus:border-brand-blue min-h-[140px] w-full resize-none bg-white px-4 py-3 outline-none transition-colors placeholder:text-[#0A0A0A80] xl:h-[145.6px] xl:px-[16px] xl:py-[12px]"
                     style={{
                       borderRadius: '14px',
@@ -359,7 +388,7 @@ const Contact = () => {
                 {/* Button */}
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !ready}
                   className="bg-brand-blue flex h-[52px] w-full shrink-0 items-center justify-center text-white transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 xl:h-[59px] xl:w-[436px] xl:py-[16px]"
                   style={{ borderRadius: '14px' }}
                 >
@@ -468,7 +497,13 @@ const Contact = () => {
                       lineHeight: '21px',
                     }}
                   >
-                    +254 700 897 007 / +254 704 520 201
+                    <a href={BUSINESS.phoneHref} className="hover:underline">
+                      {BUSINESS.phone}
+                    </a>{' '}
+                    /{' '}
+                    <a href={BUSINESS.phoneSecondaryHref} className="hover:underline">
+                      {BUSINESS.phoneSecondary}
+                    </a>
                   </p>
                 </div>
               </div>
@@ -502,7 +537,9 @@ const Contact = () => {
                       lineHeight: '21px',
                     }}
                   >
-                    optexopticals@gmail.com
+                    <a href={`mailto:${BUSINESS.email}`} className="hover:underline">
+                      {BUSINESS.email}
+                    </a>
                   </p>
                 </div>
               </div>
@@ -536,7 +573,10 @@ const Contact = () => {
                       lineHeight: '21px',
                     }}
                   >
-                    Mon - Sat: 9:00 AM - 8:00 PM, Sun: Closed
+                    {hours ? `${hours}. ` : 'Hours differ by branch. '}
+                    <Link href="/branch-locator" className="text-brand-blue underline">
+                      {hours ? 'Other branches' : 'See every branch'}
+                    </Link>
                   </p>
                 </div>
               </div>

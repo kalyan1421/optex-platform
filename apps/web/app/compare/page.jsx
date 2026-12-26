@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCompare } from '@/context/CompareContext';
 import { useCart } from '@/context/CartContext';
 import { formatKesNumber } from '@optex/ui/lib/format';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 /** Row definitions for the comparison table, in display order. */
 const SPEC_ROWS = [
@@ -23,8 +24,25 @@ function cellValue(item, row) {
 }
 
 export default function ComparePage() {
-  const { items, remove, clear } = useCompare();
+  const { items, ready, remove, clear } = useCompare();
   const { addToCart } = useCart();
+  const [addingId, setAddingId] = useState(null);
+
+  async function handleAdd(item) {
+    if (addingId) return;
+    setAddingId(item.id);
+    try {
+      await addToCart({
+        id: item.id,
+        title: item.name,
+        price: String(item.priceKes),
+        image: item.image,
+        quantity: 1,
+      });
+    } finally {
+      setAddingId(null);
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-10 lg:py-[60px]">
@@ -34,9 +52,11 @@ export default function ComparePage() {
             Compare Frames
           </h1>
           <p className="font-inter mt-2 text-[#717182]">
-            {items.length === 0
-              ? 'Add frames to compare from the shop or a product page.'
-              : `Comparing ${items.length} ${items.length === 1 ? 'frame' : 'frames'} side by side.`}
+            {!ready
+              ? 'Loading your frames…'
+              : items.length === 0
+                ? 'Add frames to compare from the shop or a product page.'
+                : `Comparing ${items.length} ${items.length === 1 ? 'frame' : 'frames'} side by side.`}
           </p>
         </div>
         {items.length > 0 && (
@@ -50,7 +70,9 @@ export default function ComparePage() {
         )}
       </div>
 
-      {items.length === 0 ? (
+      {!ready ? (
+        <Skeleton key="loading" className="h-[320px] w-full rounded-[32px]" />
+      ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center">
           <h2 className="font-poppins mb-[8px] text-[22px] font-semibold text-[#0A0A0A]">
             Nothing to compare yet
@@ -67,10 +89,14 @@ export default function ComparePage() {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse">
+          <table
+            className="w-full border-collapse"
+            // Only as wide as its frames need: one frame fits a 320 px phone.
+            style={{ minWidth: `${90 + items.length * 170}px` }}
+          >
             <thead>
               <tr>
-                <th className="w-[160px]" />
+                <th className="w-[90px] sm:w-[160px]" />
                 {items.map((item) => (
                   <th key={item.id} className="px-4 pb-4 text-left align-top">
                     <div className="relative">
@@ -78,7 +104,7 @@ export default function ComparePage() {
                         type="button"
                         onClick={() => remove(item.id)}
                         aria-label={`Remove ${item.name} from comparison`}
-                        className="absolute right-0 top-0 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#717182] shadow hover:text-[#0A0A0A]"
+                        className="absolute right-1 top-1 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#717182] shadow hover:text-[#0A0A0A]"
                       >
                         &times;
                       </button>
@@ -121,18 +147,12 @@ export default function ComparePage() {
                   <td key={item.id} className="px-4 py-4">
                     <button
                       type="button"
-                      onClick={() =>
-                        addToCart({
-                          id: item.id,
-                          title: item.name,
-                          price: String(item.priceKes),
-                          image: item.image,
-                          quantity: 1,
-                        })
-                      }
-                      className="bg-brand-blue hover:bg-brand-blue-deep flex h-[41px] w-full items-center justify-center rounded-[24px] px-4 text-sm font-semibold text-white transition-all active:scale-95"
+                      onClick={() => handleAdd(item)}
+                      disabled={Boolean(addingId)}
+                      aria-busy={addingId === item.id}
+                      className="bg-brand-blue hover:bg-brand-blue-deep flex h-[41px] w-full items-center justify-center rounded-[24px] px-4 text-sm font-semibold text-white transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Add to Cart
+                      {addingId === item.id ? 'Adding…' : 'Add to Cart'}
                     </button>
                   </td>
                 ))}

@@ -31,7 +31,6 @@ function loadDeliverySettings() {
         cached = s;
         return s;
       })
-      .catch(() => FALLBACK_DELIVERY_SETTINGS)
       .finally(() => {
         inflight = null;
       });
@@ -39,19 +38,38 @@ function loadDeliverySettings() {
   return inflight;
 }
 
-/** Delivery settings for client components; fallback values until loaded. */
+/**
+ * Delivery settings for client components, with how the read went. Only at
+ * 'ready' is the fee known; until then `settings` is the fallback, and a page
+ * must not quote it as the price.
+ *
+ * @returns {{ settings: object, status: 'loading' | 'ready' | 'failed', reload: () => void }}
+ */
 export function useDeliverySettings() {
-  const [settings, setSettings] = useState(cached ?? FALLBACK_DELIVERY_SETTINGS);
+  const { value, status, reload } = useLoaded(cached, loadDeliverySettings);
+  return { settings: value ?? FALLBACK_DELIVERY_SETTINGS, status, reload };
+}
+
+function useLoaded(ready, load) {
+  const [state, setState] = useState(
+    ready ? { value: ready, status: 'ready' } : { value: null, status: 'loading' },
+  );
+  const [run, setRun] = useState(0);
   useEffect(() => {
     let alive = true;
-    loadDeliverySettings().then((s) => {
-      if (alive) setSettings(s);
-    });
+    setState((prev) => (prev.status === 'failed' ? { ...prev, status: 'loading' } : prev));
+    load().then(
+      (value) => alive && setState({ value, status: 'ready' }),
+      (err) => {
+        console.error('Delivery load error:', err);
+        if (alive) setState({ value: null, status: 'failed' });
+      },
+    );
     return () => {
       alive = false;
     };
-  }, []);
-  return settings;
+  }, [load, run]);
+  return { ...state, reload: () => setRun((n) => n + 1) };
 }
 
 /**
@@ -95,7 +113,11 @@ function loadDeliveryOptions() {
         cachedOptions = o;
         return o;
       })
-      .catch(() => EMPTY_DELIVERY_OPTIONS)
+      .catch((err) => {
+        // An API from before delivery zones has none to offer.
+        if (err?.status === 404) return EMPTY_DELIVERY_OPTIONS;
+        throw err;
+      })
       .finally(() => {
         inflightOptions = null;
       });
@@ -103,19 +125,10 @@ function loadDeliveryOptions() {
   return inflightOptions;
 }
 
-/** Active zones and stations for client components; empty until loaded. */
+/** Active zones and stations for client components, as `useDeliverySettings`. */
 export function useDeliveryOptions() {
-  const [options, setOptions] = useState(cachedOptions ?? EMPTY_DELIVERY_OPTIONS);
-  useEffect(() => {
-    let alive = true;
-    loadDeliveryOptions().then((o) => {
-      if (alive) setOptions(o);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const { value, status, reload } = useLoaded(cachedOptions, loadDeliveryOptions);
+  return { options: value ?? EMPTY_DELIVERY_OPTIONS, status, reload };
 }
 
 /** County matching key; mirrors SQL `delivery_county_key()`. */
@@ -149,6 +162,7 @@ function zoneBaseFee(zone, subtotalKes) {
  * The fee for a checkout choice, mirroring SQL `delivery_quote()`:
  * `{ feeKes, zone, station, sameDayOffered, sameDay }`. `sameDayOffered` says
  * whether the same-day toggle should show for this address right now.
+ * `feeKes` is null until a pickup station is chosen: nothing is free yet.
  */
 export function quoteDelivery(settings, options, subtotalKes, choice = {}) {
   const option = choice.option ?? 'delivery';
@@ -161,7 +175,7 @@ export function quoteDelivery(settings, options, subtotalKes, choice = {}) {
       ? ((options?.zones ?? []).find((z) => z.id === station.zoneId) ?? null)
       : null;
     return {
-      feeKes: zone ? zoneBaseFee(zone, subtotalKes) : 0,
+      feeKes: !station ? null : zone ? zoneBaseFee(zone, subtotalKes) : 0,
       zone,
       station,
       sameDayOffered: false,
@@ -196,4 +210,12 @@ export function describeOrderDelivery(delivery) {
   if (s) return `Pickup station: ${s.name}, ${s.address} (${s.provider})`;
   if (delivery.sameDay) return 'Same-day delivery';
   return null;
+}
+
+/** "Kisumu", not "Kisumu, Kisumu": a county that repeats the town is left out. */
+export function placeLine(city, county) {
+  const town = (city || '').trim();
+  const area = (county || '').trim();
+  if (!town || town.toLowerCase() === area.toLowerCase()) return area || town;
+  return area ? `${town}, ${area}` : town;
 }

@@ -8,6 +8,11 @@ export const BUSINESS = {
   phone: '+254 700 897 007',
   phoneHref: 'tel:+254700897007',
   phoneSecondary: '+254 704 520 201',
+  phoneSecondaryHref: 'tel:+254704520201',
   address: "Krishna Park, next to Doctor's Park, 3rd Parklands, Nairobi, Kenya",
-  hours: 'Monday to Friday 9:00–18:00, Saturday 9:00–17:00',
 };
+
+/** The branch at `BUSINESS.address`, out of the API's branch list. */
+export function mainBranch(branches) {
+  return branches.find((branch) => branch.slug === 'krishna-park');
+}

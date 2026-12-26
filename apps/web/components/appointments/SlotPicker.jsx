@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 
 /**
@@ -34,73 +34,69 @@ export function todayString() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+const NO_SLOTS = [];
+const NO_ANSWER = { key: '', slots: NO_SLOTS, error: '', closedReason: '' };
+
 /**
- * Live availability for a branch and date. A stale in-flight response never
- * overwrites a newer one. `refresh()` re-reads the current date (after a
- * failed booking, say) and resolves with the new slot list.
+ * Live availability for a branch and date. The answer is kept with the question
+ * it belongs to, so times of another date are never offered while new ones
+ * load. `refresh()` reads the current date again (the "Try again" button, or
+ * after a failed booking) and resolves with the new slot list, or null.
  */
 export function useAvailableSlots({ branchId, date, optometristId, consultationTypeId }) {
-  const [slots, setSlots] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [closedReason, setClosedReason] = useState('');
+  const key =
+    branchId && date
+      ? [branchId, date, optometristId ?? '', consultationTypeId ?? ''].join('|')
+      : '';
+  const [answer, setAnswer] = useState(NO_ANSWER);
+  const [reading, setReading] = useState(false);
+  const wanted = useRef(key);
 
-  const fetchSlots = useCallback(
-    () =>
-      api.appointments.slots({
+  const refresh = useCallback(async () => {
+    if (!key) return [];
+    setReading(true);
+    try {
+      const res = await api.appointments.slots({
         branchId,
         date,
         optometristId: optometristId || undefined,
         consultationTypeId: consultationTypeId || undefined,
-      }),
-    [branchId, date, optometristId, consultationTypeId],
-  );
+      });
+      const slots = res?.slots ?? [];
+      if (wanted.current === key) {
+        setAnswer({ key, slots, error: '', closedReason: res?.closedReason ?? '' });
+      }
+      return slots;
+    } catch (err) {
+      console.error('slots lookup failed:', err);
+      if (wanted.current === key) {
+        // Times already on screen stay when only the second look failed.
+        setAnswer((last) =>
+          last.key === key && !last.error
+            ? last
+            : { ...NO_ANSWER, key, error: 'Could not load available times.' },
+        );
+      }
+      return null;
+    } finally {
+      if (wanted.current === key) setReading(false);
+    }
+  }, [key, branchId, date, optometristId, consultationTypeId]);
 
   useEffect(() => {
-    if (!branchId || !date) {
-      setSlots([]);
-      setError('');
-      setClosedReason('');
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-    setClosedReason('');
-    fetchSlots()
-      .then((res) => {
-        if (cancelled) return;
-        setSlots(res.slots ?? []);
-        setClosedReason(res.closedReason ?? '');
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('slots lookup failed:', err);
-        setSlots([]);
-        setError('Could not load available times. Please try again.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [branchId, date, fetchSlots]);
+    wanted.current = key;
+    setReading(false);
+    if (key) void refresh();
+  }, [key, refresh]);
 
-  const refresh = useCallback(async () => {
-    if (!branchId || !date) return [];
-    try {
-      const res = await fetchSlots();
-      const available = res.slots ?? [];
-      setSlots(available);
-      setClosedReason(res.closedReason ?? '');
-      return available;
-    } catch {
-      return null;
-    }
-  }, [branchId, date, fetchSlots]);
-
-  return { slots, loading, error, closedReason, refresh };
+  const { slots, error, closedReason } = answer.key === key ? answer : NO_ANSWER;
+  return {
+    slots,
+    error,
+    closedReason,
+    loading: key !== '' && (reading || answer.key !== key),
+    refresh,
+  };
 }
 
 const FIELD =
@@ -121,7 +117,7 @@ export default function SlotPicker({
   dateLabel = 'Preferred Date',
   timeLabel = 'Available Time',
 }) {
-  const { slots, loading, error, closedReason } = availability;
+  const { slots, loading, error, closedReason, refresh } = availability;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
@@ -157,7 +153,9 @@ export default function SlotPicker({
           {!date && <option value="">Select a date first</option>}
           {date && loading && <option value="">Loading available times…</option>}
           {date && !loading && slots.length === 0 && (
-            <option value="">No times available on this date</option>
+            <option value="">
+              {error ? 'Times could not be loaded' : 'No times available on this date'}
+            </option>
           )}
           {date && !loading && slots.length > 0 && (
             <>
@@ -170,10 +168,21 @@ export default function SlotPicker({
             </>
           )}
         </select>
-        {error && <p className="mt-1.5 text-[12px] text-[#E53935]">{error}</p>}
+        {error && !loading && (
+          <p role="alert" className="text-danger mt-1.5 text-[13px]">
+            {error}{' '}
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="font-semibold underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </p>
+        )}
         {date && !loading && !error && slots.length === 0 && (
           <p
-            className={`mt-1.5 text-[12px] ${closedReason ? 'font-semibold text-[#E53935]' : 'text-gray-500'}`}
+            className={`mt-1.5 text-[12px] ${closedReason ? 'text-danger font-semibold' : 'text-gray-500'}`}
           >
             {closedReason
               ? `Closed: ${closedReason}. Please pick another day.`

@@ -7,15 +7,8 @@ import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { api } from '@/lib/api';
+import { navCategories } from '@/lib/nav-categories';
 import SearchAutocomplete from '@/components/search/SearchAutocomplete';
-
-const CATEGORIES = [
-  { name: 'Eyeglasses', slug: 'eyeglasses' },
-  { name: 'Sunglasses', slug: 'sunglasses' },
-  { name: 'Kids Eyewear', slug: 'kids' },
-  { name: 'Computer Glasses', slug: 'computer-glasses' },
-  { name: 'Reading Glasses', slug: 'reading-glasses' },
-];
 
 const ChevronDown = () => (
   <svg className="h-[8px] w-[14px] flex-shrink-0" fill="none" viewBox="0 0 14 8">
@@ -95,7 +88,8 @@ const BellIcon = () => (
   </svg>
 );
 
-export default function Navbar() {
+export default function Navbar({ categories }) {
+  const menuCategories = navCategories(categories);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
@@ -138,6 +132,25 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // A page change closes every open menu, however it happened: the logo, the
+  // Back button or a link outside the menu used to leave it covering the page.
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsCatOpen(false);
+    setIsSearchOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    function handleEscape(e) {
+      if (e.key !== 'Escape') return;
+      setIsMobileMenuOpen(false);
+      setIsCatOpen(false);
+      setIsSearchOpen(false);
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, []);
+
   const navLinks = [
     { name: 'Home', path: '/' },
     { name: 'Shop', path: '/shop', hasDropdown: true },
@@ -154,6 +167,7 @@ export default function Navbar() {
   const navbarBackground = isHomePage ? 'rgba(255, 255, 255, 0.5)' : '#FFFFFF';
 
   function openSearch() {
+    setIsMobileMenuOpen(false);
     setIsSearchOpen(true);
     setTimeout(() => searchInputRef.current?.focus(), 50);
   }
@@ -176,9 +190,13 @@ export default function Navbar() {
       className="relative z-30 py-2 transition-all duration-500 ease-in-out sm:py-2.5 lg:h-[72px] lg:py-2"
       style={{ backgroundColor: navbarBackground }}
     >
-      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-4 px-4 sm:px-10 lg:justify-between lg:gap-6 lg:px-8 xl:px-[100px]">
+      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-2 px-4 min-[400px]:gap-4 sm:px-10 lg:justify-between lg:gap-6 lg:px-8 xl:px-[100px]">
         <div className="flex h-full flex-shrink-0 items-center">
-          <Link href="/" className="flex h-full items-center">
+          <Link
+            href="/"
+            className="flex h-full items-center"
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
             <Image
               src="/images/Logo.png"
               alt="Optex"
@@ -217,7 +235,7 @@ export default function Navbar() {
                   {isCatOpen && (
                     <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3">
                       <div className="w-52 rounded-[18px] border border-gray-100 bg-white py-2 shadow-2xl">
-                        {CATEGORIES.map((cat) => (
+                        {menuCategories.map((cat) => (
                           <Link
                             key={cat.slug}
                             href={`/category/${cat.slug}`}
@@ -254,7 +272,9 @@ export default function Navbar() {
           })}
         </div>
 
-        <div className="ml-auto flex items-center gap-3 sm:gap-[22px] lg:ml-0 lg:gap-3 xl:gap-[22px]">
+        {/* Five icons and the logo have to fit a 320 px phone: the menu button
+            used to be pushed off its right edge. */}
+        <div className="ml-auto flex items-center gap-0 min-[360px]:gap-1 min-[400px]:gap-3 sm:gap-[22px] lg:ml-0 lg:gap-3 xl:gap-[22px]">
           {/* Same consistent outline icon set as before (search/cart/bell/
               profile all one stroke weight, one size) — but ungrouped, on
               the site's own existing hover language (opacity dip, no
@@ -306,8 +326,13 @@ export default function Navbar() {
           </Link>
           <button
             className="text-brand-blue -m-0.5 p-2.5 lg:hidden"
-            aria-label="Toggle menu"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => {
+              setIsSearchOpen(false);
+              setIsMobileMenuOpen(!isMobileMenuOpen);
+            }}
           >
             {isMobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
           </button>
@@ -315,46 +340,62 @@ export default function Navbar() {
       </div>
 
       {isMobileMenuOpen && (
-        <div className="absolute left-0 top-full z-50 flex max-h-[80vh] w-full flex-col gap-4 overflow-y-auto border-t border-gray-100 bg-white px-6 py-4 shadow-xl lg:hidden">
-          {navLinks.map((link) => (
+        <>
+          {/* Tapping beside the menu closes it, as it does for search. It
+              starts under the bar, so the bar's own buttons still work.
+              Pointer only: the menu button and Escape do it for everyone else. */}
+          <button
+            type="button"
+            aria-hidden="true"
+            tabIndex={-1}
+            data-testid="menu-backdrop"
+            className="absolute left-0 top-full z-40 h-screen w-full cursor-default bg-black/30 lg:hidden"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <div
+            id="mobile-menu"
+            className="absolute left-0 top-full z-50 flex max-h-[80vh] w-full flex-col gap-4 overflow-y-auto border-t border-gray-100 bg-white px-6 py-4 shadow-xl lg:hidden"
+          >
+            {navLinks.map((link) => (
+              <Link
+                key={link.name}
+                href={link.path}
+                className={`nav-link flex items-center justify-between border-b border-gray-50 py-2 text-[16px] font-bold ${pathname === link.path ? 'nav-link-active' : ''}`}
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                {link.name}
+                {link.hasDropdown && <ChevronDown />}
+              </Link>
+            ))}
+
+            {/* Mobile categories */}
+            <div className="border-b border-gray-50 pb-3">
+              <p className="mb-2 text-[12px] font-black uppercase tracking-widest text-gray-400">
+                Categories
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {menuCategories.map((cat) => (
+                  <Link
+                    key={cat.slug}
+                    href={`/category/${cat.slug}`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`rounded-full border px-3 py-2 text-center text-[12px] font-bold transition-colors ${pathname === `/category/${cat.slug}` ? 'border-brand-blue bg-brand-blue/5 text-brand-blue' : 'hover:border-brand-blue hover:text-brand-blue border-gray-200 text-gray-600'}`}
+                  >
+                    {cat.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
             <Link
-              key={link.name}
-              href={link.path}
-              className={`nav-link flex items-center justify-between border-b border-gray-50 py-2 text-[16px] font-bold ${pathname === link.path ? 'nav-link-active' : ''}`}
+              href="/appointments"
+              className="btn-appointment mt-2 w-full text-center"
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              {link.name}
-              {link.hasDropdown && <ChevronDown />}
+              Book Appointment
             </Link>
-          ))}
-
-          {/* Mobile categories */}
-          <div className="border-b border-gray-50 pb-3">
-            <p className="mb-2 text-[12px] font-black uppercase tracking-widest text-gray-400">
-              Categories
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {CATEGORIES.map((cat) => (
-                <Link
-                  key={cat.slug}
-                  href={`/category/${cat.slug}`}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`rounded-full border px-3 py-2 text-center text-[12px] font-bold transition-colors ${pathname === `/category/${cat.slug}` ? 'border-brand-blue bg-brand-blue/5 text-brand-blue' : 'hover:border-brand-blue hover:text-brand-blue border-gray-200 text-gray-600'}`}
-                >
-                  {cat.name}
-                </Link>
-              ))}
-            </div>
           </div>
-
-          <Link
-            href="/appointments"
-            className="btn-appointment mt-2 w-full text-center"
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            Book Appointment
-          </Link>
-        </div>
+        </>
       )}
 
       {/* Search overlay dropdown */}
@@ -368,25 +409,27 @@ export default function Navbar() {
             onClick={closeSearch}
           />
           {/* Search bar panel */}
-          <div className="absolute left-0 top-full z-50 w-full border-t border-gray-100 bg-white px-6 py-5 shadow-2xl">
-            <div className="site-container mx-auto flex max-w-3xl items-start gap-3">
-              <SearchAutocomplete
-                value={searchValue}
-                onChange={setSearchValue}
-                onNavigate={closeSearch}
-                inputRef={searchInputRef}
-              />
+          <div className="absolute left-0 top-full z-50 w-full border-t border-gray-100 bg-white py-5 shadow-2xl sm:px-6">
+            <div className="site-container mx-auto flex max-w-3xl items-start gap-2 sm:gap-3">
+              <div className="min-w-0 flex-1 [&_input]:w-full [&_input]:min-w-0">
+                <SearchAutocomplete
+                  value={searchValue}
+                  onChange={setSearchValue}
+                  onNavigate={closeSearch}
+                  inputRef={searchInputRef}
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleSearchSubmit}
-                className="bg-brand-blue flex-shrink-0 rounded-xl px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#1e2461]"
+                className="bg-brand-blue flex-shrink-0 rounded-xl px-4 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#1e2461] sm:px-6"
               >
                 Search
               </button>
               <button
                 type="button"
                 onClick={closeSearch}
-                className="flex-shrink-0 p-3 text-gray-400 transition-colors hover:text-gray-600"
+                className="-mr-2 flex-shrink-0 px-2 py-3 text-gray-400 transition-colors hover:text-gray-600 sm:mr-0 sm:px-3"
                 aria-label="Close search"
               >
                 <CloseIcon />

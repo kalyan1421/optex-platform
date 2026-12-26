@@ -5,6 +5,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import EmptyCartState from '@/components/ui/EmptyCartState';
+import LoadFailedState from '@/components/ui/LoadFailedState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import CartSkeleton from '@/components/cart/CartSkeleton';
+import UnpaidOrderNotice from '@/components/orders/UnpaidOrderNotice';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { deliveryFeeKes, remainingForFreeDelivery, useDeliverySettings } from '@/lib/delivery';
 import { PRODUCT_PLACEHOLDER } from '@/lib/product-image';
@@ -74,12 +78,49 @@ const ImageOffIcon = () => (
   </svg>
 );
 
+function CartNotice({ text, onRetry, busy, onDismiss }) {
+  return (
+    <div
+      role="alert"
+      className="mb-[27px] rounded-[20px] border border-amber-200 bg-amber-50 px-5 py-4 text-[15px] text-amber-900"
+    >
+      <p className="m-0">{text}</p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={busy}
+          className="bg-brand-blue rounded-full px-5 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
+        >
+          {busy ? 'Trying…' : 'Try again'}
+        </button>
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            disabled={busy}
+            className="text-[14px] font-semibold underline disabled:opacity-60"
+          >
+            Leave them out
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const Cart = () => {
   const {
     items,
     updateQuantity,
     removeItem,
     loading,
+    loadFailed,
+    reload,
+    waitingLines,
+    dropWaitingLines,
+    updatingLines,
+    removingLines,
     cartView,
     applyPromo: applyPromoToCart,
     clearPromo: clearPromoFromCart,
@@ -121,7 +162,9 @@ const Cart = () => {
   // Delivery is admin-configurable (flat fee, free over a threshold). The
   // account cart carries the server's own quote; a guest cart computes it from
   // the same public settings.
-  const deliverySettings = useDeliverySettings();
+  const { settings: deliverySettings, status: deliveryStatus } = useDeliverySettings();
+  // A guest cart's fee is only known once the settings have been read.
+  const feeStatus = cartView?.delivery || items.length === 0 ? 'ready' : deliveryStatus;
   const shippingKes =
     items.length === 0
       ? 0
@@ -134,10 +177,15 @@ const Cart = () => {
   const freeOverKes = cartView?.delivery
     ? cartView.delivery.freeOverKes
     : deliverySettings.freeOverKes;
+  // The server prices an account cart, so while a change is on its way the
+  // figures on screen are the old ones.
+  const repricing = Object.keys(updatingLines).length > 0 || Object.keys(removingLines).length > 0;
+  // Until the account cart has been read, the lines on screen are not its own.
+  const locked = loading || loadFailed;
   const totalBeforeShipping = cartView
     ? Number(cartView.totalKes)
     : localSubtotal + localSubtotal * 0.16;
-  const total = +(totalBeforeShipping + shippingKes).toFixed(2);
+  const total = +(totalBeforeShipping + (feeStatus === 'ready' ? shippingKes : 0)).toFixed(2);
 
   const formatCurrency = (value) => formatKesNumber(Math.max(0, value));
 
@@ -179,7 +227,7 @@ const Cart = () => {
     try {
       await clearPromoFromCart();
     } catch (err) {
-      setPromoError(err?.message || 'Could not remove that promo code.');
+      setPromoError(customerErrorMessage(err, 'Could not remove that promo code.'));
     } finally {
       setPromoLoading(false);
     }
@@ -193,12 +241,24 @@ const Cart = () => {
   // Gated on `loading` because both carts arrive asynchronously — the guest
   // cart from localStorage after mount, the account cart from the API — so
   // `items` is briefly empty for a customer who has one.
-  if (!loading && items.length === 0) {
-    return <EmptyCartState />;
+  if (items.length === 0 && loading) return <CartSkeleton key="loading" title="Shopping Cart" />;
+  if (items.length === 0 && loadFailed) {
+    return (
+      <LoadFailedState
+        key="failed"
+        title="Shopping Cart"
+        heading="We could not load your cart"
+        description="Your items are safe. Please check your connection and try again."
+        onRetry={reload}
+      />
+    );
+  }
+  if (items.length === 0 && waitingLines.length === 0) {
+    return <EmptyCartState key="empty" notice={<UnpaidOrderNotice />} />;
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div key="cart" className="min-h-screen bg-white">
       {lensItem && <ChangeLensesDialog item={lensItem} onClose={() => setLensItem(null)} />}
       <div className="mx-auto w-full max-w-[1440px] px-6 pb-[100px] pt-[20px] lg:px-[100px]">
         <div className="flex flex-col items-start gap-9 lg:flex-row lg:gap-[54px]">
@@ -230,10 +290,29 @@ const Cart = () => {
               </p>
             </div>
 
+            {loadFailed && (
+              <CartNotice
+                text="We could not load the cart in your account, so these items may not be up to date."
+                onRetry={reload}
+                busy={loading}
+              />
+            )}
+            {waitingLines.length > 0 && (
+              <CartNotice
+                text={`Not in your account cart yet: ${waitingLines.join(', ')}. We kept ${
+                  waitingLines.length === 1 ? 'it' : 'them'
+                } on this device.`}
+                onRetry={reload}
+                busy={loading}
+                onDismiss={dropWaitingLines}
+              />
+            )}
+
             <div className="flex flex-col gap-[27px]">
               {items.map((item) => (
                 <div
                   key={item.id}
+                  aria-busy={Boolean(updatingLines[item.id] || removingLines[item.id])}
                   className="box-border flex w-full flex-col gap-[18px] rounded-[36px] border-[1.13px] border-[rgba(199,197,212,0.3)] bg-white p-[18px] sm:flex-row sm:gap-[27px] sm:p-[27px]"
                   style={{ boxShadow: '0px 1.13px 2.25px 0px rgba(0, 0, 0, 0.05)' }}
                 >
@@ -331,7 +410,8 @@ const Cart = () => {
                       <button
                         type="button"
                         onClick={() => setLensItem(item)}
-                        className="text-brand-blue mt-[6px] self-start text-[14px] font-semibold underline underline-offset-2 hover:text-[#1e2361]"
+                        disabled={locked || Boolean(removingLines[item.id])}
+                        className="text-brand-blue mt-[6px] self-start text-[14px] font-semibold underline underline-offset-2 hover:text-[#1e2361] disabled:opacity-60"
                         style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                         aria-label={`Change lenses for ${item.title}`}
                       >
@@ -343,8 +423,10 @@ const Cart = () => {
                       {/* Quantity Control */}
                       <div className="box-border flex h-[47.25px] w-[137.25px] items-center justify-between rounded-[11248px] border-[1.13px] border-[rgba(199,197,212,0.2)] bg-[#F3F3F6] px-[9px] py-[4.5px]">
                         <button
+                          type="button"
                           onClick={() => updateQuantity(item.id, -1)}
-                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors"
+                          disabled={locked || item.quantity <= 1 || removingLines[item.id]}
+                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                           aria-label={`Decrease quantity for ${item.title}`}
                         >
                           <svg
@@ -369,8 +451,10 @@ const Cart = () => {
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
                           onClick={() => updateQuantity(item.id, 1)}
-                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors"
+                          disabled={locked || item.quantity >= 100 || removingLines[item.id]}
+                          className="text-brand-blue hover:bg-brand-blue/10 flex h-[36px] w-[36px] items-center justify-center rounded-[11248px] bg-white/0 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                           aria-label={`Increase quantity for ${item.title}`}
                         >
                           <svg
@@ -392,8 +476,10 @@ const Cart = () => {
 
                       {/* Remove Button */}
                       <button
+                        type="button"
                         onClick={() => removeItem(item.id)}
-                        className="flex items-center gap-[9px] text-[#464652] transition-colors hover:text-red-500"
+                        disabled={locked || Boolean(removingLines[item.id])}
+                        className="flex items-center gap-[9px] text-[#464652] transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <TrashIcon />
                         <span
@@ -404,7 +490,7 @@ const Cart = () => {
                             fontWeight: 400,
                           }}
                         >
-                          Remove
+                          {removingLines[item.id] ? 'Removing…' : 'Remove'}
                         </span>
                       </button>
                     </div>
@@ -502,7 +588,10 @@ const Cart = () => {
                 Order Summary
               </h2>
 
-              <div className="flex flex-col gap-[18px]">
+              <div
+                className={`flex flex-col gap-[18px] ${repricing ? 'opacity-50' : ''}`}
+                aria-busy={repricing}
+              >
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[#464652]"
@@ -548,10 +637,18 @@ const Cart = () => {
                       fontWeight: 400,
                     }}
                   >
-                    {shippingKes === 0 ? 'FREE' : `KES ${formatCurrency(shippingKes)}`}
+                    {feeStatus === 'loading' ? (
+                      <Skeleton className="h-[24px] w-[80px]" />
+                    ) : feeStatus === 'failed' ? (
+                      'Shown at checkout'
+                    ) : shippingKes === 0 ? (
+                      'FREE'
+                    ) : (
+                      `KES ${formatCurrency(shippingKes)}`
+                    )}
                   </span>
                 </div>
-                {items.length > 0 && freeOverKes != null && (
+                {items.length > 0 && feeStatus === 'ready' && freeOverKes != null && (
                   <div
                     className="flex flex-col gap-[6px]"
                     style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
@@ -643,6 +740,12 @@ const Cart = () => {
                   }}
                 >
                   Total
+                  {feeStatus !== 'ready' && (
+                    <span className="block text-[14px] font-medium leading-[20px]">
+                      {' '}
+                      before delivery
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-end gap-1">
                   <span
@@ -734,10 +837,15 @@ const Cart = () => {
                       fontWeight: 500,
                     }}
                   >
-                    Standard delivery countrywide, KES {formatCurrency(deliverySettings.flatFeeKes)}
-                    {deliverySettings.freeOverKes != null &&
-                      ` · free over KES ${formatCurrency(deliverySettings.freeOverKes)}`}
-                    {deliverySettings.nairobiSameDay && ' · same-day in Nairobi'}
+                    Standard delivery countrywide
+                    {deliveryStatus === 'ready' && (
+                      <>
+                        , KES {formatCurrency(deliverySettings.flatFeeKes)}
+                        {deliverySettings.freeOverKes != null &&
+                          ` · free over KES ${formatCurrency(deliverySettings.freeOverKes)}`}
+                        {deliverySettings.nairobiSameDay && ' · same-day in Nairobi'}
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center gap-[13.5px]">

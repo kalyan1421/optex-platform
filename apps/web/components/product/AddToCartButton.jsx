@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useCart } from '@/context/CartContext';
 import { getProductImageUrl } from '@/lib/product-image';
 
@@ -11,11 +12,28 @@ import { getProductImageUrl } from '@/lib/product-image';
  */
 export default function AddToCartButton({ product, className = '' }) {
   const { addToCart, items } = useCart();
+  const [adding, setAdding] = useState(false);
   const qtyInCart = items.reduce(
     (sum, i) => ((i.productId ?? i.id) === product.id ? sum + i.quantity : sum),
     0,
   );
   const outOfStock = product.available_stock != null && Number(product.available_stock) <= 0;
+
+  async function handleAdd() {
+    if (adding) return;
+    setAdding(true);
+    try {
+      await addToCart({
+        id: product.id,
+        title: product.name,
+        price: String(product.price_kes),
+        image: getProductImageUrl(product),
+        quantity: 1,
+      });
+    } finally {
+      setAdding(false);
+    }
+  }
 
   return (
     <div className={`relative ${className}`}>
@@ -29,25 +47,22 @@ export default function AddToCartButton({ product, className = '' }) {
       )}
       <button
         type="button"
-        disabled={outOfStock}
-        onClick={() =>
-          addToCart({
-            id: product.id,
-            title: product.name,
-            price: String(product.price_kes),
-            image: getProductImageUrl(product),
-            quantity: 1,
-          })
-        }
+        disabled={outOfStock || adding}
+        aria-busy={adding}
+        onClick={handleAdd}
         aria-label={
-          qtyInCart > 0
-            ? `Add another ${product.name} to cart — ${qtyInCart} already in cart`
-            : `Add ${product.name} to cart`
+          adding
+            ? `Adding ${product.name} to cart`
+            : qtyInCart > 0
+              ? `Add another ${product.name} to cart — ${qtyInCart} already in cart`
+              : `Add ${product.name} to cart`
         }
-        className="bg-brand-blue hover:bg-brand-blue-deep flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold text-white transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#9CA3AF]"
+        className={`bg-brand-blue hover:bg-brand-blue-deep flex h-11 w-full items-center justify-center rounded-full px-4 text-[14px] font-semibold text-white transition-colors active:scale-[0.98] disabled:cursor-not-allowed ${
+          outOfStock ? 'disabled:bg-[#9CA3AF]' : 'disabled:opacity-60'
+        }`}
         style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
       >
-        {outOfStock ? 'Out of stock' : 'Add to Cart'}
+        {outOfStock ? 'Out of stock' : adding ? 'Adding…' : 'Add to Cart'}
       </button>
     </div>
   );

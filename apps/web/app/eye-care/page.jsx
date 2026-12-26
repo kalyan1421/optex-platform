@@ -1,5 +1,8 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import EyeCareForm from '@/components/eye-care/EyeCareForm';
+import { loadMainBranchHours } from '@/lib/branch-hours';
+import { formatHours } from '@/lib/maps';
 
 export const metadata = {
   title: 'Eye Care | Optex Opticians',
@@ -26,7 +29,8 @@ function CheckPill({ text, textColor }) {
   );
 }
 
-export default function EyeCarePage() {
+export default async function EyeCarePage() {
+  const hours = formatHours(await loadMainBranchHours());
   return (
     <div className="flex w-full flex-col bg-white">
       {/* At least 292px, growing when the content needs it. It was a fixed
@@ -184,46 +188,31 @@ export default function EyeCarePage() {
                 </div>
               </div>
 
-              {/* Middle Frame: Store hours.
-
-                  P-08: this block used to advertise "Sunday 10:00 AM – 4:00 PM"
-                  while the booking widget directly beneath it returned "No
-                  times available" for every Sunday, and /contact stated "Sun:
-                  Closed". Two of the three agreed, and the booking engine is
-                  the one backed by actual branch schedule data, so the Sunday
-                  row was the wrong one. Weekday and Saturday rows are widened
-                  to the branch opening hours the slot generator uses, so the
-                  advertised hours and the bookable hours describe one business.
-                  Last slot is earlier than closing because an eye test needs a
-                  chair for longer than the last half-hour of the day. */}
-              <div className="mt-[14px] flex h-[200.25px] w-full flex-col rounded-[20px] bg-[#20225F] px-[28px] pb-[30px] pt-[29.25px]">
+              {/* Middle Frame: Store hours, from the same branch records the
+                  booking times come from, so the two cannot disagree. */}
+              <div className="mt-[14px] flex min-h-[200.25px] w-full flex-col rounded-[20px] bg-[#20225F] px-[28px] pb-[24px] pt-[29.25px]">
                 <h4 className="font-outfit pb-[14px] text-[15.5px] font-bold leading-[17px] tracking-[-0.16px] text-white">
-                  Store hours
+                  {hours.length > 0 ? 'Krishna Park hours' : 'Store hours'}
                 </h4>
-                <div className="flex items-center justify-between border-b-[1px] border-dashed border-[#FFFFFF29] py-[9px]">
-                  <span className="font-poppins text-[13px] font-normal leading-[100%] text-[#C7C8E6]">
-                    Mon – Fri
-                  </span>
-                  <span className="font-poppins text-[13px] font-medium leading-[100%] text-white">
-                    8:30 AM – 7:00 PM
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-b-[1px] border-dashed border-[#FFFFFF29] py-[9px]">
-                  <span className="font-poppins text-[13px] font-normal leading-[100%] text-[#C7C8E6]">
-                    Saturday
-                  </span>
-                  <span className="font-poppins text-[13px] font-medium leading-[100%] text-white">
-                    9:00 AM – 6:00 PM
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-[9px]">
-                  <span className="font-poppins text-[13px] font-normal leading-[100%] text-[#C7C8E6]">
-                    Sunday
-                  </span>
-                  <span className="font-poppins text-[13px] font-medium leading-[100%] text-white">
-                    Closed
-                  </span>
-                </div>
+                {hours.map(({ label, value }) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between border-b-[1px] border-dashed border-[#FFFFFF29] py-[9px]"
+                  >
+                    <span className="font-poppins text-[13px] font-normal leading-[100%] text-[#C7C8E6]">
+                      {label}
+                    </span>
+                    <span className="font-poppins text-[13px] font-medium leading-[100%] text-white">
+                      {value}
+                    </span>
+                  </div>
+                ))}
+                <p className="font-poppins mt-auto pt-[14px] text-[13px] leading-[1.5] text-[#C7C8E6]">
+                  Opening hours differ by branch.{' '}
+                  <Link href="/branch-locator" className="font-medium text-white underline">
+                    See every branch
+                  </Link>
+                </p>
               </div>
 
               {/* Bottom Frame: Prefer to talk first? */}

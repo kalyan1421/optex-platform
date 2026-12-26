@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useWishlist } from '@/context/WishlistContext';
+import { useCart } from '@/context/CartContext';
 
 /**
  * Heart toggle for a product (SPEC-10 R4). `variant="icon"` is the floating
@@ -21,6 +22,8 @@ export default function WishlistToggle({
   const router = useRouter();
   const pathname = usePathname();
   const { isSaved, toggle } = useWishlist();
+  // The site's one message area belongs to the cart context.
+  const { notifyError } = useCart();
   const [busy, setBusy] = useState(false);
 
   const active = isSaved(productId);
@@ -36,6 +39,13 @@ export default function WishlistToggle({
       const result = await toggle(productId);
       if (result?.requiresLogin) {
         router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+      } else if (result?.failed) {
+        const name = productName ?? 'This frame';
+        notifyError(
+          result.saved
+            ? `${name} was not removed from your wishlist. Please try again.`
+            : `${name} was not saved to your wishlist. Please try again.`,
+        );
       }
     } finally {
       setBusy(false);

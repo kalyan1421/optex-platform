@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { loadMainBranchHours } from '@/lib/branch-hours';
 import { BUSINESS } from '@/lib/business';
+import { formatHoursLine } from '@/lib/maps';
 
 /**
  * Shared shell for the policy pages (privacy, terms, returns, delivery,
@@ -49,7 +51,8 @@ export function Bullets({ items }) {
   );
 }
 
-export function ContactBox() {
+export async function ContactBox() {
+  const hours = formatHoursLine(await loadMainBranchHours());
   return (
     <section className="rounded-[20px] bg-[#f8f9fa] p-6">
       <h2 className="text-brand-blue mb-2 text-[18px] font-black">Contact us</h2>
@@ -65,7 +68,12 @@ export function ContactBox() {
           {BUSINESS.phone}
         </a>
         <br />
-        Hours: {BUSINESS.hours}. You can also use our{' '}
+        {hours ? <>Krishna Park is open {hours}. </> : null}
+        <Link href="/branch-locator" className="text-brand-blue font-semibold underline">
+          Opening hours of every branch
+        </Link>
+        <br />
+        You can also use our{' '}
         <Link href="/contact" className="text-brand-blue font-semibold underline">
           contact form
         </Link>

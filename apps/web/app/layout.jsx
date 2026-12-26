@@ -8,10 +8,12 @@ import MainLayout from '@/components/layout/MainLayout';
 import CompareTray from '@/components/compare/CompareTray';
 import CookieConsent from '@/components/consent/CookieConsent';
 import WhatsAppButton from '@/components/support/WhatsAppButton';
+import { loadNavCategories } from '@/lib/nav-categories-server';
 import { loadWhatsappNumber } from '@/lib/support-server';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { siteUrl } from '@/lib/site-url';
 import { BUSINESS } from '@/lib/business';
+import { loadMainBranchHours, openingHoursSpecification } from '@/lib/branch-hours';
 
 // Two self-hosted families (no render-blocking Google Fonts stylesheet, no
 // third-party request). globals.css maps every legacy family name onto these.
@@ -66,7 +68,11 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 export default async function RootLayout({ children }) {
   const origin = siteUrl();
   // SPEC-12 D: null (unset or unreachable) hides the WhatsApp button.
-  const whatsappNumber = await loadWhatsappNumber();
+  const [whatsappNumber, categories, mainHours] = await Promise.all([
+    loadWhatsappNumber(),
+    loadNavCategories(),
+    loadMainBranchHours(),
+  ]);
   return (
     <html lang="en" className={`${montserrat.variable} ${poppins.variable}`}>
       <head>
@@ -91,20 +97,7 @@ export default async function RootLayout({ children }) {
                 addressLocality: 'Nairobi',
                 addressRegion: 'Nairobi County',
               },
-              openingHoursSpecification: [
-                {
-                  '@type': 'OpeningHoursSpecification',
-                  dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-                  opens: '09:00',
-                  closes: '18:00',
-                },
-                {
-                  '@type': 'OpeningHoursSpecification',
-                  dayOfWeek: 'Saturday',
-                  opens: '09:00',
-                  closes: '17:00',
-                },
-              ],
+              openingHoursSpecification: openingHoursSpecification(mainHours),
               currenciesAccepted: 'KES',
               paymentAccepted: 'M-Pesa, Visa, Mastercard',
             }),
@@ -116,7 +109,7 @@ export default async function RootLayout({ children }) {
           <CartProvider>
             <WishlistProvider>
               <CompareProvider>
-                <MainLayout>{children}</MainLayout>
+                <MainLayout categories={categories}>{children}</MainLayout>
                 <CompareTray />
                 <WhatsAppButton number={whatsappNumber} global />
               </CompareProvider>

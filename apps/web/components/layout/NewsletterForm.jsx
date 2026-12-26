@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
 const FONT_BODY = 'var(--font-montserrat), sans-serif';
 
@@ -16,6 +17,7 @@ export default function NewsletterForm() {
   const [email, setEmail] = useState('');
   const [state, setState] = useState('idle'); // idle | sending | done | error
   const [message, setMessage] = useState('');
+  const ready = useTypedEarly({ 'newsletter-email': setEmail });
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -58,7 +60,6 @@ export default function NewsletterForm() {
         <input
           id="newsletter-email"
           type="email"
-          name="email"
           autoComplete="email"
           inputMode="email"
           required
@@ -76,7 +77,7 @@ export default function NewsletterForm() {
         />
         <button
           type="submit"
-          disabled={state === 'sending'}
+          disabled={state === 'sending' || !ready}
           className="bg-danger flex h-[48px] items-center justify-center rounded-[32px] px-6 text-white transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-70 sm:h-[46.6px] sm:w-[135.01px]"
           style={{
             fontFamily: 'var(--font-poppins), sans-serif',
