@@ -1,4 +1,5 @@
 import '../../../core/models/money.dart';
+import '../../support/request_ids.dart';
 import 'lens_summary.dart';
 import 'line_option.dart';
 import 'money_row.dart';
@@ -130,6 +131,7 @@ class Cart {
     this.promo,
     this.lensesKes = 0,
     this.delivery,
+    this.repeatInCart,
   });
 
   /// What a signed-out visitor has: nothing. Never sent to the server.
@@ -158,6 +160,11 @@ class Cart {
   /// The server's delivery quote at this subtotal. [totalKes] excludes it —
   /// the fee depends on the delivery/pickup choice made at checkout.
   final DeliveryQuote? delivery;
+
+  /// Set only on the answer to an add that the server had carried out before
+  /// (the same `requestId`): whether what went in then is still in the cart,
+  /// lenses included. Null for a first add, and from an older server.
+  final bool? repeatInCart;
 
   bool get isEmpty => lines.isEmpty;
 
@@ -231,5 +238,6 @@ class Cart {
         : AppliedPromo.fromJson(json['promo'] as Map<String, dynamic>),
     lensesKes: json['lensesKes'] as num? ?? 0,
     delivery: DeliveryQuote.fromJson(json['delivery']),
+    repeatInCart: repeatInCartFromJson(json),
   );
 }

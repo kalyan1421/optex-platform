@@ -99,21 +99,86 @@ test('adding the same frame again on purpose adds one more', async ({ page, base
   expect(server.sent[1].requestId).not.toBe(server.sent[0].requestId);
 });
 
-test('an add is new when the lost one has left the cart since', async ({ page, baseURL }) => {
-  const server = cartServer();
-  server.lose(2);
-  await signedIn(page, baseURL!, server.handlers);
-  await openPurchasableProduct(page);
-  const add = page.getByRole('button', { name: /add to cart/i }).first();
+for (const [name, { saysRepeat, otherLenses }] of Object.entries({
+  'and nothing is left': { saysRepeat: true, otherLenses: false },
+  'and the frame is left with other lenses': { saysRepeat: true, otherLenses: true },
+  'and the API is from before 0111': { saysRepeat: false, otherLenses: false },
+})) {
+  test(`an add is new when the lost one has gone since, ${name}`, async ({ page, baseURL }) => {
+    const server = cartServer({ saysRepeat });
+    server.lose(2);
+    await signedIn(page, baseURL!, server.handlers);
+    await openPurchasableProduct(page);
+    const add = page.getByRole('button', { name: /add to cart/i }).first();
+    await interactive(add);
+    await add.click();
+    await expect(page.getByText(/we could not confirm that .* was added/i).first()).toBeVisible();
+
+    server.empty(); // it had gone in, and was ordered on another device
+    if (otherLenses) server.addOtherLenses();
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expect(page.getByText(/ added to your cart\.$/).first()).toBeVisible();
+    expect(server.units()).toBe(1);
+  });
+}
+
+test('signed out, more than 100 of a frame is refused, not cut to 100', async ({ page }) => {
+  const KEY = 'optex.guest-cart.v1';
+  const stored = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '[]')[0]?.quantity, KEY);
+  await page.goto('/shop');
+  const add = page.getByRole('button', { name: /^add .*to cart/i }).first();
+  await expect(add).toBeVisible({ timeout: 45_000 });
   await interactive(add);
   await add.click();
-  await expect(page.getByText(/we could not confirm that .* was added/i).first()).toBeVisible();
-
-  server.empty(); // it had gone in, and was ordered on another device
-  await expect(add).toBeEnabled();
+  await expect.poll(stored).toBe(1);
+  await page.evaluate((key) => {
+    const [line] = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify([{ ...line, quantity: 99 }]));
+  }, KEY);
+  await page.reload();
+  await interactive(add);
   await add.click();
+  await expect.poll(stored).toBe(100);
   await expect(page.getByText(/ added to your cart\.$/).first()).toBeVisible();
-  expect(server.units()).toBe(1);
+  await add.click();
+  await expect(page.getByText('Cart quantity cannot exceed 100 items.').first()).toBeVisible();
+  await expect(page.getByText(/ added to your cart\.$/)).toHaveCount(0);
+  expect(await stored()).toBe(100);
+});
+
+test('"Buy again" is new when nothing of the lost one is left', async ({ page, baseURL }) => {
+  const ids: (string | null)[] = [];
+  let units = 0;
+  await signedIn(page, baseURL!, {
+    'GET /cart': () => cartOf(units),
+    'GET /orders/order-e2e-1': () =>
+      pendingOrder({ status: 'delivered', paymentStatus: 'paid', expiresAt: null }),
+    'POST /orders/order-e2e-1/reorder': (_req, url) => {
+      const requestId = url.searchParams.get('requestId');
+      const again = ids.includes(requestId);
+      ids.push(requestId);
+      if (!again) units += 1;
+      // The press, and the page's own second try.
+      if (ids.length <= 2) return { status: 502, body: { message: 'lost' } };
+      const answer = { cart: cartOf(units), added: 1, unavailable: [] };
+      return again ? { ...answer, repeat: { inCart: units > 0 } } : answer;
+    },
+  });
+  await page.goto('/orders/order-e2e-1/tracking');
+  const again = page.getByRole('button', { name: 'Buy again' }).first();
+  await expect(again).toBeVisible({ timeout: 45_000 });
+  await interactive(again);
+  await again.click();
+  await expect(page.getByText(/we could not confirm that your order/i).first()).toBeVisible();
+  units = 0; // ordered on another device
+  await again.click();
+  await page.waitForURL('**/cart');
+  expect(units).toBe(1);
+  expect(ids).toHaveLength(4);
+  expect(new Set(ids.slice(0, 3)).size).toBe(1);
+  expect(ids[3]).not.toBe(ids[0]);
 });
 
 test('"Buy again" after a lost answer adds the order once', async ({ page, baseURL }) => {

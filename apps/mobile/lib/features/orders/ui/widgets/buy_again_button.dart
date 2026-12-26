@@ -42,6 +42,8 @@ class _BuyAgainButtonState extends ConsumerState<BuyAgainButton> {
             (String requestId) => ref
                 .read(ordersRepositoryProvider)
                 .reorder(widget.orderId, requestId: requestId),
+            // A server that does not say so: taken as still there.
+            isDone: (ReorderResult r) => r.repeatInCart ?? true,
           );
       unawaited(ref.read(cartControllerProvider.notifier).refresh());
       showAppMessage(result.summary, isError: result.added == 0);

@@ -95,6 +95,7 @@ class CartController extends AsyncNotifier<Cart> with KeepsContent<Cart> {
             requestId: requestId,
           ),
           isDone: (Cart cart) =>
+              cart.repeatInCart ??
               cart.lines.any((CartLine l) => l.productId == productId),
         ),
     copy: addErrorCopy,

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { interactive } from './lib/interactive';
 
@@ -88,4 +91,73 @@ test('a search sent before the page was ready still searches', async ({ page }) 
   await form.getByRole('button', { name: /^search$/i }).click();
   await expect(page).toHaveURL(/\/search\?q=round$/);
   await expect(page.getByText(/round/i).first()).toBeVisible();
+});
+
+/**
+ * The React inside Next.js 15.5 lost its place when it had to wait for a piece
+ * of the page and that piece came a moment later. It then took the page for a
+ * different one and built all of it again, so what had been typed was gone. It
+ * needs a wait of a few milliseconds at the right moment, which a slow phone
+ * meets in about 1 of 100 page loads and a test hardly ever. So this runs that
+ * React by itself and makes the wait. `patches/next@….patch` holds the fix.
+ */
+test('React goes on in the same page after a short wait', async ({ page }) => {
+  const next = createRequire(import.meta.url).resolve('next/package.json');
+  const root = path.join(path.dirname(next), 'dist/compiled');
+  const files = {
+    react: 'react/cjs/react.production.js',
+    scheduler: 'scheduler/cjs/scheduler.production.js',
+    'react-dom': 'react-dom/cjs/react-dom.production.js',
+    client: 'react-dom/cjs/react-dom-client.production.js',
+  };
+  const modules = Object.entries(files).map(
+    ([name, file]) =>
+      `${JSON.stringify(name)}: (module, exports, require, process) => {${readFileSync(path.join(root, file), 'utf8')}}`,
+  );
+  await page.setContent('<div id="root"><main><p>Contact</p><input id="box"></main></div>');
+  await page.locator('#box').fill('typed early');
+  await page.addScriptTag({
+    content: `
+      const made = {}, code = {${modules.join(',')}};
+      const need = (id) => {
+        const name = id.split('/').pop();
+        if (!made[name]) {
+          const module = { exports: (made[name] = {}) };
+          code[name](module, module.exports, need, { env: { NODE_ENV: 'production' } });
+          made[name] = module.exports;
+        }
+        return made[name];
+      };
+      const React = need('react'), h = React.createElement;
+      const Content = () => {
+        React.useEffect(() => { window.started = true; }, []);
+        return [h('p', { key: 1 }, 'Contact'), h('input', { key: 2, id: 'box' })];
+      };
+      window.faults = [];
+      // The part inside <main>, as Next.js hands it over: not there yet when
+      // React asks for it, there (status "fulfilled") a moment later.
+      let arrive;
+      const piece = new Promise((resolve) => { arrive = resolve; });
+      piece.status = 'pending';
+      const late = {
+        $$typeof: Symbol.for('react.lazy'),
+        _payload: piece,
+        _init: () => {
+          if (piece.status === 'fulfilled') return h(Content);
+          window.waited = true;
+          queueMicrotask(() => { piece.status = 'fulfilled'; arrive(); });
+          throw piece;
+        },
+      };
+      // In a transition, as Next.js does it: only then does React wait and resume.
+      React.startTransition(() => {
+        need('client').hydrateRoot(document.getElementById('root'), h('main', null, late), {
+          onRecoverableError: (e) => window.faults.push(e.message),
+        });
+      });`,
+  });
+  await page.waitForFunction('window.started');
+  expect(await page.evaluate('window.waited')).toBe(true);
+  expect(await page.evaluate('window.faults')).toEqual([]);
+  await expect(page.locator('#box')).toHaveValue('typed early');
 });

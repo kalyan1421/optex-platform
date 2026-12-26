@@ -49,36 +49,58 @@ export const DOWN: Handler = () => ({
 
 /**
  * A cart that keeps what is added to it and, like the API, does one `requestId`
- * once (migration 0110). `lose(n)` loses the next n answers: the add is done,
- * and the customer gets a 502.
+ * once (migrations 0110 and 0111). `lose(n)` loses the next n answers: the add
+ * is done, and the customer gets a 502. With `saysRepeat: false` it is an API
+ * from before 0111, which does not say whether a repeated add is still there.
  */
-export function cartServer() {
+export function cartServer({ saysRepeat = true } = {}) {
   const done = new Set<string>();
   const sent: { requestId: string | null; quantity: number }[] = [];
   let units = 0;
+  let otherLenses = 0;
   let losing = 0;
   let frame = FRAME;
+  const cart = () => {
+    const all = cartOf(units + otherLenses, frame);
+    const line = (id: string, quantity: number, lensOption: Json = null) => ({
+      ...all.items[0],
+      id,
+      quantity,
+      lensOption,
+      lineTotalKes: frame.priceKes * quantity,
+    });
+    const items = [
+      ...(units > 0 ? [line('line-1', units)] : []),
+      ...(otherLenses > 0 ? [line('line-2', otherLenses, { tint: 'grey' })] : []),
+    ];
+    return { ...all, items };
+  };
   const add: Handler = (req, url) => {
     const requestId = url.searchParams.get('requestId');
     const { productId, quantity } = req.postDataJSON() as { productId: string; quantity: number };
     frame = { ...FRAME, id: productId };
     sent.push({ requestId, quantity });
-    if (!requestId || !done.has(requestId)) units += quantity;
+    const again = requestId !== null && done.has(requestId);
+    if (!again) units += quantity;
     if (requestId) done.add(requestId);
     if (losing > 0) {
       losing -= 1;
       return { status: 502, body: { message: 'lost' } };
     }
-    return cartOf(units, frame);
+    return again && saysRepeat ? { ...cart(), repeat: { inCart: units > 0 } } : cart();
   };
   return {
-    handlers: { 'GET /cart': () => cartOf(units, frame), 'POST /cart/items': add } as Handlers,
+    handlers: { 'GET /cart': cart, 'POST /cart/items': add } as Handlers,
     /** Every `POST /cart/items`, in order. */
     sent,
     units: () => units,
     /** The cart was ordered or cleared somewhere else. */
     empty: () => {
       units = 0;
+    },
+    /** The same frame with other lenses went in, on another device. */
+    addOtherLenses: () => {
+      otherLenses += 1;
     },
     lose: (answers: number) => {
       losing = answers;

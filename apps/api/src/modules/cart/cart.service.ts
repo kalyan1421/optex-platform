@@ -79,6 +79,20 @@ export interface CartView {
   discountKes: number;
   vatKes: number;
   totalKes: number;
+  /**
+   * Only in the answer to an add whose `requestId` was carried out before:
+   * nothing was added now, and `inCart` says whether what was added then (this
+   * product with this very configuration) is still in the cart. False when it
+   * was ordered or taken out since, for example on another device. Absent when
+   * the earlier add predates migration 0111 and nobody noted what it was.
+   */
+  repeat?: { inCart: boolean };
+}
+
+/** What an earlier request added (`cart_add_requests`, 0111). */
+interface EarlierAdd {
+  product_id: string | null;
+  lens_option: unknown;
 }
 
 /** Minimal `cart_items` row shape as returned by Supabase. */
@@ -133,9 +147,10 @@ export class CartService {
    * Add a product to the caller's cart, or increment if already present.
    *
    * With a `requestId` the add happens once however often it is sent: a repeat
-   * answers with the cart as it is now (0110). Asked first, because by the time
-   * of a second try the frame or the lens may have been retired, and the
-   * customer must not be told that what is in the cart could not be added.
+   * answers with the cart as it is now (0110) and with `repeat`. Asked first,
+   * because by the time of a second try the frame or the lens may have been
+   * retired, and the customer must not be told that what is in the cart could
+   * not be added.
    */
   async addItem(
     authUserId: string,
@@ -149,9 +164,8 @@ export class CartService {
     const cartId = await this.getOrCreateCartId(authUserId, customerId);
     const qty = Math.max(1, Math.trunc(quantity || 1));
 
-    if (requestId && (await this.alreadyAdded(cartId, requestId))) {
-      return this.buildCartView(cartId);
-    }
+    const earlier = requestId ? await this.earlierAdd(cartId, requestId) : null;
+    if (earlier) return this.buildCartView(cartId, earlier);
 
     // Confirm the product exists and is purchasable before touching the cart.
     const { data: product, error: productError } = await this.supabase.client
@@ -167,7 +181,7 @@ export class CartService {
 
     // Two frame colours or lens configurations of one product are separate
     // lines; the same configuration again raises the quantity of its line.
-    const { error } = await this.supabase.client.rpc('add_cart_item', {
+    const { data: added, error } = await this.supabase.client.rpc('add_cart_item', {
       p_cart_id: cartId,
       p_product_id: productId,
       p_quantity: qty,
@@ -176,19 +190,21 @@ export class CartService {
     });
     if (error) throw toHttpException(error);
 
-    return this.buildCartView(cartId);
+    // False: a copy of this request got there while this one was on its way.
+    const copy = added === false && requestId ? await this.earlierAdd(cartId, requestId) : null;
+    return this.buildCartView(cartId, copy);
   }
 
-  /** Whether this cart has already had the add called [requestId]. */
-  private async alreadyAdded(cartId: string, requestId: string): Promise<boolean> {
+  /** What this cart was given by the add called [requestId]; null for a new one. */
+  private async earlierAdd(cartId: string, requestId: string): Promise<EarlierAdd | null> {
     const { data, error } = await this.supabase.client
       .from('cart_add_requests')
-      .select('request_id')
+      .select('product_id, lens_option')
       .eq('cart_id', cartId)
       .eq('request_id', requestId)
       .maybeSingle();
     if (error) throw toHttpException(error);
-    return data !== null;
+    return data as EarlierAdd | null;
   }
 
   /** Set the absolute quantity of a line (removing it when ≤ 0). */
@@ -467,8 +483,10 @@ export class CartService {
    * VAT is charged on the post-discount taxable base (subtotal − discount),
    * matching Kenya VAT treatment; the discount math mirrors the promotions
    * module and the VAT/total arithmetic mirrors the orders query helper.
+   *
+   * With [earlier], the answer also says whether that add is still in the cart.
    */
-  private async buildCartView(cartId: string): Promise<CartView> {
+  private async buildCartView(cartId: string, earlier?: EarlierAdd | null): Promise<CartView> {
     const { data, error } = await this.supabase.client
       .from('cart_items')
       .select(
@@ -555,6 +573,19 @@ export class CartService {
     const vatKes = round2(taxableBase * VAT_RATE);
     const totalKes = round2(taxableBase + vatKes);
 
+    // Both sides come out of jsonb columns, which put the keys in one order.
+    const config = (lensOption: unknown) => JSON.stringify(lensOption ?? null);
+    const repeat = earlier?.product_id
+      ? {
+          inCart: rows.some(
+            (r) =>
+              r.product !== null &&
+              r.product_id === earlier.product_id &&
+              config(r.lens_option) === config(earlier.lens_option),
+          ),
+        }
+      : undefined;
+
     return {
       cartId,
       items,
@@ -566,6 +597,7 @@ export class CartService {
       discountKes,
       vatKes,
       totalKes,
+      ...(repeat && { repeat }),
     };
   }
 
