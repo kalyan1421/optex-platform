@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { customerErrorMessage } from '@/lib/errors';
 
 const CONFIRM_WORD = 'DELETE';
 
@@ -45,7 +46,12 @@ export default function DeleteAccount() {
           'You have orders that are still awaiting payment, being prepared or on their way. Your account can be deleted once they are delivered or cancelled.',
         );
       } else {
-        setError(err?.message || 'Could not delete your account. Please try again or contact us.');
+        setError(
+          customerErrorMessage(
+            err,
+            'Could not delete your account. Please try again or contact us.',
+          ),
+        );
       }
       setBusy(false);
     }

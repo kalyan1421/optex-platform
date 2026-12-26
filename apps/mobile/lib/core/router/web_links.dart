@@ -45,11 +45,18 @@ String? routeForWebLink(Uri uri, {String? storefront}) {
 /// back (to home, or to leaving the link alone) instead of routing to a page
 /// that does not exist.
 String? appRouteForPath(String path, {String query = ''}) {
-  final List<String> s = path
-      .split('/')
-      .where((String part) => part.isNotEmpty)
-      .map(Uri.decodeComponent)
-      .toList(growable: false);
+  final List<String> s;
+  try {
+    s = path
+        .split('/')
+        .where((String part) => part.isNotEmpty)
+        .map(Uri.decodeComponent)
+        .toList(growable: false);
+  } on ArgumentError {
+    return null; // A broken %-code: not a page we can name.
+  } on FormatException {
+    return null;
+  }
 
   final String? route = switch (s) {
     [] => Routes.home,

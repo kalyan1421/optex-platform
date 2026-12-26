@@ -67,19 +67,25 @@ class CheckoutRepository {
     return Order.fromJson(json);
   }
 
-  /// Delivery zones and pickup stations (`GET /delivery/options`, public).
-  /// Any failure reads as "no zones", which is today's flat-fee checkout.
-  Future<DeliveryOptions> deliveryOptions() async {
-    try {
-      final dynamic json = await _api.get<dynamic>(
-        '/delivery/options',
-        auth: false,
-      );
-      return DeliveryOptions.fromJson(json);
-    } on Object {
-      return DeliveryOptions.none;
-    }
+  /// The customer's latest order, or null when they have none. See
+  /// `CheckoutController.placeOrder`: it finds an order whose answer was lost.
+  Future<Order?> newestOrder() async {
+    final Map<String, dynamic> json = await _api.get<Map<String, dynamic>>(
+      '/orders',
+      query: <String, dynamic>{'page': 1, 'pageSize': 1},
+    );
+    final Object? rows = json['data'];
+    final Object? row = rows is List && rows.isNotEmpty ? rows.first : null;
+    final Object? id = row is Map ? row['id'] : null;
+    return id is String && id.isNotEmpty ? fetchOrder(id) : null;
   }
+
+  /// Delivery zones and pickup stations (`GET /delivery/options`, public).
+  /// Throws when they cannot be read: the screens go on with the flat fee,
+  /// but say so (`DeliveryLoadNotice`).
+  Future<DeliveryOptions> deliveryOptions() async => DeliveryOptions.fromJson(
+    await _api.get<dynamic>('/delivery/options', auth: false),
+  );
 
   /// Active branches, for the collect-from-a-branch option.
   ///
@@ -96,17 +102,13 @@ class CheckoutRepository {
 
   /// The customer's saved addresses, for prefilling the form.
   ///
-  /// Best-effort by design: an address book that fails to load must not block
-  /// a checkout that only needs the form filled in by hand.
+  /// A failure never blocks checkout, which only needs the form filled in by
+  /// hand, but it is not the same as having none.
   Future<List<SavedAddress>> savedAddresses() async {
-    try {
-      final List<dynamic> json = await _api.get<List<dynamic>>('/addresses');
-      return json
-          .whereType<Map<String, dynamic>>()
-          .map(SavedAddress.fromJson)
-          .toList();
-    } on ApiException {
-      return const <SavedAddress>[];
-    }
+    final List<dynamic> json = await _api.get<List<dynamic>>('/addresses');
+    return json
+        .whereType<Map<String, dynamic>>()
+        .map(SavedAddress.fromJson)
+        .toList();
   }
 }

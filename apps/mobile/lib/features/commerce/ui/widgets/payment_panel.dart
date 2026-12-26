@@ -94,10 +94,17 @@ class PaymentPanel extends StatelessWidget {
             // Provider copy: "Request cancelled by user", "Insufficient
             // balance", and so on. Shown as written rather than flattened
             // into a generic failure.
-            detail: attempt.message ?? 'No money has left your account.',
+            detail:
+                attempt.message ??
+                (method == PaymentMethodOption.mpesa
+                    ? 'No money has left your account.'
+                    : 'Pesapal did not take the payment.'),
+            // A failed card payment can be one that was taken and given back,
+            // so only M-Pesa may say this.
             reassurance:
-                'Nothing was charged. Your order is still waiting — '
-                'trying again pays for this same order.',
+                '${method == PaymentMethodOption.mpesa ? 'Nothing was charged. ' : ''}'
+                'Your order is still waiting. Trying again pays for this same '
+                'order.',
             attempt: attempt,
             method: method,
             defaultPhone: defaultPhone,
@@ -473,7 +480,9 @@ class _Recoverable extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final bool canRecheck =
-        attempt.checkoutRequestId != null || attempt.orderTrackingId != null;
+        attempt.phase == PaymentPhase.timedOut ||
+        attempt.checkoutRequestId != null ||
+        attempt.orderTrackingId != null;
     final PaymentMethodOption other = method == PaymentMethodOption.mpesa
         ? PaymentMethodOption.pesapal
         : PaymentMethodOption.mpesa;

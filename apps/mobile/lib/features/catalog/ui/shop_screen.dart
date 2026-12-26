@@ -36,6 +36,17 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   @override
   void initState() {
     super.initState();
+    _applyPreset();
+  }
+
+  /// A link followed while the shop is already open.
+  @override
+  void didUpdateWidget(ShopScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.preset?.link != oldWidget.preset?.link) _applyPreset();
+  }
+
+  void _applyPreset() {
     final ListPreset? preset = widget.preset;
     if (preset == null) return;
 

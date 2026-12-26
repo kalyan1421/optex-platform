@@ -190,7 +190,7 @@ class _LensRow extends StatelessWidget {
       color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
       borderRadius: BorderRadius.circular(AppRadius.md),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: ButtonInk(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(

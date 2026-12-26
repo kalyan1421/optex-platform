@@ -35,8 +35,9 @@ export default function ProductPurchasePanel({ product, mainImage }) {
   const [quantity, setQuantity] = useState(1);
   const [addingToCart, setAddingToCart] = useState(false);
   const [addError, setAddError] = useState('');
-  // The lens configurator's latest report; null = no options loaded (frame as sold).
+  // The lens configurator's latest report; null = no lenses offered (frame as sold).
   const [lens, setLens] = useState(null);
+  const [lensStatus, setLensStatus] = useState('loading');
   const framePrice = Number(product.price_kes);
   const lensPrice = lens?.lensPriceKes ?? 0;
   const lensIncomplete = Boolean(lens && !lens.valid);
@@ -59,7 +60,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
     setAddingToCart(true);
     setAddError('');
     try {
-      await addToCart({
+      const added = await addToCart({
         id: product.id,
         title: product.name,
         // Frame + lenses — display only; the API prices the line itself.
@@ -75,9 +76,9 @@ export default function ProductPurchasePanel({ product, mainImage }) {
         lens: lens?.view,
         brand: product.brand,
       });
-      router.push('/cart');
-    } catch (error) {
-      setAddError(error?.message ?? 'Could not add this product to your cart.');
+      if (added) router.push('/cart');
+      // The reason is in the cart's own message at the bottom of the screen.
+      else setAddError('This was not added to your cart. Please see the message below.');
     } finally {
       setAddingToCart(false);
     }
@@ -85,7 +86,12 @@ export default function ProductPurchasePanel({ product, mainImage }) {
 
   return (
     <>
-      <LensConfigurator onChange={setLens} />
+      <LensConfigurator onChange={setLens} onStatus={setLensStatus} />
+      {lensStatus === 'failed' && (
+        <p className="mb-[18px] text-[14px] text-[#464652]">
+          You can still add the frame on its own. It will come without lenses.
+        </p>
+      )}
       {lens && (
         <div
           className="mb-[18px] flex flex-col gap-[2px] rounded-[14px] bg-[#F3F3F6] px-[14px] py-[10px] text-[14px] text-[#464652]"
@@ -168,7 +174,7 @@ export default function ProductPurchasePanel({ product, mainImage }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={addingToCart || unavailable || lensIncomplete}
+          disabled={addingToCart || unavailable || lensIncomplete || lensStatus === 'loading'}
           aria-busy={addingToCart}
           className="bg-brand-blue flex h-[63px] min-w-0 flex-1 items-center justify-center gap-[10px] rounded-[26843500px] text-[#FFFFFF] transition-all hover:bg-[#1e2361] disabled:cursor-not-allowed disabled:opacity-60"
           style={{
@@ -191,7 +197,11 @@ export default function ProductPurchasePanel({ product, mainImage }) {
               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 0a2 2 0 100 4 2 2 0 000-4z"
             />
           </svg>
-          Add to Cart
+          {addingToCart
+            ? 'Adding…'
+            : lensStatus === 'failed'
+              ? 'Add to Cart without lenses'
+              : 'Add to Cart'}
         </button>
       </div>
 

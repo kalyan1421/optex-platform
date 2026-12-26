@@ -161,7 +161,7 @@ void main() {
     await tester.tap(find.byKey(const Key('checkout-place-order')));
     await tester.pumpAndSettle();
     expect(repo.placed, isEmpty);
-    expect(find.text('Please enter a phone number.'), findsOneWidget);
+    expect(find.text('Enter a contact number'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('address-phone')),

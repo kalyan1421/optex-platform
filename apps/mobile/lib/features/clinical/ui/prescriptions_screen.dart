@@ -80,9 +80,6 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
       records,
     ];
 
-    final bool firstLoad = all.any(
-      (AsyncValue<Object> a) => a.isLoading && a.ownValue == null,
-    );
     final List<_Entry> entries = <_Entry>[
       for (final IssuedPrescription rx
           in issued.ownValue ?? <IssuedPrescription>[])
@@ -96,6 +93,11 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen> {
       for (final _Entry e in entries) e.source,
     };
     final RxSource? filter = present.contains(_filter) ? _filter : null;
+    // Asked again after a photo was sent: "none yet" is the old answer.
+    final bool firstLoad = all.any(
+      (AsyncValue<Object> a) =>
+          a.isLoading && (a.ownValue == null || entries.isEmpty),
+    );
     final List<_Entry> shown = filter == null
         ? entries
         : entries.where((_Entry e) => e.source == filter).toList();

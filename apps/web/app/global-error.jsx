@@ -12,7 +12,7 @@
  * Everything here is therefore deliberately plain and inline-styled. It is the
  * page nobody should ever see, and its only job is to not be a blank screen.
  */
-export default function GlobalError({ error, reset }) {
+export default function GlobalError({ error }) {
   return (
     <html lang="en">
       <body
@@ -39,7 +39,7 @@ export default function GlobalError({ error, reset }) {
           </p>
           <button
             type="button"
-            onClick={reset}
+            onClick={() => window.location.reload()}
             style={{
               background: '#2E3192',
               color: '#fff',
@@ -51,9 +51,14 @@ export default function GlobalError({ error, reset }) {
               cursor: 'pointer',
             }}
           >
-            Reload
+            Try again
           </button>
-          <p style={{ fontSize: '13px', color: '#868CA1', margin: '28px 0 0' }}>
+          <p style={{ fontSize: '15px', margin: '18px 0 0' }}>
+            <a href="/" style={{ color: '#2E3192', fontWeight: 600 }}>
+              Back to home
+            </a>
+          </p>
+          <p style={{ fontSize: '13px', color: '#5A5F73', margin: '28px 0 0' }}>
             Need help now? Call <a href="tel:+254700897007">+254 700 897 007</a>.
           </p>
           {error?.digest ? (

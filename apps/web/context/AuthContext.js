@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@optex/db/browser';
+import { signOutHere } from '@/lib/auth-session';
+import { clearEyeCareDraft } from '@/lib/eye-care-draft';
 
 const AuthContext = createContext(null);
 
@@ -33,7 +35,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function signOut() {
-    await supabase.auth.signOut();
+    clearEyeCareDraft();
+    await signOutHere(supabase);
   }
 
   return (

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../ui_kit/phosphor.dart';
+import '../../../ui_kit/button_ink.dart';
 import '../../domain/app_notification.dart';
 import '../../domain/notification_category.dart';
 
@@ -27,7 +28,7 @@ class NotificationTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final bool unread = notification.isUnread;
 
-    return InkWell(
+    return ButtonInk(
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

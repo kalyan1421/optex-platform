@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -12,7 +12,16 @@ import RescheduleAppointment from '@/components/appointments/RescheduleAppointme
 import { api } from '@/lib/api';
 import ProfileDetailsForm from '@/components/profile/ProfileDetailsForm';
 import PrescriptionUpload from '@/components/prescriptions/PrescriptionUpload';
+import LoadFailed from '@/components/support/LoadFailed';
+import PageLoading from '@/components/support/PageLoading';
+import { useBranches } from '@/components/branches/useBranches';
+import { useLoad } from '@/components/support/useLoad';
+import { cancelAppointment } from '@/lib/bookings';
+import { openFile } from '@/lib/open-file';
 import { paymentMethodLabel } from '@/lib/payment-labels';
+import { customerErrorMessage } from '@/lib/errors';
+import { isPayable } from '@/lib/payments';
+import { signInPath } from '@/lib/same-site-path';
 
 // Icons
 const VerifyBadgeIcon = () => (
@@ -283,7 +292,6 @@ const NAIROBI = 'Africa/Nairobi';
 
 function formatApptDate(iso) {
   return new Date(iso).toLocaleDateString('en-KE', {
-    timeZone: 'Africa/Nairobi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -321,83 +329,66 @@ function isUpcoming(appt, now) {
 export default function Page() {
   const router = useRouter();
   const { user, loading: authLoading, signOut } = useAuth();
-  const [orders, setOrders] = useState([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
-  const [ordersError, setOrdersError] = useState('');
-  const [prescription, setPrescription] = useState(null);
+  const userId = user?.id ?? null;
+
+  // Each section loads, fails and tries again on its own. Everything here is
+  // scoped to the caller by the API (their JWT), so there is no id to pass.
+  const me = useLoad(userId, () => api.account.me(), 'your details');
+  const orders = useLoad(userId, () => api.orders.list(), 'your orders');
+  const prescriptions = useLoad(
+    userId,
+    async () => (await api.prescriptions.listMine()) ?? [],
+    'your prescription',
+  );
+  const eyeRecords = useLoad(
+    userId,
+    async () => (await api.eyeRecords.listMine()) ?? [],
+    'your eye-care records',
+  );
+  const appointments = useLoad(
+    userId,
+    async () => (await api.appointments.listMine()) ?? [],
+    'your appointments',
+  );
+  // An appointment row carries only `branch_id`. A failure here is cosmetic:
+  // the bookings still render, just without a branch name.
+  const { branches } = useBranches();
+  const branchNames = Object.fromEntries(branches.map((b) => [b.id, b.name]));
+
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const [rxDownloading, setRxDownloading] = useState(false);
+  const [rxDownloadError, setRxDownloadError] = useState('');
+  const [cancellingId, setCancellingId] = useState(null);
+  const [cancelError, setCancelError] = useState('');
+
+  const prescription = prescriptions.data?.[0] ?? null;
   /**
    * After an upload the newly created row IS the latest prescription, so it
    * replaces what the card shows rather than requiring a reload. It arrives
-   * `pending`, which the status pill above already renders.
+   * `pending`, which the status pill below already renders.
    */
   const handleRxUploaded = (created) => {
-    if (created) setPrescription(created);
+    if (created) prescriptions.setData((rows) => [created, ...rows]);
   };
-  const [eyeRecords, setEyeRecords] = useState([]);
-  const [eyeRecordsLoading, setEyeRecordsLoading] = useState(true);
-  const [rxDownloading, setRxDownloading] = useState(false);
-  const [rxDownloadError, setRxDownloadError] = useState('');
-  const [appointments, setAppointments] = useState([]);
-  const [apptsLoading, setApptsLoading] = useState(true);
-  const [apptsError, setApptsError] = useState('');
-  const [branchNames, setBranchNames] = useState({});
-  const [cancellingId, setCancellingId] = useState(null);
-  const userId = user?.id ?? null;
+
+  const [signingOut, setSigningOut] = useState(false);
+  // Signing out goes to the home page, not to "please sign in".
+  const leaving = useRef(false);
 
   useEffect(() => {
     if (!authLoading && !userId) {
-      router.push('/login');
-      return;
+      if (!leaving.current) router.push(signInPath('/profile'));
     }
-    if (!userId) return;
-    // Order history through the API.
-    //
-    // This used to call listOrdersForCustomer(db, user.id), which filters
-    // `orders.customer_id` — but `user.id` is the auth user id, and those are
-    // different values, so the table was empty for every customer who had ever
-    // ordered. The API scopes to the caller's customers.id from the JWT, so
-    // there is no id to pass and no id to get wrong. Also one fewer direct
-    // Supabase read for Wave 3.
-    api.orders
-      .list()
-      .then((res) => setOrders(res?.data ?? []))
-      .catch((error) => {
-        console.error('Could not load orders:', error);
-        setOrdersError(error?.message ?? 'Could not load your orders.');
-      })
-      .finally(() => setOrdersLoading(false));
-    api.eyeRecords
-      .listMine()
-      .then((rows) => setEyeRecords(rows ?? []))
-      .catch((err) => console.error('[profile] eye records fetch failed:', err))
-      .finally(() => setEyeRecordsLoading(false));
-
-    api.prescriptions
-      .listMine()
-      .then((prescriptions) => setPrescription(prescriptions?.[0] ?? null))
-      .catch((error) => console.error('Could not load prescription:', error));
-    // Bookings for this customer. `GET /appointments` scopes to the caller's
-    // customers.id from the JWT, so there is no id to pass here either.
-    api.appointments
-      .listMine()
-      .then((rows) => setAppointments(Array.isArray(rows) ? rows : []))
-      .catch((error) => {
-        console.error('Could not load appointments:', error);
-        setApptsError(error?.message ?? 'Could not load your appointments.');
-      })
-      .finally(() => setApptsLoading(false));
-    // An appointment row carries only `branch_id`, so resolve the names once
-    // rather than per row. A failure here is cosmetic — the bookings still
-    // render, just without a branch name — so it must not surface an error.
-    api.branches
-      .list()
-      .then((rows) => {
-        const byId = {};
-        for (const b of rows ?? []) byId[b.id] = b.name;
-        setBranchNames(byId);
-      })
-      .catch((error) => console.error('Could not load branches:', error));
   }, [userId, authLoading, router]);
+
+  async function handleSignOut() {
+    leaving.current = true;
+    setSigningOut(true);
+    await signOut();
+    // A full page load, so nothing read for this customer stays in memory.
+    window.location.assign('/');
+  }
 
   async function handleDownloadRx() {
     if (!prescription || rxDownloading) return;
@@ -406,47 +397,76 @@ export default function Page() {
     try {
       // The bucket is private; the API ownership-checks and hands back a
       // short-lived signed URL rather than a permanent public link.
-      const { url } = await api.prescriptions.download(prescription.id);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      await openFile(async () => (await api.prescriptions.download(prescription.id)).url);
     } catch (error) {
       console.error('Could not download prescription:', error);
-      setRxDownloadError(error?.message ?? 'Could not open that file.');
+      setRxDownloadError(customerErrorMessage(error, 'Could not open that file.'));
     } finally {
       setRxDownloading(false);
     }
   }
 
-  async function handleCancelAppointment(id) {
+  async function handleCancelAppointment({ id, type, scheduled_at: at }) {
+    const visit = `${apptTypeLabel(type)} on ${formatApptDate(at)} at ${formatApptTime(at)}`;
+    if (!confirm(`Cancel your ${visit}? This cannot be undone.`)) return;
     setCancellingId(id);
-    setApptsError('');
+    setCancelError('');
     try {
-      const updated = await api.appointments.cancel(id);
-      setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, ...updated } : a)));
+      const updated = await cancelAppointment(id);
+      appointments.setData((rows) => rows.map((a) => (a.id === id ? { ...a, ...updated } : a)));
     } catch (error) {
       console.error('Could not cancel appointment:', error);
-      setApptsError(error?.message ?? 'Could not cancel that appointment.');
+      setCancelError(
+        customerErrorMessage(error, 'Your appointment was not cancelled. Please try again.'),
+      );
     } finally {
       setCancellingId(null);
     }
   }
 
-  if (authLoading) return null;
+  /** The API answers with 20 orders at a time. */
+  async function loadMoreOrders() {
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const next = await api.orders.list({ page: orders.data.page + 1 });
+      orders.setData((shown) => {
+        // An order placed meanwhile moves the pages along by one.
+        const known = new Set(shown.data.map((o) => o.id));
+        return { ...next, data: [...shown.data, ...next.data.filter((o) => !known.has(o.id))] };
+      });
+    } catch (error) {
+      console.error('Could not load more orders:', error);
+      setMoreError(customerErrorMessage(error, 'Could not load more orders. Please try again.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
-  const displayName = user?.user_metadata?.full_name || user?.email || 'Customer';
+  if (authLoading || !userId) return <PageLoading />;
+
+  const displayName =
+    me.data?.full_name || user?.user_metadata?.full_name || user?.email || 'Customer';
   const shortId = user?.id?.slice(0, 8).toUpperCase() ?? '—';
   const memberSince = user?.created_at ? formatDate(user.created_at) : '—';
-  const lastOrder = orders[0] ? formatDate(orders[0].created_at) : '—';
 
   // Split once, here, so the two lists below stay pure markup. Upcoming reads
   // soonest-first (the next visit is the useful one); history reads
   // newest-first (the last visit is the useful one).
   const nowMs = Date.now();
-  const upcomingAppts = appointments
+  const allAppts = appointments.data ?? [];
+  const upcomingAppts = allAppts
     .filter((a) => isUpcoming(a, nowMs))
     .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
-  const pastAppts = appointments
+  const pastAppts = allAppts
     .filter((a) => !isUpcoming(a, nowMs))
     .sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
+
+  /** "3 placed", or no number at all until there is one to give. */
+  const count = (section, text) =>
+    section.data !== undefined ? text : section.error ? 'Could not be loaded' : 'Loading…';
+  const orderCount = orders.data?.total ?? 0;
+  const orderRows = orders.data?.data ?? [];
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
@@ -485,7 +505,11 @@ export default function Page() {
         >
           <ul className="divide-y divide-gray-100">
             {[
-              { href: '#order-history', label: 'Orders', hint: `${orders.length} placed` },
+              {
+                href: '#order-history',
+                label: 'Orders',
+                hint: count(orders, `${orderCount} placed`),
+              },
               {
                 href: '/profile/prescriptions',
                 label: 'Prescriptions',
@@ -495,7 +519,7 @@ export default function Page() {
               {
                 href: '#appointments',
                 label: 'Appointments',
-                hint: `${upcomingAppts.length} upcoming`,
+                hint: count(appointments, `${upcomingAppts.length} upcoming`),
               },
               {
                 href: '/profile/addresses',
@@ -535,19 +559,17 @@ export default function Page() {
             <li>
               <button
                 type="button"
-                onClick={async () => {
-                  await signOut();
-                  router.push('/');
-                }}
-                className="text-danger flex min-h-[60px] w-full items-center px-5 py-3 text-left text-[16px] font-semibold transition-colors hover:bg-[#fafbfc] sm:px-8"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="text-danger flex min-h-[60px] w-full items-center px-5 py-3 text-left text-[16px] font-semibold transition-colors hover:bg-[#fafbfc] disabled:opacity-60 sm:px-8"
               >
-                Sign out
+                {signingOut ? 'Signing out…' : 'Sign out'}
               </button>
             </li>
           </ul>
         </nav>
 
-        <ProfileDetailsForm userId={userId} />
+        <ProfileDetailsForm me={me} />
 
         {/* Middle Section */}
         <div className="mb-8 flex flex-col gap-8 lg:flex-row">
@@ -585,8 +607,8 @@ export default function Page() {
                   </span>
                 </div>
               ) : (
-                <span className="text-[12px] font-medium text-gray-400">
-                  No prescription on file
+                <span className="text-ink-muted text-[12px] font-medium">
+                  {count(prescriptions, 'No prescription on file')}
                 </span>
               )}
             </div>
@@ -754,6 +776,16 @@ export default function Page() {
                   </div>
                 </details>
               </div>
+            ) : prescriptions.loading ? (
+              <p className="text-ink-muted p-10 text-center text-[14px]">Loading prescription…</p>
+            ) : prescriptions.error ? (
+              <LoadFailed
+                title="We could not load your prescription"
+                onRetry={prescriptions.reload}
+                busy={prescriptions.busy}
+              >
+                {prescriptions.error}
+              </LoadFailed>
             ) : (
               /* Empty state. This deliberately shows no numbers: the previous
                  version fell back to a hardcoded sample RX (-2.50 / -2.25 …)
@@ -832,7 +864,7 @@ export default function Page() {
             </div>
             <div className="flex items-center gap-4">
               <span className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
-                {upcomingAppts.length} upcoming
+                {count(appointments, `${upcomingAppts.length} upcoming`)}
               </span>
               <Link
                 href="/appointments"
@@ -844,22 +876,17 @@ export default function Page() {
             </div>
           </div>
 
-          {apptsLoading ? (
-            <div className="p-10 text-center text-[14px] text-gray-400">Loading appointments…</div>
-          ) : apptsError && appointments.length === 0 ? (
-            <div className="p-10 text-center">
-              <p role="alert" className="mb-4 text-[15px] font-medium text-red-700">
-                {apptsError}
-              </p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="bg-brand-blue rounded-full px-5 py-2.5 text-[13px] font-bold text-white"
-              >
-                Try again
-              </button>
-            </div>
-          ) : appointments.length === 0 ? (
+          {appointments.loading ? (
+            <div className="text-ink-muted p-10 text-center text-[14px]">Loading appointments…</div>
+          ) : appointments.data === undefined ? (
+            <LoadFailed
+              title="We could not load your appointments"
+              onRetry={appointments.reload}
+              busy={appointments.busy}
+            >
+              {appointments.error}
+            </LoadFailed>
+          ) : allAppts.length === 0 ? (
             <div className="p-10 text-center">
               <p className="mb-2 text-[15px] font-medium text-gray-500">No appointments yet</p>
               <p className="text-[13px] text-gray-400">
@@ -870,12 +897,12 @@ export default function Page() {
             <div className="p-6 sm:p-8">
               {/* A cancel that failed still needs reporting even though the
                   list itself rendered fine. */}
-              {apptsError ? (
+              {cancelError ? (
                 <p
                   role="alert"
                   className="mb-6 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700"
                 >
-                  {apptsError}
+                  {cancelError}
                 </p>
               ) : null}
 
@@ -928,14 +955,14 @@ export default function Page() {
                             <RescheduleAppointment
                               appointment={appt}
                               onRescheduled={(updated) =>
-                                setAppointments((prev) =>
-                                  prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)),
+                                appointments.setData((rows) =>
+                                  rows.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)),
                                 )
                               }
                             />
                             <button
                               type="button"
-                              onClick={() => handleCancelAppointment(appt.id)}
+                              onClick={() => void handleCancelAppointment(appt)}
                               disabled={cancellingId === appt.id}
                               className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold uppercase tracking-wider text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
@@ -1039,9 +1066,17 @@ export default function Page() {
             </Link>
           </div>
 
-          {eyeRecordsLoading ? (
-            <div className="p-10 text-center text-[14px] text-gray-400">Loading eye records…</div>
-          ) : eyeRecords.length === 0 ? (
+          {eyeRecords.loading ? (
+            <div className="text-ink-muted p-10 text-center text-[14px]">Loading eye records…</div>
+          ) : eyeRecords.data === undefined ? (
+            <LoadFailed
+              title="We could not load your eye-care records"
+              onRetry={eyeRecords.reload}
+              busy={eyeRecords.busy}
+            >
+              {eyeRecords.error}
+            </LoadFailed>
+          ) : eyeRecords.data.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-[15px] text-gray-500">
                 You haven’t submitted an eye-care record yet.
@@ -1052,7 +1087,7 @@ export default function Page() {
             </div>
           ) : (
             <ul className="divide-y divide-gray-100">
-              {eyeRecords.map((r) => {
+              {eyeRecords.data.map((r) => {
                 const hasRx =
                   r.sphere_od != null ||
                   r.sphere_os != null ||
@@ -1140,24 +1175,21 @@ export default function Page() {
               </h2>
             </div>
             <span className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
-              {orders.length} orders
+              {count(orders, `${orderCount} ${orderCount === 1 ? 'order' : 'orders'}`)}
             </span>
           </div>
 
-          {ordersLoading ? (
-            <div className="p-10 text-center text-[14px] text-gray-400">Loading orders…</div>
-          ) : ordersError ? (
-            <div className="p-10 text-center">
-              <p className="mb-4 text-[15px] font-medium text-red-700">{ordersError}</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="bg-brand-blue rounded-full px-5 py-2.5 text-[13px] font-bold text-white"
-              >
-                Try again
-              </button>
-            </div>
-          ) : orders.length === 0 ? (
+          {orders.loading ? (
+            <div className="text-ink-muted p-10 text-center text-[14px]">Loading orders…</div>
+          ) : orders.data === undefined ? (
+            <LoadFailed
+              title="We could not load your orders"
+              onRetry={orders.reload}
+              busy={orders.busy}
+            >
+              {orders.error}
+            </LoadFailed>
+          ) : orderRows.length === 0 ? (
             <div className="p-10 text-center">
               <p className="mb-2 text-[15px] font-medium text-gray-500">No orders yet</p>
               <p className="text-[13px] text-gray-400">
@@ -1188,7 +1220,7 @@ export default function Page() {
                   </tr>
                 </thead>
                 <tbody className="text-[14px] font-medium text-[#1a1a1a]">
-                  {orders.map((order) => (
+                  {orderRows.map((order) => (
                     <tr
                       key={order.id}
                       className="border-b border-gray-50 transition-colors hover:bg-gray-50"
@@ -1238,6 +1270,14 @@ export default function Page() {
                       </td>
                       <td className="px-6 py-6 sm:px-8">
                         <div className="flex flex-col items-start gap-2">
+                          {isPayable(order) && (
+                            <Link
+                              href={`/order-confirmation/${order.id}`}
+                              className="bg-brand-blue hover:bg-brand-blue-deep inline-flex items-center whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider text-white transition-colors"
+                            >
+                              Pay now
+                            </Link>
+                          )}
                           <Link
                             href={`/orders/${order.id}/tracking`}
                             className="bg-brand-blue inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#1e2461]"
@@ -1261,6 +1301,26 @@ export default function Page() {
               </table>
             </div>
           )}
+          {orders.data && orders.data.page < orders.data.totalPages ? (
+            <div className="flex flex-col items-center gap-3 border-t border-gray-100 p-6">
+              <p className="text-ink-muted text-[13px]">
+                Showing {orderRows.length} of {orderCount} orders
+              </p>
+              {moreError ? (
+                <p role="alert" className="text-danger text-[13px]">
+                  {moreError}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void loadMoreOrders()}
+                disabled={loadingMore}
+                className="border-brand-blue text-brand-blue rounded-full border-2 px-6 py-2.5 text-[13px] font-bold transition-colors hover:bg-blue-50 disabled:opacity-60"
+              >
+                {loadingMore ? 'Loading…' : 'Show more orders'}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

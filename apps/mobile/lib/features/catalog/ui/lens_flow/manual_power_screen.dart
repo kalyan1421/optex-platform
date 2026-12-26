@@ -535,6 +535,7 @@ class _PowerPicker extends StatelessWidget {
       button: true,
       label: '$title, $shown',
       excludeSemantics: true,
+      onTap: () => _open(context),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: () => _open(context),

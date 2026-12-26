@@ -23,6 +23,7 @@ import 'widgets/category_filter_bar.dart';
 import 'widgets/notification_tile.dart';
 import 'widgets/offline_banner.dart';
 import '../../support/open_route.dart';
+import '../../../core/reloading.dart';
 
 /// The in-app notification centre (SPEC-11 P0-11), grouped by day.
 ///
@@ -61,19 +62,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     super.dispose();
   }
 
+  bool _loadMoreFailed = false;
+
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final bool nearBottom =
         _scroll.position.pixels >= _scroll.position.maxScrollExtent - 320;
-    if (nearBottom) {
-      _loadMore();
-    }
+    // After a failure, wait until they scroll away and come back: every tick
+    // near the end used to ask again and show the same message again.
+    if (!nearBottom) _loadMoreFailed = false;
+    if (nearBottom && !_loadMoreFailed) _loadMore();
   }
 
   Future<void> _loadMore() async {
     try {
       await ref.read(notificationsFeedProvider.notifier).loadMore();
     } catch (cause, stack) {
+      _loadMoreFailed = true;
       final ApiException error = ApiException.from(cause, stack);
       _toast(error.message);
     }
@@ -203,7 +208,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (feed.items.isEmpty) {
       final bool filtered = ref.watch(notificationFilterProvider) != null;
       return RefreshIndicator(
-        onRefresh: () => ref.read(notificationsFeedProvider.notifier).refresh(),
+        onRefresh: () => pullToRefresh(
+          context,
+          ref.read(notificationsFeedProvider.notifier).refresh,
+        ),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) =>
               SingleChildScrollView(
@@ -243,14 +251,25 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     ];
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(notificationsFeedProvider.notifier).refresh(),
+      onRefresh: () => pullToRefresh(
+        context,
+        ref.read(notificationsFeedProvider.notifier).refresh,
+      ),
       child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: entries.length,
         itemBuilder: (BuildContext context, int index) {
           final Widget child = switch (entries[index]) {
-            _Cache(:final Duration? age) => _CacheNotice(age: age),
+            _Cache(:final Duration? age) => Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                0,
+              ),
+              child: SavedCopyNotice(age: age),
+            ),
             _Day(:final String label) => _DayHeader(label: label),
             _Item(:final AppNotification notification, :final bool last) =>
               Column(
@@ -352,53 +371,6 @@ class _DayHeader extends StatelessWidget {
         style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w800,
         ),
-      ),
-    );
-  }
-}
-
-/// Says plainly that these rows are a saved copy. P0-12 allows serving a cache
-/// offline; it does not allow passing it off as live.
-class _CacheNotice extends StatelessWidget {
-  const _CacheNotice({this.age});
-
-  final Duration? age;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final String suffix = switch (age) {
-      null => '',
-      final Duration d when d.inMinutes < 1 => ' (just now)',
-      final Duration d when d.inHours < 1 => ' (${d.inMinutes}m old)',
-      final Duration d when d.inHours < 24 => ' (${d.inHours}h old)',
-      final Duration d => ' (${d.inDays}d old)',
-    };
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        0,
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            AppIcons.offline,
-            size: 16,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              'Saved copy$suffix — reconnect to refresh.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

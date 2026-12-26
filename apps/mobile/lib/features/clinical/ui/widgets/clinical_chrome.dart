@@ -127,7 +127,7 @@ class ClinicalCard extends StatelessWidget {
         side: BorderSide(color: theme.dividerColor),
       ),
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+      child: onTap == null ? body : ButtonInk(onTap: onTap, child: body),
     );
     return onTap == null ? card : PressScale(scale: 0.98, child: card);
   }
@@ -408,7 +408,7 @@ class SelectableTile extends StatelessWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
+            child: ButtonInk(
               onTap: onTap,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Padding(

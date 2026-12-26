@@ -405,6 +405,7 @@ class _StoryView extends StatelessWidget {
       button: true,
       label: '${story.kicker}. $flatTitle. ${story.body}. ${story.cta}',
       excludeSemantics: true,
+      onTap: () => context.push(story.location),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => context.push(story.location),
@@ -677,52 +678,57 @@ class _UploadedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> lines = banner.headlineLines;
 
-    return GestureDetector(
-      onTap: () => _open(context),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          ProductImage(url: banner.imageUrl, fit: BoxFit.cover, padding: 0),
-          if (lines.isNotEmpty)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: <Color>[
-                    AppColors.brandDark.withValues(alpha: 0.72),
-                    AppColors.brandDark.withValues(alpha: 0),
+    return Semantics(
+      button: true,
+      // A photo with no words of its own still needs a name to be read out.
+      label: lines.isEmpty ? 'See this offer' : null,
+      child: GestureDetector(
+        onTap: () => _open(context),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ProductImage(url: banner.imageUrl, fit: BoxFit.cover, padding: 0),
+            if (lines.isNotEmpty)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: <Color>[
+                      AppColors.brandDark.withValues(alpha: 0.72),
+                      AppColors.brandDark.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            if (lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md + AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.md + AppSpacing.xs,
+                  AppSpacing.xl,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (final String line in lines)
+                      Text(
+                        line,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
                   ],
                 ),
               ),
-            ),
-          if (lines.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md + AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.md + AppSpacing.xs,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (final String line in lines)
-                    Text(
-                      line,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                ],
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

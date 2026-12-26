@@ -140,6 +140,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _email,
                 autofillHints: const <String>[AutofillHints.email],
                 keyboardType: TextInputType.emailAddress,

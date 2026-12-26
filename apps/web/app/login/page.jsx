@@ -6,6 +6,9 @@ import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserSupabase } from '@optex/db/browser';
 import { api } from '../../lib/api';
+import { customerErrorMessage } from '@/lib/errors';
+import { sameSitePath, signInPath } from '@/lib/same-site-path';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
 const MailIcon = () => (
   <svg
@@ -66,32 +69,55 @@ const EyeIcon = () => (
   </svg>
 );
 
+/** Why the customer is here, by the page that sent them. */
+const REASONS = [
+  ['/checkout', 'Sign in to check out.'],
+  ['/appointments', 'Sign in to book an appointment.'],
+  ['/eye-care', 'Sign in to send your eye record.'],
+  ['/wishlist', 'Sign in to see your wishlist.'],
+  ['/notifications', 'Sign in to see your notifications.'],
+  ['/product/', 'Sign in to go on with this product.'],
+  ['/orders', 'Sign in to see your order.'],
+  ['/order-confirmation', 'Sign in to see your order.'],
+  ['/payment', 'Sign in to see your order.'],
+];
+
+/** The page the customer came from (`?redirect=`), else Home. */
+const destinationIn = (query) => sameSitePath(new URLSearchParams(query).get('redirect'), '/');
+
+/**
+ * Reads the address. On its own because `useSearchParams` takes everything
+ * inside its Suspense boundary out of the page's HTML, and the form has to be
+ * there while the scripts load: the page was blank until then.
+ */
+function WatchQuery({ onQuery }) {
+  const query = useSearchParams().toString();
+  useEffect(() => onQuery(query), [query, onQuery]);
+  return null;
+}
+
 const Login = () => {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [query, setQuery] = useState('');
   const supabase = createBrowserSupabase();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const ready = useTypedEarly({ 'login-email': setEmail, 'login-password': setPassword });
 
-  // Only a same-site relative path is accepted — a leading "//" parses as a
-  // protocol-relative URL to an attacker-controlled host, and checkout/
-  // appointments/wishlist all only ever pass an in-app path here anyway.
-  const redirectParam = searchParams.get('redirect');
-  const destination =
-    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
-      ? redirectParam
-      : '/';
+  const destination = destinationIn(query);
+  const reason =
+    REASONS.find(([prefix]) => destination.startsWith(prefix))?.[1] ?? 'Sign in to your account';
 
   // Set by `onUnauthorized` in lib/api.js after it force-signs-out a stale
   // session (expired/revoked token, or one whose account no longer exists).
   useEffect(() => {
-    if (searchParams.get('expired') === '1') {
+    if (new URLSearchParams(query).get('expired') === '1') {
       setError('Your session has expired. Please sign in again.');
     }
-  }, [searchParams]);
+  }, [query]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -104,11 +130,16 @@ const Login = () => {
           access_token: session.accessToken,
           refresh_token: session.refreshToken,
         });
-        router.push(destination);
+        router.push(destinationIn(window.location.search));
         router.refresh();
       }
     } catch (err) {
-      setError(err.message || 'Invalid login credentials');
+      setError(
+        customerErrorMessage(
+          err,
+          'We could not sign you in just now. Please try again in a moment.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -116,6 +147,9 @@ const Login = () => {
 
   return (
     <div className="flex min-h-screen flex-col items-center bg-[#F9F9FC] px-4 pb-16 pt-8 sm:px-[54px] sm:pb-[162px] sm:pt-[95px]">
+      <Suspense fallback={null}>
+        <WatchQuery onQuery={setQuery} />
+      </Suspense>
       <div className="mb-[36px] flex w-full max-w-[504px] flex-col items-center gap-[7.88px] text-center">
         <Link href="/">
           <Image
@@ -140,7 +174,7 @@ const Login = () => {
             fontWeight: 400,
           }}
         >
-          Sign in to your account
+          {reason}
         </h1>
       </div>
 
@@ -258,7 +292,7 @@ const Login = () => {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !ready}
             className="hover:bg-brand-blue-deep bg-brand-blue flex h-[55.125px] w-full items-center justify-center rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             style={{
               fontFamily: 'var(--font-montserrat), sans-serif',
@@ -285,7 +319,7 @@ const Login = () => {
           Don't have an account?
         </p>
         <Link
-          href="/signup"
+          href={destination === '/' ? '/signup' : signInPath(destination, '/signup')}
           className="text-brand-blue hover:underline"
           style={{
             fontFamily: 'var(--font-montserrat), sans-serif',
@@ -302,10 +336,4 @@ const Login = () => {
   );
 };
 
-export default function Page() {
-  return (
-    <Suspense fallback={null}>
-      <Login />
-    </Suspense>
-  );
-}
+export default Login;

@@ -107,7 +107,7 @@ class LensOptionCard extends StatelessWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
+            child: ButtonInk(
               borderRadius: BorderRadius.circular(AppRadius.lg),
               onTap: onTap,
               child: Padding(

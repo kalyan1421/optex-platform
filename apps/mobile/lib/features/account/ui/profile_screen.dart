@@ -166,6 +166,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
@@ -180,6 +181,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.done,
@@ -195,7 +197,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   helperText:
                       'Kenyan mobile number. Used for delivery and '
                       'appointment reminders.',
-                  helperMaxLines: 2,
+                  helperMaxLines: 4,
                   prefixIcon: Icon(AppIcons.phone),
                 ),
                 validator: Validators.optionalKenyanPhone,
@@ -251,14 +253,19 @@ class _ReadOnlyField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         helperText: helper,
-        helperMaxLines: 2,
+        helperMaxLines: 4,
+        // The field cannot be changed, but it is there to be read: the faint
+        // "disabled" grey was hard to make out.
+        helperStyle: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
         prefixIcon: const Icon(PhosphorIconsLight.envelopeSimple),
         enabled: false,
       ),
       child: Text(
         value,
         style: theme.textTheme.bodyLarge?.copyWith(
-          color: theme.colorScheme.outline,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );

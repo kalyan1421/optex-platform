@@ -193,7 +193,6 @@ class EyeRecordDraft {
     this.rightEye = EyeReading.empty,
     this.leftEye = EyeReading.empty,
     this.appointmentId,
-    this.prefilled = false,
   });
 
   // Held as raw text, not parsed numbers: a half-typed "-1." must survive a
@@ -214,10 +213,6 @@ class EyeRecordDraft {
   /// which is what puts the record in the right branch's review queue.
   final String? appointmentId;
 
-  /// Whether identity fields have already been seeded from the profile, so a
-  /// late-arriving profile response cannot stomp on typing in progress.
-  final bool prefilled;
-
   EyeRecordDraft copyWith({
     String? fullName,
     String? age,
@@ -229,7 +224,6 @@ class EyeRecordDraft {
     EyeReading? rightEye,
     EyeReading? leftEye,
     String? appointmentId,
-    bool? prefilled,
     bool clearGender = false,
     bool clearAppointment = false,
   }) => EyeRecordDraft(
@@ -245,7 +239,6 @@ class EyeRecordDraft {
     appointmentId: clearAppointment
         ? null
         : (appointmentId ?? this.appointmentId),
-    prefilled: prefilled ?? this.prefilled,
   );
 
   bool get hasPrescription => !rightEye.isEmpty || !leftEye.isEmpty;

@@ -16,16 +16,21 @@ import '../domain/reorder.dart';
 /// Nothing here interprets the data. Repricing, eligibility and timeline
 /// position are all server decisions; this layer only parses them.
 class OrdersRepository {
-  const OrdersRepository(this._api, {OfflineCache? cache})
-    : _cache = cache; // ignore: prefer_initializing_formals
+  const OrdersRepository(this._api, {this._cache, this._customer});
 
   final ApiClient _api;
 
   /// Mirrors page 1 of the history for offline reading (SPEC-11 P0-12).
-  /// Per-customer: the cache is cleared on sign-out and account deletion.
+  /// Cleared on sign-out and account deletion, but not when a session ends by
+  /// itself, so each copy also carries its customer's id: on a shared phone
+  /// the next customer must not be shown the last one's orders.
   final OfflineCache? _cache;
 
-  static const String firstPageCacheKey = 'orders:v1:list:p1';
+  /// Who is signed in now. Null: nobody, and nothing is saved.
+  final String? Function()? _customer;
+
+  static String firstPageCacheKeyFor(String customer) =>
+      'orders:v2:$customer:list:p1';
 
   /// How old a saved order list may be and still be shown offline. Statuses
   /// move, so this is a fallback for reading, not a source of truth — paying
@@ -42,24 +47,32 @@ class OrdersRepository {
     int page = 1,
     int pageSize = 20,
   }) async {
-    final bool cacheable = page == 1 && _cache != null;
+    // Read before asking: somebody else may be signed in by the time it answers.
+    final String? customer = _customer?.call();
+    final OfflineCache? cache = page == 1 && customer != null ? _cache : null;
     Map<String, dynamic> json;
+    DateTime? savedAt;
     try {
       json = await _api.get<Map<String, dynamic>>(
         _orders,
         query: <String, dynamic>{'page': page, 'pageSize': pageSize},
       );
-      if (cacheable) await _cache.write(firstPageCacheKey, json);
+      await cache?.write(firstPageCacheKeyFor(customer!), json);
     } on ApiException catch (e) {
-      if (!e.isNetwork || !cacheable) rethrow;
-      final CachedDocument? cached = await _cache.read(
-        firstPageCacheKey,
+      if (!e.isNetwork || cache == null) rethrow;
+      final CachedDocument? cached = await cache.read(
+        firstPageCacheKeyFor(customer!),
         maxAge: cacheMaxAge,
       );
       if (cached == null) rethrow;
       json = cached.value;
+      savedAt = cached.storedAt;
     }
-    return Paginated<OrderSummary>.fromJson(json, OrderSummary.fromJson);
+    return Paginated<OrderSummary>.fromJson(
+      json,
+      OrderSummary.fromJson,
+      savedAt: savedAt,
+    );
   }
 
   /// `GET /orders/:id` — 404s rather than 403s when the order is not the

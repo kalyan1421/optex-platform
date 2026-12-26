@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
+import { checkSignedIn } from './lib/auth-session';
 
 export async function middleware(request) {
   let response = NextResponse.next({ request: { headers: request.headers } });
@@ -31,9 +32,7 @@ export async function middleware(request) {
   );
 
   // Refresh the session so it doesn't expire silently.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const signedIn = await checkSignedIn(supabase);
 
   // P-12: gate the customer-only routes here rather than after hydration.
   //
@@ -50,7 +49,10 @@ export async function middleware(request) {
   // back journey survive the gate. Named `redirect` because `app/login/page.jsx`
   // already reads that param, and already rejects anything that is not a
   // same-site relative path.
-  if (!user && isProtectedPath(request.nextUrl.pathname)) {
+  //
+  // Only for a clear "no": when Supabase could not say (`null`) the page is
+  // served, and the API still refuses anybody who is not signed in.
+  if (signedIn === false && isProtectedPath(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = '/login';
     login.search = '';

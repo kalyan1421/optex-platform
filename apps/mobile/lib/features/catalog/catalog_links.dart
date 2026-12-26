@@ -10,12 +10,22 @@ import 'domain/product_filters.dart';
 /// preset leaves the list as it was (same filters, same scroll), which is what
 /// coming back to a list should feel like.
 class ListPreset {
-  const ListPreset({this.categorySlug, this.gender, this.shape, this.sort});
+  const ListPreset({
+    this.categorySlug,
+    this.gender,
+    this.shape,
+    this.sort,
+    this.link = '',
+  });
 
   final String? categorySlug;
   final String? gender;
   final String? shape;
   final ProductSortOption? sort;
+
+  /// The query it came from. A list that is already open is given its preset
+  /// again on every rebuild; a different [link] is what makes it a new one.
+  final String link;
 
   static const String _category = 'category';
   static const String _gender = 'gender';
@@ -49,6 +59,7 @@ class ListPreset {
       sort: ProductSortOption.values
           .where((ProductSortOption s) => s.apiValue == sortValue)
           .firstOrNull,
+      link: Uri(queryParameters: query).query,
     );
   }
 
@@ -62,19 +73,21 @@ class ListPreset {
     sort: sort ?? ProductSortOption.newest,
   );
 
-  Map<String, String> _toQuery({bool all = false}) => <String, String>{
+  Map<String, String> _toQuery({String? all}) => <String, String>{
     _category: ?categorySlug,
     _gender: ?gender,
     _shape: ?shape,
     _sort: ?sort?.apiValue,
-    if (all) _all: '1',
+    _all: ?all,
   };
 }
 
 /// `/shop`, optionally preset. With no arguments it is the plain shop link,
 /// which keeps whatever the shop list already had. [everything] clears any
 /// filters it was left with: "See all" and "Browse frames" mean every frame,
-/// not the last shape somebody looked at.
+/// not the last shape somebody looked at. Each of those links is its own
+/// address, or tapping one with the shop still open behind the bag would be
+/// the address already showing, and change nothing.
 String shopLocation({
   String? categorySlug,
   String? gender,
@@ -87,7 +100,7 @@ String shopLocation({
     gender: gender,
     shape: shape,
     sort: sort,
-  )._toQuery(all: everything);
+  )._toQuery(all: everything ? '${++_everything}' : null);
   return Uri(
     path: Routes.shop,
     queryParameters: query.isEmpty ? null : query,
@@ -105,9 +118,11 @@ String categoryLocation(
   final Map<String, String> query = ListPreset(
     gender: gender,
     shape: shape,
-  )._toQuery(all: everything);
+  )._toQuery(all: everything ? '1' : null);
   return Uri(
     path: Routes.categoryOf(slug),
     queryParameters: query.isEmpty ? null : query,
   ).toString();
 }
+
+int _everything = 0;

@@ -16,6 +16,7 @@ import '../state/appointments_providers.dart';
 import 'reschedule_sheet.dart';
 import 'widgets/add_to_calendar_button.dart';
 import 'widgets/clinical_chrome.dart';
+import '../../../core/reloading.dart';
 
 /// The customer's own bookings, upcoming first.
 class AppointmentsScreen extends ConsumerWidget {
@@ -40,88 +41,119 @@ class AppointmentsScreen extends ConsumerWidget {
               ),
             )
           : null,
-      body: async.when(
-        loading: () =>
-            const ClinicalListSkeleton(label: 'Loading your appointments'),
-        error: (Object error, StackTrace _) => AppErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(appointmentsProvider),
-        ),
-        data: (List<Appointment> all) {
-          final List<Appointment> upcoming = all
-              .where((Appointment a) => a.isUpcoming)
-              .toList();
-          final List<Appointment> rest =
-              all
-                  .where((Appointment a) => !a.isUpcoming)
-                  // Past and closed bookings read best newest-first; the API
-                  // sorts everything ascending for the upcoming case.
-                  .toList()
-                ..sort(
-                  (Appointment a, Appointment b) =>
-                      b.scheduledAt.compareTo(a.scheduledAt),
-                );
+      body: Stack(
+        children: <Widget>[
+          KeptContent<List<Appointment>>(
+            value: async,
+            builder:
+                (BuildContext context, List<Appointment>? all, Object? error) {
+                  // Asked again after a booking or a change: "none yet" is the old
+                  // answer.
+                  if (all == null || (all.isEmpty && async.isLoading)) {
+                    return error == null
+                        ? const ClinicalListSkeleton(
+                            label: 'Loading your appointments',
+                          )
+                        : AppErrorView(
+                            error: error,
+                            onRetry: () => ref.invalidate(appointmentsProvider),
+                          );
+                  }
+                  final List<Appointment> upcoming = all
+                      .where((Appointment a) => a.isUpcoming)
+                      .toList();
+                  final List<Appointment> rest =
+                      all
+                          .where((Appointment a) => !a.isUpcoming)
+                          // Past and closed bookings read best newest-first; the API
+                          // sorts everything ascending for the upcoming case.
+                          .toList()
+                        ..sort(
+                          (Appointment a, Appointment b) =>
+                              b.scheduledAt.compareTo(a.scheduledAt),
+                        );
 
-          int index = 0;
-          return RefreshIndicator(
-            onRefresh: () async => ref.refresh(appointmentsProvider.future),
-            child: all.isEmpty
-                ? RefreshableEmpty(
-                    child: AnimatedEmptyState(
-                      art: EmptyArt.appointments,
-                      title: 'No appointments yet',
-                      message:
-                          'Pick a branch and a time that suits you, and an '
-                          'optometrist will check your eyes.',
-                      action: FilledButton.icon(
-                        onPressed: () =>
-                            context.push(Routes.appointmentBooking),
-                        icon: const Icon(AppIcons.calendar, size: 18),
-                        label: const Text('Book an eye test'),
-                      ),
+                  int index = 0;
+                  return RefreshIndicator(
+                    onRefresh: () => pullToRefresh(
+                      context,
+                      () => ref.refresh(appointmentsProvider.future),
                     ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                    ),
-                    children: <Widget>[
-                      if (upcoming.isNotEmpty) ...<Widget>[
-                        _SectionHeading(
-                          label: 'Coming up',
-                          count: upcoming.length,
-                        ),
-                        for (final Appointment appointment in upcoming)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
+                    child: all.isEmpty
+                        ? RefreshableEmpty(
+                            child: AnimatedEmptyState(
+                              art: EmptyArt.appointments,
+                              title: 'No appointments yet',
+                              message:
+                                  'Pick a branch and a time that suits you, and an '
+                                  'optometrist will check your eyes.',
+                              action: FilledButton.icon(
+                                onPressed: () =>
+                                    context.push(Routes.appointmentBooking),
+                                icon: const Icon(AppIcons.calendar, size: 18),
+                                label: const Text('Book an eye test'),
+                              ),
                             ),
-                            child: FadeSlideIn(
-                              index: index++,
-                              child: AppointmentCard(appointment: appointment),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              0,
+                              AppSpacing.md,
+                              AppSpacing.lg,
                             ),
+                            children: <Widget>[
+                              if (upcoming.isNotEmpty) ...<Widget>[
+                                _SectionHeading(
+                                  label: 'Coming up',
+                                  count: upcoming.length,
+                                ),
+                                for (final Appointment appointment in upcoming)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.md,
+                                    ),
+                                    child: FadeSlideIn(
+                                      index: index++,
+                                      child: AppointmentCard(
+                                        appointment: appointment,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                              if (rest.isNotEmpty) ...<Widget>[
+                                _SectionHeading(
+                                  label: 'Past',
+                                  count: rest.length,
+                                ),
+                                for (final Appointment appointment in rest)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.md,
+                                    ),
+                                    child: FadeSlideIn(
+                                      index: index++,
+                                      child: AppointmentCard(
+                                        appointment: appointment,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ],
                           ),
-                      ],
-                      if (rest.isNotEmpty) ...<Widget>[
-                        _SectionHeading(label: 'Past', count: rest.length),
-                        for (final Appointment appointment in rest)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: FadeSlideIn(
-                              index: index++,
-                              child: AppointmentCard(appointment: appointment),
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
-          );
-        },
+                  );
+                },
+          ),
+          // The visit just moved or cancelled still shows as it was.
+          if (hasAny && async.isLoading)
+            const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(
+                minHeight: 2,
+                semanticsLabel: 'Updating your appointments',
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -256,7 +288,7 @@ class AppointmentCard extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 branch.name,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant,

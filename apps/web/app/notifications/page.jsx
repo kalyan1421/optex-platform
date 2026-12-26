@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import LoadFailed from '@/components/support/LoadFailed';
+import { useLoad } from '@/components/support/useLoad';
 import { api } from '@/lib/api';
+import { customerErrorMessage } from '@/lib/errors';
 
 const CATEGORIES = [
   { key: 'all', label: 'All' },
@@ -86,53 +89,68 @@ function relativeTime(iso) {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-KE', { day: '2-digit', month: 'short' });
+  return new Date(iso).toLocaleDateString('en-KE', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'Africa/Nairobi',
+  });
+}
+
+async function readPage(page, category) {
+  const res = await api.notifications.list({
+    page,
+    pageSize: 20,
+    ...(category !== 'all' ? { category } : {}),
+  });
+  return { ...res, category };
 }
 
 export default function NotificationsPage() {
   const { user, loading: authLoading } = useAuth();
 
   const [category, setCategory] = useState('all');
-  const [items, setItems] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const feed = useLoad(
+    user ? `${user.id}|${category}` : null,
+    () => readPage(1, category),
+    'your notifications',
+  );
+  const items = feed.data?.data ?? [];
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
 
-  const load = useCallback(
-    (pageToLoad, cat) => {
-      if (!user) return;
-      const setBusy = pageToLoad === 1 ? setLoading : setLoadingMore;
-      setBusy(true);
-      api.notifications
-        .list({ page: pageToLoad, pageSize: 20, ...(cat !== 'all' ? { category: cat } : {}) })
-        .then((res) => {
-          setItems((prev) => (pageToLoad === 1 ? res.data : [...prev, ...res.data]));
-          setPage(res.page);
-          setTotalPages(res.totalPages);
-          setError('');
-        })
-        .catch((err) => {
-          console.error('Notifications load error:', err);
-          setError('We could not load your notifications. Please try again.');
-        })
-        .finally(() => setBusy(false));
-    },
-    [user],
-  );
+  /** Marks the given rows read on screen. */
+  function showRead(which) {
+    const now = new Date().toISOString();
+    feed.setData((shown) => ({
+      ...shown,
+      data: shown.data.map((i) => (!i.readAt && which(i) ? { ...i, readAt: now } : i)),
+    }));
+  }
 
-  useEffect(() => {
-    if (!authLoading) load(1, category);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user, category]);
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    setError('');
+    const from = category;
+    try {
+      const next = await readPage(feed.data.page + 1, from);
+      feed.setData((shown) => {
+        // Another tab was opened meanwhile, or a new notification moved the pages.
+        if (shown.category !== from) return shown;
+        const known = new Set(shown.data.map((i) => i.id));
+        return { ...next, data: [...shown.data, ...next.data.filter((i) => !known.has(i.id))] };
+      });
+    } catch (err) {
+      console.error('Notifications load error:', err);
+      setError(customerErrorMessage(err, 'We could not load more. Please try again.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function handleOpen(item) {
     if (!item.readAt) {
-      setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, readAt: new Date().toISOString() } : i)),
-      );
+      showRead((i) => i.id === item.id);
       try {
         await api.notifications.markRead(item.id);
       } catch (err) {
@@ -143,13 +161,13 @@ export default function NotificationsPage() {
 
   async function handleMarkAllRead() {
     setMarkingAll(true);
+    setError('');
     try {
       await api.notifications.markAllRead();
-      setItems((prev) =>
-        prev.map((i) => (i.readAt ? i : { ...i, readAt: new Date().toISOString() })),
-      );
+      showRead(() => true);
     } catch (err) {
       console.error('Mark all read error:', err);
+      setError(customerErrorMessage(err, 'They were not marked as read. Please try again.'));
     } finally {
       setMarkingAll(false);
     }
@@ -165,7 +183,7 @@ export default function NotificationsPage() {
             Notifications
           </h1>
           <p className="font-inter mt-2 text-[#717182]">
-            {!authLoading && user
+            {authLoading || user
               ? 'Updates on your orders, appointments, and offers.'
               : 'Sign in to see your notifications.'}
           </p>
@@ -202,7 +220,11 @@ export default function NotificationsPage() {
             <button
               key={c.key}
               type="button"
-              onClick={() => setCategory(c.key)}
+              onClick={() => {
+                setCategory(c.key);
+                setError('');
+              }}
+              aria-pressed={category === c.key}
               className={`font-inter shrink-0 rounded-full px-4 py-2 text-[13px] font-bold transition-colors ${
                 category === c.key
                   ? 'bg-brand-blue text-white'
@@ -224,7 +246,7 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      {user && loading && (
+      {(authLoading || (user && feed.loading)) && (
         <div className="mt-6 space-y-3">
           {[...Array(4)].map((_, i) => (
             <div
@@ -241,7 +263,18 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      {user && !loading && items.length === 0 && !error && (
+      {user && feed.error && !feed.data && (
+        <LoadFailed
+          className="mt-6"
+          title="We could not load your notifications"
+          onRetry={feed.reload}
+          busy={feed.busy}
+        >
+          {feed.error}
+        </LoadFailed>
+      )}
+
+      {user && feed.data && items.length === 0 && (
         <div className="mt-8 flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center">
           <BellSlashIcon />
           <h2 className="font-poppins mb-[8px] mt-4 text-[22px] font-semibold text-[#0A0A0A]">
@@ -253,7 +286,7 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      {user && !loading && items.length > 0 && (
+      {user && items.length > 0 && (
         <ul className="mt-6 space-y-3">
           {items.map((item) => {
             const Icon = CATEGORY_ICON[item.category] ?? BagIcon;
@@ -311,11 +344,11 @@ export default function NotificationsPage() {
         </ul>
       )}
 
-      {user && !loading && page < totalPages && (
+      {feed.data && feed.data.page < feed.data.totalPages && (
         <div className="mt-6 flex justify-center">
           <button
             type="button"
-            onClick={() => load(page + 1, category)}
+            onClick={() => void handleLoadMore()}
             disabled={loadingMore}
             className="font-inter text-brand-blue hover:border-brand-blue rounded-full border border-[#E5E7EB] px-6 py-2.5 text-[13px] font-bold transition-colors disabled:opacity-50"
           >

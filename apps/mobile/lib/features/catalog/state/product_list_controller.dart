@@ -147,9 +147,12 @@ class ProductListController extends Notifier<ProductListState> {
 
   /// Re-reads page 1 and drops everything after it. Used for pull-to-refresh
   /// and for the full-screen error's retry.
-  Future<void> refresh() {
+  ///
+  /// Products already on screen stay there meanwhile, and when it fails; the
+  /// failure is then returned for the page to mention.
+  Future<Object?> refresh() {
     _started = true;
-    return _fetch(page: 1, replace: true);
+    return _fetch(page: 1, replace: true, keep: state.items.isNotEmpty);
   }
 
   /// Appends the next page. A no-op while a load is in flight or at the end.
@@ -188,7 +191,11 @@ class ProductListController extends Notifier<ProductListState> {
     state.filters.cleared(keepCategorySlug: id.lockedCategorySlug),
   );
 
-  Future<void> _fetch({required int page, required bool replace}) async {
+  Future<Object?> _fetch({
+    required int page,
+    required bool replace,
+    bool keep = false,
+  }) async {
     final int token = ++_requestToken;
 
     if (id.source == ProductListSource.search && id.searchTerm.trim().isEmpty) {
@@ -202,12 +209,12 @@ class ProductListController extends Notifier<ProductListState> {
         error: null,
         loadMoreError: null,
       );
-      return;
+      return null;
     }
 
     state = replace
         ? state.copyWith(
-            isLoadingFirstPage: true,
+            isLoadingFirstPage: !keep,
             error: null,
             loadMoreError: null,
           )
@@ -228,7 +235,7 @@ class ProductListController extends Notifier<ProductListState> {
       // A stale response, or a provider disposed while the request was in
       // flight. Writing state in either case is wrong (and throws in the
       // second), so drop it.
-      if (!ref.mounted || token != _requestToken) return;
+      if (!ref.mounted || token != _requestToken) return null;
 
       final List<Product> items = replace
           ? result.items
@@ -244,9 +251,14 @@ class ProductListController extends Notifier<ProductListState> {
         error: null,
         loadMoreError: null,
       );
+      return null;
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
-      if (!ref.mounted || token != _requestToken) return;
+      if (!ref.mounted || token != _requestToken) return null;
+      if (keep) {
+        state = state.copyWith(isLoadingMore: false);
+        return e;
+      }
       state = replace
           ? state.copyWith(
               items: const <Product>[],
@@ -255,6 +267,7 @@ class ProductListController extends Notifier<ProductListState> {
               error: e,
             )
           : state.copyWith(isLoadingMore: false, loadMoreError: e);
+      return null;
     }
   }
 }

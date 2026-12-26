@@ -101,9 +101,11 @@ class WishlistButton extends ConsumerWidget {
 
     return Semantics(
       button: true,
+      enabled: true,
       toggled: saved,
       label: tooltip,
       excludeSemantics: true,
+      onTap: () => _onTap(context, ref),
       child: Material(
         color: theme.colorScheme.surface.withValues(alpha: 0.94),
         shape: const CircleBorder(),

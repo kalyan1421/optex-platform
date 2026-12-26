@@ -95,10 +95,13 @@
 }
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
+  /*
+   * No site-wide `scroll-behavior: smooth`. It also applied to page changes:
+   * every link opened the next page part-way down and slid up for about a
+   * second, a product page stopped 17-124px short of its top, and Back slid
+   * down to the old place. Ask for a smooth scroll where one is wanted
+   * (`scrollIntoView({ behavior: 'smooth' })`).
+   */
   html,
   body {
     min-height: 100%;
@@ -167,10 +170,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-
     /*
      * Every transition in the app — product-card hover zoom, button
      * press scale, filter-toggle rotation, and anything else built with
@@ -341,5 +340,26 @@
   html,
   body {
     background: #ffffff !important;
+  }
+}
+
+/* The bar in components/layout/NavigationProgress.jsx. */
+.navigation-progress-bar {
+  animation: navigation-progress 1.1s ease-in-out infinite;
+}
+
+@keyframes navigation-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress-bar {
+    width: 100%;
+    animation: none;
   }
 }

@@ -1,14 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { distanceLabel, filterBranches, formatHoursLine, sortByDistance } from '@/lib/maps';
+import { bookAppointment } from '@/lib/bookings';
+import { BUSINESS } from '@/lib/business';
+import { KENYAN_PHONE_HINT, isKenyanPhone } from '@/lib/phone';
+import { signInPath } from '@/lib/same-site-path';
+import { useBranches } from '@/components/branches/useBranches';
 import { useNearMe } from '@/components/branches/useNearMe';
 import BranchSearchBar from '@/components/branches/BranchSearchBar';
+import LoadFailed from '@/components/support/LoadFailed';
 import { useAuth } from '@/context/AuthContext';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
 import SlotPicker, { useAvailableSlots } from '@/components/appointments/SlotPicker';
+import { customerErrorMessage } from '@/lib/errors';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -153,7 +160,10 @@ const APPT_TYPES = [
 
 function formatApptDate(dateStr, timeStr) {
   if (!dateStr || !timeStr) return '';
-  const dt = new Date(`${dateStr}T${timeStr}:00+03:00`);
+  return formatInstant(new Date(`${dateStr}T${timeStr}:00+03:00`));
+}
+
+function formatInstant(instant) {
   return new Intl.DateTimeFormat('en-KE', {
     weekday: 'long',
     day: 'numeric',
@@ -162,7 +172,7 @@ function formatApptDate(dateStr, timeStr) {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Africa/Nairobi',
-  }).format(dt);
+  }).format(instant);
 }
 
 // ─── Progress Indicator ───────────────────────────────────────────────────────
@@ -238,10 +248,14 @@ export default function Page() {
   const [optometristId, setOptometristId] = useState('');
 
   const [step, setStep] = useState(1);
-  const [branches, setBranches] = useState([]);
+  const {
+    branches,
+    loading: branchLoading,
+    failed: branchesFailed,
+    reload: reloadBranches,
+  } = useBranches();
   const [branchQuery, setBranchQuery] = useState('');
   const nearMe = useNearMe();
-  const [branchLoading, setBranchLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState(null);
   // R10: step 1 narrows 28 branches by name or town, or nearest first.
   const visibleBranches = sortByDistance(filterBranches(branches, branchQuery), nearMe.position);
@@ -272,24 +286,22 @@ export default function Page() {
   const [success, setSuccess] = useState(false);
   const [bookedData, setBookedData] = useState(null);
 
-  // Load branches
+  // A booking whose answer was lost: looked up before anything is sent again.
+  const unsure = useRef(null);
+
+  // "Book eye test" on the branch locator links to /appointments?branch=<id>;
+  // preselect that branch when it is listed.
+  const preselected = useRef(false);
   useEffect(() => {
-    api.branches
-      .list()
-      .then((list) => {
-        setBranches(list);
-        // "Book eye test here" on the branch locator links to
-        // /appointments?branch=<id>; preselect that branch when it is listed.
-        const wanted = new URLSearchParams(window.location.search).get('branch');
-        const match = wanted ? list.find((b) => b.id === wanted) : null;
-        if (match) {
-          setSelectedBranch(match);
-          setStep(2);
-        }
-      })
-      .catch(console.error)
-      .finally(() => setBranchLoading(false));
-  }, []);
+    if (preselected.current || branches.length === 0) return;
+    preselected.current = true;
+    const wanted = new URLSearchParams(window.location.search).get('branch');
+    const match = wanted ? branches.find((b) => b.id === wanted) : null;
+    if (match) {
+      setSelectedBranch(match);
+      setStep(2);
+    }
+  }, [branches]);
 
   // Bookings require an account — `POST /appointments` rejects an anonymous
   // caller with a 401. Send the customer to sign in on arrival rather than
@@ -302,7 +314,8 @@ export default function Page() {
   // checkout was exactly this bug).
   useEffect(() => {
     if (!authLoading && user === null) {
-      router.replace(`/login?redirect=${encodeURIComponent('/appointments')}`);
+      // With the query, so `?branch=` survives signing in.
+      router.replace(signInPath(window.location.pathname + window.location.search));
     }
   }, [authLoading, user, router]);
 
@@ -344,8 +357,9 @@ export default function Page() {
     void (async () => {
       try {
         const me = await api.account.me();
-        if (me.full_name) setContactName(me.full_name);
-        if (me.phone) setContactPhone(me.phone);
+        // Never over something the customer has typed while this was loading.
+        setContactName((typed) => typed || me.full_name || '');
+        setContactPhone((typed) => typed || me.phone || '');
       } catch (_) {
         /* pre-fill is best-effort — never block the booking flow */
       }
@@ -366,19 +380,23 @@ export default function Page() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!selectedBranch) return;
+    if (!selectedBranch || submitting) return;
 
     // An account is required to book (client decision B4). The mount-time
     // effect above is the real gate; this remains as a backstop for the
     // session expiring while the form is open, which would otherwise surface
     // as a raw 401 on submit.
     if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent('/appointments')}`);
+      router.push(signInPath('/appointments'));
       return;
     }
 
     if (!contactName.trim() || !contactPhone.trim()) {
       setSubmitError('Please enter your name and phone number.');
+      return;
+    }
+    if (!isKenyanPhone(contactPhone)) {
+      setSubmitError(KENYAN_PHONE_HINT);
       return;
     }
     if (!date) {
@@ -390,16 +408,17 @@ export default function Page() {
       return;
     }
 
-    // Health-data consent, once per consent version (0084).
-    if (!(await ensureConsent())) {
-      setSubmitError('Please accept the health-data consent to book an eye appointment.');
-      return;
-    }
-
+    // Busy from the first tap: the consent check asks the server too.
     setSubmitting(true);
     setSubmitError('');
 
     try {
+      // Health-data consent, once per consent version (0084).
+      if (!(await ensureConsent())) {
+        setSubmitError('Please accept the health-data consent to book an eye appointment.');
+        return;
+      }
+
       // The API resolves the customer from the JWT and validates the slot
       // against branch opening hours, the slot grid, and existing bookings.
       // Contact details are collected for the branch's benefit and appended
@@ -409,21 +428,26 @@ export default function Page() {
           .filter(Boolean)
           .join(' | ') || undefined;
 
-      await api.appointments.create({
-        branchId: selectedBranch.id,
-        date,
-        time,
-        type: apptType,
-        notes: allNotes,
-        // Only sent when the customer actually had a choice (or the one type exists).
-        ...(consultationTypeId ? { consultationTypeId } : {}),
-        ...(optometristId ? { optometristId } : {}),
-      });
+      const booked = await bookAppointment(
+        {
+          branchId: selectedBranch.id,
+          date,
+          time,
+          type: apptType,
+          notes: allNotes,
+          // Only sent when the customer actually had a choice (or the one type exists).
+          ...(consultationTypeId ? { consultationTypeId } : {}),
+          ...(optometristId ? { optometristId } : {}),
+        },
+        unsure,
+      );
 
+      // From the booking itself: after a lost answer it can be the one from an
+      // earlier try, and the form may have been changed since.
       setBookedData({
-        branchName: selectedBranch.name,
-        type: APPT_TYPES.find((t) => t.value === apptType)?.label ?? apptType,
-        datetime: formatApptDate(date, time),
+        branchName: branches.find((b) => b.id === booked.branch_id)?.name ?? selectedBranch.name,
+        type: APPT_TYPES.find((t) => t.value === booked.type)?.label ?? booked.type,
+        datetime: formatInstant(new Date(booked.scheduled_at)),
         payment: paymentLine,
       });
       setSuccess(true);
@@ -436,10 +460,11 @@ export default function Page() {
       setSubmitError(
         err?.code === 'NO_OPTOMETRIST_AVAILABLE'
           ? `${err.message} Please pick another time${optometristId ? ' or choose "Any available"' : ''}.`
-          : err?.message || 'Failed to book appointment. Please try again.',
+          : customerErrorMessage(err, 'Your appointment was not booked. Please try again.'),
       );
-      // The effect above clears the time if it is no longer offered.
-      void availability.refresh();
+      // The effect above clears the time if it is no longer offered. Not while
+      // we do not know the outcome: the time may be gone because it is theirs.
+      if (!unsure.current) void availability.refresh();
     } finally {
       setSubmitting(false);
     }
@@ -453,7 +478,6 @@ export default function Page() {
     setDate('');
     setTime('');
     setStepNotes('');
-    setContactPhone('');
     setNotes('');
     setSubmitError('');
     setSuccess(false);
@@ -466,9 +490,14 @@ export default function Page() {
   const chosenType =
     consultationTypes.find((t) => t.id === consultationTypeId) ?? consultationTypes[0];
   const chosenFee = Number(chosenType?.fee_kes) > 0 ? Number(chosenType.fee_kes) : null;
-  const paymentLine = chosenFee
-    ? `KES ${chosenFee.toLocaleString('en-KE')}, paid at the branch`
-    : 'Paid at the branch';
+  // Only the eye test is known to cost something; nothing says what a fitting
+  // or a consultation costs, so those promise neither a price nor "free".
+  const isEyeTest = apptType === 'eye_test';
+  const paymentLine = !isEyeTest
+    ? 'Nothing now. Any charge is paid at the branch'
+    : chosenFee
+      ? `KES ${chosenFee.toLocaleString('en-KE')}, paid at the branch`
+      : 'Paid at the branch';
 
   if (success && bookedData) {
     return (
@@ -591,11 +620,27 @@ export default function Page() {
                   />
                 </svg>
               </div>
+            ) : branches.length === 0 && branchesFailed ? (
+              <div className="rounded-[24px] border border-gray-100 bg-white shadow-sm sm:rounded-[32px]">
+                <LoadFailed title="We could not load our branches" onRetry={reloadBranches}>
+                  Please check your connection and try again, or call us on{' '}
+                  <a href={BUSINESS.phoneHref} className="text-brand-blue font-semibold underline">
+                    {BUSINESS.phone}
+                  </a>{' '}
+                  to book.
+                </LoadFailed>
+              </div>
             ) : branches.length === 0 ? (
               <div className="rounded-[24px] border border-gray-100 bg-white p-10 text-center shadow-sm sm:rounded-[32px]">
-                <p className="mb-2 text-[15px] font-medium text-gray-500">No branches available</p>
-                <p className="text-[13px] text-gray-400">
-                  Please check back later or contact us directly.
+                <p className="mb-2 text-[15px] font-medium text-gray-600">
+                  No branch is taking online bookings right now
+                </p>
+                <p className="text-ink-muted text-[14px]">
+                  Please call us on{' '}
+                  <a href={BUSINESS.phoneHref} className="text-brand-blue font-semibold underline">
+                    {BUSINESS.phone}
+                  </a>{' '}
+                  to book.
                 </p>
               </div>
             ) : (
@@ -811,7 +856,10 @@ export default function Page() {
               <SlotPicker
                 idPrefix="appointment"
                 date={date}
-                onDateChange={setDate}
+                onDateChange={(next) => {
+                  setDate(next);
+                  setTime('');
+                }}
                 time={time}
                 onTimeChange={setTime}
                 availability={availability}
@@ -951,9 +999,15 @@ export default function Page() {
               </div>
 
               <p className="mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-[13px] font-medium text-gray-700">
-                Nothing to pay now. The eye test is not free:{' '}
-                {chosenFee ? `it is ${paymentLine}` : 'it is paid at the branch'} on the day of your
-                visit.
+                {isEyeTest ? (
+                  <>
+                    Nothing to pay now. The eye test is not free:{' '}
+                    {chosenFee ? `it is ${paymentLine}` : 'it is paid at the branch'} on the day of
+                    your visit.
+                  </>
+                ) : (
+                  'Nothing to pay now. Any charge is paid at the branch on the day of your visit.'
+                )}
               </p>
 
               {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown.
@@ -972,7 +1026,8 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="rounded-full border border-gray-200 bg-white px-6 py-3.5 text-[14px] font-bold text-gray-600 transition-colors hover:bg-gray-50"
+                  disabled={submitting}
+                  className="rounded-full border border-gray-200 bg-white px-6 py-3.5 text-[14px] font-bold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
                 >
                   Back
                 </button>

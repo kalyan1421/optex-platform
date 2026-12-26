@@ -82,9 +82,7 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
   Widget build(BuildContext context) {
     final OrderSummary order = widget.order;
 
-    if (order.isCashOnDelivery &&
-        order.paymentStatus != 'paid' &&
-        !order.isCancelled) {
+    if (order.owesCash) {
       if (widget.compact) return const SizedBox.shrink();
       final bool pickup = order is OrderDetail && order.branchPickup != null;
       return _Shell(

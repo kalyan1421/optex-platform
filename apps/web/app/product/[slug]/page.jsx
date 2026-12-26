@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { publicApi } from '@/lib/api-server';
 import { productParams } from '@/lib/catalogue-server';
 import WhatsAppButton from '@/components/support/WhatsAppButton';
+import { loadDeliverySettings } from '@/lib/delivery-server';
 import { loadWhatsappNumber } from '@/lib/support-server';
+import { kes } from '@/lib/money';
 import { productWhatsappMessage } from '@/lib/whatsapp';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
@@ -69,7 +71,8 @@ async function loadExtras(productId) {
     }),
     api.reviews.listForProduct(productId).catch((err) => {
       console.error('[product] reviews fetch failed:', err);
-      return { reviews: [], aggregate: { averageRating: null, count: 0 } };
+      // Not the same as "no reviews yet": the page says which one it is.
+      return { reviews: [], aggregate: { averageRating: null, count: 0 }, failed: true };
     }),
   ]);
   return { related, reviewsData };
@@ -146,12 +149,13 @@ export default async function Page(props) {
     notFound();
   }
 
-  const [{ related, reviewsData }, whatsappNumber] = await Promise.all([
+  const [{ related, reviewsData }, whatsappNumber, delivery] = await Promise.all([
     loadExtras(product.id),
     loadWhatsappNumber(),
+    loadDeliverySettings(),
   ]);
   const similar = related.slice(0, 3);
-  const { reviews, aggregate } = reviewsData;
+  const { reviews, aggregate, failed: reviewsFailed } = reviewsData;
   const mainImage = getProductImageUrl(product);
 
   const jsonLd = {
@@ -343,7 +347,7 @@ export default async function Page(props) {
                     fontWeight: 400,
                   }}
                 >
-                  No reviews yet
+                  {reviewsFailed ? 'Reviews are not available right now' : 'No reviews yet'}
                 </span>
               )}
             </div>
@@ -445,8 +449,9 @@ export default async function Page(props) {
                     />
                   </svg>
                 </div>
-                <span
-                  className="text-[#4A4A4A]"
+                <Link
+                  href="/warranty"
+                  className="hover:text-brand-blue text-[#4A4A4A] underline underline-offset-2"
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
@@ -454,8 +459,8 @@ export default async function Page(props) {
                     fontWeight: 400,
                   }}
                 >
-                  2 Year Warranty
-                </span>
+                  Warranty details
+                </Link>
               </div>
               <div className="flex items-center gap-[12px]">
                 <svg
@@ -511,7 +516,10 @@ export default async function Page(props) {
                     fontWeight: 400,
                   }}
                 >
-                  Delivery KES 300 · free branch pickup
+                  {delivery.flatFeeKes > 0
+                    ? `Delivery ${kes(delivery.flatFeeKes)}`
+                    : 'Free delivery'}
+                  {delivery.pickupInStore ? ' · free branch pickup' : ''}
                 </span>
               </div>
               <div className="flex items-center gap-[12px]">
@@ -552,8 +560,9 @@ export default async function Page(props) {
                     strokeLinejoin="round"
                   />
                 </svg>
-                <span
-                  className="text-[#4A4A4A]"
+                <Link
+                  href="/returns"
+                  className="hover:text-brand-blue text-[#4A4A4A] underline underline-offset-2"
                   style={{
                     fontFamily: 'var(--font-montserrat), sans-serif',
                     fontSize: '14px',
@@ -561,14 +570,14 @@ export default async function Page(props) {
                     fontWeight: 400,
                   }}
                 >
-                  30-Day Returns
-                </span>
+                  Returns policy
+                </Link>
               </div>
             </div>
           </div>
         </div>
 
-        <ProductTabs product={product} />
+        <ProductTabs product={product} delivery={delivery} />
 
         {/* Customer Reviews */}
         <section className="mx-auto mt-[12px] w-full max-w-[1240px] border-t-[0.8px] border-[#D4D4D4] pt-[40px]">
@@ -585,7 +594,7 @@ export default async function Page(props) {
             // One line, not a large grey box: on a phone the empty box took a
             // whole screen before the review form (phone audit R13).
             <p className="mb-8 text-[15px] text-gray-600">
-              No reviews yet.{' '}
+              {reviewsFailed ? 'We could not load the reviews right now.' : 'No reviews yet.'}{' '}
               <a href="#write-review" className="text-brand-blue font-semibold underline">
                 Write a review
               </a>
@@ -662,58 +671,60 @@ export default async function Page(props) {
         </section>
 
         {/* Similar Products */}
-        <div className="mx-auto mt-[60px] w-full max-w-[1240px]">
-          <div className="mb-[24px] flex w-full flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-0 lg:h-[89px]">
-            <div className="flex w-full min-w-0 flex-col gap-[8px] sm:w-[339.56px]">
-              <p
-                className="uppercase text-[#E53935]"
-                style={{
-                  fontFamily: 'var(--font-montserrat), sans-serif',
-                  fontSize: '14px',
-                  lineHeight: '21px',
-                  fontWeight: 400,
-                  letterSpacing: '2px',
-                }}
-              >
-                RECOMMENDATION
-              </p>
-              <h2
-                className="text-[#000000]"
+        {similar.length > 0 && (
+          <div className="mx-auto mt-[60px] w-full max-w-[1240px]">
+            <div className="mb-[24px] flex w-full flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-0 lg:h-[89px]">
+              <div className="flex w-full min-w-0 flex-col gap-[8px] sm:w-[339.56px]">
+                <p
+                  className="uppercase text-[#E53935]"
+                  style={{
+                    fontFamily: 'var(--font-montserrat), sans-serif',
+                    fontSize: '14px',
+                    lineHeight: '21px',
+                    fontWeight: 400,
+                    letterSpacing: '2px',
+                  }}
+                >
+                  RECOMMENDATION
+                </p>
+                <h2
+                  className="text-[#000000]"
+                  style={{
+                    fontFamily: 'var(--font-poppins), sans-serif',
+                    fontSize: 'clamp(26px, 5vw, 40px)',
+                    lineHeight: 1.5,
+                    fontWeight: 700,
+                  }}
+                >
+                  Similar Products
+                </h2>
+              </div>
+              <Link
+                href="/shop"
+                className="text-brand-blue mb-[12px] flex items-center gap-[7px]"
                 style={{
                   fontFamily: 'var(--font-poppins), sans-serif',
-                  fontSize: 'clamp(26px, 5vw, 40px)',
-                  lineHeight: 1.5,
-                  fontWeight: 700,
+                  fontSize: '16px',
+                  lineHeight: '24px',
+                  fontWeight: 600,
                 }}
               >
-                Similar Products
-              </h2>
+                View All
+                <svg
+                  className="h-[11.67px] w-[11.67px]"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth="1.67"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </Link>
             </div>
-            <Link
-              href="/shop"
-              className="text-brand-blue mb-[12px] flex items-center gap-[7px]"
-              style={{
-                fontFamily: 'var(--font-poppins), sans-serif',
-                fontSize: '16px',
-                lineHeight: '24px',
-                fontWeight: 600,
-              }}
-            >
-              View All
-              <svg
-                className="h-[11.67px] w-[11.67px]"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                strokeWidth="1.67"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
-          </div>
 
-          <SimilarProducts products={similar} />
-        </div>
+            <SimilarProducts products={similar} />
+          </div>
+        )}
       </div>
     </div>
   );

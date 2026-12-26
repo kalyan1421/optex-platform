@@ -12,8 +12,11 @@ import { getProductImageUrl } from '@/lib/product-image';
 import CancelOrder from '@/components/orders/CancelOrder';
 import BuyAgainButton from '@/components/orders/BuyAgainButton';
 import { api } from '@/lib/api';
-import { describeOrderDelivery } from '@/lib/delivery';
+import { signInPath } from '@/lib/same-site-path';
+import { countyKey, describeOrderDelivery, placeLine } from '@/lib/delivery';
+import { isPayable } from '@/lib/payments';
 import { paymentMethodLabel } from '@/lib/payment-labels';
+import { customerErrorMessage } from '@/lib/errors';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
 
@@ -218,7 +221,7 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     if (!authLoading && !userId) {
-      router.push('/login');
+      router.push(signInPath(`/orders/${orderId}/tracking`));
       return;
     }
     if (!userId || !orderId) return;
@@ -247,6 +250,8 @@ export default function OrderTrackingPage() {
           shipping: detail.shipping,
           // SPEC-12 F: pickup station / same-day line, or null.
           delivery_note: describeOrderDelivery(detail.delivery),
+          home_delivery: (detail.delivery?.option ?? 'delivery') === 'delivery',
+          can_pay: isPayable(detail),
           order_items: (detail.items ?? []).map((item) => ({
             id: item.id,
             quantity: item.quantity,
@@ -262,7 +267,9 @@ export default function OrderTrackingPage() {
         });
       })
       .catch((e) => {
-        if (!cancelled) setError(e.message);
+        // A missing order stays missing: that screen has no "Try again".
+        if (cancelled || e?.status === 404) return;
+        setError(customerErrorMessage(e, 'Please try again in a moment.'));
       })
       .finally(() => setLoading(false));
     return () => {
@@ -418,6 +425,18 @@ export default function OrderTrackingPage() {
             )}
           </div>
 
+          {order.can_pay && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+              <p className="text-[14px] text-gray-600">This order is waiting for your payment.</p>
+              <Link
+                href={`/order-confirmation/${order.id}`}
+                className="bg-brand-blue rounded-full px-6 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#1e2461]"
+              >
+                Pay now
+              </Link>
+            </div>
+          )}
+
           {/* SPEC-06 R1 — request cancellation from the tracking page. The
               component decides nothing: it renders whatever the API says, and
               shows nothing at all once the order is cancelled. */}
@@ -564,13 +583,15 @@ export default function OrderTrackingPage() {
               })}
             </div>
 
-            {/* Estimated delivery note */}
-            <div className="mt-8 flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-5 py-4">
-              <TruckIcon />
-              <p className="text-brand-blue text-[13px] font-medium">
-                Delivery within <strong>2-3 business days</strong> within Nairobi
-              </p>
-            </div>
+            {/* Estimated delivery note: only where it can apply. */}
+            {order.home_delivery && countyKey(shippingAddr?.county) === 'nairobi' && (
+              <div className="mt-8 flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-5 py-4">
+                <TruckIcon />
+                <p className="text-brand-blue text-[13px] font-medium">
+                  Delivery within <strong>2-3 business days</strong> within Nairobi
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -668,14 +689,13 @@ export default function OrderTrackingPage() {
                 {shippingAddr.name && (
                   <p className="text-[15px] font-black text-[#1a1a1a]">{shippingAddr.name}</p>
                 )}
-                {shippingAddr.line1 && (
-                  <p className="text-[14px] font-medium text-gray-600">{shippingAddr.line1}</p>
+                {shippingAddr.address && (
+                  <p className="text-[14px] font-medium text-gray-600">{shippingAddr.address}</p>
                 )}
-                {shippingAddr.line2 && (
-                  <p className="text-[14px] text-gray-500">{shippingAddr.line2}</p>
-                )}
-                {shippingAddr.city && (
-                  <p className="text-[14px] font-medium text-gray-600">{shippingAddr.city}</p>
+                {(shippingAddr.city || shippingAddr.county) && (
+                  <p className="text-[14px] font-medium text-gray-600">
+                    {placeLine(shippingAddr.city, shippingAddr.county)}
+                  </p>
                 )}
                 {order.delivery_note && (
                   <p className="text-brand-blue text-[14px] font-bold">{order.delivery_note}</p>

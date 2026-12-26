@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { customerErrorMessage } from '@/lib/errors';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const ready = useTypedEarly({ 'forgot-email': setEmail });
 
   // F-22 FIX: was the last customer-facing auth flow still calling Supabase
   // directly from the browser (`db.auth.resetPasswordForEmail`). Routes through
@@ -24,7 +27,7 @@ export default function ForgotPasswordPage() {
       await api.auth.forgotPassword({ email });
       setSent(true);
     } catch (err) {
-      setError(err?.message ?? 'Something went wrong. Please try again.');
+      setError(customerErrorMessage(err, 'Something went wrong. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -96,7 +99,7 @@ export default function ForgotPasswordPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !ready}
                 className="bg-brand-blue w-full rounded-xl py-3 text-sm font-bold text-white transition-colors hover:bg-[#1a1a5c] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? 'Sending…' : 'Send Reset Link'}

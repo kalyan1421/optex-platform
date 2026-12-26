@@ -1,15 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:optex_mobile/features/clinical/data/scan_picker.dart';
 import 'package:optex_mobile/features/clinical/domain/eye_record.dart';
 import 'package:optex_mobile/features/clinical/domain/issued_prescription.dart';
 import 'package:optex_mobile/features/clinical/domain/prescription.dart';
+import 'package:optex_mobile/features/clinical/domain/scan_file.dart';
+import 'package:optex_mobile/features/clinical/state/clinical_providers.dart';
 import 'package:optex_mobile/features/clinical/state/eye_care_providers.dart';
 import 'package:optex_mobile/features/clinical/state/issued_prescriptions_providers.dart';
 import 'package:optex_mobile/features/clinical/state/prescriptions_providers.dart';
 import 'package:optex_mobile/features/clinical/ui/prescription_upload_screen.dart';
 import 'package:optex_mobile/features/clinical/ui/prescriptions_screen.dart';
 import 'package:optex_mobile/features/clinical/ui/widgets/measurement_table.dart';
+
+class _PdfPicker extends ScanPicker {
+  @override
+  Future<ScanPickResult> fromFiles() async => const ScanPickResult.picked(
+    ScanFile(
+      path: '/tmp/rx.pdf',
+      bytes: 100,
+      mime: ScanMime.pdf,
+      fromCamera: false,
+      fromFiles: true,
+    ),
+  );
+}
 
 /// S22: the prescription library, its source tags and the upload screen.
 void main() {
@@ -51,6 +67,7 @@ void main() {
     List<IssuedPrescription> issuedRows = const <IssuedPrescription>[],
     List<Prescription> uploads = const <Prescription>[],
     List<EyeRecord> records = const <EyeRecord>[],
+    ScanPicker? picker,
   }) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
@@ -61,6 +78,7 @@ void main() {
           issuedPrescriptionsProvider.overrideWithValue(AsyncData(issuedRows)),
           prescriptionsProvider.overrideWithValue(AsyncData(uploads)),
           eyeRecordsProvider.overrideWithValue(AsyncData(records)),
+          if (picker != null) scanPickerProvider.overrideWithValue(picker),
         ],
         child: MaterialApp(
           builder: (BuildContext context, Widget? child) => MediaQuery(
@@ -140,6 +158,54 @@ void main() {
     expect(find.text('From files'), findsOneWidget);
     expect(find.text('Good light'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('typed numbers are checked, and are still there after a retake', (
+    WidgetTester tester,
+  ) async {
+    await pump(tester, const PrescriptionUploadScreen(), picker: _PdfPicker());
+    await tester.tap(find.text('From files'));
+    await tester.pumpAndSettle();
+    final Finder title = find.text('Type the numbers too (optional)');
+    await tester.scrollUntilVisible(
+      title,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+
+    final Finder sphere = find.widgetWithText(TextField, 'SPH').first;
+    await tester.enterText(sphere, '125');
+    await tester.pumpAndSettle();
+    expect(find.text('-30 to 30'), findsOneWidget);
+
+    final ProviderContainer c = ProviderScope.containerOf(
+      tester.element(find.byType(PrescriptionUploadScreen)),
+    );
+    final PrescriptionUploadController upload = c.read(
+      prescriptionUploadControllerProvider.notifier,
+    );
+    expect(await upload.upload(), isFalse);
+    expect(
+      c.read(prescriptionUploadControllerProvider).error,
+      contains('does not look right'),
+    );
+
+    await tester.enterText(sphere, '-1,25');
+    await tester.pumpAndSettle();
+    expect(find.text('-30 to 30'), findsNothing);
+    expect(c.read(prescriptionUploadControllerProvider).error, isNull);
+
+    // The numbers go with the new photo, so they must be on screen with it.
+    await upload.retake();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      sphere,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<TextField>(sphere).controller!.text, '-1,25');
   });
 
   testWidgets('MeasurementTable drops columns that are blank for both eyes', (

@@ -203,6 +203,7 @@ class _HomeSearchPillState extends ConsumerState<HomeSearchPill> {
                   button: true,
                   label: CatalogStrings.searchPill,
                   excludeSemantics: true,
+                  onTap: () => context.push(Routes.search),
                   child: InkWell(
                     customBorder: const StadiumBorder(),
                     onTap: () => context.push(Routes.search),
@@ -309,7 +310,7 @@ class PromoCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.lg),
             side: BorderSide(color: accent.withValues(alpha: 0.16)),
           ),
-          child: InkWell(
+          child: ButtonInk(
             borderRadius: BorderRadius.circular(AppRadius.lg),
             onTap: onTap,
             child: Padding(

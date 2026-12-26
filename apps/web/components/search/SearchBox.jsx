@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { MAX_SEARCH_CHARS } from '@/lib/search-query';
+import { useTypedEarly } from '@/lib/use-typed-early';
 
 const SearchIcon = () => (
   <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -33,12 +35,14 @@ const XIcon = () => (
 export default function SearchBox({ initialQuery }) {
   const router = useRouter();
   const [inputValue, setInputValue] = useState(initialQuery);
+  const [searching, startTransition] = useTransition();
+  useTypedEarly({ 'search-page-box': setInputValue });
 
   function handleSubmit(e) {
     e.preventDefault();
     const trimmed = inputValue.trim();
     if (!trimmed) return;
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    startTransition(() => router.push(`/search?q=${encodeURIComponent(trimmed)}`));
   }
 
   function clearSearch() {
@@ -47,18 +51,23 @@ export default function SearchBox({ initialQuery }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="relative max-w-2xl">
+    // `action` and `name`: a search sent before the scripts arrive still works,
+    // since the browser then opens /search?q=… itself.
+    <form action="/search" onSubmit={handleSubmit} className="relative max-w-2xl">
       <div className="flex items-center overflow-hidden rounded-2xl border-2 border-white/20 bg-white shadow-xl transition-colors focus-within:border-white">
         <div className="flex-shrink-0 pl-5 pr-2 text-gray-400">
           <SearchIcon />
         </div>
         <input
+          id="search-page-box"
+          name="q"
           type="text"
           // P-11: same as the header combobox — the placeholder was doing the
           // job of an accessible name, and stops doing it as soon as there is a
           // value in the field.
           aria-label="Search frames, sunglasses and brands"
           value={inputValue}
+          maxLength={MAX_SEARCH_CHARS}
           onChange={(e) => setInputValue(e.target.value)}
           placeholder="Search frames, sunglasses, brands…"
           // Only on an EMPTY search page. Arriving at /search with no query means
@@ -82,9 +91,10 @@ export default function SearchBox({ initialQuery }) {
         )}
         <button
           type="submit"
-          className="bg-brand-blue hover:bg-brand-blue-deep m-1.5 flex h-12 flex-shrink-0 items-center gap-2 rounded-xl px-4 text-[14px] font-bold text-white transition-colors sm:px-6"
+          disabled={searching}
+          className="bg-brand-blue hover:bg-brand-blue-deep m-1.5 flex h-12 flex-shrink-0 items-center gap-2 rounded-xl px-4 text-[14px] font-bold text-white transition-colors disabled:opacity-70 sm:px-6"
         >
-          Search
+          {searching ? 'Searching…' : 'Search'}
           <ArrowRightIcon />
         </button>
       </div>

@@ -225,25 +225,18 @@ export function useProductFacets(products, categories = []) {
 
   /**
    * Set several facets at once from plain values (e.g. read from the URL).
-   * Unknown keys are ignored; a missing key leaves that facet unchanged.
+   * Unknown keys are ignored; a missing key clears that facet.
    */
   function applySelection(next) {
-    if (next.category) setCategory(next.category);
-    if (next.brand) setBrand(next.brand);
-    if (next.shape) setShape(next.shape);
-    if (next.gender) setGender(next.gender);
-    if (next.material) setMaterial(next.material);
-    if (next.price) setPrice(next.price);
+    setCategory(next.category || 'All');
+    setBrand(next.brand || 'All');
+    setShape(next.shape || 'All');
+    setGender(next.gender || 'All');
+    setMaterial(next.material || 'All');
+    setPrice(next.price || 'All');
   }
 
-  function clearFilters() {
-    setCategory('All');
-    setBrand('All');
-    setShape('All');
-    setGender('All');
-    setMaterial('All');
-    setPrice('All');
-  }
+  const clearFilters = () => applySelection({});
 
   const sidebarProps = {
     categories,

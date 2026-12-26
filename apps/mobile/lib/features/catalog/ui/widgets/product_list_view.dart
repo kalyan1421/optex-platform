@@ -19,6 +19,7 @@ import 'filter_sheet.dart';
 import 'list_controls.dart';
 import 'product_card.dart';
 import 'skeleton.dart';
+import '../../../../core/reloading.dart';
 
 /// A paginated product list with quick filters, a result count, grid or list
 /// cards, and the sticky Sort · Filter · View bar.
@@ -113,7 +114,9 @@ class _ProductListViewState extends ConsumerState<ProductListView> {
     if (!_scrollController.hasClients) return;
     final ScrollPosition position = _scrollController.position;
     if (position.pixels >=
-        position.maxScrollExtent - CatalogSizes.loadMoreThreshold) {
+            position.maxScrollExtent - CatalogSizes.loadMoreThreshold &&
+        // After a failure the footer's "Try again" asks, not every scroll.
+        ref.read(widget.provider).loadMoreError == null) {
       unawaited(ref.read(widget.provider.notifier).loadMore());
     }
   }
@@ -169,7 +172,7 @@ class _ProductListViewState extends ConsumerState<ProductListView> {
     final ProductViewMode mode = ref.watch(productViewModeProvider);
 
     final Widget list = RefreshIndicator(
-      onRefresh: () => _controller.refresh(),
+      onRefresh: () => pullToRefresh(context, _controller.refresh),
       child: CustomScrollView(
         key: PageStorageKey<String>(widget.storageKey),
         controller: _scrollController,

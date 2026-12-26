@@ -17,6 +17,7 @@ import '../../catalog/domain/product.dart';
 import '../../catalog/state/catalog_providers.dart';
 import '../../catalog/state/lens_providers.dart';
 import '../../catalog/ui/lens_flow/lens_flow.dart';
+import '../../support/fallback_back.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../domain/cart.dart';
 import '../domain/checkout_draft.dart';
@@ -35,6 +36,7 @@ import 'widgets/promo_applied_dialog.dart';
 import 'widgets/promo_field.dart';
 import 'widgets/remove_line_sheet.dart';
 import 'widgets/selectable_card.dart';
+import '../../../core/reloading.dart';
 
 /// The bag (S15).
 ///
@@ -51,12 +53,7 @@ class CartScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(AppIcons.back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(Routes.home),
-        ),
+        leading: fallbackBack(context, Routes.home),
         title: Text(count == 0 ? 'Your bag' : 'Your bag ($count)'),
       ),
       body: cartAsync.when(
@@ -306,7 +303,7 @@ class _BagBodyState extends ConsumerState<_BagBody> {
 
     int entrance = 0;
     return RefreshIndicator(
-      onRefresh: () => _cart.refresh(),
+      onRefresh: () => pullToRefresh(context, _cart.refresh),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -532,7 +529,7 @@ class _DeliveryRow extends StatelessWidget {
       color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
       borderRadius: BorderRadius.circular(AppRadius.md),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: ButtonInk(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(

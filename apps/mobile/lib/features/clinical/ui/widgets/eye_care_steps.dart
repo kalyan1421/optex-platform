@@ -90,7 +90,7 @@ class _AboutStepState extends ConsumerState<AboutStep> {
             labelText: 'Full name',
             helperText:
                 'The person being tested — a parent may book for a child.',
-            helperMaxLines: 2,
+            helperMaxLines: 4,
             errorText: errors['fullName'],
           ),
         ),
@@ -109,6 +109,8 @@ class _AboutStepState extends ConsumerState<AboutStep> {
                 decoration: InputDecoration(
                   labelText: 'Age',
                   errorText: errors['age'],
+                  // A narrow box: one line cut it to "Enter an …".
+                  errorMaxLines: 4,
                 ),
               ),
             ),
@@ -124,6 +126,7 @@ class _AboutStepState extends ConsumerState<AboutStep> {
                   labelText: 'Phone',
                   hintText: '+254700123456',
                   errorText: errors['phone'],
+                  errorMaxLines: 3,
                 ),
               ),
             ),
@@ -467,7 +470,7 @@ class _EyeCard extends StatelessWidget {
         hintText: hint,
         isDense: true,
         errorText: unparseable.contains(key) ? 'Not a number' : errors[key],
-        errorMaxLines: 2,
+        errorMaxLines: 3,
       ),
     );
   }

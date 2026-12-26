@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Token storage, backed by the Keychain on iOS and EncryptedSharedPreferences
 /// on Android.
@@ -39,6 +42,31 @@ class SecureStore {
     await _write(_kAccessToken, accessToken);
     await _write(_kRefreshToken, refreshToken);
   }
+
+  /// In the preferences, which go when the app is deleted.
+  static const String _kInstalled = 'optex.installed';
+
+  /// Signs out a phone where the app was deleted and installed again.
+  ///
+  /// An iPhone keeps the Keychain when an app is deleted, so whoever installed
+  /// OPTEX next on a phone that was passed on was still signed in as its last
+  /// customer, with their orders and prescriptions. Android deletes both.
+  Future<void> clearAfterReinstall() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_kInstalled) ?? false) return;
+      await _storage.delete(key: _kAccessToken);
+      await _storage.delete(key: _kRefreshToken);
+      await prefs.setBool(_kInstalled, true);
+    } catch (_) {
+      // Tried again at the next start.
+    }
+  }
+
+  /// After the preferences were wiped: this is still the same installation.
+  static Future<void> markInstalled(SharedPreferences prefs) =>
+      prefs.setBool(_kInstalled, true);
 
   /// Clears both tokens. Called on sign-out and whenever a refresh is rejected.
   ///

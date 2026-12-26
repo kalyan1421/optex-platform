@@ -25,6 +25,7 @@ import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/pending_payment_card.dart';
 import 'widgets/tracking_timeline.dart';
+import '../../../core/reloading.dart';
 
 /// One order in full — `Routes.orderDetail` (`/orders/:id`).
 ///
@@ -37,17 +38,13 @@ class OrderDetailScreen extends ConsumerWidget {
 
   final String orderId;
 
-  Future<void> _refresh(WidgetRef ref) async {
+  Future<void> _refresh(BuildContext context, WidgetRef ref) {
     ref.invalidate(cancellationStatusProvider(orderId));
     ref.invalidate(orderTrackingProvider(orderId));
-    ref.invalidate(orderDetailProvider(orderId));
-    try {
-      await ref.read(orderDetailProvider(orderId).future);
-    } catch (_) {
-      // Swallowed on purpose: the failure is already in the provider's
-      // AsyncValue and rendered there. Rethrowing here would only leave
-      // RefreshIndicator with an unhandled error.
-    }
+    return pullToRefresh(
+      context,
+      () => ref.refresh(orderDetailProvider(orderId).future),
+    );
   }
 
   @override
@@ -79,7 +76,7 @@ class OrderDetailScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _refresh(ref),
+          onRefresh: () => _refresh(context, ref),
           child: AsyncView<OrderDetail>(
             value: async,
             loading: const OrderDetailSkeleton(),
@@ -107,11 +104,7 @@ class _Body extends StatelessWidget {
     final List<Widget> sections = <Widget>[
       _Header(order: order),
       _StatusHero(order: order),
-      if (order.canPayNow() ||
-          (order.isCashOnDelivery &&
-              order.paymentStatus != 'paid' &&
-              !order.isCancelled))
-        PendingPaymentCard(order: order),
+      if (order.canPayNow() || order.owesCash) PendingPaymentCard(order: order),
       SectionCard(
         title: order.items.length == 1
             ? 'Your item'
@@ -229,40 +222,47 @@ class _Header extends StatelessWidget {
       (int sum, OrderItem i) => sum + i.quantity,
     );
 
+    final Widget number = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        FitTitle(
+          order.orderNumber.isEmpty ? 'Your order' : order.orderNumber,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text('Placed ${formatOrderDateTime(order.createdAt)}', style: muted),
+        if (units > 0)
+          Text('$units ${units == 1 ? 'item' : 'items'}', style: muted),
+      ],
+    );
+    final TextStyle? totalStyle = theme.textTheme.titleLarge?.copyWith(
+      fontWeight: FontWeight.w800,
+    );
+
+    // Side by side, large text left the order number a sliver to shrink into.
+    if (MediaQuery.textScalerOf(context).scale(10) > 13) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          number,
+          const SizedBox(height: AppSpacing.sm),
+          Text('Total', style: muted),
+          Text(formatKes(order.totalKes), style: totalStyle),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              FitTitle(
-                order.orderNumber.isEmpty ? 'Your order' : order.orderNumber,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Placed ${formatOrderDateTime(order.createdAt)}',
-                style: muted,
-              ),
-              if (units > 0)
-                Text('$units ${units == 1 ? 'item' : 'items'}', style: muted),
-            ],
-          ),
-        ),
+        Expanded(child: number),
         const SizedBox(width: AppSpacing.sm),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
             Text('Total', style: muted),
-            Text(
-              formatKes(order.totalKes),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            Text(formatKes(order.totalKes), style: totalStyle),
           ],
         ),
       ],
@@ -340,7 +340,7 @@ class _StatusHero extends ConsumerWidget {
             ),
           ),
           const Divider(height: 1),
-          InkWell(
+          ButtonInk(
             key: const Key('order-detail-track'),
             onTap: () => context.push(Routes.orderTrackingOf(order.id)),
             child: Padding(
@@ -479,7 +479,7 @@ class _ItemRow extends StatelessWidget {
     );
 
     if (!canOpen) return row;
-    return InkWell(
+    return ButtonInk(
       borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: () => context.push(Routes.productOf(slug)),
       child: row,
@@ -825,7 +825,7 @@ class _HelpRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return InkWell(
+    return ButtonInk(
       onTap: onTap,
       borderRadius: last
           ? const BorderRadius.vertical(bottom: Radius.circular(AppRadius.lg))

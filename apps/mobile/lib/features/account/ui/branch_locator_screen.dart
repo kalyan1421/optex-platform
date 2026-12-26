@@ -16,6 +16,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../domain/branch.dart';
 import '../state/branch_providers.dart';
 import 'widgets/branch_map.dart';
+import '../../../core/reloading.dart';
 
 /// The Branches tab: find a shop, see whether it is open, call it, get there,
 /// or book an eye test at it (P0-7).
@@ -53,20 +54,23 @@ class _BranchLocatorScreenState extends ConsumerState<BranchLocatorScreen> {
 
   /// The locate button does whatever can actually move the customer forward
   /// from where location stands now.
-  void _locate(BranchLocatorState state) {
+  ///
+  /// Always asks the phone first: location may have been allowed in Settings
+  /// since. Settings opens only when it was blocked before this tap and still
+  /// is, so the first refusal explains itself instead of throwing them out.
+  Future<void> _locate(BranchLocatorState state) async {
     final BranchLocatorController controller = ref.read(
       branchLocatorProvider.notifier,
     );
-    switch (state.access) {
-      case LocationAccess.deniedForever:
-        controller.openSettings(locationServices: false);
-      case LocationAccess.serviceDisabled:
-        controller.openSettings(locationServices: true);
-      case LocationAccess.notAsked:
-      case LocationAccess.denied:
-      case LocationAccess.unavailable:
-      case LocationAccess.granted:
-        controller.requestLocation();
+    final LocationAccess before = state.access;
+    await controller.requestLocation();
+    if (!mounted) return;
+    final LocationAccess? now = ref.read(branchLocatorProvider).value?.access;
+    if (now != before) return;
+    if (now == LocationAccess.deniedForever) {
+      await controller.openSettings(locationServices: false);
+    } else if (now == LocationAccess.serviceDisabled) {
+      await controller.openSettings(locationServices: true);
     }
   }
 
@@ -214,7 +218,10 @@ class _BranchLocatorScreenState extends ConsumerState<BranchLocatorScreen> {
     }
     return RefreshIndicator(
       key: const ValueKey<String>('branches-list'),
-      onRefresh: () => ref.read(branchLocatorProvider.notifier).refresh(),
+      onRefresh: () => pullToRefresh(
+        context,
+        ref.read(branchLocatorProvider.notifier).refresh,
+      ),
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -632,6 +639,7 @@ class _ViewToggle extends StatelessWidget {
         selected: on,
         label: '$label view',
         excludeSemantics: true,
+        onTap: () => onChanged(map),
         child: InkWell(
           onTap: () => onChanged(map),
           borderRadius: BorderRadius.circular(AppRadius.pill),

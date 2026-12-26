@@ -9,6 +9,7 @@ import '../data/offline_cache.dart';
 import '../domain/app_notification.dart';
 import '../domain/notification_category.dart';
 import 'engagement_providers.dart';
+import '../../../core/reloading.dart';
 
 /// The category chip currently selected, or null for "All".
 class NotificationFilterController extends Notifier<NotificationCategory?> {
@@ -29,7 +30,8 @@ notificationFilterProvider =
 /// Backed by a real API — `GET /notifications` — so unlike push this is
 /// complete, not a stub. Page 1 of each category is mirrored into the offline
 /// cache and served back, clearly labelled, when the network is down.
-class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
+class NotificationsFeedController extends AsyncNotifier<NotificationFeed>
+    with KeepsContent<NotificationFeed> {
   static const int _pageSize = 20;
 
   /// How long a cached page is served as if it were fresh. Short, because the
@@ -96,9 +98,9 @@ class NotificationsFeedController extends AsyncNotifier<NotificationFeed> {
     'pageSize': feed.pageSize,
   };
 
-  Future<void> refresh() async {
+  Future<Object?> refresh() {
     final NotificationCategory? category = ref.read(notificationFilterProvider);
-    state = await AsyncValue.guard(() => _loadFirstPage(category));
+    return reload(() => _loadFirstPage(category));
   }
 
   /// Looks for news without disturbing the list: nothing changes on screen

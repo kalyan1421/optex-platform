@@ -5,7 +5,14 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { placeLine } from '@/lib/delivery';
 import { KENYA_COUNTIES } from '@/lib/kenya-counties';
+import { customerErrorMessage } from '@/lib/errors';
+import { KENYAN_PHONE_HINT, isKenyanPhone } from '@/lib/phone';
+import { sameSitePath, signInPath } from '@/lib/same-site-path';
+import LoadFailed from '@/components/support/LoadFailed';
+import PageLoading from '@/components/support/PageLoading';
+import { useLoad } from '@/components/support/useLoad';
 
 const BackArrowIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -204,11 +211,11 @@ function AddressesPageInner() {
   // typo doesn't have to hunt for the right card in a list. `?from=` is the
   // page to return to once they save, or via the back link if they don't.
   const editParam = searchParams.get('edit');
-  const returnTo = searchParams.get('from');
+  const returnTo = sameSitePath(searchParams.get('from'), null);
   const appliedEditParam = useRef(false);
 
-  const [addresses, setAddresses] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const saved = useLoad(user?.id ?? null, () => api.addresses.listMine(), 'your addresses');
+  const addresses = saved.data ?? [];
   const [error, setError] = useState('');
 
   const [addOpen, setAddOpen] = useState(false);
@@ -221,42 +228,22 @@ function AddressesPageInner() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
-  const [busyId, setBusyId] = useState(null);
+  /** `{ id, action }` of the button that is working. */
+  const [busy, setBusy] = useState(null);
 
   useEffect(() => {
-    if (!authLoading && !user) router.push('/login?redirect=/profile/addresses');
+    if (!authLoading && !user) {
+      router.push(signInPath(window.location.pathname + window.location.search));
+    }
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (!user) return;
-    reload();
+    if (!editParam || appliedEditParam.current || !saved.data) return;
+    appliedEditParam.current = true;
+    const target = saved.data.find((a) => a.id === editParam);
+    if (target) startEdit(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-
-  useEffect(() => {
-    if (!editParam || appliedEditParam.current || loading) return;
-    const target = addresses.find((a) => a.id === editParam);
-    if (target) {
-      appliedEditParam.current = true;
-      startEdit(target);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editParam, loading, addresses]);
-
-  function reload() {
-    setLoading(true);
-    return api.addresses
-      .listMine()
-      .then((list) => {
-        setAddresses(list);
-        setError('');
-      })
-      .catch((err) => {
-        console.error('Could not load addresses:', err);
-        setError(err?.message ?? 'Could not load your addresses.');
-      })
-      .finally(() => setLoading(false));
-  }
+  }, [editParam, saved.data]);
 
   function toInput(form) {
     return {
@@ -273,16 +260,20 @@ function AddressesPageInner() {
 
   async function handleCreate(e) {
     e.preventDefault();
+    if (!isKenyanPhone(addForm.phone)) {
+      setAddError(KENYAN_PHONE_HINT);
+      return;
+    }
     setAddSaving(true);
     setAddError('');
     try {
       await api.addresses.create(toInput(addForm));
       setAddOpen(false);
       setAddForm(BLANK_FORM);
-      await reload();
+      await saved.reload();
     } catch (err) {
       console.error('Could not save address:', err);
-      setAddError(err?.message ?? 'Could not save that address.');
+      setAddError(customerErrorMessage(err, 'That address was not saved. Please try again.'));
     } finally {
       setAddSaving(false);
     }
@@ -309,6 +300,10 @@ function AddressesPageInner() {
 
   async function handleUpdate(e) {
     e.preventDefault();
+    if (!isKenyanPhone(editForm.phone)) {
+      setEditError(KENYAN_PHONE_HINT);
+      return;
+    }
     setEditSaving(true);
     setEditError('');
     try {
@@ -321,45 +316,47 @@ function AddressesPageInner() {
         router.push(returnTo);
         return;
       }
-      await reload();
+      await saved.reload();
     } catch (err) {
       console.error('Could not update address:', err);
-      setEditError(err?.message ?? 'Could not save your changes.');
+      setEditError(customerErrorMessage(err, 'Your changes were not saved. Please try again.'));
     } finally {
       setEditSaving(false);
     }
   }
 
   async function handleSetDefault(id) {
-    setBusyId(id);
+    setBusy({ id, action: 'default' });
     setError('');
     try {
       await api.addresses.setDefault(id);
-      await reload();
+      await saved.reload();
     } catch (err) {
       console.error('Could not set default address:', err);
-      setError(err?.message ?? 'Could not set that as your default address.');
+      setError(
+        customerErrorMessage(err, 'Your default address was not changed. Please try again.'),
+      );
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   }
 
   async function handleDelete(id) {
     if (!confirm('Remove this address? This cannot be undone.')) return;
-    setBusyId(id);
+    setBusy({ id, action: 'remove' });
     setError('');
     try {
       await api.addresses.remove(id);
-      await reload();
+      await saved.reload();
     } catch (err) {
       console.error('Could not delete address:', err);
-      setError(err?.message ?? 'Could not remove that address.');
+      setError(customerErrorMessage(err, 'That address was not removed. Please try again.'));
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   }
 
-  if (authLoading) return null;
+  if (authLoading || !user) return <PageLoading />;
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] pb-16 pt-[15px] sm:pb-24">
@@ -385,7 +382,7 @@ function AddressesPageInner() {
                 </p>
               </div>
             </div>
-            {!addOpen && !editingId && (
+            {!addOpen && !editingId && saved.data && (
               <button
                 type="button"
                 onClick={() => {
@@ -407,6 +404,20 @@ function AddressesPageInner() {
             </p>
           )}
 
+          {saved.error && saved.data && (
+            <p role="alert" className="text-danger mb-4 text-sm">
+              We could not refresh this list, so it may be out of date.{' '}
+              <button
+                type="button"
+                onClick={() => void saved.reload()}
+                disabled={saved.busy}
+                className="font-semibold underline underline-offset-2 disabled:opacity-60"
+              >
+                {saved.busy ? 'Trying again…' : 'Try again'}
+              </button>
+            </p>
+          )}
+
           {addOpen && (
             <div className="mb-6">
               <AddressForm
@@ -421,8 +432,16 @@ function AddressesPageInner() {
             </div>
           )}
 
-          {loading ? (
-            <p className="py-10 text-center text-sm text-gray-400">Loading addresses…</p>
+          {saved.loading ? (
+            <p className="text-ink-muted py-10 text-center text-sm">Loading addresses…</p>
+          ) : !saved.data ? (
+            <LoadFailed
+              title="We could not load your addresses"
+              onRetry={saved.reload}
+              busy={saved.busy}
+            >
+              {saved.error}
+            </LoadFailed>
           ) : addresses.length === 0 && !addOpen ? (
             <div className="py-10 text-center">
               <p className="mb-1 text-sm font-medium text-gray-500">No saved addresses yet</p>
@@ -465,7 +484,7 @@ function AddressesPageInner() {
                           {addr.name} &middot; {addr.phone}
                         </p>
                         <p className="text-[14px] text-[#6B7280]">
-                          {addr.address}, {addr.city}, {addr.county}
+                          {addr.address}, {placeLine(addr.city, addr.county)}
                           {addr.postal ? ` ${addr.postal}` : ''}
                         </p>
                       </div>
@@ -474,10 +493,12 @@ function AddressesPageInner() {
                           <button
                             type="button"
                             onClick={() => handleSetDefault(addr.id)}
-                            disabled={busyId === addr.id}
+                            disabled={busy?.id === addr.id}
                             className="hover:border-brand-blue hover:text-brand-blue rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            Set default
+                            {busy?.id === addr.id && busy.action === 'default'
+                              ? 'Saving…'
+                              : 'Set default'}
                           </button>
                         )}
                         <button
@@ -490,10 +511,12 @@ function AddressesPageInner() {
                         <button
                           type="button"
                           onClick={() => handleDelete(addr.id)}
-                          disabled={busyId === addr.id}
+                          disabled={busy?.id === addr.id}
                           className="rounded-full border border-red-100 bg-white px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {busyId === addr.id ? 'Removing…' : 'Delete'}
+                          {busy?.id === addr.id && busy.action === 'remove'
+                            ? 'Removing…'
+                            : 'Delete'}
                         </button>
                       </div>
                     </div>
@@ -514,7 +537,7 @@ export default function AddressesPage() {
   // fallback only ever shows for an instant since this route is entirely
   // client-rendered already (it's gated on the auth session).
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageLoading />}>
       <AddressesPageInner />
     </Suspense>
   );

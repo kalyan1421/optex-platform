@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { LegalPage } from '@/components/legal/LegalPage';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { loadDeliverySettings } from '@/lib/delivery-server';
+import { loadDeliveryZones, lowestFee } from '@/lib/delivery-zones-server';
 import { kes } from '@/lib/money';
 import { BUSINESS } from '@/lib/business';
 import { markdownToPlainText, parseFaqMarkdown } from '@optex/validators';
@@ -16,26 +17,29 @@ export const metadata = {
 };
 
 /** Delivery answer built from the admin-configured settings. */
-function deliveryAnswer(s) {
+function deliveryAnswer(s, zones) {
+  const pickup = s.pickupInStore
+    ? ' Collecting your order from an Optex branch is always free.'
+    : '';
+  if (zones.length > 0) {
+    return `Delivery is from ${kes(lowestFee(s.flatFeeKes, zones))} per order, depending on your county. Checkout shows the charge before you pay.${pickup}`;
+  }
   const free =
     s.freeOverKes !== null && s.freeOverKes !== undefined
       ? ` Delivery is free on orders of ${kes(s.freeOverKes)} or more.`
       : '';
-  const pickup = s.pickupInStore
-    ? ' Collecting your order from an Optex branch is always free.'
-    : '';
   return `Delivery is ${kes(s.flatFeeKes)} per order anywhere we deliver in Kenya.${free}${pickup}`;
 }
 
 /** Plain-text answers so the same copy feeds the page and the FAQPage JSON-LD. */
-const buildFaqs = (delivery) => [
+const buildFaqs = (delivery, zones) => [
   {
     q: 'How can I pay?',
     a: 'You can pay cash on delivery (pay the courier or the branch when you receive your order), by M-Pesa — we send a payment prompt to your phone — or by card and other methods on Pesapal’s secure payment page.',
   },
   {
     q: 'How much is delivery?',
-    a: deliveryAnswer(delivery),
+    a: deliveryAnswer(delivery, zones),
   },
   {
     q: 'How long does delivery take?',
@@ -88,14 +92,15 @@ const LINKS = {
 };
 
 export default async function FaqPage() {
-  const [delivery, extraMarkdown] = await Promise.all([
+  const [delivery, zones, extraMarkdown] = await Promise.all([
     loadDeliverySettings(),
+    loadDeliveryZones(),
     loadContentBlock('faq_extra'),
   ]);
   // Built-in answers first, then staff-added entries (Admin → Policy Pages),
   // written as "## Question" + answer in Markdown.
   const FAQS = [
-    ...buildFaqs(delivery),
+    ...buildFaqs(delivery, zones),
     ...parseFaqMarkdown(extraMarkdown).map(({ question, answer }) => ({
       q: question,
       a: markdownToPlainText(answer),

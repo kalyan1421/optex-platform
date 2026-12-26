@@ -53,6 +53,7 @@ class IntakeState {
     this.submitError,
     this.submitted,
     this.unreadable = const <String>{},
+    this.touched = false,
   });
 
   final IntakeStep step;
@@ -66,6 +67,13 @@ class IntakeState {
   /// draft cannot carry them, and moving on would quietly drop what was typed.
   final Set<String> unreadable;
 
+  /// Whether the customer changed anything themselves. The name, phone and
+  /// email we fill in from their profile do not count.
+  final bool touched;
+
+  /// Whether there is a form to continue, rather than one to start.
+  bool get started => !draft.isBlank && (touched || step != IntakeStep.about);
+
   /// 0..1 for the progress bar. The review step counts as complete.
   double get progress => (step.index + 1) / IntakeStep.values.length;
 
@@ -77,6 +85,7 @@ class IntakeState {
     String? submitError,
     EyeRecord? submitted,
     Set<String>? unreadable,
+    bool? touched,
     bool clearSubmitError = false,
   }) => IntakeState(
     step: step ?? this.step,
@@ -86,6 +95,7 @@ class IntakeState {
     submitError: clearSubmitError ? null : (submitError ?? this.submitError),
     submitted: submitted ?? this.submitted,
     unreadable: unreadable ?? this.unreadable,
+    touched: touched ?? this.touched,
   );
 }
 
@@ -104,27 +114,49 @@ class IntakeController extends Notifier<IntakeState> {
   @override
   IntakeState build() {
     ref.watch(customerChangesProvider);
+    _filledIn = _nobody;
     return const IntakeState();
   }
 
-  void reset() => state = const IntakeState();
+  void reset() {
+    _filledIn = _nobody;
+    state = const IntakeState();
+  }
 
-  /// Seeds identity fields from the profile, once, into blank fields only.
+  static const ({String name, String phone, String email}) _nobody = (
+    name: '',
+    phone: '',
+    email: '',
+  );
+
+  /// The details [prefill] put in last.
+  ({String name, String phone, String email}) _filledIn = _nobody;
+
+  /// Details from the profile, into every field the customer has not changed,
+  /// so a name or number changed on the profile since reaches this form too.
   void prefill({String? name, String? phone, String? email}) {
-    if (state.draft.prefilled) return;
+    final ({String name, String phone, String email}) next = (
+      name: name ?? '',
+      phone: phone ?? '',
+      email: email ?? '',
+    );
     final EyeRecordDraft d = state.draft;
     state = state.copyWith(
       draft: d.copyWith(
-        fullName: d.fullName.isEmpty ? (name ?? '') : d.fullName,
-        phone: d.phone.isEmpty ? (phone ?? '') : d.phone,
-        email: d.email.isEmpty ? (email ?? '') : d.email,
-        prefilled: true,
+        fullName: d.fullName == _filledIn.name ? next.name : null,
+        phone: d.phone == _filledIn.phone ? next.phone : null,
+        email: d.email == _filledIn.email ? next.email : null,
       ),
     );
+    _filledIn = next;
   }
 
-  void update(EyeRecordDraft Function(EyeRecordDraft draft) mutate) => state =
-      state.copyWith(draft: mutate(state.draft), clearSubmitError: true);
+  void update(EyeRecordDraft Function(EyeRecordDraft draft) mutate) =>
+      state = state.copyWith(
+        draft: mutate(state.draft),
+        touched: true,
+        clearSubmitError: true,
+      );
 
   /// Toggles a health-history option, honouring the exclusivity of
   /// "None of the above" exactly as the storefront does.
@@ -247,10 +279,9 @@ final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 /// Validates one step of the draft against the DTO's own constraints.
 ///
 /// Every bound here comes from `create-eye-record.dto.ts`, which in turn
-/// mirrors the CHECK constraints and column precision in `0037_eye_records.sql`
-/// — `numeric(4,2)` cannot hold a value outside ±99.99, and axis is checked
-/// between 0 and 180 in the table itself. Catching them here turns a 400 into
-/// an inline message next to the offending box.
+/// keeps within the columns of `0037_eye_records.sql` (axis is checked between
+/// 0 and 180 in the table itself). Catching them here turns a 400 into an
+/// inline message next to the offending box.
 IntakeErrors validateStep(IntakeStep step, EyeRecordDraft draft) {
   final IntakeErrors errors = <String, String>{};
 
@@ -305,22 +336,20 @@ IntakeErrors validateStep(IntakeStep step, EyeRecordDraft draft) {
 IntakeErrors _validateEye(String eye, EyeReading reading) {
   final IntakeErrors errors = <String, String>{};
 
-  void checkDecimal(
-    String field,
-    double? value, {
-    double min = -99.99,
-    double max = 99.99,
-  }) {
+  // Wider than what our lab makes, so an unusual but real prescription goes
+  // through; -99 does not. The same limits as `CreateEyeRecordDto` and the
+  // storefront's `lib/rx-number.js`.
+  void check(String field, double? value, int min, int max) {
     if (value == null) return;
     if (value < min || value > max) {
-      errors['$eye.$field'] = 'Must be between $min and $max.';
+      errors['$eye.$field'] = 'Between $min and $max.';
     }
   }
 
-  checkDecimal('sphere', reading.sphere);
-  checkDecimal('cylinder', reading.cylinder);
-  checkDecimal('add', reading.add);
-  checkDecimal('pd', reading.pd, min: 0, max: 999.9);
+  check('sphere', reading.sphere, -30, 30);
+  check('cylinder', reading.cylinder, -12, 12);
+  check('add', reading.add, 0, 5);
+  check('pd', reading.pd, 20, 80);
 
   final int? axis = reading.axis;
   if (axis != null && (axis < 0 || axis > 180)) {

@@ -263,6 +263,8 @@ class CatalogStrings {
 
   // ── Category ─────────────────────────────────────────────────────────────
   static const String categoryNotFound = 'We couldn’t find that category';
+  static const String categoryNotFoundBody =
+      'It may have been renamed or removed. Every frame is still in the shop.';
 
   // ── Commerce hand-off ────────────────────────────────────────────────────
   static const String cartNotWired =

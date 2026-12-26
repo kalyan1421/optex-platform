@@ -538,6 +538,7 @@ class _ShapeCard extends StatelessWidget {
       selected: selected,
       label: shape ?? CatalogStrings.filterAny,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressScale(
         child: Material(
           color: selected
@@ -550,7 +551,7 @@ class _ShapeCard extends StatelessWidget {
               width: selected ? 1.5 : 1,
             ),
           ),
-          child: InkWell(
+          child: ButtonInk(
             borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: onTap,
             child: Padding(

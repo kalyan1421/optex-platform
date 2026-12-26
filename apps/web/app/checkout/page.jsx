@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import EmptyCartState from '@/components/ui/EmptyCartState';
+import LoadFailedState from '@/components/ui/LoadFailedState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import CartSkeleton from '@/components/cart/CartSkeleton';
+import FieldMessage, { fieldState } from '@/components/checkout/FieldMessage';
+import OrderSentScreen from '@/components/checkout/OrderSentScreen';
+import RetryNote from '@/components/checkout/RetryNote';
+import UnpaidOrderNotice from '@/components/orders/UnpaidOrderNotice';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { formatKesNumber } from '@optex/ui/lib/format';
@@ -17,9 +24,18 @@ import { splitFullName } from '@/lib/full-name';
 // Shared with the cart page. See `lib/delivery.js`.
 // SPEC-12 F: delivery zones, pickup stations and same-day (`quoteDelivery`
 // mirrors the server's `delivery_quote`; with no zone it is the flat fee).
-import { quoteDelivery, useDeliveryOptions, useDeliverySettings } from '@/lib/delivery';
+import { placeLine, quoteDelivery, useDeliveryOptions, useDeliverySettings } from '@/lib/delivery';
 import { normalizeKenyanPhone, KENYAN_PHONE_HINT } from '@/lib/phone';
-import { paymentErrorMessage, usePaymentsConfig } from '@/lib/payments';
+import {
+  isPayable,
+  paymentErrorMessage,
+  paymentState,
+  useNow,
+  usePaymentsConfig,
+} from '@/lib/payments';
+import { findLostOrder } from '@/lib/lost-order';
+import { MPESA_NOT_SENT, mpesaPromptUnknown, outcomeUnknown } from '@/lib/request-outcome';
+import { PRODUCT_PLACEHOLDER } from '@/lib/product-image';
 import TestModeBanner from '@/components/payments/TestModeBanner';
 import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
 
@@ -112,9 +128,35 @@ const PAYMENT_METHODS = [
   },
 ];
 
+/** Neither the answer to "Place Order" nor the check after it came back. */
+const MAYBE_PLACED = {
+  text: 'We could not confirm your order, and it may have gone through. Please look at your orders before you try again.',
+  orders: true,
+};
+
+const FIELD_IDS = {
+  branch: 'pickup-branch',
+  station: 'pickup-station',
+  firstName: 'checkout-firstName',
+  address: 'checkout-address',
+  city: 'checkout-city',
+  phone: 'checkout-phone',
+  county: 'checkout-county',
+};
+
 export default function Page() {
   const router = useRouter();
-  const { items, cartView, loading: cartLoading, refresh: refreshCart } = useCart();
+  const {
+    items,
+    cartView,
+    loading: cartLoading,
+    loadFailed: cartLoadFailed,
+    reload: reloadCart,
+    refresh: refreshCart,
+    waitingLines,
+    updatingLines,
+    removingLines,
+  } = useCart();
   const { user, loading: authLoading } = useAuth();
   // Effects below key on the id: Supabase issues a new user object on every
   // token refresh, which used to re-run them (and re-prefill the form).
@@ -131,7 +173,10 @@ export default function Page() {
   // already emptied server-side, and a second "Place order" would create a
   // duplicate. Payment errors stay on this screen instead of being navigated
   // away from.
-  const [placed, setPlaced] = useState(null); // { order, reference, error }
+  const [placed, setPlaced] = useState(null); // { order, reference, error, unsure, recovered }
+  // The order exists and its next screen is being fetched: { order, method }.
+  const [sent, setSent] = useState(null);
+  const now = useNow(Boolean(placed));
 
   const [activeStep, setActiveStep] = useState(1);
   const [shipping, setShipping] = useState({
@@ -153,18 +198,63 @@ export default function Page() {
     if (first && first !== paymentMethod) setPaymentMethod(first);
   }, [paymentsConfig.loaded, methodTouched, offeredMethods, paymentMethod]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // Asking what became of an order whose answer was lost.
+  const [checking, setChecking] = useState(false);
+  // About the order as a whole, shown by the button: { text, orders? }.
+  const [error, setError] = useState(null);
+  // About one field of step 1, shown under it: { field, wrong: [], text }.
+  const [problem, setProblem] = useState(null);
+  const sendingRef = useRef(false);
+  const doubtRef = useRef(false);
+  const [brokenImages, setBrokenImages] = useState({});
+
+  // Bring the field to the customer: Place Order is far below it on a phone.
+  useEffect(() => {
+    if (!problem) return;
+    const field = document.getElementById(FIELD_IDS[problem.field]);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center' });
+  }, [problem]);
+
+  // The answer to a tap on Place Order must not need scrolling to.
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (!error) return;
+    errorRef.current?.focus({ preventScroll: true });
+    errorRef.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
+
+  // The payment screen replaces the form in place, and the customer is at its
+  // foot: on a phone they saw the page footer instead of "Check your phone".
+  const placedHeadingRef = useRef(null);
+  const screen = placed ? 'placed' : sent ? 'sent' : 'form';
+  useEffect(() => {
+    if (screen === 'form') return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    placedHeadingRef.current?.focus({ preventScroll: true });
+  }, [screen]);
+
+  // Back from Pesapal, a browser may show this page exactly as it was left.
+  useEffect(() => {
+    if (!sent) return undefined;
+    const onShow = (e) => {
+      if (e.persisted) setPlaced({ order: sent.order, reference: null, error: '' });
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, [sent]);
 
   // P-10: branch pickup. `place_order` has always zero-rated shipping for
   // `deliveryOption: 'pickup'` — this page just hardcoded `'delivery'` and
   // offered no way to choose, so an optician with branches sold no
   // collect-in-store and every customer paid a fee they could have avoided.
   //
-  // Branches are fetched the same way /eye-care fetches them. If the call
-  // fails the toggle simply does not appear and checkout behaves exactly as it
-  // did before, because delivery is the default and needs no branch data.
+  // If the branch list fails, delivery still works, and a note says why
+  // collecting is not offered.
   const [deliveryOption, setDeliveryOption] = useState('delivery');
   const [branches, setBranches] = useState([]);
+  const [branchesFailed, setBranchesFailed] = useState(false);
+  const [branchesRun, setBranchesRun] = useState(0);
   const [pickupBranchId, setPickupBranchId] = useState('');
   const isPickup = deliveryOption === 'pickup';
   const pickupBranch = branches.find((b) => b.id === pickupBranchId) ?? null;
@@ -187,6 +277,19 @@ export default function Page() {
   // carries — see the prefill effect below.
   const [profile, setProfile] = useState(null);
   const [addressesLoaded, setAddressesLoaded] = useState(false);
+  const [addressesFailed, setAddressesFailed] = useState(false);
+  const [addressesRun, setAddressesRun] = useState(0);
+  // What the customer has typed is never replaced by an answer that comes late.
+  const typedRef = useRef(false);
+  // The account's own name and phone fill gaps, but not in a saved address that
+  // was opened for correction.
+  const prefillRef = useRef(true);
+
+  function setField(name, value) {
+    typedRef.current = true;
+    setShipping((s) => ({ ...s, [name]: value }));
+    setProblem(null);
+  }
 
   // H-3 FIX: guard on authLoading so we don't redirect while the session is
   // still being resolved (user starts as undefined, not null, during load).
@@ -202,16 +305,20 @@ export default function Page() {
       .then((list) => {
         if (cancelled) return;
         setSavedAddresses(list);
+        setAddressesFailed(false);
         const preferred = list.find((a) => a.is_default) ?? list[0];
         if (preferred) {
-          selectSavedAddress(preferred);
+          if (!typedRef.current) selectSavedAddress(preferred);
         } else {
           // No saved addresses yet — offer to save the one they're about to
           // type, since there's nothing to pick from instead.
           setSaveAddress(true);
         }
       })
-      .catch((err) => console.error('Failed to load saved addresses:', err))
+      .catch((err) => {
+        console.error('Failed to load saved addresses:', err);
+        if (!cancelled) setAddressesFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setAddressesLoaded(true);
       });
@@ -221,7 +328,7 @@ export default function Page() {
     // Deliberately keyed on the user id alone — `selectSavedAddress` is
     // re-created every render but only ever called with the fetched list here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, addressesRun]);
 
   // The account's own name/phone from `customers` (`GET /me`), which can
   // differ from — and is more current than — `user.user_metadata`, a value
@@ -241,15 +348,18 @@ export default function Page() {
     };
   }, [userId]);
 
-  // Branch list for the pickup option. Failure is non-fatal: without branches
-  // the pickup toggle is not rendered and delivery — the default — is
-  // unaffected.
   useEffect(() => {
     api.branches
       .list()
-      .then((rows) => setBranches(rows ?? []))
-      .catch((err) => console.error('[checkout] branch list failed:', err));
-  }, []);
+      .then((rows) => {
+        setBranches(rows ?? []);
+        setBranchesFailed(false);
+      })
+      .catch((err) => {
+        console.error('[checkout] branch list failed:', err);
+        setBranchesFailed(true);
+      });
+  }, [branchesRun]);
 
   // Fill a still-blank shipping form from the account's own details, so a
   // customer with no saved address does not land on a form that looks
@@ -258,7 +368,7 @@ export default function Page() {
   // anything the customer has already typed — and re-runs harmlessly once
   // `profile` resolves after `user.user_metadata` already seeded a first pass.
   useEffect(() => {
-    if (!user || !addressesLoaded || selectedAddressId !== null) return;
+    if (!user || !addressesLoaded || selectedAddressId !== null || !prefillRef.current) return;
     const { firstName, lastName } = splitFullName(
       profile?.full_name ?? user.user_metadata?.full_name,
     );
@@ -277,6 +387,7 @@ export default function Page() {
   /** Populates the shipping form from a saved address and marks it selected. */
   function selectSavedAddress(addr) {
     setSelectedAddressId(addr.id);
+    setProblem(null);
     const [firstName, ...rest] = addr.name.split(' ');
     setShipping({
       firstName: firstName ?? '',
@@ -296,7 +407,9 @@ export default function Page() {
    * address is not typing their own name again, only the new location.
    */
   function startNewAddress() {
+    prefillRef.current = true;
     setSelectedAddressId(null);
+    setProblem(null);
     const { firstName, lastName } = splitFullName(
       profile?.full_name ?? user?.user_metadata?.full_name,
     );
@@ -326,8 +439,16 @@ export default function Page() {
   // Only sent while promo codes are switched on (none at launch).
   const promoCode = paymentsConfig.promoCodes ? (cartView?.promo?.code ?? null) : null;
   const promoDiscount = cartView ? Number(cartView.discountKes) : 0;
-  const deliverySettings = useDeliverySettings();
-  const deliveryOptions = useDeliveryOptions();
+  const {
+    settings: deliverySettings,
+    status: settingsStatus,
+    reload: reloadSettings,
+  } = useDeliverySettings();
+  const {
+    options: deliveryOptions,
+    status: optionsStatus,
+    reload: reloadOptions,
+  } = useDeliveryOptions();
   const stations = deliveryOptions.stations ?? [];
   const pickupStation = stations.find((s) => s.id === pickupStationId) ?? null;
   // Home delivery to the address county, without same-day (the option card).
@@ -345,71 +466,136 @@ export default function Page() {
   const vat = cartView
     ? Number(cartView.vatKes)
     : +(Math.max(0, localSubtotal - promoDiscount) * 0.16).toFixed(2);
-  const total = +(Math.max(0, subtotal - promoDiscount) + vat + shippingKes).toFixed(2);
+  // Without delivery while that is not known; the label says so.
+  const total = +(Math.max(0, subtotal - promoDiscount) + vat + (shippingKes ?? 0)).toFixed(2);
+
+  const deliveryStatuses = [settingsStatus, optionsStatus];
+  // 'ready' | 'loading' | 'failed' | 'choose' (no pickup station picked yet).
+  // Only at 'ready' may the page say what delivery and the order cost.
+  const feeStatus = isPickup
+    ? 'ready'
+    : deliveryStatuses.includes('failed')
+      ? 'failed'
+      : deliveryStatuses.includes('loading')
+        ? 'loading'
+        : shippingKes === null
+          ? 'choose'
+          : 'ready';
+  const homeFeeKnown = settingsStatus === 'ready' && optionsStatus === 'ready';
+  const cartChanging =
+    Object.keys(updatingLines).length > 0 || Object.keys(removingLines).length > 0;
+
+  const recipientName = `${shipping.firstName} ${shipping.lastName}`.trim();
+
+  /** What is wrong with step 1, or null. The limits are the API's own. */
+  function addressProblem() {
+    if (isPickup && !pickupBranch) {
+      const text = 'Please choose the branch you want to collect from.';
+      return { field: 'branch', wrong: ['branch'], text };
+    }
+    if (isStation && !pickupStation) {
+      const text = 'Please choose the pickup station you want to collect from.';
+      return { field: 'station', wrong: ['station'], text };
+    }
+    // One name is enough: plenty of people go by a single name.
+    const wrong = [];
+    if (recipientName.length < 2) wrong.push('firstName');
+    if (!isCollect && shipping.address.trim().length < 3) wrong.push('address');
+    if (!isCollect && shipping.city.trim().length < 2) wrong.push('city');
+    if (!shipping.phone?.trim()) wrong.push('phone');
+    if (!isCollect && !shipping.county) wrong.push('county');
+    if (wrong.length > 0) {
+      return {
+        field: wrong[0],
+        wrong,
+        text: isCollect
+          ? 'Please give us a name and phone number for collection.'
+          : 'Please complete the shipping address fields.',
+      };
+    }
+    // M-Pesa prompts, courier calls and collection SMS all need a reachable
+    // Kenyan mobile number, so it is checked before an order exists rather
+    // than failing at the STK push afterwards.
+    if (!normalizeKenyanPhone(shipping.phone)) {
+      return { field: 'phone', wrong: ['phone'], text: KENYAN_PHONE_HINT };
+    }
+    return null;
+  }
+
+  /** Opens step 1 at the field. A saved address is opened as a form to correct. */
+  function showProblem(found) {
+    setError(null);
+    setProblem(found);
+    setActiveStep(1);
+    if (!isCollect && selectedAddressId !== null) {
+      prefillRef.current = false;
+      setSelectedAddressId(null);
+    }
+  }
+
+  function continueTo(step) {
+    const found = addressProblem();
+    if (found) showProblem(found);
+    else setActiveStep(step);
+  }
+
+  /** An order exists: go on to its payment, or to the order itself. */
+  function carryOn(order) {
+    doubtRef.current = false;
+    if (isPayable(order)) {
+      setPlaced({ order, reference: null, error: '', recovered: true });
+    } else {
+      setSent({ order, method: 'cod' });
+      router.push(`/order-confirmation/${order.id}`);
+    }
+    void refreshCart();
+  }
 
   async function handlePlaceOrder() {
+    if (sendingRef.current) return;
     if (!user) {
-      router.push('/login');
+      router.push('/login?redirect=/checkout');
       return;
     }
-    if (items.length === 0) {
-      setError('Your cart is empty.');
-      return;
-    }
-    // Pickup still needs a name and phone — someone has to be handed the order
-    // at the counter — but the street address is the branch's, not the
-    // customer's, so those fields are not asked for and not validated.
-    if (isCollect) {
-      if (isPickup && !pickupBranch) {
-        setError('Please choose the branch you want to collect from.');
-        setActiveStep(1);
-        return;
-      }
-      if (isStation && !pickupStation) {
-        setError('Please choose the pickup station you want to collect from.');
-        setActiveStep(1);
-        return;
-      }
-      if (!shipping.firstName || !shipping.lastName || !shipping.phone) {
-        setError('Please give us a name and phone number for collection.');
-        setActiveStep(1);
-        return;
-      }
-    } else if (
-      !shipping.firstName ||
-      !shipping.lastName ||
-      !shipping.phone ||
-      !shipping.address ||
-      !shipping.city ||
-      !shipping.county
-    ) {
-      setError('Please complete the shipping address fields.');
-      setActiveStep(1);
-      return;
-    }
-
-    // M-Pesa prompts, courier calls and collection SMS all need a reachable
-    // Kenyan mobile number, so it is checked (and normalised to 2547…/2541…)
-    // before an order exists rather than failing at the STK push afterwards.
-    const normalizedPhone = normalizeKenyanPhone(shipping.phone);
-    if (!normalizedPhone) {
-      setError(KENYAN_PHONE_HINT);
-      setActiveStep(1);
+    const found = addressProblem();
+    if (found) {
+      showProblem(found);
       return;
     }
     if (!offeredMethods.some((pm) => pm.value === paymentMethod)) {
-      setError('Please choose a payment method.');
+      setError({ text: 'Please choose a payment method.' });
       setActiveStep(3);
       return;
     }
 
+    sendingRef.current = true;
     setLoading(true);
-    setError('');
-    let order = null;
+    setProblem(null);
+    setError(null);
     try {
-      // 1. Create the order through the API. The server reads the customer's
-      //    cart from the DB, recomputes every amount, and (for COD) queues it
-      //    immediately. No prices/totals are trusted from the client.
+      await placeOrder(normalizeKenyanPhone(shipping.phone));
+    } finally {
+      sendingRef.current = false;
+      setLoading(false);
+      setChecking(false);
+    }
+  }
+
+  async function placeOrder(phone) {
+    // An earlier try got no answer. Ask what became of it before sending again:
+    // a second order is worse than a short wait.
+    if (doubtRef.current) {
+      setChecking(true);
+      const lost = await findLostOrder();
+      if (lost.outcome === 'placed') return carryOn(lost.order);
+      if (lost.outcome === 'unknown') return setError(MAYBE_PLACED);
+      setChecking(false);
+    }
+
+    let order;
+    try {
+      // The server reads the customer's cart from the DB and recomputes every
+      // amount. No prices or totals are trusted from the client.
       const result = await api.orders.checkout({
         paymentMethod,
         deliveryOption,
@@ -419,25 +605,23 @@ export default function Page() {
         // Without this the applied code never reached `place_order` and the
         // customer was billed the undiscounted total.
         ...(promoCode ? { promoCode } : {}),
-        // `shippingAddress` is required by the API for both options. For
-        // pickup it records the branch the customer is collecting from, under
-        // their own name and phone — so the order still says where it is going
-        // and who is coming for it, rather than carrying a blank address.
-        // `branches` carries no city/county columns — only `name` and a single
-        // free-text `address` — so the branch name fills those required fields
-        // and the street detail goes in `address`, where fulfilment reads it.
+        // `shippingAddress` is required by the API for every option. For a
+        // collection it records where, under the customer's own name and phone.
+        // `branches` carries only `name` and one free-text `address`, so the
+        // branch name fills city and county and the street detail goes in
+        // `address`, where fulfilment reads it.
         shippingAddress: isStation
           ? {
-              name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-              phone: normalizedPhone,
+              name: recipientName,
+              phone,
               address: `Collect at ${pickupStation.provider} ${pickupStation.name} — ${pickupStation.address}`,
               city: pickupStation.name,
               county: pickupStation.zoneName,
             }
           : isPickup
             ? {
-                name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-                phone: normalizedPhone,
+                name: recipientName,
+                phone,
                 address: pickupBranch.address
                   ? `Collect at Optex ${pickupBranch.name} — ${pickupBranch.address}`
                   : `Collect at Optex ${pickupBranch.name}`,
@@ -445,8 +629,8 @@ export default function Page() {
                 county: pickupBranch.name,
               }
             : {
-                name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-                phone: normalizedPhone,
+                name: recipientName,
+                phone,
                 address: shipping.address,
                 city: shipping.city,
                 county: shipping.county,
@@ -454,114 +638,128 @@ export default function Page() {
               },
       });
       order = result.order;
-      // `place_order` empties the server cart; tell CartContext so the header
-      // badge and cart page stop showing the old lines.
-      void refreshCart?.();
-
-      // 1b. Save the address for next time, if asked — after order creation
-      // succeeds, never before: a failed save here must not block a checkout
-      // that otherwise went through, and there's nothing to save until the
-      // form has actually been validated above.
-      // Never for pickup — the address on that order is a branch's, and saving
-      // it would put an Optex shop into the customer's address book.
-      if (!isCollect && selectedAddressId === null && saveAddress) {
-        try {
-          await api.addresses.create({
-            name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-            phone: shipping.phone,
-            address: shipping.address,
-            city: shipping.city,
-            county: shipping.county,
-            postal: shipping.postal || undefined,
-            // The customer's first saved address becomes their default —
-            // nothing to prefer it over yet.
-            isDefault: savedAddresses.length === 0,
-          });
-        } catch (err) {
-          console.error('Could not save address for next time:', err);
-        }
-      }
-
-      // 2. Route by payment method.
-      if (paymentMethod === 'cod') {
-        router.push(`/order-confirmation/${order.id}`);
-        return;
-      }
-
-      if (paymentMethod === 'mpesa') {
-        // Send the STK prompt, then stay here on the payment screen: it waits
-        // with a countdown, and on failure keeps the error next to a
-        // "Pay again" control instead of navigating away from it.
-        try {
-          const push = await api.payments.mpesaStkPush({
-            orderId: order.id,
-            phone: normalizedPhone,
-          });
-          setPlaced({ order, reference: push.checkoutRequestId, error: '' });
-        } catch (err) {
-          setPlaced({
-            order,
-            reference: null,
-            error: paymentErrorMessage(err, 'Could not send the M-Pesa prompt. Please try again.'),
-          });
-        }
-        return;
-      }
-
-      if (paymentMethod === 'pesapal') {
-        try {
-          const init = await api.payments.pesapalInitiate({ orderId: order.id });
-          if (init.redirectUrl) {
-            window.location.href = init.redirectUrl;
-            return;
-          }
-          setPlaced({ order, reference: null, error: 'Pesapal did not return a payment page.' });
-        } catch (err) {
-          setPlaced({
-            order,
-            reference: null,
-            error: paymentErrorMessage(err, 'Could not start the Pesapal payment.'),
-          });
-        }
-        return;
-      }
-
-      router.push(`/order-confirmation/${order.id}`);
     } catch (err) {
       console.error('checkout error:', err);
-      if (order) {
-        setPlaced({ order, reference: null, error: paymentErrorMessage(err) });
-      } else {
-        setError(paymentErrorMessage(err, 'Failed to place order. Please try again.'));
+      const lostAnswer = outcomeUnknown(err);
+      if (lostAnswer) doubtRef.current = true;
+      if (doubtRef.current) {
+        setChecking(true);
+        const lost = await findLostOrder({ settleMs: lostAnswer ? 3000 : 0 });
+        if (lost.outcome === 'placed') return carryOn(lost.order);
+        if (lost.outcome === 'unknown') return setError(MAYBE_PLACED);
       }
-    } finally {
-      setLoading(false);
+      setError({
+        text: paymentErrorMessage(err, 'Your order was not placed. Please try again.'),
+        orders: err?.code === 'TOO_MANY_PENDING_ORDERS',
+      });
+      return undefined;
     }
+
+    // From here the order exists. Say so at once: `place_order` has emptied the
+    // cart, and this page used to answer with "Your cart is empty".
+    doubtRef.current = false;
+    setSent({ order, method: paymentMethod });
+    void refreshCart();
+
+    // Save the address for next time, if asked. Never for a collection: that
+    // address is a shop's. A failure here must not get in the way of the order.
+    const saving =
+      !isCollect && selectedAddressId === null && saveAddress
+        ? api.addresses
+            .create({
+              name: recipientName,
+              phone: shipping.phone,
+              address: shipping.address,
+              city: shipping.city,
+              county: shipping.county,
+              postal: shipping.postal || undefined,
+              // The first saved address becomes the default.
+              isDefault: savedAddresses.length === 0,
+            })
+            .catch((err) => console.error('Could not save address for next time:', err))
+        : null;
+
+    if (paymentMethod === 'mpesa') {
+      // Then stay on the payment screen: it waits with a countdown, and keeps
+      // an error next to a "Pay again" control.
+      try {
+        const push = await api.payments.mpesaStkPush({ orderId: order.id, phone });
+        setPlaced({ order, reference: push.checkoutRequestId, error: '' });
+      } catch (err) {
+        const unsure = mpesaPromptUnknown(err);
+        setPlaced({
+          order,
+          reference: null,
+          unsure,
+          error: unsure ? '' : paymentErrorMessage(err, MPESA_NOT_SENT),
+        });
+      }
+      return undefined;
+    }
+
+    if (paymentMethod === 'pesapal') {
+      try {
+        const init = await api.payments.pesapalInitiate({ orderId: order.id });
+        if (init.redirectUrl) {
+          await saving;
+          window.location.href = init.redirectUrl;
+          return undefined;
+        }
+        setPlaced({ order, reference: null, error: 'Pesapal did not return a payment page.' });
+      } catch (err) {
+        setPlaced({
+          order,
+          reference: null,
+          error: paymentErrorMessage(
+            err,
+            'Could not start the Pesapal payment. Please try again below.',
+          ),
+        });
+      }
+      return undefined;
+    }
+
+    router.push(`/order-confirmation/${order.id}`);
+    return undefined;
   }
 
   if (placed) {
+    const timeUp = paymentState(placed.order, now) === 'expired';
     return (
-      <div className="min-h-screen bg-[#F8F9FA] pb-16 pt-8 lg:pt-[50px]">
+      <div key="placed" className="min-h-screen bg-[#F8F9FA] pb-16 pt-8 lg:pt-[50px]">
         <div className="mx-auto max-w-2xl space-y-5 px-4">
           <TestModeBanner />
           <div className="rounded-[24px] border border-gray-100 bg-white p-6 shadow-sm sm:p-10">
             <p className="text-[12px] font-bold uppercase tracking-widest text-gray-400">
               Order {placed.order.orderNumber}
             </p>
-            <h1 className="text-brand-blue mt-2 text-[26px] font-black leading-tight">
-              Complete your payment
+            <h1
+              ref={placedHeadingRef}
+              tabIndex={-1}
+              className="text-brand-blue mt-2 text-[26px] font-black leading-tight outline-none"
+            >
+              {timeUp ? 'Payment not completed' : 'Complete your payment'}
             </h1>
             <p className="mb-6 mt-2 text-[14px] text-gray-500">
-              Your order has been placed and is waiting for payment of{' '}
-              <strong className="text-gray-800">
-                {kes(placed.order.totalKes, { precise: true })}
-              </strong>
-              .
+              {timeUp ? (
+                'We did not receive a payment for this order in time.'
+              ) : (
+                <>
+                  {placed.recovered
+                    ? 'The connection dropped, but your order went through. It is waiting for payment of '
+                    : 'Your order has been placed and is waiting for payment of '}
+                  <strong className="text-gray-800">
+                    {kes(placed.order.totalKes, { precise: true })}
+                  </strong>
+                  .
+                </>
+              )}
             </p>
             <OrderPaymentPanel
               order={placed.order}
               initialReference={placed.reference}
               initialError={placed.error}
+              initialUnsure={Boolean(placed.unsure)}
               onOrderChange={(detail) => setPlaced((p) => (p ? { ...p, order: detail } : p))}
               onPaid={() => router.push(`/order-confirmation/${placed.order.id}`)}
             />
@@ -577,39 +775,56 @@ export default function Page() {
     );
   }
 
-  // A customer can land here with nothing to check out — a stale tab, a
-  // cart cleared in another tab, a bookmarked /checkout link. The full
-  // three-step form was still fully fillable in that case even though
-  // `handlePlaceOrder` refuses an empty cart at submit — so filling it in
-  // was always going to end in "Your cart is empty." at the last step
-  // instead of not letting you start. Gated on `cartLoading` for the same
-  // reason /cart is: both cart sources (guest localStorage, account API)
-  // resolve asynchronously, so `items` is briefly empty for someone who
-  // actually has one.
-  if (!cartLoading && items.length === 0) {
+  if (sent) return <OrderSentScreen key="sent" order={sent.order} method={sent.method} />;
+
+  if (authLoading || !user || cartLoading) {
+    return <CartSkeleton key="loading" title="Checkout" label="Loading your checkout" />;
+  }
+
+  if (cartLoadFailed) {
+    return (
+      <LoadFailedState
+        key="failed"
+        title="Checkout"
+        heading="We could not load your cart"
+        description="Your items are safe, and nothing has been ordered. Please check your connection and try again."
+        onRetry={reloadCart}
+      />
+    );
+  }
+
+  // A customer can land here with nothing to check out: a stale tab, a cart
+  // cleared in another tab, a bookmark, or a reload of the payment screen. In
+  // that last case an order is waiting, and the notice leads to it.
+  if (items.length === 0) {
     return (
       <EmptyCartState
+        key="empty"
         title="Checkout"
         heading="Nothing to check out yet"
         description="Your cart is empty. Add something from the shop, then come back here to complete your order."
+        notice={<UnpaidOrderNotice />}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-10 pt-8 lg:bg-white lg:pb-[50px] lg:pt-[50px]">
+    <div
+      key="form"
+      className="min-h-screen bg-[#F8F9FA] pb-10 pt-8 lg:bg-white lg:pb-[50px] lg:pt-[50px]"
+    >
       <div className="mx-auto flex w-full max-w-[1440px] flex-col px-6 lg:px-[100px]">
         <TestModeBanner className="mb-6" />
-        {/* F-16: role="alert" so the failure is ANNOUNCED, not just shown.
-            Checkout is where this mattered most — a silent refusal here reads
-            as a broken button. */}
-        {error && (
-          <div
+        {waitingLines.length > 0 && (
+          <p
             role="alert"
-            className="mb-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-[14px] font-medium text-red-600"
+            className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-[14px] text-amber-900"
           >
-            {error}
-          </div>
+            Not part of this order yet: {waitingLines.join(', ')}.{' '}
+            <Link href="/cart" className="font-bold underline">
+              Open your cart to add {waitingLines.length === 1 ? 'it' : 'them'}
+            </Link>
+          </p>
         )}
 
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-[32px]">
@@ -705,6 +920,18 @@ export default function Page() {
                             there is nothing to collect from, and the page then
                             behaves exactly as it did before this option
                             existed. */}
+                        {branchesFailed && (
+                          <RetryNote
+                            text="We could not load our branches, so collecting at a branch is not offered right now."
+                            onRetry={() => setBranchesRun((n) => n + 1)}
+                          />
+                        )}
+                        {addressesFailed && !isCollect && (
+                          <RetryNote
+                            text="We could not load your saved addresses. You can type one below."
+                            onRetry={() => setAddressesRun((n) => n + 1)}
+                          />
+                        )}
                         {((branches.length > 0 && deliverySettings.pickupInStore) ||
                           stations.length > 0) && (
                           <fieldset className="flex flex-col gap-[12px]">
@@ -731,8 +958,12 @@ export default function Page() {
                                   value: 'delivery',
                                   title: 'Deliver to me',
                                   detail: `${
-                                    homeDeliveryFeeKes === 0 ? 'Free' : kes(homeDeliveryFeeKes)
-                                  } · 1–4 business days${
+                                    !homeFeeKnown
+                                      ? ''
+                                      : homeDeliveryFeeKes === 0
+                                        ? 'Free · '
+                                        : `${kes(homeDeliveryFeeKes)} · `
+                                  }1–4 business days${
                                     deliverySettings.nairobiSameDay ? ' (same day in Nairobi)' : ''
                                   }`,
                                 },
@@ -770,7 +1001,10 @@ export default function Page() {
                                       name="delivery-option"
                                       value={option.value}
                                       checked={deliveryOption === option.value}
-                                      onChange={() => setDeliveryOption(option.value)}
+                                      onChange={() => {
+                                        setDeliveryOption(option.value);
+                                        setProblem(null);
+                                      }}
                                       className="accent-brand-blue h-[18px] w-[18px]"
                                     />
                                     <span
@@ -807,8 +1041,12 @@ export default function Page() {
                             <select
                               id="pickup-branch"
                               value={pickupBranchId}
-                              onChange={(e) => setPickupBranchId(e.target.value)}
-                              className="text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
+                              onChange={(e) => {
+                                setPickupBranchId(e.target.value);
+                                setProblem(null);
+                              }}
+                              {...fieldState(problem, 'branch')}
+                              className="aria-invalid:border-red-600 text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <option value="">Select a branch</option>
@@ -818,6 +1056,7 @@ export default function Page() {
                                 </option>
                               ))}
                             </select>
+                            <FieldMessage problem={problem} field="branch" />
                             <p
                               className="text-[14px] text-[#464652]"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
@@ -843,8 +1082,12 @@ export default function Page() {
                             <select
                               id="pickup-station"
                               value={pickupStationId}
-                              onChange={(e) => setPickupStationId(e.target.value)}
-                              className="text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
+                              onChange={(e) => {
+                                setPickupStationId(e.target.value);
+                                setProblem(null);
+                              }}
+                              {...fieldState(problem, 'station')}
+                              className="aria-invalid:border-red-600 text-brand-blue focus:border-brand-blue h-[58px] rounded-[18px] border border-[#C7C5D4] bg-white px-[18px] text-[16px] outline-none"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                             >
                               <option value="">Select a pickup station</option>
@@ -854,6 +1097,7 @@ export default function Page() {
                                 </option>
                               ))}
                             </select>
+                            <FieldMessage problem={problem} field="station" />
                             <p
                               className="text-[14px] text-[#464652]"
                               style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
@@ -938,7 +1182,7 @@ export default function Page() {
                                     className="text-[14px] text-[#6B7280]"
                                     style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                   >
-                                    {addr.address}, {addr.city}, {addr.county}
+                                    {addr.address}, {placeLine(addr.city, addr.county)}
                                   </p>
                                 </div>
                               </label>
@@ -986,12 +1230,12 @@ export default function Page() {
                                   type="text"
                                   placeholder="Jane"
                                   value={shipping.firstName}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, firstName: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                  onChange={(e) => setField('firstName', e.target.value)}
+                                  {...fieldState(problem, 'firstName')}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
+                                <FieldMessage problem={problem} field="firstName" />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
@@ -1009,10 +1253,8 @@ export default function Page() {
                                   type="text"
                                   placeholder="Doe"
                                   value={shipping.lastName}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, lastName: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                  onChange={(e) => setField('lastName', e.target.value)}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1035,12 +1277,12 @@ export default function Page() {
                                 type="text"
                                 placeholder="e.g. House 12, Ngong Road"
                                 value={shipping.address}
-                                onChange={(e) =>
-                                  setShipping((s) => ({ ...s, address: e.target.value }))
-                                }
-                                className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                onChange={(e) => setField('address', e.target.value)}
+                                {...fieldState(problem, 'address')}
+                                className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                               />
+                              <FieldMessage problem={problem} field="address" />
                             </div>
 
                             {/* City/Postcode Row — delivery only */}
@@ -1063,12 +1305,12 @@ export default function Page() {
                                   type="text"
                                   placeholder="e.g. Nairobi"
                                   value={shipping.city}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, city: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                  onChange={(e) => setField('city', e.target.value)}
+                                  {...fieldState(problem, 'city')}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
+                                <FieldMessage problem={problem} field="city" />
                               </div>
                               <div className="flex flex-col gap-[9px]">
                                 <label
@@ -1086,10 +1328,8 @@ export default function Page() {
                                   type="text"
                                   placeholder="e.g. 00100"
                                   value={shipping.postal}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, postal: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                  onChange={(e) => setField('postal', e.target.value)}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
                               </div>
@@ -1119,12 +1359,12 @@ export default function Page() {
                                   type="tel"
                                   placeholder="0712 345 678"
                                   value={shipping.phone}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, phone: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
+                                  onChange={(e) => setField('phone', e.target.value)}
+                                  {...fieldState(problem, 'phone')}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#1A1A2E] outline-none transition-colors placeholder:text-[#6B7280] focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 />
+                                <FieldMessage problem={problem} field="phone" />
                               </div>
                               <div
                                 className={`flex flex-col gap-[9px] ${isCollect ? 'hidden' : ''}`}
@@ -1142,10 +1382,9 @@ export default function Page() {
                                 <select
                                   id="checkout-county"
                                   value={shipping.county}
-                                  onChange={(e) =>
-                                    setShipping((s) => ({ ...s, county: e.target.value }))
-                                  }
-                                  className="focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors focus:bg-white"
+                                  onChange={(e) => setField('county', e.target.value)}
+                                  {...fieldState(problem, 'county')}
+                                  className="aria-invalid:border-red-600 focus:border-brand-blue h-[56.5px] w-full rounded-[18px] border border-[#C7C5D4] bg-[#F3F3F6] px-[18px] text-[18px] text-[#6B7280] outline-none transition-colors focus:bg-white"
                                   style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
                                 >
                                   <option value="">Select county</option>
@@ -1155,6 +1394,7 @@ export default function Page() {
                                     </option>
                                   ))}
                                 </select>
+                                <FieldMessage problem={problem} field="county" />
                               </div>
                             </div>
 
@@ -1176,7 +1416,8 @@ export default function Page() {
                         {/* Button */}
                         <div className="pt-[9px]">
                           <button
-                            onClick={() => setActiveStep(2)}
+                            type="button"
+                            onClick={() => continueTo(2)}
                             className="bg-brand-blue h-[54px] rounded-full px-[36px] text-[18px] text-white transition-colors hover:bg-black"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
@@ -1274,10 +1515,18 @@ export default function Page() {
                               {isPickup
                                 ? `Branch Collection — free${pickupBranch ? ` at ${pickupBranch.name}` : ''}`
                                 : isStation
-                                  ? `Pickup Station — ${shippingKes === 0 ? 'free' : `KES ${formatKesNumber(shippingKes)}`}${pickupStation ? ` at ${pickupStation.name}` : ''}`
-                                  : homeDeliveryFeeKes === 0
-                                    ? 'Standard Delivery — free'
-                                    : `Standard Delivery — KES ${formatKesNumber(homeDeliveryFeeKes)}`}
+                                  ? `Pickup Station${
+                                      feeStatus !== 'ready'
+                                        ? ''
+                                        : shippingKes === 0
+                                          ? ' — free'
+                                          : ` — KES ${formatKesNumber(shippingKes)}`
+                                    }${pickupStation ? ` at ${pickupStation.name}` : ''}`
+                                  : !homeFeeKnown
+                                    ? 'Standard Delivery'
+                                    : homeDeliveryFeeKes === 0
+                                      ? 'Standard Delivery — free'
+                                      : `Standard Delivery — KES ${formatKesNumber(homeDeliveryFeeKes)}`}
                             </p>
                             <p
                               className="mt-0.5 text-[14px] text-[#6B7280]"
@@ -1327,14 +1576,17 @@ export default function Page() {
                                   ? deliveryQuote.zone.sameDayCutoff
                                     ? `Order before ${deliveryQuote.zone.sameDayCutoff} (Nairobi time) to receive it today`
                                     : 'Delivered today'
-                                  : `Closed for today — order before ${deliveryQuote.zone.sameDayCutoff} tomorrow`}
+                                  : deliveryQuote.zone.sameDayCutoff
+                                    ? `Closed for today — order before ${deliveryQuote.zone.sameDayCutoff} tomorrow`
+                                    : 'Closed for today'}
                               </span>
                             </span>
                           </label>
                         )}
                         <div className="pt-[9px]">
                           <button
-                            onClick={() => setActiveStep(3)}
+                            type="button"
+                            onClick={() => continueTo(3)}
                             className="bg-brand-blue h-[54px] rounded-full px-[36px] text-[18px] text-white transition-colors hover:bg-black"
                             style={{
                               fontFamily: 'var(--font-montserrat), sans-serif',
@@ -1474,81 +1726,80 @@ export default function Page() {
               </h2>
 
               <div className="flex flex-col gap-[27px]">
-                {items.length === 0 ? (
-                  <p className="py-4 text-center text-[13px] text-gray-400">Your cart is empty.</p>
-                ) : (
-                  items.map((item, index) => (
-                    <div key={`${item.id}-${index}`} className="flex items-start gap-[18px]">
-                      <div className="relative h-[90px] w-[90px] flex-shrink-0 rounded-[18px] border-[0.8px] border-[#D4D4D4] bg-[#F5F5F5] p-[0.8px]">
-                        <Image
-                          src={item.image}
-                          alt={item.title}
-                          fill
-                          sizes="90px"
-                          className="rounded-[18px] object-cover mix-blend-multiply"
-                        />
-                        <span
-                          className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-[26843500px] bg-[#E53935] text-[12px] font-bold text-white shadow-sm"
-                          style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
-                        >
-                          {item.quantity}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col py-1">
-                        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                          <div className="flex min-w-0 flex-col">
-                            {item.brand && (
-                              <p
-                                className="uppercase text-[#E53935]"
-                                style={{
-                                  fontFamily: 'var(--font-montserrat), sans-serif',
-                                  fontWeight: 400,
-                                  fontSize: '12px',
-                                  letterSpacing: '1px',
-                                }}
-                              >
-                                {item.brand}
-                              </p>
-                            )}
-                            <h4
-                              className="mt-1 line-clamp-2 text-[#000000]"
+                {items.map((item, index) => (
+                  <div key={`${item.id}-${index}`} className="flex items-start gap-[18px]">
+                    <div className="relative h-[90px] w-[90px] flex-shrink-0 rounded-[18px] border-[0.8px] border-[#D4D4D4] bg-[#F5F5F5] p-[0.8px]">
+                      <Image
+                        src={
+                          brokenImages[item.id] || !item.image ? PRODUCT_PLACEHOLDER : item.image
+                        }
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [item.id]: true }))}
+                        alt={item.title}
+                        fill
+                        sizes="90px"
+                        className="rounded-[18px] object-cover mix-blend-multiply"
+                      />
+                      <span
+                        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-[26843500px] bg-[#E53935] text-[12px] font-bold text-white shadow-sm"
+                        style={{ fontFamily: 'var(--font-poppins), sans-serif' }}
+                      >
+                        {item.quantity}
+                      </span>
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col py-1">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div className="flex min-w-0 flex-col">
+                          {item.brand && (
+                            <p
+                              className="uppercase text-[#E53935]"
                               style={{
-                                fontFamily: 'var(--font-poppins), sans-serif',
-                                fontWeight: 600,
-                                fontSize: '16px',
-                                lineHeight: '22px',
+                                fontFamily: 'var(--font-montserrat), sans-serif',
+                                fontWeight: 400,
+                                fontSize: '12px',
+                                letterSpacing: '1px',
                               }}
                             >
-                              {item.title}
-                            </h4>
-                            {item.variant && (
-                              <p
-                                className="mt-1.5 text-[#717182]"
-                                style={{
-                                  fontFamily: 'var(--font-montserrat), sans-serif',
-                                  fontWeight: 400,
-                                  fontSize: '12px',
-                                }}
-                              >
-                                {item.variant}
-                              </p>
-                            )}
-                          </div>
-                          <p
-                            className="text-brand-blue whitespace-nowrap"
+                              {item.brand}
+                            </p>
+                          )}
+                          <h4
+                            className="mt-1 line-clamp-2 text-[#000000]"
                             style={{
                               fontFamily: 'var(--font-poppins), sans-serif',
-                              fontWeight: 700,
+                              fontWeight: 600,
                               fontSize: '16px',
+                              lineHeight: '22px',
                             }}
                           >
-                            KES {formatKesNumber(Number(item.price) * item.quantity)}
-                          </p>
+                            {item.title}
+                          </h4>
+                          {item.variant && (
+                            <p
+                              className="mt-1.5 text-[#717182]"
+                              style={{
+                                fontFamily: 'var(--font-montserrat), sans-serif',
+                                fontWeight: 400,
+                                fontSize: '12px',
+                              }}
+                            >
+                              {item.variant}
+                            </p>
+                          )}
                         </div>
+                        <p
+                          className="text-brand-blue whitespace-nowrap"
+                          style={{
+                            fontFamily: 'var(--font-poppins), sans-serif',
+                            fontWeight: 700,
+                            fontSize: '16px',
+                          }}
+                        >
+                          KES {formatKesNumber(Number(item.price) * item.quantity)}
+                        </p>
                       </div>
                     </div>
-                  ))
-                )}
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-[18px] border-t border-[#F1F5F9] pt-[27px]">
@@ -1623,7 +1874,17 @@ export default function Page() {
                       lineHeight: '27px',
                     }}
                   >
-                    {shippingKes === 0 ? 'FREE' : `KES ${formatKesNumber(shippingKes)}`}
+                    {feeStatus === 'loading' ? (
+                      <Skeleton className="h-[24px] w-[80px]" />
+                    ) : feeStatus === 'failed' ? (
+                      'Not known yet'
+                    ) : feeStatus === 'choose' ? (
+                      'Choose a station'
+                    ) : shippingKes === 0 ? (
+                      'FREE'
+                    ) : (
+                      `KES ${formatKesNumber(shippingKes)}`
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1663,6 +1924,12 @@ export default function Page() {
                   }}
                 >
                   Total
+                  {feeStatus !== 'ready' && (
+                    <span className="block text-[14px] font-medium leading-[20px]">
+                      {' '}
+                      before delivery
+                    </span>
+                  )}
                 </span>
                 <div
                   className="text-brand-blue flex items-baseline gap-[6px]"
@@ -1677,9 +1944,61 @@ export default function Page() {
                 </div>
               </div>
 
+              {feeStatus === 'failed' && (
+                <RetryNote
+                  text="We could not load the delivery fee, so we cannot show your full total yet."
+                  onRetry={() => {
+                    reloadSettings();
+                    reloadOptions();
+                  }}
+                />
+              )}
+
+              {paymentsConfig.failed && (
+                <RetryNote
+                  text="We could not check which payment methods are available. Some may be missing, such as cash on delivery."
+                  onRetry={paymentsConfig.reload}
+                />
+              )}
+
+              {problem && (
+                <p className="m-0 text-[14px] font-medium text-red-700">
+                  Please correct the delivery details marked above before you place your order.
+                </p>
+              )}
+
+              {error && (
+                <div
+                  ref={errorRef}
+                  tabIndex={-1}
+                  role="alert"
+                  data-testid="checkout-error"
+                  className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-[14px] font-medium text-red-700"
+                >
+                  {error.text}
+                  {error.orders && (
+                    <>
+                      {' '}
+                      <Link href="/orders" className="font-bold underline">
+                        View your orders
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+
               <button
+                type="button"
                 onClick={handlePlaceOrder}
-                disabled={loading || items.length === 0}
+                disabled={
+                  loading ||
+                  cartChanging ||
+                  feeStatus === 'loading' ||
+                  feeStatus === 'failed' ||
+                  // Until the list arrives, the chosen method is only a guess.
+                  (!paymentsConfig.loaded && !methodTouched)
+                }
+                aria-busy={loading}
                 className="bg-brand-blue hover:bg-brand-blue-deep flex h-[78px] w-full items-center justify-center gap-[9px] rounded-[11248px] text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
                   fontFamily: 'var(--font-montserrat), sans-serif',
@@ -1688,7 +2007,7 @@ export default function Page() {
                   lineHeight: '31.5px',
                 }}
               >
-                {loading ? 'Placing Order…' : 'Place Order'}
+                {checking ? 'Checking your order…' : loading ? 'Placing Order…' : 'Place Order'}
                 {!loading && (
                   <svg
                     className="ml-1 h-4 w-4"

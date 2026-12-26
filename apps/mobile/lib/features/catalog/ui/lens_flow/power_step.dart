@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/providers.dart' show OwnValue;
+import '../../../../core/providers.dart' show OwnValue, customerIdProvider;
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/async_views.dart';
+import '../../../clinical/state/prescription_outbox.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../domain/lens_option.dart';
@@ -63,6 +64,11 @@ class PowerStep extends ConsumerWidget {
     );
     final List<SavedPrescriptionRef> rows =
         saved.ownValue ?? const <SavedPrescriptionRef>[];
+
+    final bool sending = ref
+        .watch(prescriptionOutboxProvider)
+        .forUser(ref.watch(customerIdProvider))
+        .isNotEmpty;
 
     final String? group = switch (mode) {
       PowerMode.later => _later,
@@ -148,7 +154,7 @@ class PowerStep extends ConsumerWidget {
                 ),
               ],
               data: (List<SavedPrescriptionRef> list) => list.isEmpty
-                  ? const <Widget>[_NoSavedYet()]
+                  ? <Widget>[if (!sending) const _NoSavedYet()]
                   : <Widget>[
                       for (int i = 0; i < list.length; i++)
                         FadeSlideIn(
@@ -168,6 +174,13 @@ class PowerStep extends ConsumerWidget {
                         ),
                     ],
             ),
+            if (sending)
+              const _Note(
+                icon: AppIcons.upload,
+                text:
+                    'Your photo is still being sent. It will show here once '
+                    'we have it, or you can send it after you order.',
+              ),
             const SizedBox(height: AppSpacing.xs),
             LensOptionCard(
               key: const ValueKey<String>('type-it-in'),
@@ -369,7 +382,7 @@ class _SelectableSurface extends StatelessWidget {
         ),
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
+          child: ButtonInk(
             borderRadius: BorderRadius.circular(AppRadius.lg),
             onTap: onTap,
             child: Padding(

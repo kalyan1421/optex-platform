@@ -59,6 +59,9 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
   bool _loading = true;
   String? _loadError;
 
+  /// A payment page has been on screen, so the card may have been charged.
+  bool _pageShown = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,10 +76,21 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
               _close();
               return;
             }
-            if (mounted) setState(() => _loading = true);
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _loadError = null;
+              });
+            }
           },
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            // Also called after a page that failed.
+            if (mounted) {
+              setState(() {
+                _loading = false;
+                _pageShown = _pageShown || _loadError == null;
+              });
+            }
           },
           onWebResourceError: (WebResourceError error) {
             // Sub-resource failures are noisy and mostly harmless; only a
@@ -85,9 +99,11 @@ class _PesapalWebViewScreenState extends State<PesapalWebViewScreen> {
             if (mounted) {
               setState(() {
                 _loading = false;
-                _loadError =
-                    'The payment page could not be loaded. '
-                    'Close this and try again — nothing has been charged.';
+                _loadError = _pageShown
+                    ? 'This page could not be loaded. Close it, and we will '
+                          'check whether your payment went through.'
+                    : 'The payment page could not be loaded. '
+                          'Close this and try again. Nothing has been charged.';
               });
             }
           },

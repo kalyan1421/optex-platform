@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCompare } from '@/context/CompareContext';
+import { usePublishedHeight } from '@/lib/use-published-height';
 
 /**
  * Floating bar showing what's queued for comparison. Rendered globally
@@ -16,10 +17,17 @@ export default function CompareTray() {
   const pathname = usePathname();
 
   // Redundant with the table itself once you're already on /compare.
-  if (compareCount === 0 || pathname === '/compare') return null;
+  const shown = compareCount > 0 && pathname !== '/compare';
+  const trayRef = useRef(null);
+  usePublishedHeight(trayRef, '--compare-tray-height', shown);
+  if (!shown) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E7EB] bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+    <div
+      ref={trayRef}
+      style={{ bottom: 'var(--cookie-notice-height, 0px)' }}
+      className="fixed inset-x-0 z-40 border-t border-[#E5E7EB] bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]"
+    >
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex -space-x-2">

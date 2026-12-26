@@ -9,8 +9,8 @@ export default function VirtualTryOn() {
         style={{ borderRadius: '32px' }}
       >
         {/* Left Content */}
-        <div className="z-20 flex flex-col p-8 xl:ml-[60px] xl:h-[384px] xl:w-[512px] xl:gap-[32px] xl:p-0">
-          <div className="flex flex-col xl:h-[288px] xl:w-[512px] xl:gap-[24px]">
+        <div className="z-20 flex flex-col p-8 xl:ml-[60px] xl:w-[512px] xl:gap-[32px] xl:p-0">
+          <div className="flex flex-col xl:w-[512px] xl:gap-[24px]">
             {/* Teaser for /try-on (SOW Phase 3). */}
             <span
               className="mb-3 inline-flex w-fit items-center rounded-full bg-white/15 px-4 py-1.5 text-[13px] font-semibold uppercase tracking-wider text-white xl:mb-0"
@@ -32,7 +32,7 @@ export default function VirtualTryOn() {
               Choose
             </h2>
             <p
-              className="xl:h-[120px] xl:w-[500px]"
+              className="mt-3 xl:mt-0 xl:w-[500px]"
               style={{
                 fontFamily: 'var(--font-montserrat), sans-serif',
                 fontWeight: 400,
@@ -49,7 +49,7 @@ export default function VirtualTryOn() {
           {/* A plain <a>: /try-on needs a full page load for its camera policy. */}
           <a
             href="/try-on"
-            className="flex items-center justify-center bg-[#FFFFFF] px-6 py-2 transition-colors hover:bg-gray-100 xl:h-[64px] xl:w-fit xl:px-8"
+            className="mt-6 flex items-center justify-center bg-[#FFFFFF] px-6 py-2 transition-colors hover:bg-gray-100 xl:mt-0 xl:h-[64px] xl:w-fit xl:px-8"
             style={{ borderRadius: '32px' }}
           >
             <span

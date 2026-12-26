@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { kes } from '@/lib/money';
 import { api } from '@/lib/api';
 import { getProductImageUrl } from '@/lib/product-image';
+import { MAX_SEARCH_CHARS } from '@/lib/search-query';
 
 /** Wait this long after the last keystroke before querying. */
 const DEBOUNCE_MS = 250;
@@ -44,6 +45,7 @@ export default function SearchAutocomplete({
   const router = useRouter();
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const containerRef = useRef(null);
@@ -61,6 +63,7 @@ export default function SearchAutocomplete({
     }
 
     setLoading(true);
+    setFailed(false);
     const id = ++requestId.current;
     const timer = setTimeout(() => {
       // F-13 FIX: this used to query PostgREST directly with the anon key via
@@ -83,6 +86,7 @@ export default function SearchAutocomplete({
           // A failed suggest is not worth interrupting typing over — the form
           // still submits to /search, which reports its own errors.
           setSuggestions([]);
+          setFailed(true);
           setOpen(false);
         })
         .finally(() => {
@@ -140,7 +144,7 @@ export default function SearchAutocomplete({
     }
   }
 
-  const showPanel = open && query.length >= MIN_CHARS;
+  const showPanel = open && !failed && query.length >= MIN_CHARS;
 
   return (
     <div ref={containerRef} className="relative flex-1">
@@ -176,6 +180,7 @@ export default function SearchAutocomplete({
             // eslint-disable-next-line jsx-a11y/no-autofocus
             autoFocus={autoFocus}
             value={value}
+            maxLength={MAX_SEARCH_CHARS}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => query.length >= MIN_CHARS && setOpen(true)}

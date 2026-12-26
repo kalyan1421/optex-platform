@@ -119,6 +119,13 @@ class Order {
       paymentStatus == 'paid' || paymentStatus == 'partially_refunded';
   bool get isCancelled => status == 'cancelled';
 
+  /// All of the money went back to the customer.
+  bool get isRefunded => paymentStatus == 'refunded';
+
+  /// Cash is still to be handed over (never again after a refund).
+  bool get owesCash =>
+      isCashOnDelivery && !isPaid && !isRefunded && !isCancelled;
+
   /// Cash on delivery (contract C8): placed as `received`, paid at the door.
   bool get isCashOnDelivery => paymentMethod == 'cod';
 

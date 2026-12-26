@@ -21,12 +21,15 @@ function PesapalReturn() {
   const userId = user?.id ?? null;
   const trackingId = params.get('OrderTrackingId');
   const merchantRef = params.get('OrderMerchantReference');
-  const [message, setMessage] = useState('Confirming your payment with Pesapal…');
-  const [failed, setFailed] = useState(false);
+  // 'checking' | 'unmatched' (the API answered: not one of yours) |
+  // 'unreachable' (nobody could tell)
+  const [outcome, setOutcome] = useState('checking');
+  const [run, setRun] = useState(0);
 
   useEffect(() => {
     if (authLoading || !userId) return undefined;
     let cancelled = false;
+    let answered = true;
 
     async function findOrderIdByNumber() {
       if (!merchantRef) return null;
@@ -34,20 +37,28 @@ function PesapalReturn() {
         const page = await api.orders.list({ page: 1, pageSize: 50 });
         return page.data.find((o) => o.orderNumber === merchantRef)?.id ?? null;
       } catch {
+        answered = false;
         return null;
       }
     }
 
-    async function run() {
+    async function check() {
       let orderId = null;
+      let declined = false;
       if (trackingId) {
+        answered = false;
         // The status call can briefly lag the redirect; retry a few times.
         for (let attempt = 0; attempt < 3 && !orderId && !cancelled; attempt++) {
           try {
             const status = await api.payments.pesapalStatus({ orderTrackingId: trackingId });
             orderId = status.orderId;
+            declined = !status.paid && status.status === 'failed';
+            answered = true;
           } catch (err) {
-            if (err?.status === 404 || err?.status === 403) break;
+            if (err?.status === 404 || err?.status === 403) {
+              answered = true;
+              break;
+            }
             await new Promise((r) => setTimeout(r, 1500));
           }
         }
@@ -55,20 +66,20 @@ function PesapalReturn() {
       if (!orderId) orderId = await findOrderIdByNumber();
       if (cancelled) return;
       if (orderId) {
-        router.replace(`/order-confirmation/${orderId}`);
+        // The order itself still says "waiting for payment" after a declined one.
+        router.replace(`/order-confirmation/${orderId}${declined ? '?payment=failed' : ''}`);
       } else {
-        setFailed(true);
-        setMessage(
-          'We could not match this payment to one of your orders. If money left your account, contact us with the Pesapal reference below.',
-        );
+        setOutcome(answered ? 'unmatched' : 'unreachable');
       }
     }
 
-    void run();
+    void check();
     return () => {
       cancelled = true;
     };
-  }, [authLoading, userId, trackingId, merchantRef, router]);
+  }, [authLoading, userId, trackingId, merchantRef, router, run]);
+
+  const failed = outcome !== 'checking';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f4f6f8] px-4 pt-24">
@@ -96,18 +107,42 @@ function PesapalReturn() {
           </svg>
         ) : null}
         <h1 className="text-brand-blue mb-2 text-[22px] font-black">
-          {failed ? 'Payment not matched' : 'Returning from Pesapal'}
+          {outcome === 'checking'
+            ? 'Returning from Pesapal'
+            : outcome === 'unmatched'
+              ? 'Payment not matched'
+              : 'We could not check your payment yet'}
         </h1>
         <p className="text-[14px] text-gray-500" role="status">
-          {message}
+          {outcome === 'checking'
+            ? 'Confirming your payment with Pesapal…'
+            : outcome === 'unmatched'
+              ? 'We could not match this payment to one of your orders. If money left your account, contact us with the Pesapal reference below.'
+              : 'If you already paid, please do not pay again. Check again in a moment, or look at your orders.'}
         </p>
         {failed && trackingId ? (
           <p className="mt-3 text-[12px] text-gray-400">Pesapal reference: {trackingId}</p>
         ) : null}
+        {outcome === 'unreachable' ? (
+          <button
+            type="button"
+            onClick={() => {
+              setOutcome('checking');
+              setRun((n) => n + 1);
+            }}
+            className="bg-brand-blue mr-3 mt-6 inline-block rounded-full px-8 py-3 text-[14px] font-bold text-white"
+          >
+            Try again
+          </button>
+        ) : null}
         {failed ? (
           <Link
-            href="/profile"
-            className="bg-brand-blue mt-6 inline-block rounded-full px-8 py-3 text-[14px] font-bold text-white"
+            href="/orders"
+            className={`mt-6 inline-block rounded-full px-8 py-3 text-[14px] font-bold ${
+              outcome === 'unreachable'
+                ? 'border-brand-blue text-brand-blue border'
+                : 'bg-brand-blue text-white'
+            }`}
           >
             View my orders
           </Link>

@@ -10,11 +10,13 @@ import '../../../core/providers.dart' show OwnValue;
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../engagement/ui/widgets/offline_banner.dart' show SavedCopyNotice;
 import '../../ui_kit/ui_kit.dart';
 import '../domain/order.dart';
 import '../state/orders_providers.dart';
 import 'widgets/order_card.dart';
 import 'widgets/order_chrome.dart';
+import '../../../core/reloading.dart';
 
 /// The Orders tab — `Routes.orders`.
 ///
@@ -53,12 +55,15 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     if (!_scroll.hasClients) return;
     final ScrollPosition position = _scroll.position;
     if (position.pixels < position.maxScrollExtent - _loadMoreThreshold) return;
+    // After a failure the "Try again" under the list asks, not every scroll.
+    if (ref.read(ordersFeedProvider).ownValue?.loadMoreError != null) return;
     // The controller itself guards against re-entry and against asking for a
     // page the server does not have, so firing on every scroll tick is safe.
     unawaited(ref.read(ordersFeedProvider.notifier).loadMore());
   }
 
-  Future<void> _refresh() => ref.read(ordersFeedProvider.notifier).refresh();
+  Future<void> _refresh() =>
+      pullToRefresh(context, ref.read(ordersFeedProvider.notifier).refresh);
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final OrdersFeed? data = feed.ownValue;
 
     final Widget body;
-    if (data != null && data.isEmpty) {
+    // Asked again after an order was placed: "none yet" is the old answer.
+    final bool updating = feed.isLoading && (data?.isEmpty ?? false);
+    if (updating) {
+      body = const OrdersSkeleton();
+    } else if (data != null && data.isEmpty) {
       body = _Pullable(
         child: AnimatedEmptyState(
           art: EmptyArt.orders,
@@ -126,9 +135,16 @@ class _Pullable extends StatelessWidget {
   );
 }
 
-/// One row of the list: a month heading or an order.
+/// One row of the list: the saved-copy note, a month heading or an order.
 sealed class _Entry {
   const _Entry();
+}
+
+/// These orders are the phone's saved copy.
+class _Saved extends _Entry {
+  const _Saved(this.at);
+
+  final DateTime at;
 }
 
 class _Heading extends _Entry {
@@ -166,7 +182,10 @@ class _OrdersList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final List<_Entry> entries = _group(feed.orders);
+    final List<_Entry> entries = <_Entry>[
+      if (feed.savedAt case final DateTime at) _Saved(at),
+      ..._group(feed.orders),
+    ];
 
     return ListView.builder(
       controller: controller,
@@ -181,6 +200,10 @@ class _OrdersList extends StatelessWidget {
       itemBuilder: (BuildContext context, int index) {
         if (index == entries.length) return _Footer(feed: feed);
         final Widget child = switch (entries[index]) {
+          _Saved(:final DateTime at) => Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: SavedCopyNotice(age: DateTime.now().difference(at)),
+          ),
           _Heading(:final String label) => Padding(
             padding: const EdgeInsets.only(
               top: AppSpacing.md,

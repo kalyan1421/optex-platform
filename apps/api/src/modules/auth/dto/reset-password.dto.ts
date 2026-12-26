@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, MinLength } from 'class-validator';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 
 /**
  * Body for `POST /api/auth/reset-password`. The caller's identity comes from
@@ -7,8 +7,10 @@ import { IsString, MinLength } from 'class-validator';
  * redirect), not from this body — there is no email or user id here.
  */
 export class ResetPasswordDto {
-  @ApiProperty({ example: 'a-new-strong-password', minLength: 6 })
+  @ApiProperty({ example: 'a-new-strong-password', minLength: 8, maxLength: 72 })
   @IsString()
-  @MinLength(6)
+  // The same limits as sign up: bcrypt reads 72 characters and no more.
+  @MinLength(8)
+  @MaxLength(72)
   password!: string;
 }

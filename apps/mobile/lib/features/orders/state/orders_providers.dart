@@ -17,6 +17,7 @@ import '../data/orders_repository.dart';
 import '../domain/cancellation.dart';
 import '../domain/order.dart';
 import '../domain/order_tracking.dart';
+import '../../../core/reloading.dart';
 
 Duration? _noRetry(int retryCount, Object error) => null;
 
@@ -25,6 +26,7 @@ final Provider<OrdersRepository> ordersRepositoryProvider =
       (Ref ref) => OrdersRepository(
         ref.watch(apiClientProvider),
         cache: ref.watch(offlineCacheProvider),
+        customer: () => ref.read(customerIdProvider),
       ),
     );
 
@@ -42,6 +44,7 @@ class OrdersFeed {
     required this.total,
     this.isLoadingMore = false,
     this.loadMoreError,
+    this.savedAt,
   });
 
   final List<OrderSummary> orders;
@@ -53,6 +56,9 @@ class OrdersFeed {
   /// A failure while appending a page. Deliberately not fatal: the pages
   /// already on screen stay, and the footer offers a retry.
   final Object? loadMoreError;
+
+  /// Set when the first page is the phone's saved copy (see [Paginated]).
+  final DateTime? savedAt;
 
   bool get isEmpty => orders.isEmpty;
 
@@ -77,11 +83,13 @@ class OrdersFeed {
     loadMoreError: clearLoadMoreError
         ? null
         : (loadMoreError ?? this.loadMoreError),
+    savedAt: savedAt,
   );
 }
 
 /// Owns the paginated order history.
-class OrdersFeedController extends AsyncNotifier<OrdersFeed> {
+class OrdersFeedController extends AsyncNotifier<OrdersFeed>
+    with KeepsContent<OrdersFeed> {
   static const int _pageSize = 20;
 
   @override
@@ -100,16 +108,16 @@ class OrdersFeedController extends AsyncNotifier<OrdersFeed> {
       page: page.page,
       pageSize: page.pageSize > 0 ? page.pageSize : _pageSize,
       total: page.total,
+      savedAt: page.savedAt,
     );
   }
 
   /// Pull-to-refresh: back to page one, discarding everything appended.
   ///
-  /// Returns normally on failure — the error lands in [state] and is rendered
-  /// by the screen, so the `RefreshIndicator` is not left spinning.
-  Future<void> refresh() async {
+  /// A list already on screen stays there when it fails (see [reload]).
+  Future<Object?> refresh() {
     final OrdersRepository repo = ref.read(ordersRepositoryProvider);
-    state = await AsyncValue.guard<OrdersFeed>(() => _firstPage(repo));
+    return reload(() => _firstPage(repo));
   }
 
   /// Appends the next page. A no-op when one is already in flight or the

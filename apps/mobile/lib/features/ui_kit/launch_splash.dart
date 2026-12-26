@@ -51,8 +51,6 @@ class _LaunchSplashState extends State<LaunchSplash>
 
   @override
   Widget build(BuildContext context) {
-    if (_done) return widget.child;
-
     final Animation<double> settle = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0, 0.4, curve: Curves.easeOutBack),
@@ -73,46 +71,49 @@ class _LaunchSplashState extends State<LaunchSplash>
 
     return Stack(
       children: <Widget>[
-        widget.child,
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (BuildContext context, Widget? logo) => Opacity(
-              opacity: 1 - leave.value,
-              child: ColoredBox(
-                color: background,
-                child: Center(
-                  child: Transform.scale(
-                    // Settles in, then eases forward a touch as it leaves.
-                    scale: 0.82 + 0.18 * settle.value + 0.06 * leave.value,
-                    child: Opacity(
-                      opacity: appear.value,
-                      child: ShaderMask(
-                        blendMode: BlendMode.srcATop,
-                        shaderCallback: (Rect bounds) => LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: <Color>[
-                            Colors.transparent,
-                            Colors.white.withValues(alpha: 0.55),
-                            Colors.transparent,
-                          ],
-                          stops: <double>[
-                            (glint.value * 1.4 - 0.4).clamp(0, 1).toDouble(),
-                            (glint.value * 1.4 - 0.2).clamp(0, 1).toDouble(),
-                            (glint.value * 1.4).clamp(0, 1).toDouble(),
-                          ],
-                        ).createShader(bounds),
-                        child: logo,
+        // In the same place before and after, or the app would be built again
+        // as the logo leaves.
+        Positioned.fill(child: widget.child),
+        if (!_done)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (BuildContext context, Widget? logo) => Opacity(
+                opacity: 1 - leave.value,
+                child: ColoredBox(
+                  color: background,
+                  child: Center(
+                    child: Transform.scale(
+                      // Settles in, then eases forward a touch as it leaves.
+                      scale: 0.82 + 0.18 * settle.value + 0.06 * leave.value,
+                      child: Opacity(
+                        opacity: appear.value,
+                        child: ShaderMask(
+                          blendMode: BlendMode.srcATop,
+                          shaderCallback: (Rect bounds) => LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Colors.transparent,
+                              Colors.white.withValues(alpha: 0.55),
+                              Colors.transparent,
+                            ],
+                            stops: <double>[
+                              (glint.value * 1.4 - 0.4).clamp(0, 1).toDouble(),
+                              (glint.value * 1.4 - 0.2).clamp(0, 1).toDouble(),
+                              (glint.value * 1.4).clamp(0, 1).toDouble(),
+                            ],
+                          ).createShader(bounds),
+                          child: logo,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+              child: const OptexLogo(height: 88),
             ),
-            child: const OptexLogo(height: 88),
           ),
-        ),
       ],
     );
   }

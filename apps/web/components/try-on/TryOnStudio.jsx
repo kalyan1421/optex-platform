@@ -60,11 +60,13 @@ export default function TryOnStudio({ frames, initialSlug }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [cartStatus, setCartStatus] = useState('idle'); // idle | adding | added
   const [photoUrl, setPhotoUrl] = useState(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const fileRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0);
   const rafRef = useRef(0);
   const videoLandmarkerRef = useRef(null);
   const imageLandmarkerRef = useRef(null);
@@ -144,6 +146,7 @@ export default function TryOnStudio({ frames, initialSlug }) {
 
   // ── camera ────────────────────────────────────────────────────────────────
   const stopCamera = useCallback(() => {
+    cameraRequestRef.current += 1; // a permission question still open is void
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -151,12 +154,15 @@ export default function TryOnStudio({ frames, initialSlug }) {
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
+    setPhotoFailed(false);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('unsupported');
       setMode('intro');
       return;
     }
     setMode('starting');
+    cameraRequestRef.current += 1;
+    const request = cameraRequestRef.current;
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -164,8 +170,15 @@ export default function TryOnStudio({ frames, initialSlug }) {
         audio: false,
       });
     } catch (err) {
+      if (request !== cameraRequestRef.current) return;
       setCameraError(cameraErrorKind(err));
       setMode('intro');
+      return;
+    }
+    // The shopper left, or picked a photo, while the browser was still asking:
+    // the camera must not stay on.
+    if (request !== cameraRequestRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
       return;
     }
     streamRef.current = stream;
@@ -263,8 +276,8 @@ export default function TryOnStudio({ frames, initialSlug }) {
   async function onPhotoChosen(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !file.type.startsWith('image/')) return;
-    stopCamera();
+    if (!file) return;
+    setPhotoFailed(false);
     const url = URL.createObjectURL(file);
     const img = new window.Image();
     img.src = url;
@@ -272,8 +285,11 @@ export default function TryOnStudio({ frames, initialSlug }) {
       await img.decode();
     } catch {
       URL.revokeObjectURL(url);
+      setPhotoFailed(true);
       return;
     }
+    // Only now: a photo that does not open leaves the live view as it was.
+    stopCamera();
     setPhotoUrl(url);
     const k = Math.min(1, MAX_PHOTO_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
     const W = Math.round(img.naturalWidth * k);
@@ -394,7 +410,7 @@ export default function TryOnStudio({ frames, initialSlug }) {
     if (!p || cartStatus === 'adding') return;
     setCartStatus('adding');
     try {
-      await addToCart({
+      const added = await addToCart({
         id: p.id,
         title: p.name,
         price: String(p.price_kes),
@@ -402,7 +418,7 @@ export default function TryOnStudio({ frames, initialSlug }) {
         quantity: 1,
         brand: p.brand,
       });
-      setCartStatus('added');
+      setCartStatus(added ? 'added' : 'idle');
     } catch {
       setCartStatus('idle');
     }
@@ -412,6 +428,7 @@ export default function TryOnStudio({ frames, initialSlug }) {
     stopCamera();
     photoRef.current = null;
     setPhotoUrl(null);
+    setPhotoFailed(false);
     setFaceFound(null);
     setMode('intro');
   }
@@ -505,6 +522,15 @@ export default function TryOnStudio({ frames, initialSlug }) {
           aria-label="Upload a photo of your face"
           onChange={onPhotoChosen}
         />
+
+        {photoFailed && (
+          <p
+            role="alert"
+            className="mt-4 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-[14px] font-medium text-red-700"
+          >
+            We could not open that file as a photo. Please choose a JPG or PNG photo.
+          </p>
+        )}
 
         {live && (
           <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -181,6 +181,39 @@ void main() {
     expect(find.text(orderStatusLine('pending_payment')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a saved copy says that it is one, and how old', (
+    WidgetTester tester,
+  ) async {
+    _phone(tester);
+    Future<void> show(DateTime? savedAt) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        _app(
+          _FakeOrders(
+            () async => Paginated<OrderSummary>(
+              items: <OrderSummary>[_order('1', '2026-12-08T09:00:00Z')],
+              total: 1,
+              page: 1,
+              pageSize: 20,
+              savedAt: savedAt,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await show(DateTime.now().subtract(const Duration(hours: 3)));
+    expect(
+      find.text('Saved copy (3h old). Pull down to refresh.'),
+      findsOneWidget,
+    );
+    await show(null);
+    expect(find.textContaining('Saved copy'), findsNothing);
+    expect(find.text('Order OPX-1'), findsOneWidget);
+  });
 }
 
 Map<String, dynamic> _toJson(OrderSummary o) => <String, dynamic>{

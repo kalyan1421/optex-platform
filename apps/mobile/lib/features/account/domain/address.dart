@@ -1,3 +1,5 @@
+import '../../../core/models/address_parts.dart';
+
 /// Mirrors `AddressRow` (`apps/api/src/modules/addresses/addresses.service.ts`).
 ///
 /// The field names match `ShippingAddressDto` exactly — `name`, `phone`,
@@ -30,15 +32,8 @@ class Address {
   final bool isDefault;
 
   /// The address as one block of text, for a card body or a map query.
-  String get formatted {
-    final List<String> parts = <String>[
-      address,
-      city,
-      county,
-      if (postal != null && postal!.trim().isNotEmpty) postal!.trim(),
-    ].map((String p) => p.trim()).where((String p) => p.isNotEmpty).toList();
-    return parts.join(', ');
-  }
+  String get formatted =>
+      addressParts(<String?>[address, city, county, postal]).join(', ');
 
   /// What to head the card with. A label is optional server-side, so fall back
   /// to the recipient rather than rendering a blank line.

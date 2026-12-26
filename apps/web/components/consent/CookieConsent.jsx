@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import {
@@ -10,6 +10,7 @@ import {
   readConsent,
   writeConsent,
 } from '@/lib/consent';
+import { usePublishedHeight } from '@/lib/use-published-height';
 
 /**
  * Cookie banner + consent-gated GA4 (wave 4).
@@ -28,6 +29,7 @@ export default function CookieConsent({ gaId }) {
   // `undefined` until mounted, so server and first client render agree (no banner).
   const [consent, setConsent] = useState(undefined);
   const [open, setOpen] = useState(false);
+  const noticeRef = useRef(null);
 
   useEffect(() => {
     const current = readConsent();
@@ -42,6 +44,9 @@ export default function CookieConsent({ gaId }) {
       window.removeEventListener(CONSENT_EVENT, onChange);
     };
   }, []);
+
+  // The cart's messages and the compare bar sit above this notice.
+  usePublishedHeight(noticeRef, '--cookie-notice-height', open);
 
   function choose(value) {
     if (value === 'essential' && gaId) {
@@ -72,6 +77,7 @@ export default function CookieConsent({ gaId }) {
 
       {open ? (
         <div
+          ref={noticeRef}
           role="dialog"
           aria-modal="false"
           aria-labelledby="cookie-consent-title"

@@ -8,6 +8,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/checkout_repository.dart';
 import '../domain/branch_choice.dart';
+import '../domain/cart.dart';
 import '../domain/checkout_draft.dart';
 import '../domain/customer_error_copy.dart';
 import '../domain/delivery_options.dart';
@@ -21,8 +22,8 @@ final Provider<CheckoutRepository> checkoutRepositoryProvider =
       (Ref ref) => CheckoutRepository(ref.watch(apiClientProvider)),
     );
 
-/// The customer's saved addresses, for prefilling the form. Never fatal — the
-/// repository swallows its own failure and returns an empty list.
+/// The customer's saved addresses, for prefilling the form. A failure is never
+/// fatal: see `DeliveryLoadNotice`.
 final FutureProvider<List<SavedAddress>> savedAddressesProvider =
     FutureProvider<List<SavedAddress>>(
       (Ref ref) {
@@ -109,8 +110,9 @@ final FutureProvider<GeoPoint?> pickupOriginProvider =
       }
     });
 
-/// Delivery zones and pickup stations (SPEC-12 F). Never fails: an error
-/// reads as [DeliveryOptions.none], so checkout behaves as it always did.
+/// Delivery zones and pickup stations (SPEC-12 F). Loading or failed, checkout
+/// goes on with [DeliveryOptions.none] (the flat fee), and
+/// `DeliveryLoadNotice` says so when it failed.
 final FutureProvider<DeliveryOptions> deliveryOptionsProvider =
     FutureProvider<DeliveryOptions>(
       (Ref ref) => ref.watch(checkoutRepositoryProvider).deliveryOptions(),
@@ -135,6 +137,7 @@ class CheckoutState {
     this.branch,
     this.savedAddressId,
     this.newAddress = false,
+    this.maybePlaced = false,
   });
 
   final DeliveryOption delivery;
@@ -173,6 +176,10 @@ class CheckoutState {
   /// A server-written failure from `POST /checkout`.
   final String? error;
 
+  /// [error] is about an order that may exist all the same: the answer never
+  /// came and could not be looked up. The page then offers "My orders".
+  final bool maybePlaced;
+
   /// The stock guard's 409 message, held separately because it gets its own
   /// treatment: it names the item and the only useful action is "go fix the
   /// cart", not "try again".
@@ -204,6 +211,7 @@ class CheckoutState {
     PickupBranch? branch,
     String? savedAddressId,
     bool? newAddress,
+    bool? maybePlaced,
     bool clearSavedAddress = false,
     bool clearOrder = false,
     bool clearMessages = false,
@@ -221,6 +229,7 @@ class CheckoutState {
     order: clearOrder ? null : (order ?? this.order),
     placing: placing ?? this.placing,
     error: clearMessages ? null : (error ?? this.error),
+    maybePlaced: !clearMessages && (maybePlaced ?? this.maybePlaced),
     stockRejection: clearMessages
         ? null
         : (stockRejection ?? this.stockRejection),
@@ -243,8 +252,18 @@ class CheckoutController extends Notifier<CheckoutState> {
     // Starts empty for whoever signs in next: the order, the address and the
     // branch in here belong to one customer.
     ref.watch(customerIdProvider);
+    _unsure = false;
     return const CheckoutState();
   }
+
+  /// An attempt went out and its answer never came, so an order may exist.
+  /// Stays set until one is found: a slow server can still finish the first
+  /// attempt after we have looked.
+  bool _unsure = false;
+
+  static const String _mayBePlaced =
+      'The connection dropped before we heard back, so your order may have '
+      'been placed. Please check My orders before trying again.';
 
   CheckoutRepository get _repo => ref.read(checkoutRepositoryProvider);
 
@@ -309,6 +328,11 @@ class CheckoutController extends Notifier<CheckoutState> {
   /// return is the whole safety property: every caller (first attempt, retry
   /// after a timeout, switch from M-Pesa to Pesapal) funnels through here, and
   /// only the first one reaches `POST /checkout`.
+  ///
+  /// When an answer is lost (a dropped connection, a timeout, a 5xx) the order
+  /// may exist although nobody told us. The server is then asked, straight
+  /// away and again before anything more is sent, because a second order is
+  /// worse than a slow button.
   Future<Order?> placeOrder(
     ShippingAddress address, {
     String? pickupStationId,
@@ -320,6 +344,19 @@ class CheckoutController extends Notifier<CheckoutState> {
     if (state.placing) return null;
 
     state = state.copyWith(placing: true, clearMessages: true);
+    if (_unsure) {
+      try {
+        final Order? placed = await _orderPlacedUnheard();
+        if (placed != null) return _adopt(placed);
+      } catch (_) {
+        state = state.copyWith(
+          placing: false,
+          error: _mayBePlaced,
+          maybePlaced: true,
+        );
+        return null;
+      }
+    }
     try {
       final CheckoutResult result = await _repo.placeOrder(
         method: state.method,
@@ -335,16 +372,28 @@ class CheckoutController extends Notifier<CheckoutState> {
         promoCode: ref.read(cartControllerProvider).value?.promo?.code,
       );
 
-      // The cart is emptied server-side inside the same transaction, so the
-      // local copy is stale the moment this returns.
-      unawaited(ref.read(cartControllerProvider.notifier).refresh());
-
-      ref.invalidate(ordersFeedProvider);
-
-      state = state.copyWith(order: result.order, placing: false);
-      return result.order;
+      return _adopt(result.order);
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
+      if (e.outcomeUnknown) _unsure = true;
+      if (_unsure) {
+        try {
+          final Order? placed = await _orderPlacedUnheard();
+          if (placed != null) return _adopt(placed);
+        } catch (_) {
+          state = state.copyWith(
+            placing: false,
+            error: _mayBePlaced,
+            maybePlaced: true,
+          );
+          return null;
+        }
+      }
+      // Refused: something in the bag is not as this page shows it (stock, a
+      // price, a promo code, or it was emptied on another device).
+      if (e.statusCode == 400 || e.statusCode == 409) {
+        unawaited(ref.read(cartControllerProvider.notifier).refresh());
+      }
       // 409 is the stock guard (0020) or a race in `deduct_stock_fifo`. Its
       // message names the item and the shortfall; it is shown verbatim.
       // TOO_MANY_PENDING_ORDERS and COD_LIMIT carry stable codes (C5/C8)
@@ -358,6 +407,37 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
       return null;
     }
+  }
+
+  /// Holds [order] as the one this checkout is about.
+  Order _adopt(Order order) {
+    _unsure = false;
+    // The cart is emptied server-side inside the same transaction, so the
+    // local copy is stale the moment an order exists.
+    unawaited(ref.read(cartControllerProvider.notifier).refresh());
+    ref.invalidate(ordersFeedProvider);
+    state = state.copyWith(order: order, placing: false, clearMessages: true);
+    return order;
+  }
+
+  /// The order an unanswered attempt created, or null when it created none.
+  ///
+  /// `place_order` empties the bag in the same transaction that writes the
+  /// order. So a bag that still has something in it means no order, and an
+  /// empty one means the latest order is ours, unless it is too old to be: the
+  /// bag may have been emptied on another device. That, like a failed look,
+  /// throws, because then nobody knows.
+  Future<Order?> _orderPlacedUnheard() async {
+    final Cart cart = await ref.read(cartRepositoryProvider).fetch();
+    if (!cart.isEmpty) return null;
+    final Order? latest = await _repo.newestOrder();
+    final DateTime? at = latest?.createdAt;
+    if (latest == null ||
+        at == null ||
+        DateTime.now().difference(at).abs() > const Duration(minutes: 15)) {
+      throw StateError('An empty bag, and no recent order to explain it.');
+    }
+    return latest;
   }
 
   /// Re-reads the order from the server.
@@ -445,6 +525,7 @@ class CheckoutController extends Notifier<CheckoutState> {
   void _clear() {
     ref.invalidate(ordersFeedProvider);
     ref.read(paymentControllerProvider.notifier).reset();
+    _unsure = false;
     state = const CheckoutState();
   }
 }

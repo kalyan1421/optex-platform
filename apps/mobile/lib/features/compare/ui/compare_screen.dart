@@ -254,7 +254,7 @@ class _Header extends ConsumerWidget {
                   color: theme.colorScheme.surfaceContainerLow,
                   child: AspectRatio(
                     aspectRatio: 1,
-                    child: InkWell(
+                    child: ButtonInk(
                       onTap: () => context.push(Routes.productOf(item.slug)),
                       child: ProductImage(url: item.imageUrl),
                     ),

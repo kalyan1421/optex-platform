@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/storage/secure_store.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import 'account_providers.dart';
@@ -37,6 +38,7 @@ Future<void> clearLocalAppData() async {
   try {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    await SecureStore.markInstalled(prefs);
   } catch (_) {
     // A test host without the plugin, or a platform failure: nothing to do.
   }

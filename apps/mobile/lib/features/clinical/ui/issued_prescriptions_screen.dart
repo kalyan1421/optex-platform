@@ -13,6 +13,7 @@ import '../state/issued_prescriptions_providers.dart';
 import 'widgets/clinical_chrome.dart';
 import 'widgets/measurement_table.dart';
 import 'widgets/rx_source.dart';
+import '../../../core/reloading.dart';
 
 /// Prescriptions issued by an Optex optometrist after an eye test (CR-01 R5).
 /// What the customer sent us themselves lives on [Routes.prescriptions].
@@ -29,44 +30,60 @@ class IssuedPrescriptionsScreen extends ConsumerWidget {
         leading: fallbackBack(context, Routes.care),
         title: const Text('Issued prescriptions'),
       ),
-      body: async.when(
-        loading: () => const ClinicalListSkeleton(
-          cardHeight: 196,
-          label: 'Loading your prescriptions',
-        ),
-        error: (Object error, StackTrace _) => AppErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(issuedPrescriptionsProvider),
-        ),
-        data: (List<IssuedPrescription> items) => RefreshIndicator(
-          onRefresh: () async =>
-              ref.refresh(issuedPrescriptionsProvider.future),
-          child: items.isEmpty
-              ? RefreshableEmpty(
-                  child: AnimatedEmptyState(
-                    art: EmptyArt.prescriptions,
-                    title: 'No prescriptions yet',
-                    message:
-                        'After your eye test, the prescription your '
-                        'optometrist issues appears here.',
-                    action: FilledButton.icon(
-                      onPressed: () => context.push(Routes.appointmentBooking),
-                      icon: const Icon(AppIcons.calendar, size: 18),
-                      label: const Text('Book an eye test'),
-                    ),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: items.length,
-                  separatorBuilder: (BuildContext _, int _) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (BuildContext context, int i) => FadeSlideIn(
-                    index: i,
-                    child: IssuedPrescriptionCard(rx: items[i]),
-                  ),
+      body: KeptContent<List<IssuedPrescription>>(
+        value: async,
+        builder:
+            (
+              BuildContext context,
+              List<IssuedPrescription>? items,
+              Object? error,
+            ) {
+              if (items == null) {
+                return error == null
+                    ? const ClinicalListSkeleton(
+                        cardHeight: 196,
+                        label: 'Loading your prescriptions',
+                      )
+                    : AppErrorView(
+                        error: error,
+                        onRetry: () =>
+                            ref.invalidate(issuedPrescriptionsProvider),
+                      );
+              }
+              return RefreshIndicator(
+                onRefresh: () => pullToRefresh(
+                  context,
+                  () => ref.refresh(issuedPrescriptionsProvider.future),
                 ),
-        ),
+                child: items.isEmpty
+                    ? RefreshableEmpty(
+                        child: AnimatedEmptyState(
+                          art: EmptyArt.prescriptions,
+                          title: 'No prescriptions yet',
+                          message:
+                              'After your eye test, the prescription your '
+                              'optometrist issues appears here.',
+                          action: FilledButton.icon(
+                            onPressed: () =>
+                                context.push(Routes.appointmentBooking),
+                            icon: const Icon(AppIcons.calendar, size: 18),
+                            label: const Text('Book an eye test'),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        itemCount: items.length,
+                        separatorBuilder: (BuildContext _, int _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (BuildContext context, int i) =>
+                            FadeSlideIn(
+                              index: i,
+                              child: IssuedPrescriptionCard(rx: items[i]),
+                            ),
+                      ),
+              );
+            },
       ),
     );
   }

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { useWishlist } from '@/context/WishlistContext';
 import { api } from '@/lib/api';
 import { formatKesNumber } from '@optex/ui/lib/format';
 import { getProductImageUrl } from '@/lib/product-image';
@@ -30,11 +31,14 @@ export default function WishlistPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addToCart } = useCart();
+  const { markRemoved } = useWishlist();
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busyId, setBusyId] = useState(null);
+  // False until the first answer: "0 saved items" is only said when it is true.
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(null); // { id, action: 'move' | 'remove' }
 
   // Keyed on the id: Supabase issues a new user object on every token refresh,
   // and a second load finishing after a removal would bring the item back.
@@ -47,11 +51,12 @@ export default function WishlistPage() {
       .list()
       .then((data) => {
         setItems(data);
+        setLoaded(true);
         setError('');
       })
       .catch((err) => {
         console.error('Wishlist load error:', err);
-        setError('We could not load your wishlist. Please try again.');
+        setError('We could not load your wishlist.');
       })
       .finally(() => setLoading(false));
   }, [userId]);
@@ -61,22 +66,29 @@ export default function WishlistPage() {
   }, [authLoading, load]);
 
   async function handleRemove(productId) {
-    setBusyId(productId);
+    setBusy({ id: productId, action: 'remove' });
+    setError('');
     try {
-      await api.wishlist.remove(productId);
-      setItems((prev) => prev.filter((i) => i.productId !== productId));
+      await removeSaved(productId);
     } catch (err) {
       console.error('Wishlist remove error:', err);
       setError('We could not remove that item. Please try again.');
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   }
 
+  async function removeSaved(productId) {
+    await api.wishlist.remove(productId);
+    setItems((prev) => prev.filter((i) => i.productId !== productId));
+    markRemoved(productId);
+  }
+
   async function handleMoveToCart(item) {
-    setBusyId(item.productId);
+    setBusy({ id: item.productId, action: 'move' });
+    setError('');
     try {
-      await addToCart({
+      const added = await addToCart({
         id: item.product.id,
         title: item.product.name,
         price: String(item.product.priceKes),
@@ -84,13 +96,17 @@ export default function WishlistPage() {
         brand: item.product.brand ?? '',
         quantity: 1,
       });
-      await api.wishlist.remove(item.productId);
-      setItems((prev) => prev.filter((i) => i.productId !== item.productId));
+      // Not in the cart (the message at the bottom says why): keep it here.
+      if (!added) return;
+      try {
+        await removeSaved(item.productId);
+      } catch (err) {
+        // It is in the cart; a copy left in the wishlist does no harm.
+        console.error('Wishlist remove after move error:', err);
+      }
       router.push('/cart');
-    } catch (err) {
-      console.error('Move to cart error:', err);
-      setError('We could not move that item to your cart. Please try again.');
-      setBusyId(null);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -100,13 +116,20 @@ export default function WishlistPage() {
         My Wishlist
       </h1>
       <p className="font-inter mt-2 text-[#717182]">
-        {!authLoading && user
-          ? `${items.length} saved ${items.length === 1 ? 'item' : 'items'}`
-          : 'Sign in to see your saved frames.'}
+        {authLoading || (user && !loaded && !error)
+          ? 'Loading your saved frames…'
+          : !user
+            ? 'Sign in to see your saved frames.'
+            : loaded
+              ? `${items.length} saved ${items.length === 1 ? 'item' : 'items'}`
+              : 'Your saved frames are not shown right now.'}
       </p>
 
       {!authLoading && !user && (
-        <div className="mt-8 flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center">
+        <div
+          key="signed-out"
+          className="mt-8 flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center"
+        >
           <p className="font-inter mb-[24px] max-w-[420px] text-[16px] text-[#717182]">
             Your wishlist is tied to your account so it follows you between devices.
           </p>
@@ -124,12 +147,27 @@ export default function WishlistPage() {
           role="alert"
           className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-[14px] font-medium text-red-600"
         >
-          {error}
+          <p className="m-0">{error}</p>
+          {!loaded && (
+            <button
+              type="button"
+              onClick={load}
+              disabled={loading}
+              className="bg-brand-blue mt-3 rounded-full px-5 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
+            >
+              {loading ? 'Loading…' : 'Try again'}
+            </button>
+          )}
         </div>
       )}
 
-      {user && loading && (
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {(authLoading || (user && loading && !error)) && (
+        <div
+          key="loading"
+          role="status"
+          aria-label="Loading your wishlist"
+          className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+        >
           {[...Array(4)].map((_, i) => (
             <div key={i} className="animate-pulse rounded-[28px] border border-[#E5E7EB] p-4">
               <div className="mb-4 h-40 rounded-[20px] bg-gray-100" />
@@ -140,8 +178,11 @@ export default function WishlistPage() {
         </div>
       )}
 
-      {user && !loading && items.length === 0 && !error && (
-        <div className="mt-8 flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center">
+      {user && loaded && items.length === 0 && (
+        <div
+          key="empty"
+          className="mt-8 flex flex-col items-center justify-center rounded-[32px] border-[0.8px] border-[#D4D4D4] px-6 py-[80px] text-center"
+        >
           <h2 className="font-poppins mb-[8px] text-[22px] font-semibold text-[#0A0A0A]">
             You have not saved anything yet
           </h2>
@@ -157,11 +198,11 @@ export default function WishlistPage() {
         </div>
       )}
 
-      {user && !loading && items.length > 0 && (
-        <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {user && items.length > 0 && (
+        <ul key="items" className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((item) => {
             const unavailable = !item.product.isActive;
-            const busy = busyId === item.productId;
+            const action = busy?.id === item.productId ? busy.action : null;
             return (
               <li
                 key={item.productId}
@@ -207,18 +248,24 @@ export default function WishlistPage() {
                     <button
                       type="button"
                       onClick={() => handleMoveToCart(item)}
-                      disabled={unavailable || busy}
+                      disabled={unavailable || Boolean(busy)}
+                      aria-busy={action === 'move'}
                       className="font-inter bg-brand-blue rounded-full px-4 py-2.5 text-[13px] font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      {unavailable ? 'No longer available' : 'Move to Cart'}
+                      {unavailable
+                        ? 'No longer available'
+                        : action === 'move'
+                          ? 'Moving…'
+                          : 'Move to Cart'}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemove(item.productId)}
-                      disabled={busy}
+                      disabled={Boolean(busy)}
+                      aria-busy={action === 'remove'}
                       className="font-inter rounded-full border border-[#E5E7EB] px-4 py-2.5 text-[13px] font-bold text-[#717182] transition-colors hover:border-red-200 hover:text-[#E53935] disabled:opacity-60"
                     >
-                      Remove
+                      {action === 'remove' ? 'Removing…' : 'Remove'}
                     </button>
                   </div>
                 </div>

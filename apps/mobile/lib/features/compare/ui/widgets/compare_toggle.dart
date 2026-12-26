@@ -86,6 +86,7 @@ class CompareToggle extends ConsumerWidget {
       selected: selected,
       label: tooltip,
       excludeSemantics: true,
+      onTap: () => toggleCompare(context, ref, product),
       child: Material(
         color: selected
             ? theme.colorScheme.primaryContainer

@@ -40,5 +40,25 @@ void main() {
       expect(o.isPaid, isTrue);
       expect(o.awaitsPayment, isFalse);
     });
+
+    test('a refunded cash order no longer asks for cash', () {
+      for (final (String paid, bool owes) in <(String, bool)>[
+        ('pending', true),
+        ('paid', false),
+        ('refunded', false),
+        ('partially_refunded', false),
+      ]) {
+        final Map<String, dynamic> json = <String, dynamic>{
+          'id': 'o4',
+          'orderNumber': 'OPT-4',
+          'status': 'processing',
+          'paymentStatus': paid,
+          'paymentMethod': 'cod',
+          'totalKes': 5000,
+        };
+        expect(OrderSummary.fromJson(json).owesCash, owes, reason: paid);
+        expect(commerce.Order.fromJson(json).owesCash, owes, reason: paid);
+      }
+    });
   });
 }

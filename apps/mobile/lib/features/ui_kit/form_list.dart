@@ -27,9 +27,19 @@ class FormListView extends StatelessWidget {
     padding: padding,
     keyboardDismissBehavior: keyboardDismissBehavior,
     children: <Widget>[
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+      // A list keeps its rows apart for a screen reader; a column does not.
+      // Without this every loose line of text on the page was read out as one
+      // block, together with a lone tappable row: the profile page was a
+      // single button, "Delete account" included. Set here, never by wrapping
+      // each row: rows that are all one kind of widget lose their state when
+      // an error message appears above them.
+      Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
       ),
     ],
   );

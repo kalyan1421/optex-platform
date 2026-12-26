@@ -3,6 +3,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
+import { customerErrorMessage } from '@/lib/errors';
 
 /**
  * Customer-facing prescription upload.
@@ -98,15 +99,16 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
     e.preventDefault();
     if (!file || uploading) return;
 
-    // Health-data consent, once per consent version (0084).
-    if (!(await ensureConsent())) {
-      setError('Please accept the health-data consent to upload a prescription.');
-      return;
-    }
-
+    // Busy from the first tap: the consent check asks the server too.
     setUploading(true);
     setError('');
     try {
+      // Health-data consent, once per consent version (0084).
+      if (!(await ensureConsent())) {
+        setError('Please accept the health-data consent to upload a prescription.');
+        return;
+      }
+
       const payload = {};
       for (const m of MEASUREMENTS) {
         const v = num(fields[m.key]);
@@ -130,7 +132,7 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
       } else if (status === 413) {
         setError('That file is over the 10 MB limit.');
       } else {
-        setError(err?.message || 'Upload failed. Please try again.');
+        setError(customerErrorMessage(err, 'Upload failed. Please try again.'));
       }
     } finally {
       setUploading(false);

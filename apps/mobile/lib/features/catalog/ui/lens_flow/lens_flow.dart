@@ -243,6 +243,7 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
   });
 
   void _selectSaved(SavedPrescriptionRef rx) => setState(() {
+    _before = null;
     _mode = PowerMode.saved;
     _rxId = rx.id;
     _rx = rx;
@@ -265,28 +266,39 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
 
   /// Opens the upload screen, then refreshes the list and picks the new
   /// upload if one was sent.
+  ///
+  /// Sending goes on in the background, so the photo may arrive some time
+  /// after they are back: [_pickArrival] waits for it.
   Future<void> _upload() async {
     final GoRouter? router = GoRouter.maybeOf(context);
     if (router == null) return;
-    final Set<String> before =
-        (ref.read(lensPrescriptionsProvider).ownValue ??
-                const <SavedPrescriptionRef>[])
-            .map((SavedPrescriptionRef p) => p.id)
-            .toSet();
+    // Null when the list has not loaded: then an old prescription cannot be
+    // told from the new one, and none is picked for them.
+    _before = ref
+        .read(lensPrescriptionsProvider)
+        .ownValue
+        ?.map((SavedPrescriptionRef p) => p.id)
+        .toSet();
     await router.push<Object?>(Routes.prescriptionUpload);
-    if (!mounted) return;
-    ref.invalidate(lensPrescriptionsProvider);
-    try {
-      final List<SavedPrescriptionRef> list = await ref.read(
-        lensPrescriptionsProvider.future,
-      );
-      final SavedPrescriptionRef? fresh = list
-          .where((SavedPrescriptionRef p) => !before.contains(p.id))
-          .firstOrNull;
-      if (fresh != null && mounted) _selectSaved(fresh);
-    } on Object {
-      // The list shows its own error state with a retry.
-    }
+    if (mounted) ref.invalidate(lensPrescriptionsProvider);
+  }
+
+  void _chooseMode(PowerMode mode) => setState(() {
+    _before = null;
+    _mode = mode;
+  });
+
+  /// The prescriptions there were before a photo was uploaded, until the new
+  /// one is in the list or the customer has chosen something else.
+  Set<String>? _before;
+
+  void _pickArrival(List<SavedPrescriptionRef>? list) {
+    final Set<String>? before = _before;
+    if (before == null || list == null) return;
+    final SavedPrescriptionRef? fresh = list
+        .where((SavedPrescriptionRef p) => !before.contains(p.id))
+        .firstOrNull;
+    if (fresh != null) _selectSaved(fresh);
   }
 
   /// Back on the first step closes the flow; later steps ask first.
@@ -330,6 +342,11 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
     final List<LensOption> all = options.value ?? const <LensOption>[];
     if (options.hasValue) _seed(all);
     _seedPrescription();
+    ref.listen<AsyncValue<List<SavedPrescriptionRef>>>(
+      lensPrescriptionsProvider,
+      (_, AsyncValue<List<SavedPrescriptionRef>> next) =>
+          _pickArrival(next.ownValue),
+    );
     final List<LensOption> visions = all
         .where((LensOption o) => o.isVision)
         .toList();
@@ -420,8 +437,8 @@ class _LensFlowScreenState extends ConsumerState<LensFlowScreen> {
       _powerStep when _vision != null => PowerStep(
         mode: _mode,
         selectedId: _rxId,
-        onLater: () => setState(() => _mode = PowerMode.later),
-        onEyeTest: () => setState(() => _mode = PowerMode.eyeTest),
+        onLater: () => _chooseMode(PowerMode.later),
+        onEyeTest: () => _chooseMode(PowerMode.eyeTest),
         onSaved: _selectSaved,
         onTypeIn: _typeIn,
         onUpload: _upload,

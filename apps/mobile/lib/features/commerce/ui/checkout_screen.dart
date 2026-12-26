@@ -11,6 +11,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/async_views.dart';
+import '../../support/fallback_back.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../domain/cart.dart';
@@ -24,6 +25,7 @@ import '../state/cart_providers.dart';
 import '../state/checkout_providers.dart';
 import '../state/payment_providers.dart';
 import 'pesapal_webview_screen.dart';
+import 'widgets/checkout_banner.dart';
 import 'widgets/delivery_choice.dart';
 import 'widgets/delivery_quote_card.dart';
 import 'widgets/money_summary.dart';
@@ -54,6 +56,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     with WidgetsBindingObserver {
   final GlobalKey<ShippingAddressFormState> _formKey =
       GlobalKey<ShippingAddressFormState>();
+  final GlobalKey _messageKey = GlobalKey();
 
   @override
   void initState() {
@@ -169,7 +172,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
           pickupBranchId: form?.selectedBranchId,
           sameDay: sameDay,
         );
-    if (order == null || !mounted) return;
+    if (!mounted) return;
+    if (order == null) {
+      // The reason is written at the top of the form, and the button is at the
+      // bottom: without this nothing seems to happen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final BuildContext? message = _messageKey.currentContext;
+        if (message != null && message.mounted) showOnPage(message);
+      });
+      return;
+    }
     final String? savedId = form?.selectedAddressId;
     if (savedId != null) {
       unawaited(rememberLastUsedAddress(savedId));
@@ -381,14 +393,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: Navigator.of(context).canPop()
-              ? IconButton(
-                  tooltip: 'Back',
-                  icon: const Icon(AppIcons.back),
-                  // maybePop, so the PopScope above still gets its say.
-                  onPressed: () => Navigator.of(context).maybePop(),
-                )
-              : null,
+          // During a payment the PopScope above asks first, also when this is
+          // the only page (opened by a link); it then goes to the bag itself.
+          leading: paymentInFlight
+              ? const BackButton()
+              : fallbackBack(context, Routes.cart),
           title: Text(checkout.order == null ? 'Checkout' : 'Payment'),
         ),
         body: Column(
@@ -461,7 +470,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                       child: const Text('Browse frames'),
                     ),
                   )
-                : _FormStage(formKey: _formKey, cart: cart, checkout: checkout),
+                : _FormStage(
+                    formKey: _formKey,
+                    messageKey: _messageKey,
+                    cart: cart,
+                    checkout: checkout,
+                  ),
           );
   }
 }
@@ -525,11 +539,15 @@ class _CheckoutSkeleton extends StatelessWidget {
 class _FormStage extends ConsumerWidget {
   const _FormStage({
     required this.formKey,
+    required this.messageKey,
     required this.cart,
     required this.checkout,
   });
 
   final GlobalKey<ShippingAddressFormState> formKey;
+
+  /// The message about an order that was not placed.
+  final GlobalKey messageKey;
   final Cart cart;
   final CheckoutState checkout;
 
@@ -543,8 +561,8 @@ class _FormStage extends ConsumerWidget {
         .watch(authControllerProvider)
         .user
         ?.fullName;
-    final PaymentsConfig config =
-        ref.watch(paymentsConfigProvider).value ?? PaymentsConfig.fallback;
+    // Null until the server has said which methods it takes.
+    final PaymentsConfig? config = ref.watch(paymentsConfigProvider).value;
     // SPEC-12 F. Loading or failed reads as "no zones": today's checkout.
     final DeliveryOptions zones =
         ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
@@ -584,8 +602,9 @@ class _FormStage extends ConsumerWidget {
       zones: zones,
     );
     // COD first when the server offers it (contract C8).
-    final List<PaymentMethodOption> options =
-        PaymentMethodOption.forWireMethods(config.methods);
+    final List<PaymentMethodOption> options = config == null
+        ? PaymentMethodOption.values
+        : PaymentMethodOption.forWireMethods(config.methods);
     if (!options.contains(checkout.method)) {
       // The selected rail is not on offer (e.g. COD was switched off since):
       // move to the first one that is, after this frame.
@@ -608,7 +627,8 @@ class _FormStage extends ConsumerWidget {
       children: <Widget>[
         if (checkout.stockRejection != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          _Banner(
+          CheckoutBanner(
+            key: messageKey,
             icon: PhosphorIconsLight.package,
             tone: theme.colorScheme.error,
             // Verbatim from the server. `place_order`'s stock guard raises
@@ -624,12 +644,21 @@ class _FormStage extends ConsumerWidget {
         ],
         if (checkout.error != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          _Banner(
+          CheckoutBanner(
+            key: messageKey,
             icon: AppIcons.warning,
             tone: theme.colorScheme.error,
             message: checkout.error!,
+            action: checkout.maybePlaced
+                ? TextButton(
+                    key: const Key('checkout-my-orders'),
+                    onPressed: () => context.go(Routes.orders),
+                    child: const Text('My orders'),
+                  )
+                : null,
           ),
         ],
+        const DeliveryLoadNotice(),
         FadeSlideIn(
           index: entrance++,
           child: Column(
@@ -993,7 +1022,7 @@ class _PaymentStage extends StatelessWidget {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: <Widget>[
-          _Banner(
+          CheckoutBanner(
             icon: order.isPaid ? AppIcons.checkCircle : AppIcons.info,
             tone: order.isPaid ? AppColors.success : AppColors.warning,
             message:
@@ -1013,7 +1042,7 @@ class _PaymentStage extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: <Widget>[
         if (checkout.notice != null) ...<Widget>[
-          _Banner(
+          CheckoutBanner(
             icon: AppIcons.info,
             tone: AppColors.info,
             message: checkout.notice!,
@@ -1051,47 +1080,6 @@ class _PaymentStage extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({
-    required this.icon,
-    required this.tone,
-    required this.message,
-    this.action,
-  });
-
-  final IconData icon;
-  final Color tone;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.10),
-        border: Border.all(color: tone.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          FirstLineIcon(
-            icon,
-            size: 20,
-            style: theme.textTheme.bodyMedium,
-            color: tone,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(message, style: theme.textTheme.bodyMedium)),
-          ?action,
-        ],
-      ),
     );
   }
 }

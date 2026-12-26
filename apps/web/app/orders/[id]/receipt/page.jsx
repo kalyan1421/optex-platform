@@ -9,7 +9,8 @@ import { describeLens } from '@/lib/lenses';
 import { useAuth } from '@/context/AuthContext';
 import { BUSINESS } from '@/lib/business';
 import { paymentState } from '@/lib/payments';
-import { describeOrderDelivery } from '@/lib/delivery';
+import { describeOrderDelivery, placeLine } from '@/lib/delivery';
+import { customerErrorMessage } from '@/lib/errors';
 
 const METHOD = { mpesa: 'M-Pesa', pesapal: 'Pesapal (card/mobile)', cod: 'Cash on delivery' };
 const STATE_LABEL = {
@@ -44,22 +45,56 @@ export default function ReceiptPage() {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const [order, setOrder] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { text, missing }
+  const [loadRun, setLoadRun] = useState(0);
 
   useEffect(() => {
-    if (authLoading || !userId) return;
+    if (authLoading || !userId) return undefined;
+    let cancelled = false;
     api.orders
       .get(id)
-      .then(setOrder)
-      .catch((err) =>
-        setError(
-          err?.status === 404 ? 'Order not found.' : err?.message || 'Could not load this order.',
-        ),
-      );
-  }, [authLoading, userId, id]);
+      .then((detail) => !cancelled && setOrder(detail))
+      .catch((err) => {
+        if (cancelled) return;
+        const missing = err?.status === 404;
+        setError({
+          missing,
+          text: missing
+            ? 'We could not find this order. The link may be incomplete or out of date.'
+            : customerErrorMessage(err, 'We could not load this receipt.'),
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, userId, id, loadRun]);
 
   if (error) {
-    return <p className="mx-auto max-w-2xl px-4 pt-16 text-center text-red-600">{error}</p>;
+    return (
+      <div key="error" role="alert" className="mx-auto max-w-2xl px-4 pb-16 pt-16 text-center">
+        <p className="text-[15px] text-gray-700">{error.text}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {!error.missing && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setLoadRun((n) => n + 1);
+              }}
+              className="bg-brand-blue rounded-full px-6 py-3 text-[14px] font-bold text-white"
+            >
+              Try again
+            </button>
+          )}
+          <Link
+            href="/orders"
+            className="border-brand-blue text-brand-blue rounded-full border px-6 py-3 text-[14px] font-bold"
+          >
+            View my orders
+          </Link>
+        </div>
+      </div>
+    );
   }
   if (!order) {
     return (
@@ -68,6 +103,10 @@ export default function ReceiptPage() {
   }
 
   const state = paymentState(order);
+  const stateLabel =
+    state === 'cod' && order.delivery?.option === 'pickup'
+      ? 'To be paid at the branch'
+      : (STATE_LABEL[state] ?? state);
   const shipping = order.shipping ?? {};
   const reference = order.paymentReference ?? order.mpesaReceipt ?? null;
   const money = (n) => kes(Number(n ?? 0), { precise: true });
@@ -118,7 +157,7 @@ export default function ReceiptPage() {
             {shipping.phone ? <p>{shipping.phone}</p> : null}
             {shipping.address ? <p>{shipping.address}</p> : null}
             {shipping.city || shipping.county ? (
-              <p>{[shipping.city, shipping.county].filter(Boolean).join(', ')}</p>
+              <p>{placeLine(shipping.city, shipping.county)}</p>
             ) : null}
             {/* SPEC-12 F: pickup station or same-day choice. */}
             {describeOrderDelivery(order.delivery) ? (
@@ -130,7 +169,7 @@ export default function ReceiptPage() {
               Payment
             </p>
             <p>{METHOD[order.paymentMethod] ?? order.paymentMethod ?? '—'}</p>
-            <p className="font-semibold">{STATE_LABEL[state] ?? state}</p>
+            <p className="font-semibold">{stateLabel}</p>
             {reference ? <p>Ref: {reference}</p> : null}
           </div>
         </section>

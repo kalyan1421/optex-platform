@@ -109,6 +109,7 @@ class _PrescriptionUploadScreenState
         appBar: AppBar(
           title: const Text('Add a prescription'),
           leading: IconButton(
+            tooltip: 'Close',
             icon: const Icon(AppIcons.close),
             onPressed: state.phase == UploadPhase.uploading
                 ? () async {
@@ -358,8 +359,8 @@ class _PermissionHelp extends StatelessWidget {
       tone: fatal ? StatusTone.warning : StatusTone.muted,
       icon: PhosphorIconsLight.lock,
       message: fatal
-          ? 'OPTEX cannot reach $_what, so there is no way to attach a file '
-                'from here. Turn one of them on and come straight back.'
+          ? 'OPTEX cannot reach $_what. You can still choose "From files" '
+                'below, or turn them on in Settings.'
           : 'OPTEX cannot reach $_what. You can still use the other option '
                 'below, or turn it on in Settings.',
       action: const _OpenSettingsButton(),
@@ -500,7 +501,7 @@ class _SourceCard extends StatelessWidget {
                   : BorderSide(color: theme.dividerColor),
             ),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
+            child: ButtonInk(
               onTap: enabled ? onTap : null,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -805,26 +806,34 @@ class _MeasurementsPanel extends StatefulWidget {
 
   final bool enabled;
   final PrescriptionMeasurements value;
-  final ValueChanged<PrescriptionMeasurements> onChanged;
+  final void Function(PrescriptionMeasurements value, {bool ok}) onChanged;
 
   @override
   State<_MeasurementsPanel> createState() => _MeasurementsPanelState();
 }
 
 class _MeasurementsPanelState extends State<_MeasurementsPanel> {
-  final Map<String, TextEditingController> _fields =
+  // Filled from what was typed before a retake. The numbers are kept and sent
+  // with the new photo, so they have to be on screen.
+  late final Map<String, TextEditingController> _fields =
       <String, TextEditingController>{
-        for (final String key in <String>[
-          'sphere_od',
-          'sphere_os',
-          'cyl_od',
-          'cyl_os',
-          'axis_od',
-          'axis_os',
-          'pd',
-        ])
-          key: TextEditingController(),
+        for (final MapEntry<String, num?> e in <String, num?>{
+          'sphere_od': widget.value.sphereOd,
+          'sphere_os': widget.value.sphereOs,
+          'cyl_od': widget.value.cylOd,
+          'cyl_os': widget.value.cylOs,
+          'axis_od': widget.value.axisOd,
+          'axis_os': widget.value.axisOs,
+          'pd': widget.value.pd,
+        }.entries)
+          e.key: TextEditingController(text: _text(e.value)),
       };
+
+  static String _text(num? v) => switch (v) {
+    null => '',
+    final int whole => '$whole',
+    _ => v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2),
+  };
 
   @override
   void dispose() {
@@ -834,17 +843,41 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
     super.dispose();
   }
 
+  /// The limits the API checks (`UploadPrescriptionDto`).
+  static ({int min, int max}) _limits(String key) => switch (key) {
+    'axis_od' || 'axis_os' => (min: 0, max: 180),
+    'pd' => (min: 0, max: 120),
+    _ => (min: -30, max: 30),
+  };
+
+  num? _value(String key) => key.startsWith('axis')
+      ? parseIntCell(_fields[key]!.text).value
+      : parseDecimalCell(_fields[key]!.text).value;
+
+  /// What is wrong with a cell, or null. Short: three of them share a row.
+  String? _problem(String key) {
+    if (_fields[key]!.text.trim().isEmpty) return null;
+    final num? value = _value(key);
+    final ({int min, int max}) l = _limits(key);
+    return value == null || value < l.min || value > l.max
+        ? '${l.min} to ${l.max}'
+        : null;
+  }
+
   void _emit() {
+    // The cells that are wrong are marked as they are typed.
+    setState(() {});
     widget.onChanged(
       PrescriptionMeasurements(
-        sphereOd: parseDecimalCell(_fields['sphere_od']!.text).value,
-        sphereOs: parseDecimalCell(_fields['sphere_os']!.text).value,
-        cylOd: parseDecimalCell(_fields['cyl_od']!.text).value,
-        cylOs: parseDecimalCell(_fields['cyl_os']!.text).value,
-        axisOd: parseIntCell(_fields['axis_od']!.text).value,
-        axisOs: parseIntCell(_fields['axis_os']!.text).value,
-        pd: parseDecimalCell(_fields['pd']!.text).value,
+        sphereOd: _value('sphere_od')?.toDouble(),
+        sphereOs: _value('sphere_os')?.toDouble(),
+        cylOd: _value('cyl_od')?.toDouble(),
+        cylOs: _value('cyl_os')?.toDouble(),
+        axisOd: _value('axis_od')?.toInt(),
+        axisOs: _value('axis_os')?.toInt(),
+        pd: _value('pd')?.toDouble(),
       ),
+      ok: _fields.keys.every((String key) => _problem(key) == null),
     );
   }
 
@@ -853,6 +886,7 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
     final ThemeData theme = Theme.of(context);
     return Card(
       child: ExpansionTile(
+        initiallyExpanded: !widget.value.isEmpty,
         shape: const Border(),
         collapsedShape: const Border(),
         tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -881,6 +915,11 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
             sphere: _fields['sphere_od']!,
             cylinder: _fields['cyl_od']!,
             axis: _fields['axis_od']!,
+            problems: (
+              sphere: _problem('sphere_od'),
+              cylinder: _problem('cyl_od'),
+              axis: _problem('axis_od'),
+            ),
             onChanged: _emit,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -890,6 +929,11 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
             sphere: _fields['sphere_os']!,
             cylinder: _fields['cyl_os']!,
             axis: _fields['axis_os']!,
+            problems: (
+              sphere: _problem('sphere_os'),
+              cylinder: _problem('cyl_os'),
+              axis: _problem('axis_os'),
+            ),
             onChanged: _emit,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -902,10 +946,11 @@ class _MeasurementsPanelState extends State<_MeasurementsPanel> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'PD (mm)',
                 hintText: '62',
                 isDense: true,
+                errorText: _problem('pd'),
               ),
             ),
           ),
@@ -922,6 +967,7 @@ class _EyeRow extends StatelessWidget {
     required this.sphere,
     required this.cylinder,
     required this.axis,
+    required this.problems,
     required this.onChanged,
   });
 
@@ -930,6 +976,7 @@ class _EyeRow extends StatelessWidget {
   final TextEditingController sphere;
   final TextEditingController cylinder;
   final TextEditingController axis;
+  final ({String? sphere, String? cylinder, String? axis}) problems;
   final VoidCallback onChanged;
 
   @override
@@ -944,12 +991,15 @@ class _EyeRow extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: _cell(sphere, 'SPH', '-1.25', decimal: true)),
+            Expanded(child: _cell(sphere, 'SPH', '-1.25', problems.sphere)),
             const SizedBox(width: AppSpacing.sm),
-            Expanded(child: _cell(cylinder, 'CYL', '-0.50', decimal: true)),
+            Expanded(child: _cell(cylinder, 'CYL', '-0.50', problems.cylinder)),
             const SizedBox(width: AppSpacing.sm),
-            Expanded(child: _cell(axis, 'AXIS', '180', decimal: false)),
+            Expanded(
+              child: _cell(axis, 'AXIS', '180', problems.axis, decimal: false),
+            ),
           ],
         ),
       ],
@@ -959,8 +1009,9 @@ class _EyeRow extends StatelessWidget {
   Widget _cell(
     TextEditingController controller,
     String label,
-    String hint, {
-    required bool decimal,
+    String hint,
+    String? problem, {
+    bool decimal = true,
   }) => TextField(
     controller: controller,
     enabled: enabled,
@@ -975,6 +1026,7 @@ class _EyeRow extends StatelessWidget {
       labelText: label,
       hintText: hint,
       isDense: true,
+      errorText: problem,
     ),
   );
 }

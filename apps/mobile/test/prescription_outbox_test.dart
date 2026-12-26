@@ -114,8 +114,32 @@ void main() {
       .listSync()
       .whereType<File>()
       .map((File f) => f.uri.pathSegments.last)
-      .where((String n) => n != 'jobs.json')
+      // Nor the list itself, half written: it is renamed into place.
+      .where((String n) => !n.startsWith('jobs.json'))
       .toList();
+
+  test('a waiting prescription survives the app folder moving', () async {
+    // What an app update does on an iPhone.
+    final PrescriptionOutboxStore before = PrescriptionOutboxStore(
+      () async => outboxDir,
+    );
+    await before.save(<OutboxJob>[
+      OutboxJob(
+        id: 'j1',
+        userId: 'u1',
+        filePath: await before.keep(scan, 'j1'),
+        mime: scan.mime,
+        bytes: scan.bytes,
+        createdAt: now,
+      ),
+    ]);
+    final Directory moved = outboxDir.renameSync('${root.path}/after-update');
+    final List<OutboxJob> jobs = await PrescriptionOutboxStore(
+      () async => moved,
+    ).load();
+    expect(jobs.single.filePath, startsWith(moved.path));
+    outboxDir = moved;
+  });
 
   test('a queued prescription is sent and its copy removed', () async {
     final _ScriptedRepo repo = _ScriptedRepo();

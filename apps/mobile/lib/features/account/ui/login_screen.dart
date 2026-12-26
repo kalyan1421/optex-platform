@@ -120,6 +120,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _email,
                 autofillHints: const <String>[AutofillHints.email],
                 keyboardType: TextInputType.emailAddress,
@@ -136,6 +137,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _password,
                 focusNode: _passwordFocus,
                 autofillHints: const <String>[AutofillHints.password],

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../clinical/state/prescription_outbox.dart';
 import '../data/lens_power_repository.dart';
 import '../domain/lens_option.dart';
 
@@ -37,6 +38,12 @@ final FutureProvider<List<SavedPrescriptionRef>> lensPrescriptionsProvider =
       if (!ref.watch(lensSignedInProvider)) {
         return const <SavedPrescriptionRef>[];
       }
+      // Read again when a photo that was still sending has arrived.
+      ref.watch(
+        prescriptionOutboxProvider.select(
+          (OutboxState s) => s.delivered.length,
+        ),
+      );
       return ref.watch(lensPowerRepositoryProvider).savedPrescriptions();
     });
 

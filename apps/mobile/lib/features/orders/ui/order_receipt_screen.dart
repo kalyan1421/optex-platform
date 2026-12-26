@@ -28,6 +28,9 @@ class ReceiptBusiness {
 /// Customer-facing payment state, as the web receipt words it.
 String receiptPaymentState(OrderDetail order) {
   if (order.paymentStatus == 'paid') return 'Paid';
+  if (order.paymentStatus == 'partially_refunded') {
+    return 'Paid, partly refunded';
+  }
   if (order.paymentStatus == 'refunded') return 'Refunded';
   if (order.status == 'cancelled') return 'Cancelled';
   if (order.paymentStatus == 'failed') return 'Payment failed';

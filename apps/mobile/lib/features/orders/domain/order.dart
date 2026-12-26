@@ -5,6 +5,7 @@
 /// null in one line item should not blank an entire order history screen.
 library;
 
+import '../../../core/models/address_parts.dart';
 import '../../commerce/domain/lens_summary.dart';
 
 /// The product summary joined onto an order line (`OrderItemView.product`).
@@ -157,10 +158,8 @@ class ShippingDetails {
   ].every((String? v) => v == null || v.trim().isEmpty);
 
   /// Address lines, blanks dropped, ready to render one per row.
-  List<String> get addressLines => <String?>[address, city, county, postal]
-      .where((String? v) => v != null && v.trim().isNotEmpty)
-      .map((String? v) => v!.trim())
-      .toList();
+  List<String> get addressLines =>
+      addressParts(<String?>[address, city, county, postal]);
 
   static ShippingDetails? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -340,6 +339,17 @@ class OrderSummary {
   bool get isCancelled => status == 'cancelled';
   bool get isCashOnDelivery => paymentMethod == 'cod';
   bool get hasRefund => refundedKes > 0;
+
+  /// Cash is still to be handed over. Not once any of it came back: the money
+  /// of a refunded order was paid, and must not be asked for again.
+  bool get owesCash =>
+      isCashOnDelivery &&
+      !isCancelled &&
+      !const <String>{
+        'paid',
+        'partially_refunded',
+        'refunded',
+      }.contains(paymentStatus);
 
   /// Still payable online: unpaid, `pending_payment`, not COD, and not past
   /// its deadline. The server is the authority (409 ORDER_NOT_PAYABLE); this

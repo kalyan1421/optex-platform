@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../clinical/state/clinical_providers.dart'
+    show contactProfileProvider;
 import '../data/account_repository.dart';
 import '../domain/address.dart';
 import '../domain/profile.dart';
+import '../../../core/reloading.dart';
 
 final Provider<AccountRepository> accountRepositoryProvider =
     Provider<AccountRepository>(
@@ -16,7 +19,8 @@ final Provider<AccountRepository> accountRepositoryProvider =
 /// one is the token identity and has no setter, so a name edited here would
 /// otherwise never be reflected anywhere. Screens read this for display and
 /// fall back to the auth user only while it loads.
-class ProfileController extends AsyncNotifier<MeProfile> {
+class ProfileController extends AsyncNotifier<MeProfile>
+    with KeepsContent<MeProfile> {
   AccountRepository get _repo => ref.read(accountRepositoryProvider);
 
   @override
@@ -25,10 +29,7 @@ class ProfileController extends AsyncNotifier<MeProfile> {
     return _repo.getProfile();
   }
 
-  Future<void> refresh() async {
-    state = const AsyncValue<MeProfile>.loading();
-    state = await AsyncValue.guard(_repo.getProfile);
-  }
+  Future<Object?> refresh() => reload(_repo.getProfile);
 
   /// Saves the editable fields and adopts the server's response as the new
   /// state — never the values we sent, so server-side normalisation (or a
@@ -48,6 +49,8 @@ class ProfileController extends AsyncNotifier<MeProfile> {
       clearPhone: clearPhone,
     );
     state = AsyncValue<MeProfile>.data(updated);
+    // The booking, eye-care and contact forms fill themselves in from this.
+    ref.invalidate(contactProfileProvider);
     return updated;
   }
 }
@@ -56,7 +59,8 @@ final AsyncNotifierProvider<ProfileController, MeProfile> profileProvider =
     AsyncNotifierProvider<ProfileController, MeProfile>(ProfileController.new);
 
 /// Saved addresses, default first.
-class AddressesController extends AsyncNotifier<List<Address>> {
+class AddressesController extends AsyncNotifier<List<Address>>
+    with KeepsContent<List<Address>> {
   AccountRepository get _repo => ref.read(accountRepositoryProvider);
 
   @override
@@ -65,13 +69,7 @@ class AddressesController extends AsyncNotifier<List<Address>> {
     return _repo.listAddresses();
   }
 
-  Future<void> refresh() async {
-    // A list already on screen stays there meanwhile.
-    if (state.ownValue == null) {
-      state = const AsyncValue<List<Address>>.loading();
-    }
-    state = await AsyncValue.guard(_repo.listAddresses);
-  }
+  Future<Object?> refresh() => reload(_repo.listAddresses);
 
   /// Reloads from the server rather than splicing the response into the local
   /// list. Setting a default mutates a *second* row (the old default), so a

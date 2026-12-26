@@ -154,6 +154,17 @@ describe('Eye records (e2e)', () => {
       .expect(400);
   });
 
+  it.each([{ sphereOd: -99 }, { cylOs: 20 }, { addOd: -1 }, { pdOs: 3 }])(
+    'rejects a power that no lens has (%j)',
+    async (power) => {
+      await request(app.getHttpServer())
+        .post('/api/eye-records')
+        .set(auth(token))
+        .send({ ...baseBody(), ...power })
+        .expect(400);
+    },
+  );
+
   it('rejects a submission with no name or phone', async () => {
     await request(app.getHttpServer())
       .post('/api/eye-records')

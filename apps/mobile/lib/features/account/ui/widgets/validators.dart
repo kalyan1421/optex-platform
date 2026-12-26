@@ -57,15 +57,25 @@ class Validators {
     return null;
   }
 
+  static final RegExp _anyPhone = RegExp(r'^\+?[0-9][0-9 ()./-]*$');
+
   /// `CreateAddressDto.phone` is only length-bounded (7–20), because a
-  /// delivery contact can legitimately be a landline or a foreign number.
+  /// delivery contact can legitimately be a landline or a foreign number. It
+  /// still has to be a number somebody can ring.
   static String? addressPhone(String? value) {
     final String v = (value ?? '').trim();
     if (v.isEmpty) return 'Enter a contact number';
     if (v.length < 7) return 'That number is too short';
     if (v.length > 20) return 'That number is too long';
+    if (!_anyPhone.hasMatch(v) || v.replaceAll(RegExp(r'\D'), '').length < 7) {
+      return 'Enter a phone number, e.g. 0712345678';
+    }
     return null;
   }
+
+  /// [addressPhone] where a number is welcome but not needed.
+  static String? optionalPhone(String? value) =>
+      (value ?? '').trim().isEmpty ? null : addressPhone(value);
 
   /// Generic bounded free text, matching the address DTO's `@MinLength` /
   /// `@MaxLength` pairs.

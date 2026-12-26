@@ -110,6 +110,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // The frames used to sit under the picture sideways too, over the button
+  // that starts the camera.
+  for (final Size phone in const <Size>[Size(915, 412), Size(640, 360)]) {
+    testWidgets('every button can be reached sideways at $phone', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      for (final String label in <String>[
+        TryOnStrings.useCamera,
+        TryOnStrings.usePhoto,
+        TryOnStrings.seeDetails,
+        TryOnStrings.chooseFrame,
+      ]) {
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+      expect(find.text('Kilimani Round'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('picking another frame updates the name under the carousel', (
     WidgetTester tester,
   ) async {

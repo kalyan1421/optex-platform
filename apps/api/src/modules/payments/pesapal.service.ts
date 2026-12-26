@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env';
 import {
@@ -10,6 +10,10 @@ import {
   sandboxInProductionWarning,
   type ProviderEnvironment,
 } from './payments.constants';
+import {
+  PaymentProviderUnavailableException,
+  PaymentStatusUnavailableException,
+} from './payment-errors';
 
 /** Cached Pesapal bearer token + absolute expiry (epoch ms). */
 interface CachedToken {
@@ -60,8 +64,8 @@ export interface PesapalTransactionStatus {
  * Pesapal v3 client.
  *
  * MISSING-CREDS CONTRACT: identical to `MpesaService` — the constructor is
- * inert; `requireCreds()` throws `ServiceUnavailableException('Pesapal not
- * configured')` at call time when keys are absent.
+ * inert; `requireCreds()` throws `PaymentProviderUnavailableException` at call
+ * time when keys are absent.
  *
  * IPN TRUST MODEL: the IPN payload is never trusted. The webhook/status flow
  * always calls `getTransactionStatus()` and resolves the real outcome from
@@ -93,7 +97,7 @@ export class PesapalService implements OnModuleInit {
       infer: true,
     });
     if (!consumerKey || !consumerSecret) {
-      throw new ServiceUnavailableException('Pesapal not configured');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
     return { consumerKey, consumerSecret };
   }
@@ -135,7 +139,7 @@ export class PesapalService implements OnModuleInit {
       });
     } catch (e) {
       this.logger.error(`Pesapal auth request threw: ${(e as Error).message}`);
-      throw new ServiceUnavailableException('Pesapal authentication failed');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
 
     const body = (await response.json().catch(() => ({}))) as {
@@ -148,7 +152,7 @@ export class PesapalService implements OnModuleInit {
       this.logger.error(
         `Pesapal auth failed (${response.status}): ${JSON.stringify(body.error ?? {})}`,
       );
-      throw new ServiceUnavailableException('Pesapal authentication failed');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
 
     // Pesapal tokens are valid ~5 minutes; honour expiryDate when present.
@@ -171,11 +175,11 @@ export class PesapalService implements OnModuleInit {
 
     if (!ipnId) {
       this.logger.error('PESAPAL_IPN_ID missing — cannot submit order');
-      throw new ServiceUnavailableException('Pesapal IPN not configured');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
     if (!callbackUrl) {
       this.logger.error('PESAPAL_CALLBACK_URL / PESAPAL_IPN_URL missing');
-      throw new ServiceUnavailableException('Pesapal callback not configured');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
 
     const token = await this.getAccessToken();
@@ -204,7 +208,7 @@ export class PesapalService implements OnModuleInit {
       });
     } catch (e) {
       this.logger.error(`Pesapal submit threw: ${(e as Error).message}`);
-      throw new ServiceUnavailableException('Pesapal order submission failed');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
 
     const body = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
@@ -221,7 +225,7 @@ export class PesapalService implements OnModuleInit {
       this.logger.error(
         `Pesapal submit rejected (${response.status}): ${JSON.stringify(body.error ?? body)}`,
       );
-      throw new ServiceUnavailableException('Pesapal order submission failed');
+      throw new PaymentProviderUnavailableException('Pesapal');
     }
 
     return body as unknown as PesapalSubmitResponse;
@@ -251,14 +255,14 @@ export class PesapalService implements OnModuleInit {
       );
     } catch (e) {
       this.logger.error(`Pesapal status threw: ${(e as Error).message}`);
-      throw new ServiceUnavailableException('Pesapal status query failed');
+      throw new PaymentStatusUnavailableException('Pesapal');
     }
 
     const body = (await response.json().catch(() => ({}))) as PesapalTransactionStatus;
 
     if (!response.ok) {
       this.logger.error(`Pesapal status non-OK (${response.status}): ${JSON.stringify(body)}`);
-      throw new ServiceUnavailableException('Pesapal status query failed');
+      throw new PaymentStatusUnavailableException('Pesapal');
     }
 
     return body;

@@ -11,6 +11,7 @@ import {
   printPrescription,
   rememberPrescription,
 } from '@/lib/prescription-print';
+import { customerErrorMessage } from '@/lib/errors';
 
 const EYES = [
   { key: 'od', label: 'Right eye (OD)' },
@@ -100,7 +101,7 @@ export function RxActions({ rx, patientName, onPrintBlocked, showDetailLink = fa
       const { url } = await api.issuedPrescriptions.pdf(rx.id);
       window.location.assign(url);
     } catch (err) {
-      setPdfError(err?.message || 'Could not prepare the PDF. Please try again.');
+      setPdfError(customerErrorMessage(err, 'Could not prepare the PDF. Please try again.'));
     } finally {
       setPdfBusy(false);
     }

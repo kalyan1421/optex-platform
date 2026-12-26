@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/lib/api';
+import { api, guestApi } from '@/lib/api';
 import DeleteAccount from '@/components/profile/DeleteAccount';
+import { customerErrorMessage } from '@/lib/errors';
+import PageLoading from '@/components/support/PageLoading';
 
 const BackArrowIcon = () => (
   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -81,15 +83,15 @@ export default function SecurityPage() {
     if (!authLoading && !user) router.push('/login?redirect=/profile/security');
   }, [authLoading, user, router]);
 
-  if (authLoading) return null;
+  if (authLoading || !user) return <PageLoading />;
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setSuccess(false);
 
-    if (newPassword.length < 6) {
-      setError('Your new password must be at least 6 characters.');
+    if (newPassword.length < 8) {
+      setError('Your new password must be at least 8 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -108,9 +110,13 @@ export default function SecurityPage() {
       // returns is discarded (never passed to `supabase.auth.setSession`),
       // so this check never disturbs the tab's real, already-signed-in
       // session.
-      await api.auth.login({ email: user.email, password: currentPassword });
-    } catch {
-      setError('Current password is incorrect.');
+      await guestApi.auth.login({ email: user.email, password: currentPassword });
+    } catch (err) {
+      setError(
+        err?.status === 401
+          ? 'Current password is incorrect.'
+          : customerErrorMessage(err, 'We could not check your password. Please try again.'),
+      );
       setLoading(false);
       return;
     }
@@ -125,7 +131,7 @@ export default function SecurityPage() {
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
-      setError(err?.message ?? 'Could not update your password. Please try again.');
+      setError(customerErrorMessage(err, 'Could not update your password. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -190,7 +196,7 @@ export default function SecurityPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
-                hint="At least 6 characters."
+                hint="At least 8 characters."
               />
               <PasswordField
                 id="confirm-new-password"

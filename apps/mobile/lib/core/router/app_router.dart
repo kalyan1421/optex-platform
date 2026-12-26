@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/support/fallback_back.dart';
 import '../../features/support/open_route.dart';
 import '../providers.dart';
 import '../widgets/app_messenger.dart';
@@ -11,6 +12,7 @@ import '../widgets/async_views.dart';
 import 'deep_links.dart';
 import 'app_shell.dart';
 import 'feature_routes.dart';
+import 'material_pages.dart';
 import 'routes.dart';
 
 /// Routes that require a signed-in customer.
@@ -170,7 +172,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       return null;
     },
     routes: <RouteBase>[
-      ...topLevelRoutes(),
+      ...asMaterialPages(topLevelRoutes()),
       // One Navigator per branch, so each tab keeps its own back stack and
       // scroll position. `indexedStack` keeps all five alive rather than
       // rebuilding on every switch — which is what makes the catalog slice's
@@ -183,15 +185,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         ) => AppShell(shell: shell),
         branches: <StatefulShellBranch>[
           for (final List<RouteBase> branch in shellBranches())
-            StatefulShellBranch(routes: branch),
+            StatefulShellBranch(routes: asMaterialPages(branch)),
         ],
       ),
     ],
     errorBuilder: (BuildContext context, GoRouterState state) => Scaffold(
-      appBar: AppBar(title: const Text('Not found')),
+      appBar: AppBar(
+        leading: fallbackBack(context, Routes.home),
+        title: const Text('Not found'),
+      ),
       body: AppEmptyState(
         title: 'Page not found',
-        message: state.uri.toString(),
+        message: 'That link may be old or incomplete.',
         icon: Icons.explore_off_outlined,
         action: FilledButton(
           onPressed: () => context.go(Routes.home),

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -101,9 +103,14 @@ class AuthRepository {
   /// user apparently signed in.
   Future<void> logout() async {
     try {
-      await _api.post<dynamic>('/auth/logout');
+      // Not the client's 45 seconds: nobody should watch a spinner to leave.
+      await _api
+          .post<dynamic>('/auth/logout')
+          .timeout(const Duration(seconds: 5));
     } on ApiException {
       // Intentionally ignored — see above.
+    } on TimeoutException {
+      // The request may still arrive; the session on this phone ends now.
     }
     try {
       await GoogleSignIn.instance.signOut();
@@ -152,7 +159,12 @@ class AuthRepository {
       account = await google.authenticate();
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      throw ApiException(message: 'Google Sign-In failed: ${e.code.name}');
+      developer.log('Google sign-in: ${e.code.name}', name: 'optex.auth');
+      throw const ApiException(
+        message:
+            'We could not sign you in with Google. Try again, or use your '
+            'email and password.',
+      );
     }
 
     final String? idToken = account.authentication.idToken;
@@ -195,7 +207,12 @@ class AuthRepository {
       );
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) return null;
-      throw ApiException(message: 'Sign in with Apple failed: ${e.message}');
+      developer.log('Apple sign-in: ${e.code.name}', name: 'optex.auth');
+      throw const ApiException(
+        message:
+            'We could not sign you in with Apple. Try again, or use your '
+            'email and password.',
+      );
     }
 
     final String? idToken = credential.identityToken;

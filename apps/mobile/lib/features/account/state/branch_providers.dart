@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../../core/providers.dart';
 import '../data/branches_repository.dart';
 import '../domain/branch.dart';
+import '../../../core/reloading.dart';
 
 final Provider<BranchesRepository> branchesRepositoryProvider =
     Provider<BranchesRepository>(
@@ -60,7 +61,8 @@ class BranchLocatorState {
   );
 }
 
-class BranchLocatorController extends AsyncNotifier<BranchLocatorState> {
+class BranchLocatorController extends AsyncNotifier<BranchLocatorState>
+    with KeepsContent<BranchLocatorState> {
   BranchesRepository get _repo => ref.read(branchesRepositoryProvider);
 
   Position? _fix;
@@ -80,7 +82,10 @@ class BranchLocatorController extends AsyncNotifier<BranchLocatorState> {
         access = LocationAccess.deniedForever;
       } else if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
-        final Position? fix = await _currentFix();
+        // The branches are already here; they wait only a moment for this.
+        final Position? fix = await _currentFix(
+          limit: const Duration(seconds: 3),
+        );
         if (fix != null) {
           _fix = fix;
           access = LocationAccess.granted;
@@ -97,16 +102,13 @@ class BranchLocatorController extends AsyncNotifier<BranchLocatorState> {
     return BranchLocatorState(branches: _sort(branches, _fix), access: access);
   }
 
-  Future<void> refresh() async {
-    state = const AsyncValue<BranchLocatorState>.loading();
-    state = await AsyncValue.guard(() async {
-      final List<Branch> branches = await _repo.list();
-      return BranchLocatorState(
-        branches: _sort(branches, _fix),
-        access: state.value?.access ?? LocationAccess.notAsked,
-      );
-    });
-  }
+  Future<Object?> refresh() => reload(() async {
+    final List<Branch> branches = await _repo.list();
+    return BranchLocatorState(
+      branches: _sort(branches, _fix),
+      access: state.value?.access ?? LocationAccess.notAsked,
+    );
+  });
 
   /// Asks for coarse location and re-sorts on success.
   ///
@@ -181,13 +183,15 @@ class BranchLocatorController extends AsyncNotifier<BranchLocatorState> {
   /// Coarse accuracy with a hard time limit: this powers a sort order, not
   /// turn-by-turn navigation, and a locator that hangs waiting for a precise
   /// fix is worse than one that quietly stays alphabetical.
-  Future<Position?> _currentFix() async {
+  Future<Position?> _currentFix({
+    Duration limit = const Duration(seconds: 10),
+  }) async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
+        locationSettings: LocationSettings(
           accuracy: LocationAccuracy.low,
-          timeLimit: Duration(seconds: 10),
+          timeLimit: limit,
         ),
       );
     } catch (_) {
@@ -248,16 +252,17 @@ typedef BranchDay = ({String branchId, String date});
 /// Asked per card, only for the cards actually built, so opening the locator
 /// does not fan out one request per branch. Cached for the day it was asked
 /// about. A failure reads as "no closure known": this refines the weekly
-/// hours, it must never hide a branch or block the list.
-final branchClosureProvider = FutureProvider.family<String?, BranchDay>((
-  Ref ref,
-  BranchDay key,
-) async {
-  try {
-    return await ref
-        .watch(branchesRepositoryProvider)
-        .closedReasonOn(branchId: key.branchId, date: key.date);
-  } catch (_) {
-    return null;
-  }
-});
+/// hours, it must never hide a branch or block the list. It is not kept,
+/// though: the card asks again the next time it is shown.
+final branchClosureProvider = FutureProvider.autoDispose
+    .family<String?, BranchDay>((Ref ref, BranchDay key) async {
+      try {
+        final String? reason = await ref
+            .watch(branchesRepositoryProvider)
+            .closedReasonOn(branchId: key.branchId, date: key.date);
+        if (ref.mounted) ref.keepAlive();
+        return reason;
+      } catch (_) {
+        return null;
+      }
+    });

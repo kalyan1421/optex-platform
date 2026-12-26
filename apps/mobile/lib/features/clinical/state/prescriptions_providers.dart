@@ -56,6 +56,7 @@ class PrescriptionUploadState {
     this.queuedId,
     this.block = PermissionBlock.none,
     this.measurements = PrescriptionMeasurements.empty,
+    this.measurementsOk = true,
   });
 
   final UploadPhase phase;
@@ -73,6 +74,11 @@ class PrescriptionUploadState {
   final String? queuedId;
   final PermissionBlock block;
   final PrescriptionMeasurements measurements;
+
+  /// False while a typed number cannot be read or cannot be right (SPH 125
+  /// for 1.25). The server refuses those, and by then the file is in the
+  /// background queue, where the numbers cannot be put right.
+  final bool measurementsOk;
 
   /// 0..1, or null while the total length is still unknown — which is what
   /// tells the progress bar to render indeterminate rather than sit at zero.
@@ -95,6 +101,7 @@ class PrescriptionUploadState {
     String? queuedId,
     PermissionBlock? block,
     PrescriptionMeasurements? measurements,
+    bool? measurementsOk,
     bool clearScan = false,
     bool clearError = false,
   }) => PrescriptionUploadState(
@@ -107,6 +114,7 @@ class PrescriptionUploadState {
     queuedId: queuedId ?? this.queuedId,
     block: block ?? this.block,
     measurements: measurements ?? this.measurements,
+    measurementsOk: measurementsOk ?? this.measurementsOk,
   );
 }
 
@@ -127,8 +135,12 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   /// session's finished upload is not still on screen.
   void reset() => state = const PrescriptionUploadState();
 
-  void setMeasurements(PrescriptionMeasurements value) =>
-      state = state.copyWith(measurements: value);
+  void setMeasurements(PrescriptionMeasurements value, {bool ok = true}) =>
+      state = state.copyWith(
+        measurements: value,
+        measurementsOk: ok,
+        clearError: ok && !state.measurementsOk,
+      );
 
   /// Drops the chosen file and returns to the source chooser. This is the
   /// "retake" half of the confirm step.
@@ -259,6 +271,14 @@ class PrescriptionUploadController extends Notifier<PrescriptionUploadState> {
   Future<bool> upload() async {
     final ScanFile? scan = state.scan;
     if (scan == null || state.phase == UploadPhase.uploading) return false;
+    if (!state.measurementsOk) {
+      state = state.copyWith(
+        error:
+            'One of the numbers you typed does not look right. Check the ones '
+            'marked in red, or clear them.',
+      );
+      return false;
+    }
 
     state = state.copyWith(
       phase: UploadPhase.uploading,

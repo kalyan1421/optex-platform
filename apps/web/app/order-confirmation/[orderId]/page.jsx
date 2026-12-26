@@ -11,11 +11,14 @@ import { describeLens } from '@/lib/lenses';
 import { getProductImageUrl } from '@/lib/product-image';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { signInPath } from '@/lib/same-site-path';
 import { paymentState } from '@/lib/payments';
-import { describeOrderDelivery } from '@/lib/delivery';
+import { describeOrderDelivery, placeLine } from '@/lib/delivery';
 import TestModeBanner from '@/components/payments/TestModeBanner';
 import OrderPaymentPanel from '@/components/payments/OrderPaymentPanel';
+import BuyAgainButton from '@/components/orders/BuyAgainButton';
 import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from '@/lib/payment-labels';
+import { customerErrorMessage } from '@/lib/errors';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -163,7 +166,7 @@ const PAYMENT_STATUS_BADGE = {
  * Heading per payment state. Never "Order Confirmed!" for money we have not
  * received — that used to be shown to every order, paid or not.
  */
-function headingFor(state, totalLabel) {
+function headingFor(state, totalLabel, atBranch) {
   switch (state) {
     case 'paid':
       return {
@@ -175,7 +178,9 @@ function headingFor(state, totalLabel) {
       return {
         icon: <CashIcon />,
         title: 'Order placed',
-        sub: `Pay ${totalLabel} on delivery. We'll contact you when it's on its way.`,
+        sub: atBranch
+          ? `Pay ${totalLabel} at the branch. We'll contact you when it's ready to collect.`
+          : `Pay ${totalLabel} on delivery. We'll contact you when it's on its way.`,
       };
     case 'failed':
       return {
@@ -187,7 +192,7 @@ function headingFor(state, totalLabel) {
       return {
         icon: <AlertIcon />,
         title: 'Payment window expired',
-        sub: 'This order was not paid in time and will be cancelled. Nothing has been charged — please place a new order.',
+        sub: 'The time to pay for this order has passed, and it will be cancelled. If you already paid, please do not pay again: contact us and we will put it right.',
       };
     case 'cancelled':
       return {
@@ -213,6 +218,9 @@ function toDisplayOrder(detail) {
     total_kes: detail.totalKes,
     refunded_kes: Number(detail.refundedKes ?? 0),
     subtotal_kes: detail.subtotalKes,
+    discount_kes: Number(detail.discountKes ?? 0),
+    promo_code: detail.promoCode ?? null,
+    at_branch: detail.delivery?.option === 'pickup',
     vat_kes: detail.vatKes,
     shipping_kes: detail.shippingKes,
     status: detail.status,
@@ -271,14 +279,14 @@ export default function Page() {
   }, []);
 
   const pollRef = useRef(null);
-  const attemptsRef = useRef(0);
-  const MAX_POLL = 24;
+  // After this many checks (two minutes) the page keeps asking, but slowly.
+  const FAST_POLLS = 24;
 
   // ── Auth + initial fetch ────────────────────────────────────────────────────
   useEffect(() => {
     if (authLoading) return;
     if (!userId) {
-      router.push('/login');
+      router.push(signInPath(`/order-confirmation/${orderId}`));
       return;
     }
     let cancelled = false;
@@ -290,7 +298,7 @@ export default function Page() {
       .catch((error) => {
         if (cancelled) return;
         if (error?.status === 404) setNotFound(true);
-        else setLoadError(error?.message ?? 'Could not load this order.');
+        else setLoadError(customerErrorMessage(error, 'Could not load this order.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -305,15 +313,24 @@ export default function Page() {
   // page; polling the order picks that up for both M-Pesa and Pesapal.
   const orderState = detail ? paymentState(detail) : null;
   const state = orderState === 'pending' && attemptFailed ? 'failed' : orderState;
+
+  // Show the "time has passed" state when it happens, not at the next answer.
+  const [, setTimeUp] = useState(0);
+  const expiresAt = detail?.expiresAt;
   useEffect(() => {
-    if (state !== 'pending' && state !== 'failed') return undefined;
-    attemptsRef.current = 0;
+    const left = expiresAt ? Date.parse(expiresAt) - Date.now() : 0;
+    if (!(left > 0)) return undefined;
+    const timer = setTimeout(() => setTimeUp((n) => n + 1), Math.min(left + 500, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+
+  useEffect(() => {
+    // 'expired' too: a payment made in the last moment can still arrive.
+    if (!['pending', 'failed', 'expired'].includes(state)) return undefined;
+    let ticks = 0;
     pollRef.current = setInterval(async () => {
-      attemptsRef.current += 1;
-      if (attemptsRef.current >= MAX_POLL) {
-        clearInterval(pollRef.current);
-        return;
-      }
+      ticks += 1;
+      if (ticks > FAST_POLLS && ticks % 3 !== 0) return;
       try {
         const d = await api.orders.get(orderId);
         if (d.paymentStatus !== paymentStatus || d.status !== detail?.status) applyDetail(d);
@@ -407,12 +424,14 @@ export default function Page() {
   // scope is a TDZ ReferenceError that took down every confirmation page.
   const psBadgeKey =
     state === 'paid' || state === 'pending' || state === 'failed' ? paymentStatus : state;
-  const psBadge = PAYMENT_STATUS_BADGE[psBadgeKey] ?? {
+  const badge = PAYMENT_STATUS_BADGE[psBadgeKey] ?? {
     label: paymentStatus,
     cls: 'bg-gray-50 text-gray-600 border-gray-200',
   };
+  const psBadge =
+    state === 'cod' && order.at_branch ? { ...badge, label: 'Pay at the branch' } : badge;
   const total0 = Number(order.total_kes ?? 0);
-  const heading = headingFor(state, kes(total0, { precise: true }));
+  const heading = headingFor(state, kes(total0, { precise: true }), order.at_branch);
   const shipping = order.shipping ?? {};
   const subtotal = Number(order.subtotal_kes ?? 0);
   const vat = Number(order.vat_kes ?? 0);
@@ -496,6 +515,15 @@ export default function Page() {
               </div>
             ) : null}
 
+            {state === 'expired' && (
+              <div className="mb-8 text-center">
+                <p className="mb-3 text-[14px] text-gray-500">
+                  You can put the same items back in your cart and order again.
+                </p>
+                <BuyAgainButton orderId={order.id} />
+              </div>
+            )}
+
             {/* Payment receipt */}
             {state === 'paid' && order.payment_reference ? (
               <div
@@ -570,6 +598,16 @@ export default function Page() {
                   {kes(subtotal, { precise: true })}
                 </span>
               </div>
+              {order.discount_kes > 0 && (
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-medium text-gray-500">
+                    Discount{order.promo_code ? ` (${order.promo_code})` : ''}
+                  </span>
+                  <span className="font-medium text-green-700">
+                    - {kes(order.discount_kes, { precise: true })}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-medium text-gray-500">Delivery</span>
                 <span className="font-medium text-gray-500">
@@ -610,7 +648,7 @@ export default function Page() {
                   {shipping.name && <p className="text-brand-blue font-bold">{shipping.name}</p>}
                   {shipping.address && <p>{shipping.address}</p>}
                   {(shipping.city || shipping.county) && (
-                    <p>{[shipping.city, shipping.county].filter(Boolean).join(', ')}</p>
+                    <p>{placeLine(shipping.city, shipping.county)}</p>
                   )}
                   {shipping.phone && <p className="mt-1 text-gray-500">{shipping.phone}</p>}
                   {order.delivery_note && (

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../account/ui/widgets/validators.dart';
 import '../../domain/checkout_draft.dart';
 import '../../domain/delivery_options.dart';
 import '../../../ui_kit/form_list.dart';
@@ -208,7 +209,7 @@ class ShippingAddressFormState extends State<ShippingAddressForm> {
                   textInputAction: isPickup
                       ? TextInputAction.done
                       : TextInputAction.next,
-                  validator: (String? v) => _length(v, 7, 20, 'a phone number'),
+                  validator: Validators.addressPhone,
                 ),
                 if (!isPickup) ...<Widget>[
                   _Field(
@@ -290,6 +291,7 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       key: fieldKey,
       controller: controller,
       enabled: enabled,

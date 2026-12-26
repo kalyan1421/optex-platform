@@ -60,6 +60,16 @@ export const WishlistProvider = ({ children }) => {
 
   const isSaved = (productId) => savedIds.has(productId);
 
+  /** For a page that removed a product itself, so its hearts empty everywhere. */
+  function markRemoved(productId) {
+    toggledRef.current.set(productId, false);
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(productId);
+      return next;
+    });
+  }
+
   /**
    * Toggles a product. Returns `{ requiresLogin, saved }` rather than
    * throwing on the signed-out case, so the button can redirect to login
@@ -99,7 +109,9 @@ export const WishlistProvider = ({ children }) => {
   }
 
   return (
-    <WishlistContext.Provider value={{ isSaved, toggle, savedCount: savedIds.size, loading }}>
+    <WishlistContext.Provider
+      value={{ isSaved, toggle, markRemoved, savedCount: savedIds.size, loading }}
+    >
       {children}
     </WishlistContext.Provider>
   );

@@ -140,15 +140,16 @@ class _PromoCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    void open() =>
+        item.isTab ? context.go(item.location) : context.push(item.location);
     return Semantics(
       button: true,
       label: '${item.title}. ${item.body}',
       excludeSemantics: true,
+      onTap: open,
       child: PressScale(
         child: GestureDetector(
-          onTap: () => item.isTab
-              ? context.go(item.location)
-              : context.push(item.location),
+          onTap: open,
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.md - 2),
             decoration: BoxDecoration(
@@ -322,6 +323,7 @@ class _PhotoTile extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressScale(
         child: GestureDetector(
           onTap: onTap,
@@ -475,6 +477,7 @@ class _ShapeTile extends StatelessWidget {
       button: true,
       label: '${entry.shape}, ${CatalogStrings.shapeCount(entry.count)}',
       excludeSemantics: true,
+      onTap: () => context.push(shopLocation(shape: entry.shape)),
       child: PressScale(
         child: GestureDetector(
           onTap: () => context.push(shopLocation(shape: entry.shape)),
@@ -556,6 +559,7 @@ class TryOnCampaignCard extends ConsumerWidget {
             '${CatalogStrings.campaignTryOnTitle.replaceAll('\n', ' ')}. '
             '${CatalogStrings.tryOnPromoCta}',
         excludeSemantics: true,
+        onTap: () => context.push(Routes.tryOn),
         child: PressScale(
           scale: 0.985,
           child: GestureDetector(
@@ -741,6 +745,7 @@ class _SpotlightCard extends StatelessWidget {
       button: true,
       label: '$title. $body',
       excludeSemantics: true,
+      onTap: onTap,
       child: PressScale(
         child: GestureDetector(
           onTap: onTap,

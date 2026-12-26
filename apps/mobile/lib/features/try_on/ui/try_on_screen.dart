@@ -144,9 +144,14 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
 
   Future<void> _loadOverlay(TryOnAsset asset) async {
     final String slug = asset.slug;
-    if (_overlays.containsKey(slug) || _overlayLoading.contains(slug)) return;
+    // Called from every build, so a frame that failed is left alone until
+    // the customer picks it again. It used to be asked for without a pause.
+    if (_overlays.containsKey(slug) ||
+        _overlayLoading.contains(slug) ||
+        _overlayFailed.contains(slug)) {
+      return;
+    }
     _overlayLoading.add(slug);
-    _overlayFailed.remove(slug);
     try {
       final ui.Image img = await loadOverlayImage(asset);
       if (!mounted) {
@@ -287,13 +292,32 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
 
   // ── Photo fallback ───────────────────────────────────────────────────────
 
+  bool _picking = false;
+
   Future<void> _pickPhoto() async {
-    final XFile? file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: kSnapshotMaxEdge,
-      maxHeight: kSnapshotMaxEdge,
-      imageQuality: 92,
-    );
+    // A second tap while the photos are opening makes the picker throw.
+    if (_picking) return;
+    _picking = true;
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: kSnapshotMaxEdge,
+        maxHeight: kSnapshotMaxEdge,
+        imageQuality: 92,
+      );
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text(TryOnStrings.photosBlocked)),
+          );
+      }
+      return;
+    } finally {
+      _picking = false;
+    }
     if (file == null || !mounted) return;
     _disposeCamera();
     setState(() {
@@ -480,6 +504,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     }
     final TryOnAsset? current = asset;
     final TryOnManifest? frames = manifest.value;
+    // Held sideways, a phone has no height for the frames under the picture:
+    // they covered the camera button. They go beside it instead.
+    final Size screen = MediaQuery.sizeOf(context);
+    final bool sideways = screen.width > screen.height && screen.height < 600;
 
     return PopScope(
       canPop: router == null || router.canPop(),
@@ -494,7 +522,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
         ),
         child: Scaffold(
           backgroundColor: AppColors.brandDark,
-          body: Column(
+          body: Flex(
+            direction: sideways ? Axis.horizontal : Axis.vertical,
             children: <Widget>[
               Expanded(
                 child: Stack(
@@ -546,6 +575,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
               ),
               if (current != null && frames != null)
                 _FramePanel(
+                  sideways: sideways,
                   manifest: frames,
                   asset: current,
                   sharing: _sharing,
@@ -557,7 +587,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
                   // one can be on screen. The intro already says the camera
                   // stays on the phone, and the room goes to its buttons.
                   showDisclaimer: _showSizeSlider,
-                  onSelect: (String slug) => setState(() => _slug = slug),
+                  onSelect: (String slug) => setState(() {
+                    _slug = slug;
+                    _overlayFailed.remove(slug);
+                  }),
                   onShare: (Rect? origin) => _share(current, origin),
                 ),
             ],
@@ -597,6 +630,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
         title: TryOnStrings.cameraUnavailableTitle,
         body: TryOnStrings.cameraUnavailableBody,
         primary: (TryOnStrings.pickPhoto, _pickPhoto),
+        secondary: (TryOnStrings.tryCameraAgain, _startCamera),
       ),
       _Phase.camera => _cameraStage(asset),
       _Phase.photo => _photoStage(asset),
@@ -801,6 +835,7 @@ class _GlassIconButton extends StatelessWidget {
       button: true,
       label: tooltip,
       excludeSemantics: true,
+      onTap: onPressed,
       child: PressScale(
         child: GestureDetector(
           onTap: onPressed,
@@ -1264,6 +1299,7 @@ class _Notice extends StatelessWidget {
 /// and price, share, and the two ways on to the product page.
 class _FramePanel extends ConsumerWidget {
   const _FramePanel({
+    required this.sideways,
     required this.manifest,
     required this.asset,
     required this.sharing,
@@ -1273,6 +1309,8 @@ class _FramePanel extends ConsumerWidget {
     required this.onShare,
   });
 
+  /// Beside the picture, on a phone held sideways, instead of under it.
+  final bool sideways;
   final TryOnManifest manifest;
   final TryOnAsset asset;
   final bool sharing;
@@ -1341,138 +1379,148 @@ class _FramePanel extends ConsumerWidget {
       ),
     };
 
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        border: Border(top: BorderSide(color: AppColors.darkBorder)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final Widget content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        FrameCarousel(
+          assets: manifest.assets.values.toList(growable: false),
+          selected: asset.slug,
+          onSelected: onSelect,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Row(
             children: <Widget>[
-              FrameCarousel(
-                assets: manifest.assets.values.toList(growable: false),
-                selected: asset.slug,
-                onSelected: onSelect,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      // A floor, not a fixed height, so a large text size
-                      // grows the row instead of clipping the price.
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: AnimatedSwitcher(
-                            duration: still ? Duration.zero : AppMotion.medium,
-                            layoutBuilder:
-                                (Widget? current, List<Widget> previous) =>
-                                    Stack(
-                                      alignment: Alignment.centerLeft,
-                                      children: <Widget>[...previous, ?current],
-                                    ),
-                            child: details,
+              Expanded(
+                // A floor, not a fixed height, so a large text size
+                // grows the row instead of clipping the price.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedSwitcher(
+                      duration: still ? Duration.zero : AppMotion.medium,
+                      layoutBuilder: (Widget? current, List<Widget> previous) =>
+                          Stack(
+                            alignment: Alignment.centerLeft,
+                            children: <Widget>[...previous, ?current],
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Builder(
-                      builder: (BuildContext ctx) => _GlassIconButton(
-                        tooltip: TryOnStrings.share,
-                        onPressed: () {
-                          if (!canShare || sharing) return;
-                          final RenderBox? box =
-                              ctx.findRenderObject() as RenderBox?;
-                          onShare(
-                            box == null
-                                ? null
-                                : box.localToGlobal(Offset.zero) & box.size,
-                          );
-                        },
-                        child: sharing
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: on,
-                                ),
-                              )
-                            : Opacity(
-                                opacity: canShare ? 1 : 0.4,
-                                child: const Icon(AppIcons.share),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            openRoute(context, Routes.productOf(asset.slug)),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: on,
-                          side: BorderSide(color: on.withValues(alpha: 0.4)),
-                        ),
-                        child: const Text(TryOnStrings.seeDetails),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: product.hasError
-                            ? null
-                            : () => openRoute(
-                                context,
-                                Routes.productOf(asset.slug),
-                              ),
-                        child: const Text(
-                          TryOnStrings.chooseFrame,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!showDisclaimer)
-                const SizedBox(height: AppSpacing.md)
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
-                  child: Text(
-                    TryOnStrings.disclaimer,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.darkMuted,
-                      height: 1.4,
+                      child: details,
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Builder(
+                builder: (BuildContext ctx) => _GlassIconButton(
+                  tooltip: TryOnStrings.share,
+                  onPressed: () {
+                    if (!canShare || sharing) return;
+                    final RenderBox? box = ctx.findRenderObject() as RenderBox?;
+                    onShare(
+                      box == null
+                          ? null
+                          : box.localToGlobal(Offset.zero) & box.size,
+                    );
+                  },
+                  child: sharing
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: on,
+                          ),
+                        )
+                      : Opacity(
+                          opacity: canShare ? 1 : 0.4,
+                          child: const Icon(AppIcons.share),
+                        ),
+                ),
+              ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      openRoute(context, Routes.productOf(asset.slug)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: on,
+                    side: BorderSide(color: on.withValues(alpha: 0.4)),
+                  ),
+                  child: const Text(TryOnStrings.seeDetails),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+              Expanded(
+                child: FilledButton(
+                  onPressed: product.hasError
+                      ? null
+                      : () => openRoute(context, Routes.productOf(asset.slug)),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(TryOnStrings.chooseFrame),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!showDisclaimer)
+          const SizedBox(height: AppSpacing.md)
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Text(
+              TryOnStrings.disclaimer,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.darkMuted,
+                height: 1.4,
+              ),
+            ),
+          ),
+      ],
+    );
+
+    const Radius corner = Radius.circular(AppRadius.xl);
+    const BorderSide edge = BorderSide(color: AppColors.darkBorder);
+    final Widget panel = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: sideways
+            ? const BorderRadius.horizontal(left: corner)
+            : const BorderRadius.vertical(top: corner),
+        border: sideways ? const Border(left: edge) : const Border(top: edge),
       ),
+      child: SafeArea(
+        top: sideways,
+        left: !sideways,
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md),
+          child: sideways
+              ? Center(child: SingleChildScrollView(child: content))
+              : content,
+        ),
+      ),
+    );
+    if (!sideways) return panel;
+    final double width = MediaQuery.sizeOf(context).width;
+    return SizedBox(
+      width: math.min(360, width * 0.45) + MediaQuery.paddingOf(context).right,
+      height: double.infinity,
+      child: panel,
     );
   }
 }

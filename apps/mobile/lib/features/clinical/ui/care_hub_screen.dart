@@ -417,7 +417,7 @@ class _ServiceCard extends StatelessWidget {
             side: BorderSide(color: theme.dividerColor),
           ),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: ButtonInk(
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -515,7 +515,7 @@ class _RecordsGroup extends StatelessWidget {
                 ),
               PressScale(
                 scale: 0.985,
-                child: InkWell(
+                child: ButtonInk(
                   onTap: rows[i].onTap,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(

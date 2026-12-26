@@ -14,6 +14,7 @@ import 'widgets/async_view.dart';
 import 'widgets/cancellation_panel.dart';
 import 'widgets/order_chrome.dart';
 import 'widgets/tracking_timeline.dart';
+import '../../../core/reloading.dart';
 
 /// Order tracking — `Routes.orderTracking` (`/orders/:id/tracking`).
 ///
@@ -28,16 +29,12 @@ class OrderTrackingScreen extends ConsumerWidget {
 
   final String orderId;
 
-  Future<void> _refresh(WidgetRef ref) async {
+  Future<void> _refresh(BuildContext context, WidgetRef ref) {
     ref.invalidate(cancellationStatusProvider(orderId));
-    ref.invalidate(orderTrackingProvider(orderId));
-    try {
-      await ref.read(orderTrackingProvider(orderId).future);
-    } catch (_) {
-      // Swallowed on purpose: the failure is already in the provider's
-      // AsyncValue and rendered there. Rethrowing here would only leave
-      // RefreshIndicator with an unhandled error.
-    }
+    return pullToRefresh(
+      context,
+      () => ref.refresh(orderTrackingProvider(orderId).future),
+    );
   }
 
   @override
@@ -55,7 +52,7 @@ class OrderTrackingScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _refresh(ref),
+          onRefresh: () => _refresh(context, ref),
           child: AsyncView<OrderTracking>(
             value: async,
             loading: const _TrackingSkeleton(),

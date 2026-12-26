@@ -179,6 +179,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     const SizedBox(height: AppSpacing.md),
                     if (_error != null) FormErrorBanner(message: _error!),
                     TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       controller: _name,
                       enabled: !_sending,
                       textCapitalization: TextCapitalization.words,
@@ -192,6 +194,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       controller: _email,
                       enabled: !_sending,
                       keyboardType: TextInputType.emailAddress,
@@ -203,6 +207,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       controller: _phone,
                       enabled: !_sending,
                       keyboardType: TextInputType.phone,
@@ -214,9 +220,12 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                         labelText: 'Phone (optional)',
                         prefixIcon: Icon(AppIcons.phone),
                       ),
+                      validator: Validators.optionalPhone,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       controller: _subject,
                       enabled: !_sending,
                       maxLength: 200,
@@ -227,6 +236,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       controller: _message,
                       enabled: !_sending,
                       minLines: 4,
@@ -333,7 +344,7 @@ class _QuickCard extends StatelessWidget {
           side: BorderSide(color: theme.dividerColor),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(
