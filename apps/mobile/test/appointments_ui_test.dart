@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:optex_mobile/core/network/api_exception.dart';
 import 'package:optex_mobile/features/clinical/data/contact_profile_repository.dart';
 import 'package:optex_mobile/features/clinical/domain/appointment.dart';
 import 'package:optex_mobile/features/clinical/domain/booking_options.dart';
@@ -42,19 +45,22 @@ void main() {
     WidgetTester tester,
     Widget home, {
     List<Appointment> appointments = const <Appointment>[],
+    Future<List<ConsultationTypeOption>> Function()? types,
   }) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
+        retry: (int _, Object _) => null,
         overrides: [
           appointmentsProvider.overrideWithValue(AsyncData(appointments)),
           clinicBranchesProvider.overrideWithValue(
             const AsyncData(<ClinicBranch>[westlands, nyali]),
           ),
-          consultationTypesProvider.overrideWithValue(
-            const AsyncData(<ConsultationTypeOption>[]),
+          consultationTypesProvider.overrideWith(
+            (Ref ref) async =>
+                await types?.call() ?? const <ConsultationTypeOption>[],
           ),
           contactProfileProvider.overrideWithValue(
             const AsyncData(
@@ -132,7 +138,82 @@ void main() {
     });
   });
 
+  // The empty page's picture never stops moving, so no `pumpAndSettle`.
+  Future<void> settleOn(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('while the list is asked again, an old answer is not passed off '
+      'as the new one', (WidgetTester tester) async {
+    Completer<List<Appointment>> answer = Completer<List<Appointment>>()
+      ..complete(const <Appointment>[]);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (int _, Object _) => null,
+        overrides: [
+          appointmentsProvider.overrideWith((Ref ref) => answer.future),
+          clinicBranchesProvider.overrideWithValue(
+            const AsyncData(<ClinicBranch>[westlands]),
+          ),
+        ],
+        child: const MaterialApp(home: AppointmentsScreen()),
+      ),
+    );
+    await settleOn(tester);
+    expect(find.text('No appointments yet'), findsOneWidget);
+
+    final ProviderContainer container = ProviderScope.containerOf(
+      tester.element(find.byType(AppointmentsScreen)),
+    );
+    final Appointment booked = appointment(
+      id: 'a1',
+      at: DateTime.now().toUtc().add(const Duration(days: 5)),
+    );
+    answer = Completer<List<Appointment>>();
+    container.invalidate(appointmentsProvider);
+    await settleOn(tester);
+    expect(find.text('No appointments yet'), findsNothing);
+    answer.complete(<Appointment>[booked]);
+    await settleOn(tester);
+    expect(find.text('Coming up'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    answer = Completer<List<Appointment>>();
+    container.invalidate(appointmentsProvider);
+    await settleOn(tester);
+    expect(find.text('Coming up'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    answer.complete(<Appointment>[booked]);
+    await settleOn(tester);
+  });
+
   group('AppointmentBookingScreen', () {
+    testWidgets('kinds of visit that did not load are said to be missing, and '
+        'the booking can go on', (WidgetTester tester) async {
+      bool up = false;
+      await pump(
+        tester,
+        const AppointmentBookingScreen(initialBranchId: 'b-nyali'),
+        types: () async => up
+            ? const <ConsultationTypeOption>[]
+            : throw const ApiException(message: 'down', statusCode: 503),
+      );
+      final Finder next = find.widgetWithText(FilledButton, 'Continue');
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      final Finder notice = find.textContaining('did not load');
+      expect(notice, findsOneWidget);
+      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+
+      up = true;
+      final Finder again = find.widgetWithText(TextButton, 'Try again');
+      await tester.ensureVisible(again);
+      await tester.tap(again);
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+
     testWidgets('a preselected branch walks through day, grouped times and '
         'details without overflow', (WidgetTester tester) async {
       await pump(

@@ -5,32 +5,22 @@ import '../data/health_consent_repository.dart';
 import '../domain/booking_options.dart';
 import 'clinical_providers.dart';
 
-/// Active consultation types. A failure (an API deployed before the R5
-/// follow-ups, or offline) yields an empty list, so the wizard simply hides
-/// the picker and books with the server's default type.
+/// Active consultation types. A failure does not stop a booking (the server
+/// has a default type), but the wizard says so and offers to try again:
+/// otherwise the kinds of visit and their fees are simply missing.
 final FutureProvider<List<ConsultationTypeOption>> consultationTypesProvider =
-    FutureProvider<List<ConsultationTypeOption>>((Ref ref) async {
-      try {
-        return await ref
-            .watch(appointmentsRepositoryProvider)
-            .consultationTypes();
-      } catch (_) {
-        return const <ConsultationTypeOption>[];
-      }
-    });
+    FutureProvider<List<ConsultationTypeOption>>(
+      (Ref ref) =>
+          ref.watch(appointmentsRepositoryProvider).consultationTypes(),
+    );
 
 /// Optometrists at a branch, for the optional "who would you like to see"
-/// picker. Empty on failure for the same reason as [consultationTypesProvider].
+/// picker. A failure is handled like [consultationTypesProvider]'s.
 final branchOptometristsProvider = FutureProvider.autoDispose
-    .family<List<OptometristOption>, String>((Ref ref, String branchId) async {
-      try {
-        return await ref
-            .watch(appointmentsRepositoryProvider)
-            .optometrists(branchId);
-      } catch (_) {
-        return const <OptometristOption>[];
-      }
-    });
+    .family<List<OptometristOption>, String>(
+      (Ref ref, String branchId) =>
+          ref.watch(appointmentsRepositoryProvider).optometrists(branchId),
+    );
 
 final Provider<HealthConsentRepository> healthConsentRepositoryProvider =
     Provider<HealthConsentRepository>(

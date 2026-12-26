@@ -12,6 +12,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../domain/address.dart';
 import '../state/account_providers.dart';
 import 'widgets/address_form_sheet.dart';
+import '../../../core/reloading.dart';
 
 /// Saved delivery addresses: list, add, edit, delete, set default.
 ///
@@ -49,7 +50,10 @@ class AddressesScreen extends ConsumerWidget {
         ...items.where((Address a) => !a.isDefault),
       ];
       body = RefreshIndicator(
-        onRefresh: () => ref.read(addressesProvider.notifier).refresh(),
+        onRefresh: () => pullToRefresh(
+          context,
+          ref.read(addressesProvider.notifier).refresh,
+        ),
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -324,7 +328,9 @@ class _AddressCardState extends ConsumerState<_AddressCard> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Text(address.name, style: theme.textTheme.bodyMedium),
+                // Without a label the name is already the heading.
+                if (address.title != address.name)
+                  Text(address.name, style: theme.textTheme.bodyMedium),
                 Text(address.formatted, style: muted),
                 const SizedBox(height: 2),
                 Row(
@@ -378,7 +384,7 @@ class _SheetAction extends StatelessWidget {
     final Color color = danger
         ? theme.colorScheme.error
         : theme.colorScheme.onSurface;
-    return InkWell(
+    return ButtonInk(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: ConstrainedBox(

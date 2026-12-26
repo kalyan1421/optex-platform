@@ -108,6 +108,7 @@ class _BarButton extends StatelessWidget {
       button: true,
       label: semanticsLabel ?? label,
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: Row(
@@ -190,7 +191,7 @@ class ChoiceRow extends StatelessWidget {
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: selected,
-      child: InkWell(
+      child: ButtonInk(
         borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: onTap,
         child: Padding(

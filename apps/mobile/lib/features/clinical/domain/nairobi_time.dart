@@ -150,7 +150,8 @@ String formatAppointmentStamp(DateTime instant) {
 /// Used to make "you cannot reschedule this" concrete: a customer looking at a
 /// greyed-out button deserves to be told the visit was yesterday.
 String formatRelative(DateTime instant, {DateTime? from}) {
-  final Duration delta = instant.difference(from ?? DateTime.now().toUtc());
+  final DateTime now = from ?? DateTime.now().toUtc();
+  final Duration delta = instant.difference(now);
   final bool past = delta.isNegative;
   final Duration size = delta.abs();
 
@@ -161,12 +162,22 @@ String formatRelative(DateTime instant, {DateTime? from}) {
     amount = _plural(size.inMinutes, 'minute');
   } else if (size.inHours < 24) {
     amount = _plural(size.inHours, 'hour');
-  } else if (size.inDays < 31) {
-    amount = _plural(size.inDays, 'day');
   } else {
-    amount = _plural(size.inDays ~/ 30, 'month');
+    // Whole days are counted on the calendar, as people do: from Friday
+    // evening, Monday morning is 3 days away, not 2 times 24 hours.
+    final int days = _dayNumber(instant)
+        .difference(_dayNumber(now))
+        .inDays
+        .abs();
+    amount = days < 31 ? _plural(days, 'day') : _plural(days ~/ 30, 'month');
   }
   return past ? '$amount ago' : 'in $amount';
+}
+
+/// Midnight UTC of the Nairobi day [instant] falls on, to count days with.
+DateTime _dayNumber(DateTime instant) {
+  final DateTime local = nairobiWallClock(instant);
+  return DateTime.utc(local.year, local.month, local.day);
 }
 
 String _plural(int count, String unit) =>

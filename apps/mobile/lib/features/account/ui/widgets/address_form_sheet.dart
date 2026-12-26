@@ -14,8 +14,10 @@ import 'validators.dart';
 /// A sheet rather than a route: `Routes` has no constant for an address form
 /// and inventing a path literal would break the single-source-of-truth rule
 /// that keeps deep links honest. [onSave] makes the API call; the sheet stays
-/// open while it runs and when it fails, so nothing typed is lost. Returns
-/// true once saved.
+/// open while it runs and when it fails, so nothing typed is lost. For the same
+/// reason only its close button and Back shut it: it used to follow a finger
+/// scrolling back up the form, and take the address with it. Returns true once
+/// saved.
 Future<bool> showAddressFormSheet(
   BuildContext context, {
   required Future<void> Function(AddressInput input) onSave,
@@ -27,6 +29,8 @@ Future<bool> showAddressFormSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
+    enableDrag: false,
+    isDismissible: false,
     builder: (BuildContext ctx) => _AddressFormSheet(
       onSave: onSave,
       existing: existing,
@@ -156,206 +160,204 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: DraggableScrollableSheet(
-        initialChildSize: 0.92,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (BuildContext ctx, ScrollController controller) {
-          return Column(
-            children: <Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                height: 4,
-                width: 40,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      child: FractionallySizedBox(
+        heightFactor: 0.92,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+                0,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  0,
-                ),
-                child: Row(
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      editing ? 'Edit address' : 'Add an address',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(AppIcons.close),
+                    tooltip: 'Cancel',
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: FormListView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        editing ? 'Edit address' : 'Add an address',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _label,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Label (optional)',
+                        hintText: 'Home, Office…',
+                        prefixIcon: Icon(AppIcons.tag),
+                      ),
+                      validator: (String? v) =>
+                          Validators.optionalMaxLength(v, 'Label', 60),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Recipient name',
+                        prefixIcon: Icon(AppIcons.user),
+                      ),
+                      validator: Validators.required(
+                        'a recipient name',
+                        max: 120,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Contact phone',
+                        hintText: '+254712345678',
+                        prefixIcon: Icon(AppIcons.phone),
+                      ),
+                      validator: Validators.addressPhone,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _address,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      maxLines: 2,
+                      minLines: 1,
+                      decoration: const InputDecoration(
+                        labelText: 'Street, building, estate',
+                        hintText: 'Moi Avenue, Bruce House, 4th Floor',
+                        hintMaxLines: 1,
+                        prefixIcon: Icon(PhosphorIconsLight.house),
+                      ),
+                      validator: Validators.required(
+                        'a street address',
+                        min: 3,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _city,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'City / town',
+                        prefixIcon: Icon(PhosphorIconsLight.buildings),
+                      ),
+                      validator: Validators.required(
+                        'a city or town',
+                        max: 120,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      initialValue: _county,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'County',
+                        prefixIcon: Icon(AppIcons.map),
+                      ),
+                      items: <DropdownMenuItem<String>>[
+                        for (final String county in kenyaCounties)
+                          DropdownMenuItem<String>(
+                            value: county,
+                            child: Text(
+                              county,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (String? value) =>
+                          setState(() => _county = value),
+                      validator: (String? value) =>
+                          (value == null || value.isEmpty)
+                          ? 'Choose a county'
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      controller: _postal,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(
+                        labelText: 'Postal code (optional)',
+                        hintText: '00100',
+                        prefixIcon: Icon(PhosphorIconsLight.mailbox),
+                      ),
+                      validator: (String? v) =>
+                          Validators.optionalMaxLength(v, 'Postal code', 20),
+                      onFieldSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SwitchListTile.adaptive(
+                      value: _isDefault,
+                      onChanged: widget.lockDefault
+                          ? null
+                          : (bool value) => setState(() => _isDefault = value),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Use as my default address'),
+                      subtitle: Text(
+                        widget.forceDefault
+                            ? 'Your first address is always the default.'
+                            : widget.lockDefault
+                            ? 'This is your default. To change it, make '
+                                  'another address the default.'
+                            : 'Pre-filled at checkout.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
                         ),
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(AppIcons.close),
-                      tooltip: 'Cancel',
+                    const SizedBox(height: AppSpacing.lg),
+                    if (_error != null) FormErrorBanner(message: _error!),
+                    BusyButton(
+                      key: _saveKey,
+                      label: editing ? 'Save changes' : 'Save address',
+                      busyLabel: 'Saving…',
+                      busy: _saving,
+                      onPressed: _submit,
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: FormListView(
-                    controller: controller,
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    children: <Widget>[
-                      TextFormField(
-                        controller: _label,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Label (optional)',
-                          hintText: 'Home, Office…',
-                          prefixIcon: Icon(AppIcons.tag),
-                        ),
-                        validator: (String? v) =>
-                            Validators.optionalMaxLength(v, 'Label', 60),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _name,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Recipient name',
-                          prefixIcon: Icon(AppIcons.user),
-                        ),
-                        validator: Validators.required(
-                          'a recipient name',
-                          max: 120,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _phone,
-                        keyboardType: TextInputType.phone,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Contact phone',
-                          hintText: '+254712345678',
-                          prefixIcon: Icon(AppIcons.phone),
-                        ),
-                        validator: Validators.addressPhone,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _address,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.next,
-                        maxLines: 2,
-                        minLines: 1,
-                        decoration: const InputDecoration(
-                          labelText: 'Street, building, estate',
-                          hintText: 'Moi Avenue, Bruce House, 4th Floor',
-                          hintMaxLines: 1,
-                          prefixIcon: Icon(PhosphorIconsLight.house),
-                        ),
-                        validator: Validators.required(
-                          'a street address',
-                          min: 3,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _city,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'City / town',
-                          prefixIcon: Icon(PhosphorIconsLight.buildings),
-                        ),
-                        validator: Validators.required(
-                          'a city or town',
-                          max: 120,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      DropdownButtonFormField<String>(
-                        initialValue: _county,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'County',
-                          prefixIcon: Icon(AppIcons.map),
-                        ),
-                        items: <DropdownMenuItem<String>>[
-                          for (final String county in kenyaCounties)
-                            DropdownMenuItem<String>(
-                              value: county,
-                              child: Text(
-                                county,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (String? value) =>
-                            setState(() => _county = value),
-                        validator: (String? value) =>
-                            (value == null || value.isEmpty)
-                            ? 'Choose a county'
-                            : null,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _postal,
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'Postal code (optional)',
-                          hintText: '00100',
-                          prefixIcon: Icon(PhosphorIconsLight.mailbox),
-                        ),
-                        validator: (String? v) =>
-                            Validators.optionalMaxLength(v, 'Postal code', 20),
-                        onFieldSubmitted: (_) => _submit(),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      SwitchListTile.adaptive(
-                        value: _isDefault,
-                        onChanged: widget.lockDefault
-                            ? null
-                            : (bool value) =>
-                                  setState(() => _isDefault = value),
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Use as my default address'),
-                        subtitle: Text(
-                          widget.forceDefault
-                              ? 'Your first address is always the default.'
-                              : widget.lockDefault
-                              ? 'This is your default. To change it, make '
-                                    'another address the default.'
-                              : 'Pre-filled at checkout.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.outline,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      if (_error != null) FormErrorBanner(message: _error!),
-                      BusyButton(
-                        key: _saveKey,
-                        label: editing ? 'Save changes' : 'Save address',
-                        busyLabel: 'Saving…',
-                        busy: _saving,
-                        onPressed: _submit,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }

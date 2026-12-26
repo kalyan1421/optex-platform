@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers.dart' show slowServerProvider;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../ui_kit/phosphor.dart';
@@ -22,52 +24,70 @@ class OfflineBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool offline = ref.watch(isOfflineProvider);
+    if (!offline && ref.watch(slowServerProvider)) {
+      return const _Strip(
+        color: AppColors.brandBlue,
+        icon: PhosphorIconsLight.hourglass,
+        text: 'This is taking longer than usual. Still trying…',
+      );
+    }
 
     // No entry animation: the host removes the child's top inset in the same
     // frame the banner appears, and animating one but not the other makes the
     // whole app judder.
-    return offline ? const _OfflineStrip() : const SizedBox.shrink();
+    return offline
+        ? const _Strip(
+            color: AppColors.warning,
+            icon: PhosphorIconsLight.wifiSlash,
+            text: "You're offline — showing saved information.",
+          )
+        : const SizedBox.shrink();
   }
 }
 
-class _OfflineStrip extends StatelessWidget {
-  const _OfflineStrip();
+class _Strip extends StatelessWidget {
+  const _Strip({required this.color, required this.icon, required this.text});
+
+  final Color color;
+  final IconData icon;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
     return Semantics(
+      container: true,
       liveRegion: true,
       // Material, because this is mounted by `MaterialApp.builder` — above any
-      // Scaffold — and Text needs one to resolve its style.
-      child: Material(
-        color: AppColors.warning,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: <Widget>[
-                const Icon(
-                  PhosphorIconsLight.wifiSlash,
-                  size: 16,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    "You're offline — showing saved information.",
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
+      // Scaffold — and Text needs one to resolve its style. The strip runs
+      // under the status bar, so the clock and battery turn white with it.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: statusBarIcons(Brightness.light),
+        child: Material(
+          color: color,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(icon, size: 16, color: Colors.white),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -75,6 +95,16 @@ class _OfflineStrip extends StatelessWidget {
     );
   }
 }
+
+/// White ([Brightness.light]) or dark status bar icons, and nothing else: the
+/// ready-made [SystemUiOverlayStyle.light] also paints Android's bottom bar
+/// black.
+SystemUiOverlayStyle statusBarIcons(Brightness icons) => SystemUiOverlayStyle(
+  statusBarIconBrightness: icons,
+  statusBarBrightness: icons == Brightness.light
+      ? Brightness.dark
+      : Brightness.light,
+);
 
 /// A one-line explanation for a control that needs the network.
 ///
@@ -105,6 +135,45 @@ class OfflineActionNotice extends StatelessWidget {
             message,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.outline,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Says plainly that these rows are a saved copy. P0-12 allows serving a cache
+/// offline; it does not allow passing it off as live.
+class SavedCopyNotice extends StatelessWidget {
+  const SavedCopyNotice({super.key, this.age});
+
+  final Duration? age;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final String suffix = switch (age) {
+      null => '',
+      final Duration d when d.inMinutes < 1 => ' (just now)',
+      final Duration d when d.inHours < 1 => ' (${d.inMinutes}m old)',
+      final Duration d when d.inHours < 24 => ' (${d.inHours}h old)',
+      final Duration d => ' (${d.inDays}d old)',
+    };
+
+    return Row(
+      children: <Widget>[
+        Icon(
+          PhosphorIconsLight.cloudSlash,
+          size: 16,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            'Saved copy$suffix. Pull down to refresh.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),

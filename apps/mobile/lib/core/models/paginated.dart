@@ -9,6 +9,7 @@ class Paginated<T> {
     required this.total,
     required this.page,
     required this.pageSize,
+    this.savedAt,
   });
 
   final List<T> items;
@@ -16,12 +17,17 @@ class Paginated<T> {
   final int page;
   final int pageSize;
 
+  /// When this is the phone's saved copy, because the server could not be
+  /// reached: when it was saved. Null for a fresh answer.
+  final DateTime? savedAt;
+
   bool get hasMore => page * pageSize < total;
 
   factory Paginated.fromJson(
     Map<String, dynamic> json,
-    T Function(Map<String, dynamic>) itemFromJson,
-  ) {
+    T Function(Map<String, dynamic>) itemFromJson, {
+    DateTime? savedAt,
+  }) {
     final dynamic rawItems =
         json['items'] ?? json['data'] ?? json['results'] ?? const [];
     final List<T> items = (rawItems as List<dynamic>)
@@ -37,6 +43,7 @@ class Paginated<T> {
           (json['pageSize'] as num?)?.toInt() ??
           (json['limit'] as num?)?.toInt() ??
           items.length,
+      savedAt: savedAt,
     );
   }
 

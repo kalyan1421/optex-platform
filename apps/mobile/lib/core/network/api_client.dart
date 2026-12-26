@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, visibleForTesting;
+    show
+        TargetPlatform,
+        ValueListenable,
+        ValueNotifier,
+        defaultTargetPlatform,
+        visibleForTesting;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../env/app_env.dart';
@@ -57,6 +64,43 @@ class ApiClient {
 
   Dio get raw => _dio;
 
+  /// How long an answer may take before the customer is told that it is slow.
+  static const Duration slowAfter = Duration(seconds: 8);
+
+  /// True while an answer is overdue. Every page would otherwise show nothing
+  /// but its grey loading boxes for up to a minute: the server sleeps when idle
+  /// and needs most of that to wake.
+  ValueListenable<bool> get slow => _slow;
+  final ValueNotifier<bool> _slow = ValueNotifier<bool>(false);
+  int _overdue = 0;
+
+  /// Runs [request], and says when its answer is overdue.
+  Future<T> _watched<T>(Future<T> Function() request) async {
+    bool counted = false;
+    void count() {
+      counted = true;
+      _overdue++;
+      _slow.value = true;
+    }
+
+    // Already slow: this one is the next try, or waits for the same server.
+    final Timer? timer = _slow.value ? null : Timer(slowAfter, count);
+    if (timer == null) count();
+    try {
+      return await request();
+    } finally {
+      timer?.cancel();
+      if (counted) {
+        _overdue--;
+        // A beat later, so the strip does not blink between a failed try and
+        // the automatic second one ([loadRetry] waits 0.6 seconds).
+        Timer(const Duration(seconds: 1), () {
+          if (_overdue == 0) _slow.value = false;
+        });
+      }
+    }
+  }
+
   /// Sends all traffic, with and without a session, to [adapter]. For tests.
   @visibleForTesting
   set httpClientAdapter(HttpClientAdapter adapter) {
@@ -106,6 +150,7 @@ class ApiClient {
 
   Future<T> post<T>(String path, {Object? body, bool auth = true}) => _send<T>(
     () => _client(auth).post<T>(path, data: body, options: _opts(auth)),
+    watched: !_unseen.contains(path),
   );
 
   Future<T> patch<T>(String path, {Object? body, bool auth = true}) => _send<T>(
@@ -128,6 +173,8 @@ class ApiClient {
       onSendProgress: onProgress,
       options: _opts(true),
     ),
+    // It shows its own progress, and a big photo is not a slow server.
+    watched: false,
   );
 
   Options _opts(bool auth) =>
@@ -145,9 +192,19 @@ class ApiClient {
     return out.isEmpty ? null : out;
   }
 
-  Future<T> _send<T>(Future<Response<T>> Function() request) async {
+  /// Calls that nobody waits for on screen.
+  static const Set<String> _unseen = <String>{
+    '/auth/logout',
+    '/devices',
+    '/devices/deregister',
+  };
+
+  Future<T> _send<T>(
+    Future<Response<T>> Function() request, {
+    bool watched = true,
+  }) async {
     try {
-      final Response<T> res = await request();
+      final Response<T> res = await (watched ? _watched(request) : request());
       return res.data as T;
     } catch (error, stack) {
       // Includes an answer that is not the JSON we expect, such as a hosting

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers.dart';
 import '../data/wishlist_repository.dart';
 import '../domain/wishlist_item.dart';
+import '../../../core/reloading.dart';
 
 final Provider<WishlistRepository> wishlistRepositoryProvider =
     Provider<WishlistRepository>(
@@ -14,7 +15,8 @@ final Provider<WishlistRepository> wishlistRepositoryProvider =
 /// Rebuilds when the sign-in state changes, so a customer who signs out and
 /// another who signs in on the same handset never see each other's list. While
 /// signed out it is simply empty — the endpoint requires a session.
-class WishlistController extends AsyncNotifier<List<WishlistItem>> {
+class WishlistController extends AsyncNotifier<List<WishlistItem>>
+    with KeepsContent<List<WishlistItem>> {
   WishlistRepository get _repo => ref.read(wishlistRepositoryProvider);
 
   @override
@@ -27,13 +29,7 @@ class WishlistController extends AsyncNotifier<List<WishlistItem>> {
     return _repo.list();
   }
 
-  Future<void> refresh() async {
-    // A list already on screen stays there meanwhile.
-    if (state.ownValue == null) {
-      state = const AsyncValue<List<WishlistItem>>.loading();
-    }
-    state = await AsyncValue.guard(_repo.list);
-  }
+  Future<Object?> refresh() => reload(_repo.list);
 
   /// Removes optimistically and restores the previous list if the call fails.
   ///

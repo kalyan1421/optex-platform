@@ -41,6 +41,20 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
   @override
   void initState() {
     super.initState();
+    _applyPreset();
+  }
+
+  /// A link followed while a category is already open.
+  @override
+  void didUpdateWidget(CategoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.slug != oldWidget.slug ||
+        widget.preset?.link != oldWidget.preset?.link) {
+      _applyPreset();
+    }
+  }
+
+  void _applyPreset() {
     final ListPreset? preset = widget.preset;
     if (preset == null) return;
     Future<void>.microtask(() {
@@ -68,7 +82,8 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: fallbackBack(context, Routes.shop),
-        title: FitTitle(category.value?.name ?? widget.slug),
+        // Never the slug: `blue-light-glasses` is an address, not a name.
+        title: FitTitle(category.value?.name ?? CatalogStrings.shopTitle),
         actions: const <Widget>[
           CompareTrayButton(),
           HeaderActions(showSearch: true),
@@ -78,7 +93,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
           ? AnimatedEmptyState(
               art: EmptyArt.frames,
               title: CatalogStrings.categoryNotFound,
-              message: widget.slug,
+              message: CatalogStrings.categoryNotFoundBody,
               action: FilledButton(
                 onPressed: () => context.go(Routes.shop),
                 child: const Text(CatalogStrings.backToShop),

@@ -1,15 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import '../../../core/providers.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/routes.dart';
 import '../domain/version_gate.dart';
+import '../../catalog/state/recent_searches.dart';
 import '../../clinical/state/prescription_outbox.dart';
 import '../state/connectivity_providers.dart';
 import '../state/engagement_providers.dart';
@@ -67,6 +68,8 @@ class _EngagementHostState extends ConsumerState<EngagementHost> {
     ref.read(sessionCleanupProvider).register(() async {
       await ref.read(pushControllerProvider.notifier).disable();
       await ref.read(offlineCacheProvider).clear();
+      // What one customer searched for is not the next one's business.
+      ref.read(recentSearchesProvider.notifier).clear();
     });
 
     // After the first frame: the router is mounted by then, so a cold-start
@@ -157,7 +160,8 @@ class _EngagementHostState extends ConsumerState<EngagementHost> {
   @override
   Widget build(BuildContext context) {
     final VersionGateDecision? gate = ref.watch(versionGateProvider);
-    final bool offline = ref.watch(isOfflineProvider);
+    final bool strip =
+        ref.watch(isOfflineProvider) || ref.watch(slowServerProvider);
 
     // A hard block replaces the app outright. Nothing underneath should be
     // reachable, including by gesture.
@@ -168,35 +172,50 @@ class _EngagementHostState extends ConsumerState<EngagementHost> {
     // The banner takes layout space rather than floating over the app bar, so
     // it can never hide a title or a back button. The child's top inset is
     // removed while it is showing, because the banner has already drawn it.
-    final Widget content = offline
-        ? MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: widget.child,
-          )
-        : widget.child;
+    // Wrapped in it either way: adding the wrapper with the banner built the
+    // whole app again, and the opening logo played over the open page.
+    final Widget content = MediaQuery.removePadding(
+      context: context,
+      removeTop: strip,
+      child: widget.child,
+    );
 
-    return Column(
-      // Stretch, so the banner spans the width rather than shrinking to its
-      // text.
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        const OfflineBanner(),
-        Expanded(
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(child: content),
-              if (gate?.nudges ?? false)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _SoftPrompt(decision: gate!),
-                ),
-            ],
+    // For the pages with no app bar to say it (Home): without this the icons
+    // would stay white after the strip has gone.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusBarIcons(
+        Theme.of(context).brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: Column(
+        // Stretch, so the banner spans the width rather than shrinking to its
+        // text.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const OfflineBanner(),
+          // Its own group for screen readers: a page hides what was drawn before
+          // it in the same group, so the banner was never read out.
+          Expanded(
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(child: content),
+                  if (gate?.nudges ?? false)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _SoftPrompt(decision: gate!),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

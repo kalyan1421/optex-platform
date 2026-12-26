@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_messenger.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../domain/version_gate.dart';
 
@@ -15,11 +16,21 @@ import '../../domain/version_gate.dart';
 /// without a release.
 Future<void> openStore(String? storeUrl) async {
   final Uri? uri = storeUrl == null ? null : Uri.tryParse(storeUrl);
-  if (uri == null || !uri.hasScheme) return;
+  bool opened = false;
   try {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    opened =
+        uri != null &&
+        uri.hasScheme &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (error) {
     developer.log('Could not open $uri: $error', name: 'optex.engagement');
+  }
+  if (!opened) {
+    showAppMessage(
+      'We could not open the app store. Open it yourself and search for '
+      'OPTEX.',
+      isError: true,
+    );
   }
 }
 

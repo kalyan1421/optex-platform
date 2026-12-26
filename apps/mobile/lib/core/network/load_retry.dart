@@ -11,5 +11,7 @@ import 'api_exception.dart';
 Duration? loadRetry(int retryCount, Object error) {
   if (retryCount >= 1) return null;
   if (error is! ApiException || !error.isRetryable) return null;
+  // "Too many requests" asks us to wait a minute, not to ask again at once.
+  if (error.statusCode == 429) return null;
   return const Duration(milliseconds: 600);
 }

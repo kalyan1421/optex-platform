@@ -128,6 +128,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('scrolling back up the form does not throw it away', (
+    WidgetTester tester,
+  ) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _app(_Repo(<Map<String, dynamic>>[_row('a1', isDefault: true)])),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addresses-add')));
+    await tester.pumpAndSettle();
+
+    final Finder name = find.widgetWithText(TextFormField, 'Recipient name');
+    await tester.enterText(name, 'Asha Test');
+    await tester.fling(name, const Offset(0, 500), 2000);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(
+      tester.getCenter(find.text('Add an address')),
+      const Offset(0, 500),
+    );
+    await tester.pumpAndSettle();
+    // The strip of the page still showing above the sheet.
+    await tester.tapAt(const Offset(180, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Asha Test'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asha Test'), findsNothing);
+  });
+
   testWidgets('an address that is refused stays in the form with the reason', (
     WidgetTester tester,
   ) async {

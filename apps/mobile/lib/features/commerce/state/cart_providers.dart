@@ -6,6 +6,7 @@ import '../data/cart_repository.dart';
 import '../domain/cart.dart';
 import '../domain/customer_error_copy.dart';
 import '../domain/line_option.dart';
+import '../../../core/reloading.dart';
 
 final Provider<CartRepository> cartRepositoryProvider =
     Provider<CartRepository>(
@@ -33,7 +34,7 @@ class CartActionResult {
 /// The state is always whatever the server last returned. No method computes a
 /// quantity, a line total or a cart total locally — each one sends the change
 /// and adopts the recomputed cart that comes back (AGENTS.md §6).
-class CartController extends AsyncNotifier<Cart> {
+class CartController extends AsyncNotifier<Cart> with KeepsContent<Cart> {
   @override
   Future<Cart> build() async {
     // The cart belongs to whoever is signed in. Rebuild on sign-in, sign-out,
@@ -53,12 +54,9 @@ class CartController extends AsyncNotifier<Cart> {
 
   /// Reloads from the server.
   ///
-  /// The current cart stays on screen while the request is in flight —
-  /// `AsyncValue.guard` only swaps the state once there is a new one — so the
-  /// totals never flash empty and then repopulate.
-  Future<void> refresh() async {
-    state = await AsyncValue.guard<Cart>(_repo.fetch);
-  }
+  /// The current cart stays on screen while the request is in flight, and when
+  /// it fails, so the totals never flash empty and then repopulate.
+  Future<Object?> refresh() => reload(_repo.fetch);
 
   /// Adds a product to the cart.
   ///
@@ -117,6 +115,16 @@ class CartController extends AsyncNotifier<Cart> {
       return const CartActionResult.ok();
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
+      // Gone already: ordered, or removed on another phone. The server's own
+      // words are 'Cart item "<id>" not found'.
+      if (lineId != null &&
+          e.isNotFound &&
+          customerCopyForCode(e.code) == null) {
+        await refresh();
+        return const CartActionResult.failed(
+          'That item is no longer in your bag.',
+        );
+      }
       // The previous cart stays on screen. Every mutation endpoint either
       // applies fully or throws before touching anything, so what is rendered
       // is still what the server holds — the total "reverts" by never having

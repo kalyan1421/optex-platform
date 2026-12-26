@@ -53,6 +53,7 @@ class MeProfile {
 
 extension on String {
   /// First character, or an empty string — `String[0]` on an empty string
-  /// throws, and a nameless social signup really can get here.
-  String get firstChar => isEmpty ? '' : substring(0, 1);
+  /// throws, and a nameless social signup really can get here. Whole
+  /// characters, or a name that starts with an emoji is cut in half.
+  String get firstChar => isEmpty ? '' : String.fromCharCode(runes.first);
 }

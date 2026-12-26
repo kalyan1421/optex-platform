@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
@@ -29,6 +30,14 @@ final Provider<SessionManager> sessionManagerProvider =
 final Provider<ApiClient> apiClientProvider = Provider<ApiClient>(
   (Ref ref) => ApiClient(tokens: ref.watch(sessionManagerProvider)),
 );
+
+/// True while the server is slow to answer (see [ApiClient.slow]).
+final Provider<bool> slowServerProvider = Provider<bool>((Ref ref) {
+  final ValueListenable<bool> slow = ref.watch(apiClientProvider).slow;
+  slow.addListener(ref.invalidateSelf);
+  ref.onDispose(() => slow.removeListener(ref.invalidateSelf));
+  return slow.value;
+});
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>(
@@ -377,6 +386,7 @@ Future<void> bootstrapAuth(ProviderContainer container) async {
   session.onExpired = () async =>
       container.read(authControllerProvider.notifier).markSignedOut();
 
+  await container.read(secureStoreProvider).clearAfterReinstall();
   await container.read(apiClientProvider).attachClientVersion();
   await container.read(authControllerProvider.notifier).restore();
 }

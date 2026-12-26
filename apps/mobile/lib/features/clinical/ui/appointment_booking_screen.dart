@@ -55,10 +55,9 @@ class _AppointmentBookingScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // A finished booking left in the controller would otherwise greet the
-      // next visit with somebody's old confirmation screen.
-      if (ref.read(bookingControllerProvider).booked != null) {
-        ref.read(bookingControllerProvider.notifier).reset();
-      }
+      // next visit with somebody's old confirmation screen, and an error with
+      // last time's.
+      ref.read(bookingControllerProvider.notifier).reopen();
       _preselectBranch();
     });
 
@@ -428,6 +427,38 @@ class _ServiceStep extends ConsumerWidget {
   }
 }
 
+/// Stands in for an optional picker whose choices are not here: a short
+/// loading bar, or what is missing and a way to ask again.
+class _OptionsPending extends StatelessWidget {
+  const _OptionsPending({
+    required this.options,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final AsyncValue<Object?> options;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.md),
+    child: options.isLoading
+        ? Semantics(
+            label: 'Loading choices',
+            child: const LinearProgressIndicator(minHeight: 2),
+          )
+        : InlineNotice(
+            message: message,
+            icon: AppIcons.warning,
+            action: TextButton(
+              onPressed: onRetry,
+              child: const Text('Try again'),
+            ),
+          ),
+  );
+}
+
 /// Shown only when the owner has more than one active consultation type; with
 /// one (or none, on an older API) there is nothing to choose.
 class _ConsultationTypePicker extends ConsumerWidget {
@@ -437,9 +468,19 @@ class _ConsultationTypePicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<ConsultationTypeOption> types =
-        ref.watch(consultationTypesProvider).value ??
-        const <ConsultationTypeOption>[];
+    final AsyncValue<List<ConsultationTypeOption>> options = ref.watch(
+      consultationTypesProvider,
+    );
+    final List<ConsultationTypeOption>? types = options.value;
+    if (types == null) {
+      return _OptionsPending(
+        options: options,
+        message:
+            'The kinds of visit and their fees did not load. You can still '
+            'book, and choose at the branch.',
+        onRetry: () => ref.invalidate(consultationTypesProvider),
+      );
+    }
     if (types.length < 2) return const SizedBox.shrink();
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,
@@ -479,9 +520,19 @@ class _OptometristPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String? branchId = draft.branch?.id;
     if (branchId == null) return const SizedBox.shrink();
-    final List<OptometristOption> optometrists =
-        ref.watch(branchOptometristsProvider(branchId)).value ??
-        const <OptometristOption>[];
+    final AsyncValue<List<OptometristOption>> options = ref.watch(
+      branchOptometristsProvider(branchId),
+    );
+    final List<OptometristOption>? optometrists = options.value;
+    if (optometrists == null) {
+      return _OptionsPending(
+        options: options,
+        message:
+            'The list of optometrists did not load. You can still book, and '
+            'the branch will choose one for you.',
+        onRetry: () => ref.invalidate(branchOptometristsProvider(branchId)),
+      );
+    }
     if (optometrists.isEmpty) return const SizedBox.shrink();
     final BookingController controller = ref.read(
       bookingControllerProvider.notifier,

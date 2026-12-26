@@ -26,6 +26,9 @@ class TryOnStrings {
       'face instead.';
   static const String pickPhoto = 'Pick a photo';
   static const String tryCameraAgain = 'Try the camera again';
+  static const String photosBlocked =
+      'We could not open your photos. Allow photo access for OPTEX in your '
+      'phone settings, then try again.';
 
   // Live state
   static const String lookAtCamera = 'Look straight at the camera';

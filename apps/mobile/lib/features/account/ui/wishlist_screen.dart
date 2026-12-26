@@ -19,6 +19,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../domain/wishlist_item.dart';
 import '../state/wishlist_providers.dart';
 import '../../support/open_route.dart';
+import '../../../core/reloading.dart';
 
 /// Saved frames (P1-1), as a two-column grid.
 ///
@@ -51,7 +52,8 @@ class WishlistScreen extends ConsumerWidget {
       );
     } else if (items != null) {
       body = RefreshIndicator(
-        onRefresh: () => ref.read(wishlistProvider.notifier).refresh(),
+        onRefresh: () =>
+            pullToRefresh(context, ref.read(wishlistProvider.notifier).refresh),
         child: _Grid(items: items),
       );
     } else if (wishlist.ownError != null) {
@@ -241,7 +243,7 @@ class _WishlistCardState extends ConsumerState<_WishlistCard> {
           side: BorderSide(color: theme.dividerColor),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           onTap: canOpen
               ? () => openRoute(context, Routes.productOf(product.slug))
               : null,

@@ -89,8 +89,11 @@ class CountBadge extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     alignment: Alignment.center,
+                    // The button's tooltip says the count in words. Read aloud,
+                    // this number would replace it: Android said only "1".
                     child: Text(
                       count > 99 ? '99+' : '$count',
+                      semanticsLabel: '',
                       style: TextStyle(
                         color: scheme.onSecondary,
                         fontSize: 10,

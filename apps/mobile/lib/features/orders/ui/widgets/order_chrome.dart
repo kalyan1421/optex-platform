@@ -156,9 +156,8 @@ class StatusChip extends StatelessWidget {
             Icon(icon, size: dense ? 12 : 14, color: color),
             const SizedBox(width: AppSpacing.xs),
           ],
-          Flexible(
-            child: Text(label, style: style, overflow: TextOverflow.ellipsis),
-          ),
+          // On a second line rather than cut, at a large text size.
+          Flexible(child: Text(label, style: style)),
         ],
       ),
     );

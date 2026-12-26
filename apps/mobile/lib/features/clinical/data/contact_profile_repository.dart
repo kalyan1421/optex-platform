@@ -14,8 +14,6 @@ class ContactProfile {
   final String? phone;
   final String? email;
 
-  static const ContactProfile empty = ContactProfile();
-
   factory ContactProfile.fromJson(Map<String, dynamic> json) => ContactProfile(
     fullName: asText(json['full_name']),
     phone: asText(json['phone']),
@@ -28,19 +26,12 @@ class ContactProfileRepository {
 
   final ApiClient _api;
 
-  /// The caller's profile, or [ContactProfile.empty] if it cannot be read.
+  /// The caller's profile. Throws when it cannot be read.
   ///
-  /// Pre-fill is a convenience and nothing more: a failure here must never
-  /// block a booking or an intake submission, so the error is swallowed rather
-  /// than surfaced. The customer can always type the fields themselves.
-  Future<ContactProfile> load() async {
-    try {
-      final Map<String, dynamic> data = await _api.get<Map<String, dynamic>>(
-        '/me',
-      );
-      return ContactProfile.fromJson(data);
-    } catch (_) {
-      return ContactProfile.empty;
-    }
-  }
+  /// Pre-fill is a convenience, so no screen waits for this or shows its
+  /// failure; the customer can type the fields themselves. But "could not be
+  /// read" is not "has no phone number": the booking wizard saves a number to
+  /// an account that has none, and used to write over the real one.
+  Future<ContactProfile> load() async =>
+      ContactProfile.fromJson(await _api.get<Map<String, dynamic>>('/me'));
 }

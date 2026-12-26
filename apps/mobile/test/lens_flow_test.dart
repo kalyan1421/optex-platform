@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:optex_mobile/core/router/routes.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
 import 'package:optex_mobile/features/catalog/data/lens_power_repository.dart';
 import 'package:optex_mobile/features/catalog/data/manual_power.dart';
@@ -454,6 +456,83 @@ void main() {
       expect(outcome.choice?.prescriptionId, 'rx-typed');
       expect(outcome.choice?.prescription?.right.axis, 90);
       expect(outcome.choice?.prescriptionLater, isFalse);
+    });
+
+    testWidgets('a photo sent from here is picked once it is in the list', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final _FakeRepo repo = _FakeRepo(<SavedPrescriptionRef>[typed]);
+      LensChoice? choice;
+      final GoRouter router = GoRouter(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/',
+            builder: (BuildContext context, _) => Scaffold(
+              body: FilledButton(
+                onPressed: () async =>
+                    choice = await showLensFlow(context, product: frame),
+                child: const Text('Select lenses'),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: Routes.prescriptionUpload,
+            builder: (BuildContext context, _) => Scaffold(
+              body: FilledButton(
+                onPressed: () => context.pop(),
+                child: const Text('Photo sent'),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            lensOptionsProvider.overrideWith((Ref ref) async => allOptions),
+            lensSignedInProvider.overrideWithValue(true),
+            lensPowerRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      Future<void> press(String text) async {
+        final Finder target = find.text(text);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpAndSettle();
+      await press('Select lenses');
+      await press('Single vision');
+      await press('Continue to your power');
+      await tester.dragUntilVisible(
+        find.text('Upload a photo'),
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
+      await press('Upload a photo');
+      repo.rows = <SavedPrescriptionRef>[
+        SavedPrescriptionRef(
+          id: 'rx-photo',
+          createdAt: DateTime.utc(2026, 12, 25),
+          source: PrescriptionSource.upload,
+          inReview: true,
+        ),
+        typed,
+      ];
+      await press('Photo sent');
+      await press('Done');
+      expect(choice?.prescriptionId, 'rx-photo');
     });
 
     testWidgets('type it in saves the power and selects it', (

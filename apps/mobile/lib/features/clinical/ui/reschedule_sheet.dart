@@ -63,17 +63,17 @@ class _RescheduleSheetState extends ConsumerState<_RescheduleSheet> {
     final NavigatorState navigator = Navigator.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
-    final String? error = await ref
+    final MoveProblem? problem = await ref
         .read(appointmentActionsProvider.notifier)
         .reschedule(appointment: widget.appointment, date: _date, time: time);
 
     if (!mounted) return;
-    if (error != null) {
+    if (problem != null) {
       // Keep the sheet open on failure — the slot grid behind it has just been
       // refreshed, so the customer is one tap from a time that will work.
       setState(() {
-        _error = error;
-        _time = null;
+        _error = problem.message;
+        if (problem.timeGone) _time = null;
       });
       return;
     }

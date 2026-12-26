@@ -346,4 +346,31 @@ void main() {
     expect(newest.dy, lessThan(oldest.dy));
     await _scrollThrough(tester);
   });
+
+  testWidgets('the order number stays readable at a large text size', (
+    WidgetTester tester,
+  ) async {
+    _phone(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      _app(
+        OrderDetail.fromJson(
+          _detail(shipping: <String, dynamic>{'name': 'A', 'city': 'Nairobi'}),
+        ),
+        const OrderDetailScreen(orderId: 'o-1'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    // It was squeezed into what the total left over, a few points high.
+    final Finder number = find.text('OPX-20261209-0042');
+    expect(tester.getRect(number).height, greaterThan(20));
+    expect(
+      tester.getRect(find.text('Total').first).top,
+      greaterThan(tester.getRect(number).bottom),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

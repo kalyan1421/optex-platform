@@ -10,6 +10,7 @@ import '../../../ui_kit/ui_kit.dart';
 import '../../domain/checkout_draft.dart';
 import '../../domain/delivery_options.dart';
 import '../../state/checkout_providers.dart';
+import 'checkout_banner.dart';
 import 'pickup_pickers.dart';
 import 'selectable_card.dart';
 
@@ -223,7 +224,7 @@ class AddChoiceCard extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -384,8 +385,11 @@ class DeliveryChoiceBody extends ConsumerWidget {
     );
     final DeliveryOptions options =
         ref.watch(deliveryOptionsProvider).value ?? DeliveryOptions.none;
+    final AsyncValue<List<SavedAddress>> savedAsync = ref.watch(
+      savedAddressesProvider,
+    );
     final List<SavedAddress> saved =
-        ref.watch(savedAddressesProvider).ownValue ?? const <SavedAddress>[];
+        savedAsync.ownValue ?? const <SavedAddress>[];
     final String? lastUsed = ref.watch(lastUsedAddressIdProvider).value;
     final SavedAddress? chosen = chosenSavedAddress(
       checkout,
@@ -413,11 +417,19 @@ class DeliveryChoiceBody extends ConsumerWidget {
           stationsOffered: options.hasStations,
           onSelected: controller.selectDelivery,
         ),
+        const DeliveryLoadNotice(),
         switch (checkout.delivery) {
           DeliveryOption.delivery => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               heading('Deliver to'),
+              if (savedAsync.isLoading && saved.isEmpty) ...<Widget>[
+                Semantics(
+                  label: 'Loading your addresses',
+                  child: const LinearProgressIndicator(minHeight: 2),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               for (final SavedAddress a in saved) ...<Widget>[
                 SavedAddressCard(
                   address: a,

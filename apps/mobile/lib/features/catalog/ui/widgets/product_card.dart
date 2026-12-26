@@ -65,7 +65,7 @@ class ProductCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppRadius.md),
           side: BorderSide(color: theme.dividerColor),
         ),
-        child: InkWell(
+        child: ButtonInk(
           onTap: () => context.push(Routes.productOf(product.slug)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,12 +107,15 @@ class ProductCard extends ConsumerWidget {
                         ),
                       ),
                       const Spacer(),
-                      Text(
-                        formatKes(product.priceKes),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                      // Smaller rather than cut: half a price is a wrong price.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formatKes(product.priceKes),
+                          maxLines: 1,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -148,7 +151,7 @@ class ProductListCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppRadius.lg),
           side: BorderSide(color: theme.dividerColor),
         ),
-        child: InkWell(
+        child: ButtonInk(
           onTap: () => context.push(Routes.productOf(product.slug)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,6 +398,7 @@ class TryOnPill extends StatelessWidget {
       button: true,
       label: CatalogStrings.tryOn,
       excludeSemantics: true,
+      onTap: open,
       child: Material(
         color: theme.colorScheme.surface.withValues(alpha: 0.94),
         shape: StadiumBorder(side: BorderSide(color: theme.dividerColor)),

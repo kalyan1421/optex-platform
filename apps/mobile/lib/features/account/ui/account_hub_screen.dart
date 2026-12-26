@@ -18,6 +18,7 @@ import '../domain/profile.dart';
 import '../state/account_providers.dart';
 import '../state/app_version.dart';
 import '../../support/open_route.dart';
+import '../../../core/reloading.dart';
 
 /// Account — `Routes.account`, opened from Home's avatar over the shell.
 ///
@@ -116,7 +117,10 @@ class AccountHubScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async {
           if (!signedIn) return;
-          await ref.read(profileProvider.notifier).refresh();
+          await pullToRefresh(
+            context,
+            ref.read(profileProvider.notifier).refresh,
+          );
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -156,7 +160,9 @@ class _ProfileCard extends ConsumerWidget {
         me?.displayName ?? auth.user?.displayName ?? 'Your account';
     final String initials =
         me?.initials ??
-        (name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?');
+        (name.isNotEmpty
+            ? String.fromCharCode(name.runes.first).toUpperCase()
+            : '?');
     final List<String> contact = <String>[
       if ((me?.email ?? auth.user?.email) != null)
         (me?.email ?? auth.user!.email)!,
@@ -171,7 +177,7 @@ class _ProfileCard extends ConsumerWidget {
           side: BorderSide(color: theme.dividerColor),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           key: const Key('account-profile-card'),
           onTap: () => context.push(Routes.profile),
           child: Padding(
@@ -337,7 +343,7 @@ class _QuickTile extends StatelessWidget {
           side: BorderSide(color: theme.dividerColor),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           key: Key('account-quick-${action.label.toLowerCase()}'),
           onTap: () => openRoute(context, action.route),
           child: Padding(
@@ -448,7 +454,7 @@ class _RowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return InkWell(
+    return ButtonInk(
       key: row.key,
       onTap: row.onTap,
       child: ConstrainedBox(

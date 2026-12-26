@@ -37,6 +37,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final TextEditingController _confirm = TextEditingController();
+  final FocusNode _confirmFocus = FocusNode();
 
   bool _obscure = true;
   bool _submitting = false;
@@ -50,6 +51,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
+    _confirmFocus.dispose();
     super.dispose();
   }
 
@@ -129,6 +131,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _name,
                 autofillHints: const <String>[AutofillHints.name],
                 textCapitalization: TextCapitalization.words,
@@ -142,6 +145,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _email,
                 autofillHints: const <String>[AutofillHints.email],
                 keyboardType: TextInputType.emailAddress,
@@ -157,6 +161,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _password,
                 autofillHints: const <String>[AutofillHints.newPassword],
                 obscureText: _obscure,
@@ -176,11 +181,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     tooltip: _obscure ? 'Show password' : 'Hide password',
                   ),
                 ),
+                // Next alone goes to the eye button and closes the keyboard.
+                onFieldSubmitted: (_) => _confirmFocus.requestFocus(),
                 validator: Validators.newPassword,
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 controller: _confirm,
+                focusNode: _confirmFocus,
                 obscureText: _obscure,
                 textInputAction: TextInputAction.done,
                 enabled: !busy,

@@ -54,16 +54,20 @@ final Provider<SupportContactRepository> supportContactRepositoryProvider =
     );
 
 /// The WhatsApp digits, or null when unset **or on any error** — the button
-/// is an extra, never a reason for a screen to fail.
-final FutureProvider<String?> whatsappNumberProvider = FutureProvider<String?>((
-  Ref ref,
-) async {
-  try {
-    return await ref.read(supportContactRepositoryProvider).whatsappNumber();
-  } catch (_) {
-    return null;
-  }
-});
+/// is an extra, never a reason for a screen to fail. Only a real answer is
+/// kept: after a failure the next screen that shows the button asks again.
+final FutureProvider<String?> whatsappNumberProvider =
+    FutureProvider.autoDispose<String?>((Ref ref) async {
+      try {
+        final String? number = await ref
+            .read(supportContactRepositoryProvider)
+            .whatsappNumber();
+        if (ref.mounted) ref.keepAlive();
+        return number;
+      } catch (_) {
+        return null;
+      }
+    });
 
 /// "Chat on WhatsApp". Renders nothing until a number is known, and nothing
 /// at all when the number is unset or the lookup failed.

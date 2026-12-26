@@ -151,7 +151,7 @@ class _ImageView extends StatelessWidget {
                       );
                     },
                 errorBuilder: (BuildContext context, Object _, StackTrace? _) =>
-                    _Expired(onRefresh: onRefresh),
+                    _Unreadable(expired: link.isExpired, onRefresh: onRefresh),
               ),
             ),
           ),
@@ -189,10 +189,15 @@ class _PdfViewState extends State<_PdfView> {
 
   Future<void> _load() async {
     try {
-      final Response<List<int>> res = await Dio().get<List<int>>(
-        widget.link.url,
-        options: Options(responseType: ResponseType.bytes),
-      );
+      final Response<List<int>> res =
+          await Dio(BaseOptions(connectTimeout: const Duration(seconds: 15)))
+              .get<List<int>>(
+                widget.link.url,
+                options: Options(
+                  responseType: ResponseType.bytes,
+                  receiveTimeout: const Duration(seconds: 20),
+                ),
+              );
       final List<int>? bytes = res.data;
       if (bytes == null || bytes.isEmpty) throw StateError('empty file');
       final PdfControllerPinch controller = PdfControllerPinch(
@@ -315,22 +320,27 @@ class _PdfHandoff extends StatelessWidget {
   }
 }
 
-class _Expired extends StatelessWidget {
-  const _Expired({required this.onRefresh});
+/// The picture did not arrive: its link ran out, or the connection dropped.
+class _Unreadable extends StatelessWidget {
+  const _Unreadable({required this.expired, required this.onRefresh});
 
+  final bool expired;
   final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) => AnimatedEmptyState(
     art: EmptyArt.prescriptions,
-    title: 'That link has expired',
-    message:
-        'Prescription links last a minute for your safety. '
-        'Fetch a new one to keep reading.',
+    title: expired
+        ? 'That link has expired'
+        : 'We could not open your prescription',
+    message: expired
+        ? 'Prescription links last a minute for your safety. '
+              'Fetch a new one to keep reading.'
+        : 'Check your connection, then try again.',
     action: FilledButton.icon(
       onPressed: onRefresh,
       icon: const Icon(AppIcons.refresh),
-      label: const Text('Get a new link'),
+      label: Text(expired ? 'Get a new link' : 'Try again'),
     ),
   );
 }

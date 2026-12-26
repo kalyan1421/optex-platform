@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/core/auth/auth_models.dart';
+import 'package:optex_mobile/core/network/api_exception.dart';
 import 'package:optex_mobile/core/providers.dart';
 import 'package:optex_mobile/core/theme/app_theme.dart';
 import 'package:optex_mobile/features/account/data/wishlist_repository.dart';
@@ -91,6 +92,13 @@ class _FakeCartRepo extends Fake implements CartRepository {
 
   @override
   Future<Cart> fetch() async => cart;
+
+  @override
+  Future<Cart> setQuantity(String lineId, int quantity) async =>
+      throw ApiException(
+        message: 'Cart item "$lineId" not found',
+        statusCode: 404,
+      );
 
   @override
   Future<Cart> removeLine(String lineId) async {
@@ -294,6 +302,25 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bag-undo-remove')), findsNothing);
+  });
+
+  test('an item that is gone already leaves the bag, in plain words', () async {
+    final _FakeCartRepo repo = _FakeCartRepo(_cart(<CartLine>[_frameOnly]));
+    final ProviderContainer c = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(_Auth.new),
+        cartRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(cartControllerProvider.future);
+    // Ordered on another phone.
+    repo.cart = _cart(const <CartLine>[]);
+    final CartActionResult result = await c
+        .read(cartControllerProvider.notifier)
+        .setQuantity('l2', 3);
+    expect(result.message, 'That item is no longer in your bag.');
+    expect(c.read(cartControllerProvider).value?.lines, isEmpty);
   });
 
   testWidgets('closing the remove sheet removes nothing', (

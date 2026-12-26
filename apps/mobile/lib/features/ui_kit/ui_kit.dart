@@ -6,6 +6,7 @@
 library;
 
 export 'app_icons.dart';
+export 'button_ink.dart';
 export 'busy_button.dart';
 export 'empty_state.dart';
 export 'first_line.dart';

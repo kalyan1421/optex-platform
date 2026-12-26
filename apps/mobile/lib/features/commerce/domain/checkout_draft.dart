@@ -1,3 +1,5 @@
+import '../../../core/models/address_parts.dart';
+
 /// Home delivery, branch pickup, or a pickup station (`CheckoutDeliveryOption`).
 ///
 /// The fee is the server's: `place_order` prices it (flat fee, or the
@@ -157,12 +159,8 @@ class ShippingAddress {
   }
 
   /// Single-line rendering for summaries.
-  String get oneLine => <String>[
-    address,
-    city,
-    county,
-    postal ?? '',
-  ].map((String s) => s.trim()).where((String s) => s.isNotEmpty).join(', ');
+  String get oneLine =>
+      addressParts(<String?>[address, city, county, postal]).join(', ');
 }
 
 /// A saved address (`GET /addresses`).

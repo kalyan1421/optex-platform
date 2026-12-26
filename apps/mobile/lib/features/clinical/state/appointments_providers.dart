@@ -90,7 +90,6 @@ class BookingDraft {
     this.submitting = false,
     this.error,
     this.booked,
-    this.prefilled = false,
     this.contactChecked = false,
     this.consultationTypeId,
     this.optometristId,
@@ -112,7 +111,6 @@ class BookingDraft {
   final bool submitting;
   final String? error;
   final Appointment? booked;
-  final bool prefilled;
 
   /// Set once Confirm was pressed with contact details missing; from then on
   /// [nameProblem] and [phoneProblem] are shown under the fields.
@@ -152,7 +150,6 @@ class BookingDraft {
     bool? submitting,
     String? error,
     Appointment? booked,
-    bool? prefilled,
     bool? contactChecked,
     String? consultationTypeId,
     String? optometristId,
@@ -171,13 +168,20 @@ class BookingDraft {
     submitting: submitting ?? this.submitting,
     error: clearError ? null : (error ?? this.error),
     booked: booked ?? this.booked,
-    prefilled: prefilled ?? this.prefilled,
     contactChecked: contactChecked ?? this.contactChecked,
     consultationTypeId: consultationTypeId ?? this.consultationTypeId,
     optometristId: clearOptometrist
         ? null
         : (optometristId ?? this.optometristId),
   );
+}
+
+/// One place and time, in the API's own terms.
+typedef _Visit = ({String branchId, String date, String time});
+
+extension on _Visit {
+  bool isFor(Appointment a) =>
+      a.branchId == branchId && a.dateKey == date && a.timeKey == time;
 }
 
 /// Drives the booking wizard.
@@ -188,22 +192,40 @@ class BookingController extends Notifier<BookingDraft> {
   @override
   BookingDraft build() {
     ref.watch(customerChangesProvider);
+    _unsure = null;
+    _filledIn = _noContact;
     return const BookingDraft();
   }
 
-  void reset() => state = const BookingDraft();
+  void reset() {
+    _unsure = null;
+    _filledIn = _noContact;
+    state = const BookingDraft();
+  }
 
-  /// Seeds contact details from the profile, once, and only into blank fields
-  /// so a late response cannot overwrite what is being typed.
+  /// The visit a booking was sent for whose answer never came. It may be
+  /// booked, so it is looked up before the same visit is sent again.
+  _Visit? _unsure;
+
+  static const ({String name, String phone}) _noContact = (name: '', phone: '');
+
+  /// The details [prefill] put in last.
+  ({String name, String phone}) _filledIn = _noContact;
+
+  /// Contact details from the profile, into every field the customer has not
+  /// changed: a late answer cannot overwrite what is being typed, and a name
+  /// or number changed on the profile since reaches a form opened before.
   void prefill({String? name, String? phone}) {
-    if (state.prefilled) return;
-    state = state.copyWith(
-      contactName: state.contactName.isEmpty ? (name ?? '') : state.contactName,
-      contactPhone: state.contactPhone.isEmpty
-          ? (phone ?? '')
-          : state.contactPhone,
-      prefilled: true,
+    final ({String name, String phone}) next = (
+      name: name ?? '',
+      phone: phone ?? '',
     );
+    final BookingDraft d = state;
+    state = d.copyWith(
+      contactName: d.contactName == _filledIn.name ? next.name : null,
+      contactPhone: d.contactPhone == _filledIn.phone ? next.phone : null,
+    );
+    _filledIn = next;
   }
 
   /// Selecting never advances the step.
@@ -274,6 +296,13 @@ class BookingController extends Notifier<BookingDraft> {
   void setContactPhone(String value) =>
       state = state.copyWith(contactPhone: value);
 
+  /// The wizard is opened again: what went wrong last time is old news.
+  void reopen() {
+    if (state.booked != null) return reset();
+    if (state.submitting || state.error == null) return;
+    state = state.copyWith(clearError: true);
+  }
+
   void goTo(BookingStep step) =>
       state = state.copyWith(step: step, clearError: true);
 
@@ -316,6 +345,10 @@ class BookingController extends Notifier<BookingDraft> {
   /// walked back to a refreshed grid with the taken time already gone. The
   /// re-check narrows the race; it does not pretend to close it, which is why
   /// the 409 path below is handled just as carefully.
+  ///
+  /// When the answer to the booking itself is lost, the customer's own visits
+  /// are read to see whether it went through. Sending it again blind would
+  /// book twice, or say "that time was taken" about their own booking.
   Future<bool> submit() async {
     final ClinicBranch? branch = state.branch;
     final String? date = state.date;
@@ -340,8 +373,21 @@ class BookingController extends Notifier<BookingDraft> {
     final repo = ref.read(appointmentsRepositoryProvider);
     final String? optometristId = state.optometristId;
     final String? consultationTypeId = _consultationTypeId();
+    final _Visit visit = (branchId: branch.id, date: date, time: time);
+    // Visits they already had: not the answer to this one.
+    final Set<String> before = <String>{
+      if (ref.exists(appointmentsProvider))
+        for (final Appointment a
+            in ref.read(appointmentsProvider).ownValue ?? <Appointment>[])
+          a.id,
+    };
+    bool sent = false;
 
     try {
+      if (_unsure == visit) {
+        final Appointment? mine = await _find(visit, except: before);
+        if (mine != null) return _confirmed(mine);
+      }
       final SlotAvailability fresh = await repo.slots(
         branchId: branch.id,
         date: date,
@@ -363,6 +409,7 @@ class BookingController extends Notifier<BookingDraft> {
 
       await _savePhoneIfMissing();
 
+      sent = true;
       final Appointment created = await repo.create(
         branchId: branch.id,
         date: date,
@@ -373,12 +420,27 @@ class BookingController extends Notifier<BookingDraft> {
         optometristId: optometristId,
       );
 
-      state = state.copyWith(submitting: false, booked: created);
-      ref.invalidate(appointmentsProvider);
-      _refreshSlots(branch.id, date);
-      return true;
+      return _confirmed(created);
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
+      if (sent && e.outcomeUnknown) _unsure = visit;
+      if (e.outcomeUnknown && _unsure == visit) {
+        // Not sent this time: it was the look at an earlier attempt that
+        // failed, so nothing more is known than before.
+        bool known = sent;
+        if (sent) {
+          try {
+            final Appointment? mine = await _find(visit, except: before);
+            if (mine != null) return _confirmed(mine);
+          } catch (_) {
+            known = false;
+          }
+        }
+        if (!known) {
+          state = state.copyWith(submitting: false, error: _mayBeBooked);
+          return false;
+        }
+      }
       // 409 is the capacity trigger firing on a genuinely concurrent booking —
       // the case the re-check above cannot reach. Send them back to the grid
       // rather than leaving a dead Confirm button.
@@ -401,6 +463,33 @@ class BookingController extends Notifier<BookingDraft> {
       if (slotGone) _refreshSlots(branch.id, date);
       return false;
     }
+  }
+
+  static const String _mayBeBooked =
+      'The connection dropped before we heard back, so your visit may be '
+      'booked. Please check My appointments before trying again.';
+
+  bool _confirmed(Appointment booked) {
+    _unsure = null;
+    state = state.copyWith(submitting: false, booked: booked, clearError: true);
+    ref.invalidate(appointmentsProvider);
+    _refreshSlots(booked.branchId, booked.dateKey);
+    return true;
+  }
+
+  Future<Appointment?> _find(
+    _Visit visit, {
+    required Set<String> except,
+  }) async {
+    final List<Appointment> mine = await ref
+        .read(appointmentsRepositoryProvider)
+        .list();
+    for (final Appointment a in mine) {
+      if (!a.status.isClosed && visit.isFor(a) && !except.contains(a.id)) {
+        return a;
+      }
+    }
+    return null;
   }
 
   void _refreshSlots(String branchId, String date) => ref.invalidate(
@@ -469,6 +558,9 @@ bookingControllerProvider = NotifierProvider<BookingController, BookingDraft>(
   BookingController.new,
 );
 
+/// Why a visit was not moved. [timeGone]: the time chosen is no longer free.
+typedef MoveProblem = ({String message, bool timeGone});
+
 /// Cancel / reschedule, kept apart from the wizard because they act on an
 /// existing booking and are reachable from the list without entering it.
 class AppointmentActionsController extends Notifier<bool> {
@@ -487,15 +579,37 @@ class AppointmentActionsController extends Notifier<bool> {
       return null;
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
+      // The answer was lost, or it was cancelled already: see how it stands.
+      if ((e.outcomeUnknown || e.statusCode == 409) &&
+          await _isNow(
+            id,
+            (Appointment a) => a.status == AppointmentStatus.cancelled,
+          )) {
+        ref.invalidate(appointmentsProvider);
+        return null;
+      }
       return e.message;
     } finally {
       state = false;
     }
   }
 
+  /// Whether the server now has booking [id] the way [wanted] says. False when
+  /// that cannot be found out either.
+  Future<bool> _isNow(String id, bool Function(Appointment) wanted) async {
+    try {
+      final List<Appointment> mine = await ref
+          .read(appointmentsRepositoryProvider)
+          .list();
+      return mine.any((Appointment a) => a.id == id && wanted(a));
+    } on Object {
+      return false;
+    }
+  }
+
   /// Moves a booking. Re-checks the target slot first, for the same reason
-  /// [BookingController.submit] does.
-  Future<String?> reschedule({
+  /// [BookingController.submit] does. Null when it was moved.
+  Future<MoveProblem?> reschedule({
     required Appointment appointment,
     required String date,
     required String time,
@@ -509,6 +623,11 @@ class AppointmentActionsController extends Notifier<bool> {
       optometristId: appointment.optometristId,
       consultationTypeId: appointment.consultationTypeId,
     );
+    final _Visit target = (
+      branchId: appointment.branchId,
+      date: date,
+      time: time,
+    );
     try {
       final SlotAvailability fresh = await repo.slots(
         branchId: query.branchId,
@@ -518,7 +637,15 @@ class AppointmentActionsController extends Notifier<bool> {
       );
       if (!fresh.slots.contains(time)) {
         ref.invalidate(slotsProvider(query));
-        return 'That time has just been taken. Please choose another.';
+        // Taken by this very visit, when an earlier answer was lost.
+        if (await _isNow(appointment.id, target.isFor)) {
+          ref.invalidate(appointmentsProvider);
+          return null;
+        }
+        return (
+          message: 'That time has just been taken. Please choose another.',
+          timeGone: true,
+        );
       }
       await repo.reschedule(id: appointment.id, date: date, time: time);
       ref.invalidate(appointmentsProvider);
@@ -528,7 +655,11 @@ class AppointmentActionsController extends Notifier<bool> {
       final ApiException e = ApiException.from(error, stack);
       // The time may have gone in the last moment: show what is free now.
       ref.invalidate(slotsProvider(query));
-      return e.message;
+      if (e.outcomeUnknown && await _isNow(appointment.id, target.isFor)) {
+        ref.invalidate(appointmentsProvider);
+        return null;
+      }
+      return (message: e.message, timeGone: e.statusCode == 409);
     } finally {
       state = false;
     }

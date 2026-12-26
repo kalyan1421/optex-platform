@@ -20,6 +20,7 @@ import 'widgets/clinical_chrome.dart';
 import 'widgets/health_consent_gate.dart';
 import 'widgets/eye_care_steps.dart';
 import 'widgets/measurement_table.dart';
+import '../../../core/reloading.dart';
 
 /// The eye-care intake form and the record of what has already been sent.
 ///
@@ -49,13 +50,18 @@ class _EyeCareScreenState extends ConsumerState<EyeCareScreen> {
     ) {
       final ContactProfile? profile = next.ownValue;
       if (profile == null) return;
-      ref
-          .read(intakeControllerProvider.notifier)
-          .prefill(
-            name: profile.fullName,
-            phone: profile.phone,
-            email: profile.email,
-          );
+      // Not at once: a profile that is already here arrives while this page is
+      // being built, when nothing may be changed.
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        ref
+            .read(intakeControllerProvider.notifier)
+            .prefill(
+              name: profile.fullName,
+              phone: profile.phone,
+              email: profile.email,
+            );
+      });
     }, fireImmediately: true);
   }
 
@@ -84,7 +90,7 @@ class _EyeCareScreenState extends ConsumerState<EyeCareScreen> {
     }
 
     return _EyeCareHome(
-      hasDraft: !state.draft.isBlank,
+      hasDraft: state.started,
       onStart: () => setState(() => _formOpen = true),
     );
   }
@@ -109,7 +115,10 @@ class _EyeCareHome extends ConsumerWidget {
         title: const Text('Eye care'),
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.refresh(eyeRecordsProvider.future),
+        onRefresh: () => pullToRefresh(
+          context,
+          () => ref.refresh(eyeRecordsProvider.future),
+        ),
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: <Widget>[
@@ -158,42 +167,54 @@ class _EyeCareHome extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            async.when(
-              loading: () => const Shimmer(
-                child: Column(
-                  children: <Widget>[
-                    ShimmerCard(height: 132),
-                    SizedBox(height: AppSpacing.md),
-                    ShimmerCard(height: 132),
-                  ],
-                ),
-              ),
-              error: (Object error, StackTrace _) => AppErrorView(
-                error: error,
-                onRetry: () => ref.invalidate(eyeRecordsProvider),
-              ),
-              data: (List<EyeRecord> records) => records.isEmpty
-                  ? const AnimatedEmptyState(
-                      art: EmptyArt.prescriptions,
-                      title: 'Nothing on file yet',
-                      message:
-                          'Once you send your first record you will find it '
-                          'here.',
-                    )
-                  : Column(
-                      children: <Widget>[
-                        for (int i = 0; i < records.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: FadeSlideIn(
-                              index: i,
-                              child: _RecordCard(record: records[i]),
-                            ),
-                          ),
-                      ],
-                    ),
+            KeptContent<List<EyeRecord>>(
+              value: async,
+              builder:
+                  (
+                    BuildContext context,
+                    List<EyeRecord>? records,
+                    Object? error,
+                  ) {
+                    if (error != null) {
+                      return AppErrorView(
+                        error: error,
+                        onRetry: () => ref.invalidate(eyeRecordsProvider),
+                      );
+                    }
+                    if (records == null) {
+                      return const Shimmer(
+                        child: Column(
+                          children: <Widget>[
+                            ShimmerCard(height: 132),
+                            SizedBox(height: AppSpacing.md),
+                            ShimmerCard(height: 132),
+                          ],
+                        ),
+                      );
+                    }
+                    return records.isEmpty
+                        ? const AnimatedEmptyState(
+                            art: EmptyArt.prescriptions,
+                            title: 'Nothing on file yet',
+                            message:
+                                'Once you send your first record you will find it '
+                                'here.',
+                          )
+                        : Column(
+                            children: <Widget>[
+                              for (int i = 0; i < records.length; i++)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.md,
+                                  ),
+                                  child: FadeSlideIn(
+                                    index: i,
+                                    child: _RecordCard(record: records[i]),
+                                  ),
+                                ),
+                            ],
+                          );
+                  },
             ),
           ],
         ),
@@ -340,6 +361,7 @@ class _IntakeFormState extends ConsumerState<_IntakeForm> {
         appBar: AppBar(
           title: const Text('Your eye record'),
           leading: IconButton(
+            tooltip: state.step == IntakeStep.about ? 'Close' : 'Back',
             icon: Icon(
               state.step == IntakeStep.about ? AppIcons.close : AppIcons.back,
             ),
@@ -371,7 +393,8 @@ class _IntakeFormState extends ConsumerState<_IntakeForm> {
               Material(
                 elevation: 8,
                 color: theme.scaffoldBackgroundColor,
-                child: Padding(
+                child: Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: FilledButton(
                     onPressed: busy

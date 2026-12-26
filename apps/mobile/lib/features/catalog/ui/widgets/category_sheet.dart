@@ -166,6 +166,7 @@ class _ShapeTile extends StatelessWidget {
       button: true,
       label: shape,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressScale(
         child: Material(
           color: theme.colorScheme.surfaceContainerLow,

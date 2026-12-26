@@ -24,6 +24,7 @@ import 'widgets/product_thumbnail.dart';
 import 'widgets/selectable_card.dart';
 import 'widgets/success_mark.dart';
 import 'widgets/test_mode_banner.dart';
+import '../../../core/reloading.dart';
 
 /// The end of checkout.
 ///
@@ -66,6 +67,14 @@ class _OrderConfirmationScreenState
       confirmationOrderProvider(orderId),
     );
 
+    return KeptContent<Order>(
+      value: orderAsync,
+      subject: orderId,
+      builder: _page,
+    );
+  }
+
+  Widget _page(BuildContext context, Order? order, Object? error) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -87,33 +96,32 @@ class _OrderConfirmationScreenState
           children: <Widget>[
             const TestModeBanner(),
             Expanded(
-              child: orderAsync.when(
-                loading: () => const _ConfirmationSkeleton(),
-                error: (Object error, StackTrace stack) => AppErrorView(
-                  error: error,
-                  onRetry: () =>
-                      ref.invalidate(confirmationOrderProvider(orderId)),
-                ),
-                data: (Order order) => _Confirmation(order: order),
-              ),
+              child: order != null
+                  ? _Confirmation(order: order)
+                  : error != null
+                  ? AppErrorView(
+                      error: error,
+                      onRetry: () =>
+                          ref.invalidate(confirmationOrderProvider(orderId)),
+                    )
+                  : const _ConfirmationSkeleton(),
             ),
           ],
         ),
-        bottomNavigationBar: orderAsync.maybeWhen(
-          data: (Order order) => StickyActionBar(
-            secondary: OutlinedButton(
-              key: const Key('confirmation-keep-shopping'),
-              onPressed: () => context.go(shopLocation(everything: true)),
-              child: const Text('Keep shopping'),
-            ),
-            primary: FilledButton(
-              key: const Key('confirmation-track-order'),
-              onPressed: () => context.go(Routes.orderDetailOf(order.id)),
-              child: const Text('Track order'),
-            ),
-          ),
-          orElse: () => null,
-        ),
+        bottomNavigationBar: order == null
+            ? null
+            : StickyActionBar(
+                secondary: OutlinedButton(
+                  key: const Key('confirmation-keep-shopping'),
+                  onPressed: () => context.go(shopLocation(everything: true)),
+                  child: const Text('Keep shopping'),
+                ),
+                primary: FilledButton(
+                  key: const Key('confirmation-track-order'),
+                  onPressed: () => context.go(Routes.orderDetailOf(order.id)),
+                  child: const Text('Track order'),
+                ),
+              ),
       ),
     );
   }
@@ -155,8 +163,10 @@ class _Confirmation extends ConsumerWidget {
     int entrance = 0;
 
     return RefreshIndicator(
-      onRefresh: () async =>
-          ref.invalidate(confirmationOrderProvider(order.id)),
+      onRefresh: () => pullToRefresh(
+        context,
+        () => ref.refresh(confirmationOrderProvider(order.id).future),
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -171,7 +181,7 @@ class _Confirmation extends ConsumerWidget {
             index: entrance++,
             child: _OrderNumber(order: order),
           ),
-          if (!order.isCancelled) ...<Widget>[
+          if (!order.isCancelled && !order.isRefunded) ...<Widget>[
             const SizedBox(height: AppSpacing.lg),
             FadeSlideIn(
               index: entrance++,
@@ -305,7 +315,16 @@ class _Header extends StatelessWidget {
         'Order cancelled',
         'Order ${o.orderNumber} was cancelled. Talk to us if that looks wrong.',
       ),
-      final Order o when o.isCashOnDelivery && !o.isPaid => (
+      final Order o when o.isRefunded => (
+        _StaticMark(
+          icon: PhosphorIconsLight.arrowUUpLeft,
+          tone: theme.colorScheme.onSurfaceVariant,
+        ),
+        'Order refunded',
+        'The payment for order ${o.orderNumber} was refunded. There is '
+            'nothing left to pay.',
+      ),
+      final Order o when o.owesCash => (
         const SuccessMark(
           key: Key('confirmation-success'),
           burst: SuccessBurst.confetti,
@@ -459,8 +478,9 @@ class _NextSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool owesCash = order.isCashOnDelivery && !order.isPaid;
-    final bool unpaidOnline = !order.isPaid && !order.isCashOnDelivery;
+    final bool owesCash = order.owesCash;
+    final bool unpaidOnline =
+        !order.isPaid && !order.isRefunded && !order.isCashOnDelivery;
     final bool station = order.delivery == DeliveryOption.station;
     final String? branch = order.pickupBranchName;
 

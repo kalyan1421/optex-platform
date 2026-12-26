@@ -1,20 +1,61 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:optex_mobile/core/network/api_exception.dart';
 import 'package:optex_mobile/features/clinical/data/appointments_repository.dart';
 import 'package:optex_mobile/features/clinical/data/contact_profile_repository.dart';
 import 'package:optex_mobile/features/clinical/domain/appointment.dart';
 import 'package:optex_mobile/features/clinical/domain/booking_options.dart';
 import 'package:optex_mobile/features/clinical/domain/clinic_branch.dart';
 import 'package:optex_mobile/features/clinical/domain/clinical_json.dart';
+import 'package:optex_mobile/features/clinical/domain/nairobi_time.dart';
 import 'package:optex_mobile/features/clinical/state/appointments_providers.dart';
 import 'package:optex_mobile/features/clinical/state/booking_options_providers.dart';
 import 'package:optex_mobile/features/clinical/state/clinical_providers.dart';
+import 'package:optex_mobile/features/clinical/domain/eye_record.dart';
 import 'package:optex_mobile/features/clinical/state/eye_care_providers.dart';
 
 /// The booking wizard's rules, and the numbers typed into the eye-care form.
 class _Repo extends Fake implements AppointmentsRepository {
   final List<String?> askedFor = <String?>[];
   int created = 0;
+
+  /// The customer's visits on the server; [listFails] when they cannot be read.
+  final List<Appointment> mine = <Appointment>[];
+  bool listFails = false;
+
+  /// The server did as asked, or not, but the answer is lost.
+  bool booksAnyway = false;
+  bool losesAnswer = false;
+  List<String> free = const <String>['09:00', '09:30'];
+
+  static const ApiException dropped = ApiException(
+    message: ApiException.unreachable,
+    isNetwork: true,
+  );
+
+  @override
+  Future<List<Appointment>> list() async =>
+      listFails ? throw dropped : List<Appointment>.of(mine);
+
+  @override
+  Future<Appointment> reschedule({
+    required String id,
+    required String date,
+    required String time,
+  }) async {
+    if (booksAnyway) mine[0] = visitAt(9, id: id);
+    throw dropped;
+  }
+
+  /// 4 January 2027 at [hour] in Nairobi.
+  static Appointment visitAt(int hour, {String id = 'a1'}) => Appointment(
+    id: id,
+    branchId: 'b1',
+    type: AppointmentType.eyeTest,
+    scheduledAt: DateTime.utc(2027, 1, 4, hour - 3),
+    status: AppointmentStatus.confirmed,
+    createdAt: DateTime.utc(2026, 12, 25),
+  );
 
   @override
   Future<SlotAvailability> slots({
@@ -24,11 +65,7 @@ class _Repo extends Fake implements AppointmentsRepository {
     String? consultationTypeId,
   }) async {
     askedFor.add(consultationTypeId);
-    return SlotAvailability(
-      branchId: branchId,
-      date: date,
-      slots: const <String>['09:00', '09:30'],
-    );
+    return SlotAvailability(branchId: branchId, date: date, slots: free);
   }
 
   @override
@@ -42,6 +79,13 @@ class _Repo extends Fake implements AppointmentsRepository {
     String? optometristId,
   }) async {
     created++;
+    if (losesAnswer) {
+      if (booksAnyway) {
+        mine.add(visitAt(9));
+        free = const <String>['09:30'];
+      }
+      throw dropped;
+    }
     return Appointment(
       id: 'a$created',
       branchId: branchId,
@@ -117,6 +161,106 @@ void main() {
     expect(await booking().submit(), isTrue);
   });
 
+  group('when the answer to a booking is lost', () {
+    test('a visit that was booked is shown as booked', () async {
+      repo
+        ..losesAnswer = true
+        ..booksAnyway = true;
+      fillUpToConfirm();
+      expect(await booking().submit(), isTrue);
+      expect(draft().booked?.id, 'a1');
+      expect(draft().error, isNull);
+      expect(repo.created, 1);
+    });
+
+    test('a visit that was not booked can be sent again', () async {
+      repo.losesAnswer = true;
+      fillUpToConfirm();
+      expect(await booking().submit(), isFalse);
+      expect(draft().error, ApiException.unreachable);
+      repo.losesAnswer = false;
+      expect(await booking().submit(), isTrue);
+      expect(repo.created, 2);
+    });
+
+    test('not knowing says so, and the next try finds it', () async {
+      repo
+        ..losesAnswer = true
+        ..booksAnyway = true
+        ..listFails = true;
+      fillUpToConfirm();
+      expect(await booking().submit(), isFalse);
+      expect(draft().error, contains('may be booked'));
+      expect(await booking().submit(), isFalse);
+      expect(repo.created, 1);
+
+      repo.listFails = false;
+      expect(await booking().submit(), isTrue);
+      expect(repo.created, 1);
+    });
+
+    test('a moved visit counts as moved', () async {
+      repo.mine.add(_Repo.visitAt(10));
+      final AppointmentActionsController actions = c.read(
+        appointmentActionsProvider.notifier,
+      );
+      Future<String?> move() async => (await actions.reschedule(
+        appointment: _Repo.visitAt(10),
+        date: '2027-01-04',
+        time: '09:00',
+      ))?.message;
+      expect(await move(), ApiException.unreachable);
+      repo.booksAnyway = true;
+      expect(await move(), isNull);
+      // Its own new time is not free any more.
+      repo.free = const <String>['09:30'];
+      expect(await move(), isNull);
+    });
+  });
+
+  test(
+    'opening the wizard again drops the old error, not the choices',
+    () async {
+      fillUpToConfirm();
+      repo.free = const <String>['09:30'];
+      expect(await booking().submit(), isFalse);
+      expect(draft().error, contains('was taken'));
+      booking().reopen();
+      expect(draft().error, isNull);
+      expect(draft().branch, _westlands);
+      expect(draft().step, BookingStep.slot);
+    },
+  );
+
+  test('only a time that is gone has to be picked again', () async {
+    final AppointmentActionsController actions = c.read(
+      appointmentActionsProvider.notifier,
+    );
+    Future<MoveProblem?> move() => actions.reschedule(
+      appointment: _Repo.visitAt(10),
+      date: '2027-01-04',
+      time: '09:00',
+    );
+    expect((await move())?.timeGone, isFalse);
+    repo.free = const <String>['09:30'];
+    expect((await move())?.timeGone, isTrue);
+  });
+
+  test('days to a visit are counted on the calendar in Nairobi', () {
+    // Friday 25 December 2026, 21:26 in Nairobi.
+    final DateTime friday = DateTime.utc(2026, 12, 25, 18, 26);
+    String until(int day, int hour) =>
+        formatRelative(DateTime.utc(2026, 12, day, hour - 3), from: friday);
+    expect(until(26, 9), 'in 11 hours');
+    expect(until(27, 9), 'in 2 days');
+    expect(until(28, 9), 'in 3 days');
+    expect(until(28, 23), 'in 3 days');
+    expect(
+      formatRelative(DateTime.utc(2026, 12, 22, 6), from: friday),
+      '3 days ago',
+    );
+  });
+
   test('changing the branch at the end goes back to the times', () {
     fillUpToConfirm();
     booking().selectBranch(_nyali);
@@ -181,5 +325,65 @@ void main() {
     );
     form.setUnreadable('od', const <String>{});
     expect(form.next(), isTrue);
+  });
+
+  test('a power that no lens has is refused; a strong real one is not', () {
+    IntakeErrors check(EyeReading r) =>
+        validateStep(IntakeStep.prescription, EyeRecordDraft(rightEye: r));
+    expect(
+      check(const EyeReading(sphere: -99))['od.sphere'],
+      'Between -30 and 30.',
+    );
+    expect(check(const EyeReading(cylinder: 20)).keys, <String>['od.cylinder']);
+    expect(check(const EyeReading(add: -1)).keys, <String>['od.add']);
+    expect(check(const EyeReading(pd: 3)).keys, <String>['od.pd']);
+    expect(
+      check(
+        const EyeReading(sphere: -18.5, cylinder: -4, axis: 90, add: 3, pd: 31),
+      ),
+      isEmpty,
+    );
+    expect(check(const EyeReading(pd: 63)), isEmpty);
+  });
+
+  test('an untouched field follows the profile, a typed one does not', () {
+    final IntakeController intake = c.read(intakeControllerProvider.notifier)
+      ..prefill(name: 'Jane', email: 'j@example.com')
+      ..update((EyeRecordDraft d) => d.copyWith(fullName: 'Tom'))
+      ..prefill(name: 'Jane Two', phone: '0722', email: 'new@example.com');
+    final EyeRecordDraft form = c.read(intakeControllerProvider).draft;
+    expect(form.fullName, 'Tom');
+    expect(form.phone, '0722');
+    expect(form.email, 'new@example.com');
+    intake.reset();
+
+    final BookingController booking = c.read(bookingControllerProvider.notifier)
+      ..prefill(name: 'Jane')
+      ..setContactName('Tom')
+      ..prefill(name: 'Jane Two', phone: '0722');
+    expect(c.read(bookingControllerProvider).contactName, 'Tom');
+    expect(c.read(bookingControllerProvider).contactPhone, '0722');
+    booking
+      ..reset()
+      ..prefill(name: 'Jane');
+    expect(c.read(bookingControllerProvider).contactName, 'Jane');
+  });
+
+  test('details we filled in are not an unfinished form', () {
+    IntakeState form() => c.read(intakeControllerProvider);
+    final IntakeController intake = c.read(intakeControllerProvider.notifier)
+      ..prefill(name: 'Jane', phone: '0712345678', email: 'j@example.com');
+    expect(form().draft.fullName, 'Jane');
+    expect(form().started, isFalse);
+
+    // Moving on from our details is starting.
+    expect(intake.next(), isTrue);
+    expect(form().started, isTrue);
+
+    intake
+      ..reset()
+      ..prefill(name: 'Jane')
+      ..update((EyeRecordDraft d) => d.copyWith(age: '34'));
+    expect(form().started, isTrue);
   });
 }

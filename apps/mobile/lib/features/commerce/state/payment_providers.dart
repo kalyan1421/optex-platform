@@ -6,6 +6,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/payments_repository.dart';
 import '../domain/checkout_draft.dart';
+import '../domain/order.dart';
 import '../domain/payment_attempt.dart';
 import '../domain/payments_config.dart';
 import 'checkout_providers.dart';
@@ -17,17 +18,13 @@ final Provider<PaymentsRepository> paymentsRepositoryProvider =
 
 /// `GET /payments/config`, read once per launch (contract C2/C8).
 ///
-/// Never errors: a failure resolves to [PaymentsConfig.fallback] (online rails,
-/// no test banner) so checkout keeps working on a flaky network. A failure is
-/// not cached for long — the provider is invalidated on the next checkout.
+/// While it loads, or when it cannot be read, checkout offers every method and
+/// the server has the last word. It used to answer "online only" then, which
+/// took cash on delivery off the page and moved the order to M-Pesa.
 final FutureProvider<PaymentsConfig> paymentsConfigProvider =
-    FutureProvider<PaymentsConfig>((Ref ref) async {
-      try {
-        return await ref.watch(paymentsRepositoryProvider).config();
-      } on ApiException {
-        return PaymentsConfig.fallback;
-      }
-    });
+    FutureProvider<PaymentsConfig>(
+      (Ref ref) => ref.watch(paymentsRepositoryProvider).config(),
+    );
 
 /// Customer-facing copy for the stable error codes payment calls can return
 /// (contract C5/C7/C8). Null means "show the server's own message".
@@ -215,13 +212,12 @@ class PaymentController extends Notifier<PaymentAttempt> {
           return;
         }
         // resultCode == null is Daraja's "still being processed". Keep waiting.
-      } catch (error, stack) {
-        final ApiException e = ApiException.from(error, stack);
+      } catch (_) {
         if (generation != _generation) return;
-        // Deliberately not a failure. We know nothing about the money from a
-        // query that did not reach a verdict, so the loop continues and, if it
-        // never does, the attempt lands in `timedOut`.
-        state = state.copyWith(message: e.message);
+        // Deliberately not a failure, and not shown: one lost question says
+        // nothing about the money, and "No connection" stayed up in place of
+        // "check your phone" long after the next one got through. The loop
+        // goes on and, with no verdict, ends in `timedOut`.
       }
     }
 
@@ -304,10 +300,8 @@ class PaymentController extends Notifier<PaymentAttempt> {
           );
           return;
         }
-      } catch (error, stack) {
-        final ApiException e = ApiException.from(error, stack);
+      } catch (_) {
         if (generation != _generation) return;
-        state = state.copyWith(message: e.message);
       }
     }
 
@@ -358,7 +352,7 @@ class PaymentController extends Notifier<PaymentAttempt> {
         return;
       case PaymentMethodOption.mpesa:
         final String? id = state.checkoutRequestId;
-        if (id == null) return;
+        if (id == null) return _checkOrder();
         if (state.phase == PaymentPhase.pending && !_mpesaWindowClosed) {
           // Restart the loop with an immediate query rather than adding a
           // second one alongside it. Only while the window is still open —
@@ -379,7 +373,7 @@ class PaymentController extends Notifier<PaymentAttempt> {
         }
       case PaymentMethodOption.pesapal:
         final String? id = state.orderTrackingId;
-        if (id == null) return;
+        if (id == null) return _checkOrder();
         if (state.phase == PaymentPhase.pending) {
           // Mirrors the M-Pesa branch. Falling through to _singleCheck here
           // used to kill the confirmPesapal loop via ++_generation and then,
@@ -400,6 +394,19 @@ class PaymentController extends Notifier<PaymentAttempt> {
           );
         });
     }
+  }
+
+  /// Without the provider's own reference (its answer was lost), the order is
+  /// what can be asked: the provider's callback marks it paid.
+  Future<void> _checkOrder() async {
+    final String? orderId = state.orderId;
+    if (orderId == null) return;
+    await _singleCheck(() async {
+      final Order order = await ref
+          .read(checkoutRepositoryProvider)
+          .fetchOrder(orderId);
+      return (paid: order.isPaid, failed: false, detail: null);
+    });
   }
 
   Future<void> _singleCheck(
@@ -544,10 +551,18 @@ class PaymentController extends Notifier<PaymentAttempt> {
     return false;
   }
 
-  /// An initiation that never got off the ground: no prompt was sent, no money
-  /// moved, so [PaymentPhase.failed] is honest. The one exception is a 409,
-  /// which means the order is no longer payable — usually because it was just
-  /// paid — so the order is re-read and the customer is not told it failed.
+  /// A payment that could not be started.
+  ///
+  /// [PaymentPhase.failed] tells the customer nothing was charged, so it is
+  /// only for a server that says so: a refusal (4xx), or `PAYMENT_NOT_STARTED`
+  /// when the provider would not take the request. A 409 means the order is no
+  /// longer payable, usually because it was just paid, so the order is re-read
+  /// and nobody is told it failed.
+  ///
+  /// Any other M-Pesa failure is an answer we did not get. The prompt may be
+  /// on its way to the handset, and approving it takes the money, so that is
+  /// [PaymentPhase.timedOut]. (An unanswered Pesapal start charges nobody: the
+  /// card page was never opened.)
   Future<void> _initiationFailed(ApiException e) async {
     if (e.statusCode == 409) {
       state = state.copyWith(
@@ -556,6 +571,18 @@ class PaymentController extends Notifier<PaymentAttempt> {
         message: paymentErrorCopy(e) ?? e.message,
       );
       await ref.read(checkoutControllerProvider.notifier).refreshOrder();
+      return;
+    }
+    if (state.method == PaymentMethodOption.mpesa &&
+        e.outcomeUnknown &&
+        e.code != ApiException.paymentNotStarted) {
+      _timeOut(
+        e.code == ApiException.paymentOutcomeUnknown
+            ? e.message
+            : 'The connection dropped before M-Pesa answered. If a prompt '
+                  'appears on your phone, enter your PIN to pay, then tap '
+                  '"Check again" here.',
+      );
       return;
     }
     state = state.copyWith(

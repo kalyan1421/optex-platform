@@ -94,8 +94,17 @@ const PickupBranch westlandsBranch = PickupBranch(
 );
 
 class FakeCheckoutCartRepo extends Fake implements CartRepository {
+  /// What the server's bag holds now. An order empties it.
+  Cart cart = checkoutCart;
+
+  /// Set to make reading the bag fail.
+  Object? error;
+
   @override
-  Future<Cart> fetch() async => checkoutCart;
+  Future<Cart> fetch() async {
+    if (error case final Object e) throw e;
+    return cart;
+  }
 }
 
 Map<String, dynamic> orderJson({
@@ -103,6 +112,7 @@ Map<String, dynamic> orderJson({
   String status = 'received',
   String paymentStatus = 'pending',
   String method = 'cod',
+  DateTime? createdAt,
 }) => <String, dynamic>{
   'id': id,
   'orderNumber': 'OPX-1001',
@@ -111,6 +121,7 @@ Map<String, dynamic> orderJson({
   'paymentMethod': method,
   'totalKes': 8120,
   'items': <dynamic>[],
+  'createdAt': ?createdAt?.toUtc().toIso8601String(),
 };
 
 class FakeCheckoutRepo extends Fake implements CheckoutRepository {
@@ -118,6 +129,16 @@ class FakeCheckoutRepo extends Fake implements CheckoutRepository {
 
   /// What the server says about an order now.
   Order? current;
+
+  /// The customer's latest order, as `GET /orders` lists it.
+  Order? newest;
+
+  /// Runs in place of answering a checkout, one per attempt: throw from it to
+  /// refuse the order or to lose the answer. Empty: orders go through.
+  final List<void Function()> onPlace = <void Function()>[];
+
+  @override
+  Future<Order?> newestOrder() async => newest;
 
   @override
   Future<Order> fetchOrder(String id) async => current!;
@@ -138,6 +159,7 @@ class FakeCheckoutRepo extends Fake implements CheckoutRepository {
       'delivery': delivery,
       'pickupBranchId': pickupBranchId,
     });
+    if (onPlace.isNotEmpty) onPlace.removeAt(0)();
     return CheckoutResult.fromJson(<String, dynamic>{
       'order': <String, dynamic>{
         'id': 'o1',
@@ -179,7 +201,11 @@ Future<void> pumpCheckout(
   List<SavedAddress> saved = const <SavedAddress>[],
   String? lastUsed,
   FakeCheckoutRepo? checkout,
+  FakeCheckoutCartRepo? bag,
   Order? holding,
+  Future<List<SavedAddress>> Function()? addresses,
+  Future<DeliveryOptions> Function()? delivery,
+  Future<PaymentsConfig> Function()? payments,
 }) async {
   tester.view.physicalSize = const Size(375, 812);
   tester.view.devicePixelRatio = 1;
@@ -197,31 +223,42 @@ Future<void> pumpCheckout(
         builder: (BuildContext context, GoRouterState state) =>
             Text('confirmation ${state.pathParameters['id']}'),
       ),
+      GoRoute(
+        path: Routes.orders,
+        builder: (BuildContext context, GoRouterState state) =>
+            const Text('my orders'),
+      ),
     ],
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
+      retry: (int _, Object _) => null,
       overrides: [
         authControllerProvider.overrideWith(SignedInAuth.new),
         if (holding != null)
           checkoutControllerProvider.overrideWith(
             () => _HoldingCheckout(holding),
           ),
-        cartRepositoryProvider.overrideWithValue(FakeCheckoutCartRepo()),
+        cartRepositoryProvider.overrideWithValue(bag ?? FakeCheckoutCartRepo()),
         checkoutRepositoryProvider.overrideWithValue(
           checkout ?? FakeCheckoutRepo(),
         ),
         paymentsConfigProvider.overrideWith(
-          (Ref ref) async => const PaymentsConfig(
-            mode: 'live',
-            methods: <String>['cod', 'mpesa', 'pesapal'],
-          ),
+          (Ref ref) async => payments != null
+              ? await payments()
+              : const PaymentsConfig(
+                  mode: 'live',
+                  methods: <String>['cod', 'mpesa', 'pesapal'],
+                ),
         ),
         deliveryOptionsProvider.overrideWith(
-          (Ref ref) async => DeliveryOptions.none,
+          (Ref ref) async =>
+              delivery != null ? await delivery() : DeliveryOptions.none,
         ),
-        savedAddressesProvider.overrideWith((Ref ref) async => saved),
+        savedAddressesProvider.overrideWith(
+          (Ref ref) async => addresses != null ? await addresses() : saved,
+        ),
         lastUsedAddressIdProvider.overrideWith((Ref ref) async => lastUsed),
         pickupBranchesProvider.overrideWith(
           (Ref ref) async => const <PickupBranch>[westlandsBranch],

@@ -67,6 +67,14 @@ void main() {
       expect(preset.toFilters().sort, ProductSortOption.newest);
     });
 
+    test('two "See everything" links are two addresses', () {
+      // The shop may still be open behind the bag, filtered since.
+      expect(
+        shopLocation(everything: true),
+        isNot(shopLocation(everything: true)),
+      );
+    });
+
     test('a plain shop link carries no query at all', () {
       expect(shopLocation(), '/shop');
     });
@@ -172,6 +180,34 @@ void main() {
         isTrue,
       );
       expect(find.text('4 results'), findsOneWidget);
+    });
+
+    testWidgets('a link followed while the shop is open is applied', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      final FakeCatalogRepository repo = FakeCatalogRepository();
+      final ValueNotifier<String> location = ValueNotifier<String>(
+        shopLocation(shape: 'Round'),
+      );
+      addTearDown(location.dispose);
+      await tester.pumpWidget(
+        catalogApp(
+          catalogOverrides(repo),
+          ValueListenableBuilder<String>(
+            valueListenable: location,
+            builder: (_, String link, _) => ShopScreen(
+              preset: ListPreset.fromQuery(Uri.parse(link).queryParameters),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(repo.listCalls.last.shape, 'Round');
+
+      location.value = shopLocation(everything: true);
+      await settle(tester);
+      expect(repo.listCalls.last.shape, isNull);
     });
 
     testWidgets('nothing matching shows the empty state with Clear filters', (

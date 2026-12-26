@@ -41,14 +41,21 @@ class OutboxJob {
   ScanFile get scan =>
       ScanFile(path: filePath, bytes: bytes, mime: mime, fromCamera: false);
 
+  /// This job with its file looked for in [folder]. An iPhone gives the app a
+  /// new folder path on every update, so the path saved before is dead while
+  /// the file itself has moved along.
+  OutboxJob keptIn(String folder) =>
+      copyWith(filePath: '$folder/${filePath.split('/').last}');
+
   OutboxJob copyWith({
+    String? filePath,
     int? attempts,
     String? failure,
     bool clearFailure = false,
   }) => OutboxJob(
     id: id,
     userId: userId,
-    filePath: filePath,
+    filePath: filePath ?? this.filePath,
     mime: mime,
     bytes: bytes,
     createdAt: createdAt,
@@ -147,9 +154,10 @@ class PrescriptionOutboxStore {
     if (!index.existsSync()) return <OutboxJob>[];
     final Object? decoded = jsonDecode(await index.readAsString());
     if (decoded is! List) return <OutboxJob>[];
+    final String folder = index.parent.path;
     final List<OutboxJob> jobs = <OutboxJob>[
       for (final Object? row in decoded)
-        if (OutboxJob.fromJson(row) case final OutboxJob job
+        if (OutboxJob.fromJson(row)?.keptIn(folder) case final OutboxJob job
             when File(job.filePath).existsSync())
           job,
     ]..sort((OutboxJob a, OutboxJob b) => a.createdAt.compareTo(b.createdAt));

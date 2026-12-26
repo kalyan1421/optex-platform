@@ -46,6 +46,11 @@ void main() {
       });
     });
 
+    test('a link with a broken % code is no page, not a crash', () {
+      expect(appRouteForPath('/product/%FF'), isNull);
+      expect(appRouteForPath('/product/%zz'), isNull);
+    });
+
     test('keeps the query string and ignores a trailing slash', () {
       expect(appRouteForPath('/search', query: 'q=round'), '/search?q=round');
       expect(appRouteForPath('/product/x/'), '/product/x');

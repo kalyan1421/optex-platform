@@ -34,7 +34,9 @@ class AsyncView<T> extends StatelessWidget {
     final T? data = value.value;
     if (data != null) return builder(context, data);
 
-    final Object? error = value.error;
+    // While it is being asked again ("Try again"), the loading view: the same
+    // error, unmoving, reads as a button that does nothing.
+    final Object? error = value.isLoading ? null : value.error;
     if (error != null) return AppErrorView(error: error, onRetry: onRetry);
 
     return loading ?? AppLoading(label: loadingLabel);

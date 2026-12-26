@@ -199,7 +199,7 @@ class BranchRow extends ConsumerWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),

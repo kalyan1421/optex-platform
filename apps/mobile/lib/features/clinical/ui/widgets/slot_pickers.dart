@@ -197,6 +197,7 @@ class _DayChip extends StatelessWidget {
           '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}'
           '${isToday ? ', today' : ''}',
       excludeSemantics: true,
+      onTap: onTap,
       child: PressScale(
         child: InkWell(
           onTap: onTap,

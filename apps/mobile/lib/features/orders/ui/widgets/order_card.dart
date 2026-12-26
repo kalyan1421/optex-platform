@@ -38,11 +38,7 @@ class OrderCard extends StatelessWidget {
     );
     final List<OrderSummaryLine> lines = order.lines;
     final int hidden = lines.length - _maxLines;
-    final bool codDue =
-        order.isCashOnDelivery &&
-        order.paymentStatus != 'paid' &&
-        order.paymentStatus != 'partially_refunded' &&
-        !order.isCancelled;
+    final bool codDue = order.owesCash;
 
     return PressScale(
       child: Material(
@@ -52,7 +48,7 @@ class OrderCard extends StatelessWidget {
           side: BorderSide(color: theme.dividerColor),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: ButtonInk(
           onTap: onOpen,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
