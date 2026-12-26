@@ -119,10 +119,14 @@ class OrdersRepository {
 
   /// `POST /orders/:id/reorder` — "Buy again" (SPEC-06 R10). Adds the
   /// order's still-available lines to the caller's cart; availability is the
-  /// server's call and comes back in `unavailable`.
-  Future<ReorderResult> reorder(String orderId) async {
+  /// server's call and comes back in `unavailable`. The same [requestId] on
+  /// every try adds them once (see `RequestIds`).
+  Future<ReorderResult> reorder(
+    String orderId, {
+    required String requestId,
+  }) async {
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
-      '$_orders/$orderId/reorder',
+      '$_orders/$orderId/reorder?requestId=$requestId',
     );
     return ReorderResult.fromJson(json);
   }

@@ -4,6 +4,8 @@ import React, { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useHealthConsent } from '@/components/consent/useHealthConsent';
 import { customerErrorMessage } from '@/lib/errors';
+import { newRequestId } from '@/lib/request-id';
+import { outcomeUnknown } from '@/lib/request-outcome';
 
 /**
  * Customer-facing prescription upload.
@@ -56,6 +58,8 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
   const { ensureConsent, consentDialog } = useHealthConsent();
   const inputId = useId();
   const fileRef = useRef(null);
+  // The upload the server has not confirmed: what was sent, and its request id.
+  const unconfirmed = useRef(null);
 
   const [file, setFile] = useState(null);
   const [fields, setFields] = useState({});
@@ -114,7 +118,15 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
         const v = num(fields[m.key]);
         if (v !== undefined) payload[m.key] = v;
       }
-      const created = await api.prescriptions.upload(file, payload);
+      // Pressed again after a lost answer, the same upload goes out under the
+      // same id and is stored once. A changed file or number is another upload:
+      // as a repeat of the first one it would be ignored.
+      const what = JSON.stringify([file.name, file.size, file.lastModified, payload]);
+      if (unconfirmed.current?.what !== what) {
+        unconfirmed.current = { what, requestId: newRequestId() };
+      }
+      const created = await api.prescriptions.upload(file, payload, unconfirmed.current.requestId);
+      unconfirmed.current = null;
 
       setDone(true);
       setFile(null);
@@ -131,6 +143,11 @@ export default function PrescriptionUpload({ onUploaded, compact = false }) {
         setError('Too many uploads in a row. Wait a minute and try again.');
       } else if (status === 413) {
         setError('That file is over the 10 MB limit.');
+      } else if (unconfirmed.current && outcomeUnknown(err)) {
+        setError(
+          'We could not confirm that your prescription arrived. ' +
+            'Please press the button again. It will not be sent twice.',
+        );
       } else {
         setError(customerErrorMessage(err, 'Upload failed. Please try again.'));
       }

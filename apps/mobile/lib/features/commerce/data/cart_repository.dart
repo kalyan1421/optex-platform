@@ -29,14 +29,17 @@ class CartRepository {
   /// `lens_option`, so two configurations of the same frame stay separate
   /// lines. Quantity bounds (1..100) are the server's — a rejection comes back
   /// as an `ApiException` whose message is shown as-is.
+  ///
+  /// The same [requestId] on every try makes it count once (see `RequestIds`).
   Future<Cart> addItem({
     required String productId,
     int quantity = 1,
     LineOption? option,
     Map<String, dynamic>? lens,
+    required String requestId,
   }) async {
     final Map<String, dynamic> json = await _api.post<Map<String, dynamic>>(
-      '/cart/items',
+      '/cart/items?requestId=$requestId',
       body: <String, dynamic>{
         'productId': productId,
         'quantity': quantity,

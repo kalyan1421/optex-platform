@@ -22,6 +22,7 @@ class _ScriptedRepo implements PrescriptionsRepository {
   final List<OutboxJob> _unused = <OutboxJob>[];
   int calls = 0;
   final List<String> sentPaths = <String>[];
+  final List<String?> requestIds = <String?>[];
 
   @override
   Future<Prescription> upload({
@@ -29,8 +30,10 @@ class _ScriptedRepo implements PrescriptionsRepository {
     PrescriptionMeasurements measurements = PrescriptionMeasurements.empty,
     String? orderId,
     void Function(int sent, int total)? onProgress,
+    String? requestId,
   }) async {
     calls++;
+    requestIds.add(requestId);
     sentPaths.add(scan.path);
     final Object? next = _script.isEmpty ? null : _script.removeAt(0);
     if (next != null) throw next;
@@ -214,12 +217,13 @@ void main() {
   test(
     'a file queued before the app closed is sent at the next launch',
     () async {
-      final ProviderContainer first = container(
-        _ScriptedRepo(<Object?>[_offline]),
-      );
+      final _ScriptedRepo lost = _ScriptedRepo(<Object?>[_offline]);
+      final ProviderContainer first = container(lost);
       first.read(prescriptionOutboxProvider);
       await _settle();
-      await first.read(prescriptionOutboxProvider.notifier).enqueue(scan);
+      final String id = await first
+          .read(prescriptionOutboxProvider.notifier)
+          .enqueue(scan);
       await _settle();
       first.dispose();
 
@@ -229,6 +233,10 @@ void main() {
       await _settle();
 
       expect(repo.calls, 1);
+      // The first try may have arrived although nobody heard. Under the same
+      // id, the server stores it once.
+      expect(lost.requestIds, <String>[id]);
+      expect(repo.requestIds, <String>[id]);
       expect(second.read(prescriptionOutboxProvider).items, isEmpty);
       expect(filesInOutbox(), isEmpty);
     },

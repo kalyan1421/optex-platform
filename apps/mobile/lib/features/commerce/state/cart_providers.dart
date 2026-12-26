@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../support/request_ids.dart';
 import '../data/cart_repository.dart';
 import '../domain/cart.dart';
 import '../domain/customer_error_copy.dart';
@@ -12,6 +16,16 @@ final Provider<CartRepository> cartRepositoryProvider =
     Provider<CartRepository>(
       (Ref ref) => CartRepository(ref.watch(apiClientProvider)),
     );
+
+/// Ids of what was sent to the cart and not confirmed yet: "Add to bag" and
+/// "Buy again". Forgotten when the customer changes the bag or places an order,
+/// and when somebody else signs in.
+final Provider<RequestIds> cartRequestIdsProvider = Provider<RequestIds>((
+  Ref ref,
+) {
+  ref.watch(customerIdProvider);
+  return RequestIds();
+});
 
 /// Outcome of a cart mutation.
 ///
@@ -69,12 +83,21 @@ class CartController extends AsyncNotifier<Cart> with KeepsContent<Cart> {
     LineOption? option,
     Map<String, dynamic>? lens,
   }) => _mutate(
-    () => _repo.addItem(
-      productId: productId,
-      quantity: quantity,
-      option: option,
-      lens: lens,
-    ),
+    () => ref
+        .read(cartRequestIdsProvider)
+        .send(
+          'add:${jsonEncode(<Object?>[productId, quantity, option?.toJson(), lens])}',
+          (String requestId) => _repo.addItem(
+            productId: productId,
+            quantity: quantity,
+            option: option,
+            lens: lens,
+            requestId: requestId,
+          ),
+          isDone: (Cart cart) =>
+              cart.lines.any((CartLine l) => l.productId == productId),
+        ),
+    copy: addErrorCopy,
   );
 
   /// Sets a line's absolute quantity.
@@ -107,11 +130,13 @@ class CartController extends AsyncNotifier<Cart> with KeepsContent<Cart> {
   Future<CartActionResult> _mutate(
     Future<Cart> Function() action, {
     String? lineId,
+    String Function(ApiException e) copy = customerErrorCopy,
   }) async {
     final CartBusy busy = ref.read(cartBusyProvider.notifier);
     if (lineId != null) busy.start(lineId);
     try {
       state = AsyncValue<Cart>.data(await action());
+      if (lineId != null) ref.read(cartRequestIdsProvider).clear();
       return const CartActionResult.ok();
     } catch (error, stack) {
       final ApiException e = ApiException.from(error, stack);
@@ -125,11 +150,13 @@ class CartController extends AsyncNotifier<Cart> with KeepsContent<Cart> {
           'That item is no longer in your bag.',
         );
       }
+      // Nobody heard whether it was added, so look.
+      if (lineId == null && e.outcomeUnknown) unawaited(refresh());
       // The previous cart stays on screen. Every mutation endpoint either
-      // applies fully or throws before touching anything, so what is rendered
-      // is still what the server holds — the total "reverts" by never having
-      // moved.
-      return CartActionResult.failed(customerErrorCopy(e));
+      // applies fully or throws before touching anything, so after a refusal
+      // what is rendered is still what the server holds — the total "reverts"
+      // by never having moved.
+      return CartActionResult.failed(copy(e));
     } finally {
       if (lineId != null) busy.end(lineId);
     }

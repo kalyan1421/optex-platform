@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import manifest from '../lib/tryon-manifest.json' with { type: 'json' };
-import { mockApi, type Handlers, type TestSession } from './lib/mock-api';
+import { mockApi, pendingOrder, type Handlers, type TestSession } from './lib/mock-api';
 import { signUpSession, useSession } from './lib/signed-in';
 import { interactive } from './lib/interactive';
 import { openPurchasableProduct } from './lib/catalogue';
-import { cartOf, DOWN, FRAME, SHOP } from './lib/shop-fixtures';
+import { cartOf, cartServer, DOWN, FRAME, SHOP } from './lib/shop-fixtures';
 
 /** Adding to the cart, lenses, wishlist, compare and try-on when things go wrong. */
 
@@ -27,15 +27,120 @@ const savedFrame = {
   product: { ...FRAME, isActive: true },
 };
 
-test('a failed Add to Cart stays on the product and says so', async ({ page, baseURL }) => {
-  await signedIn(page, baseURL!, { 'GET /cart': () => cartOf(0), 'POST /cart/items': DOWN });
+test('a refused Add to Cart stays on the product and says so', async ({ page, baseURL }) => {
+  const calls = await signedIn(page, baseURL!, {
+    'POST /cart/items': () => ({ status: 400, body: { statusCode: 400, message: 'Sold out.' } }),
+  });
   await openPurchasableProduct(page);
   const product = page.url();
   const add = page.getByRole('button', { name: /add to cart/i }).first();
   await interactive(add);
   await add.click();
-  await expect(page.getByText(/was not added to your cart/i).first()).toBeVisible();
+  await expect(page.getByText('Sold out.').first()).toBeVisible();
   expect(page.url()).toBe(product);
+  // A refusal is an answer, so it is not sent again.
+  expect(calls.filter((c) => c === 'POST /cart/items')).toHaveLength(1);
+});
+
+test('Add to Cart pressed again after lost answers adds it once', async ({ page, baseURL }) => {
+  const server = cartServer();
+  server.lose(2); // the add, and the page's own second try
+  await signedIn(page, baseURL!, server.handlers);
+  await openPurchasableProduct(page);
+  const product = page.url();
+  const add = page.getByRole('button', { name: /add to cart/i }).first();
+  await interactive(add);
+  await add.click();
+  await expect(page.getByText(/we could not confirm that .* was added/i).first()).toBeVisible();
+  await expect(page.getByText(/will not be added twice/i).first()).toBeVisible();
+  expect(page.url()).toBe(product);
+
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.getByText(/ added to your cart\.$/).first()).toBeVisible();
+  expect(server.sent).toHaveLength(3);
+  expect(server.sent[0].requestId).toBeTruthy();
+  expect(new Set(server.sent.map((s) => s.requestId)).size).toBe(1);
+  expect(server.units()).toBe(1);
+});
+
+test('a different add after a lost answer counts on its own', async ({ page, baseURL }) => {
+  const server = cartServer();
+  server.lose(2);
+  await signedIn(page, baseURL!, server.handlers);
+  await openPurchasableProduct(page);
+  const add = page.getByRole('button', { name: /add to cart/i }).first();
+  await interactive(add);
+  await add.click();
+  await expect(page.getByText(/we could not confirm that .* was added/i).first()).toBeVisible();
+
+  // Two instead of one: another request, not a repeat of the lost one.
+  await page.getByRole('button', { name: 'Increase quantity' }).first().click();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.getByText(/ added to your cart\.$/).first()).toBeVisible();
+  expect(server.sent.map((s) => s.quantity)).toEqual([1, 1, 2]);
+  expect(server.sent[2].requestId).not.toBe(server.sent[0].requestId);
+  expect(server.units()).toBe(3);
+});
+
+test('adding the same frame again on purpose adds one more', async ({ page, baseURL }) => {
+  const server = cartServer();
+  await signedIn(page, baseURL!, server.handlers);
+  await page.goto('/shop');
+  const add = page.getByRole('button', { name: /^add .*to cart/i }).first();
+  await expect(add).toBeVisible({ timeout: 45_000 });
+  await interactive(add);
+  await add.click();
+  await expect.poll(() => server.units()).toBe(1);
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect.poll(() => server.units()).toBe(2);
+  expect(server.sent[1].requestId).not.toBe(server.sent[0].requestId);
+});
+
+test('an add is new when the lost one has left the cart since', async ({ page, baseURL }) => {
+  const server = cartServer();
+  server.lose(2);
+  await signedIn(page, baseURL!, server.handlers);
+  await openPurchasableProduct(page);
+  const add = page.getByRole('button', { name: /add to cart/i }).first();
+  await interactive(add);
+  await add.click();
+  await expect(page.getByText(/we could not confirm that .* was added/i).first()).toBeVisible();
+
+  server.empty(); // it had gone in, and was ordered on another device
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.getByText(/ added to your cart\.$/).first()).toBeVisible();
+  expect(server.units()).toBe(1);
+});
+
+test('"Buy again" after a lost answer adds the order once', async ({ page, baseURL }) => {
+  const server = cartServer();
+  const ids: (string | null)[] = [];
+  const done = new Set<string | null>();
+  await signedIn(page, baseURL!, {
+    ...server.handlers,
+    'GET /orders/order-e2e-1': () =>
+      pendingOrder({ status: 'delivered', paymentStatus: 'paid', expiresAt: null }),
+    'POST /orders/order-e2e-1/reorder': (_req, url) => {
+      const requestId = url.searchParams.get('requestId');
+      ids.push(requestId);
+      done.add(requestId);
+      if (ids.length === 1) return { status: 502, body: { message: 'lost' } };
+      return { cart: cartOf(done.size), added: 1, unavailable: [] };
+    },
+  });
+  await page.goto('/orders/order-e2e-1/tracking');
+  const again = page.getByRole('button', { name: 'Buy again' }).first();
+  await expect(again).toBeVisible({ timeout: 45_000 });
+  await interactive(again);
+  await again.click();
+  await page.waitForURL('**/cart');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
 });
 
 test('lens options that did not load are said, not hidden', async ({ page, baseURL }) => {
@@ -69,7 +174,8 @@ test('the product page links to the policies instead of promising a time', async
 test('Add to Cart on a product card is busy until the answer', async ({ page, baseURL }) => {
   await signedIn(page, baseURL!, { 'GET /cart': () => cartOf(0) });
   let posts = 0;
-  await page.route('**/api/cart/items', async (route) => {
+  const adds = (url: URL) => url.pathname.endsWith('/api/cart/items');
+  await page.route(adds, async (route) => {
     posts += 1;
     await new Promise((done) => setTimeout(done, 2500));
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(cartOf(1)) });

@@ -369,7 +369,9 @@ export default function Page() {
    * `pending`, which the status pill below already renders.
    */
   const handleRxUploaded = (created) => {
-    if (created) prescriptions.setData((rows) => [created, ...rows]);
+    if (!created) return;
+    // Already listed when an earlier try had arrived although its answer did not.
+    prescriptions.setData((rows) => [created, ...rows.filter((row) => row.id !== created.id)]);
   };
 
   const [signingOut, setSigningOut] = useState(false);

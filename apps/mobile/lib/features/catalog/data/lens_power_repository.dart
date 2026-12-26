@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../support/request_ids.dart';
 import '../domain/lens_option.dart';
 import 'manual_power.dart';
 
@@ -17,6 +20,7 @@ class LensPowerRepository {
 
   final ApiClient _api;
   final DateTime Function() _clock;
+  final RequestIds _unconfirmed = RequestIds();
 
   /// Every prescription the customer can attach to lenses, newest first:
   /// their uploads and typed-in ones (`GET /prescriptions`) and the ones an
@@ -56,11 +60,16 @@ class LensPowerRepository {
   }
 
   /// Saves a typed-in prescription (`POST /prescriptions/manual`) and returns
-  /// it as saved.
+  /// it as saved. Sent again with the same values after a lost answer, it is
+  /// stored once.
   Future<SavedPrescriptionRef> saveManual(ManualPowerInput input) async {
-    final Map<String, dynamic> row = await _api.post<Map<String, dynamic>>(
-      '/prescriptions/manual',
-      body: input.toJson(),
+    final Map<String, dynamic> body = input.toJson();
+    final Map<String, dynamic> row = await _unconfirmed.send(
+      jsonEncode(body),
+      (String requestId) => _api.post<Map<String, dynamic>>(
+        '/prescriptions/manual?requestId=$requestId',
+        body: body,
+      ),
     );
     return SavedPrescriptionRef.fromJson(row);
   }

@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { resolveImageUrl } from '@/lib/product-image';
 import { describeLens } from '@/lib/lenses';
 import { customerErrorMessage } from '@/lib/errors';
+import { newRequestId } from '@/lib/request-id';
 import { outcomeUnknown } from '@/lib/request-outcome';
 
 const CartContext = createContext();
@@ -81,6 +82,32 @@ function apiItemToCartItem(item) {
  */
 const GUEST_CART_KEY = 'optex.guest-cart.v1';
 
+/** What `POST /cart/items` is told about a guest line at sign-in. */
+function guestLineInput(line) {
+  return {
+    productId: line.productId ?? line.id,
+    quantity: line.quantity,
+    // The line's configuration. Without it, a guest who configured two
+    // different lens options on the same frame has both lines merged into one
+    // on sign-in: the API keys a line on (product, lens_option).
+    lensOption: line.lensOption,
+    // The lens configurator choice (ids only, the server prices it).
+    lens: line.lensSelection,
+  };
+}
+
+/**
+ * The line with the request id it is sent under at sign-in, stored with it. So
+ * the next page load, or a second open tab, sends it under the same id and it
+ * reaches the account cart once. A line that has changed since is another add
+ * and gets another id, or the change would be taken for a repeat and lost.
+ */
+function withRequestId(line) {
+  const input = JSON.stringify(guestLineInput(line));
+  if (line.request?.input === input) return line;
+  return { ...line, request: { id: newRequestId(), input } };
+}
+
 function readGuestCart() {
   if (typeof window === 'undefined') return [];
   try {
@@ -104,7 +131,7 @@ function writeGuestCart(items) {
   if (typeof window === 'undefined') return;
   try {
     if (items.length === 0) window.localStorage.removeItem(GUEST_CART_KEY);
-    else window.localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+    else window.localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items.map(withRequestId)));
   } catch {
     // Storage full or blocked. The in-memory cart still works for this page.
   }
@@ -135,17 +162,8 @@ export function summariseUnavailable(unavailable = []) {
   return sentences.join(' ');
 }
 
-/** Units of one product in an API cart, whatever lenses they have. */
-function unitsOf(cart, productId) {
-  return (cart?.items ?? []).reduce(
-    (sum, item) => (item.productId === productId ? sum + item.quantity : sum),
-    0,
-  );
-}
-
-function unitsIn(cart) {
-  return (cart?.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
-}
+/** Pause before an add whose answer was lost is sent again. */
+const RESEND_AFTER_MS = 1000;
 
 const clampQuantity = (n) => Math.min(100, Math.max(1, n));
 
@@ -211,62 +229,53 @@ export const CartProvider = ({ children }) => {
     return run;
   }
 
-  // Adds whose answer was lost and could not be checked: key -> units in the
-  // cart before the add.
-  const doubtsRef = useRef(new Map());
+  // Request ids of adds the server has not confirmed: what was sent -> its id.
+  // Dropped by the next change to the cart and by an order: the customer has
+  // seen by then what is in it, and adding the same again means more of it.
+  const unconfirmedRef = useRef(new Map());
 
   /**
-   * Send an add so that it can only count once. When the answer is lost
-   * (time-out, 5xx) the cart itself says whether the add worked. If the cart
-   * cannot be read either, that is remembered, and the cart is read before the
-   * same add is ever sent again.
+   * Send an add so that it counts once, however often it takes. When the answer
+   * is lost (time-out, 5xx) the same request goes out again under the same id,
+   * so the server does it now or says that it already has. Without an answer to
+   * that either, the id is kept for the customer's next press of the button.
    *
-   * @returns the current cart. Throws when nothing was added, or, with
+   * @param {string} what Identifies the add. Anything that would make it a
+   *   different one (another lens, another quantity) must be part of it.
+   * @param {(answer: any) => boolean} [isIn] Whether the cart that came back has
+   *   it. An earlier press may have gone in and left again since (ordered or
+   *   removed on another device); then this press is a new add.
+   * @returns what `send` answered. Throws when nothing was added, or, with
    *   `unconfirmed` set, when nobody can tell yet.
    */
-  async function addOnce(key, title, send, unitsOfAdd) {
-    const doubts = doubtsRef.current;
-    const unconfirmed = () =>
-      Object.assign(
+  async function addOnce(what, title, send, isIn) {
+    const ids = unconfirmedRef.current;
+    const pressedAgain = ids.has(what);
+    const requestId = ids.get(what) ?? newRequestId();
+    ids.set(what, requestId);
+
+    let answer;
+    try {
+      answer = await send(requestId).catch(async (err) => {
+        if (!outcomeUnknown(err)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, RESEND_AFTER_MS));
+        return send(requestId);
+      });
+    } catch (err) {
+      if (!outcomeUnknown(err)) throw err;
+      // It may have gone in, so show the cart as it is once it can be read.
+      void readCart();
+      throw Object.assign(
         new Error(
           `We could not confirm that ${title} was added to your cart. ` +
             'Please try again in a moment. It will not be added twice.',
+          { cause: err },
         ),
         { unconfirmed: true },
       );
-
-    if (doubts.has(key) || !cartRef.current) {
-      let cart;
-      try {
-        cart = await api.cart.get();
-      } catch (err) {
-        if (doubts.has(key)) throw unconfirmed();
-        throw err; // nothing was sent
-      }
-      cartRef.current = cart;
-      if (doubts.has(key) && unitsOfAdd(cart) > doubts.get(key)) {
-        doubts.delete(key);
-        return cart;
-      }
     }
-
-    const before = unitsOfAdd(cartRef.current);
-    doubts.set(key, before);
-    try {
-      const cart = await send();
-      doubts.delete(key);
-      return cart;
-    } catch (err) {
-      if (outcomeUnknown(err)) {
-        const cart = await api.cart.get().catch(() => null);
-        if (!cart) throw unconfirmed();
-        applyCart(cart);
-        doubts.delete(key);
-        if (unitsOfAdd(cart) > before) return cart;
-      }
-      doubts.delete(key);
-      throw err;
-    }
+    ids.delete(what);
+    return pressedAgain && isIn && !isIn(answer) ? addOnce(what, title, send) : answer;
   }
 
   // Distinguishes "not signed in yet" from "just signed out" — the effect below
@@ -321,10 +330,9 @@ export const CartProvider = ({ children }) => {
    * Orders require an account, so the customer who fills a cart signed out has
    * to sign in to check out — the one moment this cart matters most.
    *
-   * A line leaves the browser's storage only once the account cart has it. Each
-   * is marked with `unitsBefore` just before it is sent, so if the answer is
-   * lost, or the tab is closed, the next load can see from the account cart
-   * whether it arrived, instead of losing it or adding it twice.
+   * A line leaves the browser's storage only once the account cart has it. It
+   * is stored with its request id (`withRequestId`), so if the answer is lost,
+   * or the tab is closed, the next load sends it again and it counts once.
    *
    * One at a time, not in parallel: concurrent writes to the same cart race on
    * the line-merge rule the API owns.
@@ -332,47 +340,26 @@ export const CartProvider = ({ children }) => {
   async function mergeGuestLines(isCurrent) {
     const kept = [];
     const unavailable = [];
-    let left = readGuestCart();
+    // Stored by an older version of this page, a line may have no id yet.
+    let left = readGuestCart().map(withRequestId);
     // Not once signed out: that cleared the stored cart on purpose.
     const save = () => {
       if (isCurrent()) writeGuestCart([...kept, ...left]);
     };
+    if (left.length > 0) save();
 
     while (left.length > 0 && isCurrent()) {
       const line = left[0];
       const name = line.title || 'Item';
-      const productId = line.productId ?? line.id;
-      const key = `merge:${line.id}`;
-      const send = (lens) =>
-        addOnce(
-          key,
-          name,
-          () =>
-            api.cart.addItem({
-              productId,
-              quantity: line.quantity,
-              // Carry the line's configuration across. Without it, a guest who
-              // configured two different lens options on the same frame has
-              // both lines merged into one on sign-in — the API keys a line on
-              // (product, lens_option), so dropping it here collapses them.
-              lensOption: line.lensOption,
-              // The lens configurator choice (ids only — the server prices it).
-              lens,
-            }),
-          (cart) => unitsOf(cart, productId),
-        );
-
-      if (line.unitsBefore !== undefined) {
-        doubtsRef.current.set(key, line.unitsBefore);
-      } else {
-        line.unitsBefore = unitsOf(cartRef.current, productId);
-        save();
-      }
+      const what = `merge:${line.id}`;
+      unconfirmedRef.current.set(what, line.request.id);
+      const send = (input) =>
+        addOnce(what, name, (requestId) => api.cart.addItem(input, requestId));
 
       let stop = false;
       let failure = null;
       try {
-        cartRef.current = await send(line.lensSelection);
+        cartRef.current = await send(guestLineInput(line));
       } catch (err) {
         failure = err;
       }
@@ -380,7 +367,7 @@ export const CartProvider = ({ children }) => {
       // customer is told, as "Buy again" does.
       if (line.lensSelection && /^(LENS|PRESCRIPTION)_/.test(failure?.code ?? '')) {
         try {
-          cartRef.current = await send(undefined);
+          cartRef.current = await send({ ...guestLineInput(line), lens: undefined });
           failure = null;
           unavailable.push({ name, reason: 'lens_unavailable' });
         } catch (err) {
@@ -392,7 +379,6 @@ export const CartProvider = ({ children }) => {
       } else if (failure) {
         console.error('Cart merge: could not carry over a line:', failure);
         stop = Boolean(failure.unconfirmed) || failure.status === 429;
-        if (!failure.unconfirmed) delete line.unitsBefore;
         if (!stop) kept.push(line);
       }
       if (!stop) left = left.slice(1);
@@ -414,7 +400,7 @@ export const CartProvider = ({ children }) => {
       if (wasAuthedRef.current) {
         wasAuthedRef.current = false;
         cartRef.current = null;
-        doubtsRef.current.clear();
+        unconfirmedRef.current.clear();
         wantedRef.current = {};
         setItems([]);
         setCartView(null);
@@ -466,12 +452,8 @@ export const CartProvider = ({ children }) => {
   /** "Try again": read the account cart, and move any waiting guest lines. */
   const reload = () => setLoadRun((n) => n + 1);
 
-  /**
-   * Re-read the server cart. Checkout empties the cart server-side inside
-   * `place_order`, but nothing told this context — the header badge kept the
-   * old count until a full reload. No-op for a guest (no server cart).
-   */
-  const refresh = async () => {
+  /** Re-read the server cart. No-op for a guest (no server cart). */
+  async function readCart() {
     if (!userIdRef.current) return;
     await enqueue(async () => {
       try {
@@ -480,6 +462,16 @@ export const CartProvider = ({ children }) => {
         console.error('Cart refresh error:', err);
       }
     });
+  }
+
+  /**
+   * An order was placed. Checkout empties the cart server-side inside
+   * `place_order`, but nothing told this context — the header badge kept the
+   * old count until a full reload.
+   */
+  const refresh = () => {
+    unconfirmedRef.current.clear();
+    return readCart();
   };
 
   /**
@@ -495,17 +487,17 @@ export const CartProvider = ({ children }) => {
         try {
           // The API owns availability, quantity bounds and the line-merge rule,
           // and returns the recomputed cart — no second round-trip to reload.
+          const input = {
+            productId: product.id,
+            quantity: product.quantity ?? 1,
+            lensOption: product.lensOption,
+            lens: product.lensSelection,
+          };
           const cart = await addOnce(
-            `add:${product.id}`,
+            `add:${JSON.stringify(input)}`,
             title,
-            () =>
-              api.cart.addItem({
-                productId: product.id,
-                quantity: product.quantity ?? 1,
-                lensOption: product.lensOption,
-                lens: product.lensSelection,
-              }),
-            (c) => unitsOf(c, product.id),
+            (requestId) => api.cart.addItem(input, requestId),
+            (c) => c.items.some((i) => i.productId === product.id),
           );
           applyCart(cart);
           setError('');
@@ -630,6 +622,7 @@ export const CartProvider = ({ children }) => {
             () => api.cart.updateItem(id, { quantity }),
             (c) => c.items.some((i) => i.id === id && i.quantity === quantity),
           );
+          unconfirmedRef.current.clear();
           applyCart(cart);
           if (wantedRef.current[id] === quantity) setWantedQuantity(id, undefined);
         }
@@ -658,6 +651,7 @@ export const CartProvider = ({ children }) => {
           () => api.cart.removeItem(id),
           (c) => !c.items.some((i) => i.id === id),
         );
+        unconfirmedRef.current.clear();
         applyCart(cart);
         setError('');
       } catch (err) {
@@ -707,6 +701,7 @@ export const CartProvider = ({ children }) => {
       const cart = await enqueue(() =>
         api.cart.updateItemLens(id, { lens: choice?.selection ?? null }),
       );
+      unconfirmedRef.current.clear();
       applyCart(cart);
       setError('');
       setAddedNotice('Lenses updated.');
@@ -749,26 +744,12 @@ export const CartProvider = ({ children }) => {
    */
   const reorder = async (orderId) => {
     if (!user) throw new Error('Sign in to reorder.');
-    let result = null;
-    const cart = await enqueue(() =>
-      addOnce(
-        `reorder:${orderId}`,
-        'your order',
-        async () => {
-          result = await api.orders.reorder(orderId);
-          return result.cart;
-        },
-        unitsIn,
+    const result = await enqueue(() =>
+      addOnce(`reorder:${orderId}`, 'your order', (requestId) =>
+        api.orders.reorder(orderId, requestId),
       ),
     );
-    applyCart(cart);
-    if (!result) {
-      // The answer was lost, but the items are in the cart. What could not be
-      // added is not known, so the customer is asked to look.
-      setError('');
-      setAddedNotice('The items are in your cart. Please check them before you pay.');
-      return { cart, added: unitsIn(cart), unavailable: [] };
-    }
+    applyCart(result.cart);
     setError(summariseUnavailable(result.unavailable));
     if (result.added > 0) {
       setAddedNotice(

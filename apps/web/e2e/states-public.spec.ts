@@ -50,10 +50,9 @@ test.describe('search', () => {
   test('a search longer than the API takes is cut, not failed', async ({ page }) => {
     await page.goto(`/search?q=${'a'.repeat(200)}`);
     await expect(page.getByText(/^No results for/).filter({ visible: true })).toBeVisible();
-    await expect(page.getByLabel('Search frames, sunglasses and brands')).toHaveAttribute(
-      'maxlength',
-      '120',
-    );
+    await expect(
+      page.getByRole('textbox', { name: 'Search frames, sunglasses and brands' }),
+    ).toHaveAttribute('maxlength', '120');
   });
 
   test('a second search starts without the filters of the first', async ({ page }) => {
@@ -63,7 +62,9 @@ test.describe('search', () => {
     );
     await filter.click();
     await expect(page.getByText(/filtered from/)).toBeVisible();
-    const box = page.getByLabel('Search frames, sunglasses and brands');
+    // By role, not by label: while the page streams in, a hidden copy of the box
+    // is in the document too.
+    const box = page.getByRole('textbox', { name: 'Search frames, sunglasses and brands' });
     await box.fill('round');
     await box.press('Enter');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('round');

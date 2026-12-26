@@ -348,7 +348,10 @@ export default function LensConfigurator({ onChange, onStatus, initial = null })
                         <PrescriptionUpload
                           compact
                           onUploaded={(created) => {
-                            setPrescriptions((prev) => [created, ...prev]);
+                            setPrescriptions((prev) => [
+                              created,
+                              ...prev.filter((row) => row.id !== created.id),
+                            ]);
                             setPrescriptionId(created.id);
                           }}
                         />

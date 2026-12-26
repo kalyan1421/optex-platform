@@ -56,6 +56,18 @@ export const FUNCTION_PROBES: { migration: string; fn: string; args: Record<stri
       p_same_day: false,
     },
   },
+  {
+    // Every add to the cart goes through it. A null cart is answered with null.
+    migration: '0110',
+    fn: 'add_cart_item',
+    args: {
+      p_cart_id: null,
+      p_product_id: null,
+      p_quantity: null,
+      p_lens_option: null,
+      p_request_id: null,
+    },
+  },
 ];
 
 interface ReadyResponse {

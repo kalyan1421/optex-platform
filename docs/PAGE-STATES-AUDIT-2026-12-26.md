@@ -1,6 +1,6 @@
 # Loading, error and empty states: every page, all three platforms (26 Dec 2026)
 
-**Status: the faults in the tables below are fixed on branch `feature/page-states`. What is left is listed under "Known and left".**
+**Status: the faults in the tables below are fixed. The fixes are live on the website since 26 Dec 2026, and in the app from Android build 5. What is left is listed under "Known and left".**
 
 Checked: 39 website pages, and 35 app screens on Android (emulator) and iPhone (simulator). All of it on the local stack with test customers; nothing was ordered, booked or sent on the live sites.
 
@@ -19,7 +19,7 @@ A small proxy sat between each client and the API and made it misbehave on purpo
 
 On top of that: double taps, Back, bad links, expired sign-in, very large text, small phones (320 px), dark mode, sideways (Android only, the iPhone app is upright only).
 
-| Suite, last run on this branch    | Result                                      |
+| Suite, last run before the merge  | Result                                      |
 | --------------------------------- | ------------------------------------------- |
 | Website, Playwright, vinext build | 196 passed, 4 skipped (promo codes are off) |
 | App, `flutter test`               | 590 passed                                  |
@@ -33,7 +33,7 @@ On top of that: double taps, Back, bad links, expired sign-in, very large text, 
 | The order or booking went through, but the customer was told it failed, and could place a second one | Website, app |
 | "Nothing was charged" while an M-Pesa prompt could still be on the phone                             | Website, app |
 | A guest's cart was lost at sign-in when the server failed at that moment                             | Website      |
-| The link in a password-reset email was always refused. **The live website still has this fault**     | Website      |
+| The link in a password-reset email was always refused                                                | Website      |
 | One wrong current password signed the customer out                                                   | Website      |
 | "Your cart is empty", "No branches", "No records" when the list had only failed to load              | Website, app |
 | The next customer on a shared phone could see the last customer's orders                             | App          |
@@ -122,7 +122,6 @@ Small, or needing a decision. None of them loses an order, a booking or a paymen
 
 **App**
 
-- After a lost answer the same prescription can be sent twice. A real fix needs a reference stored by the server.
 - Android: if the system closes the app while the camera is open, the photo has to be taken again.
 - Wishlist: two quick removals where one fails can bring back the wrong frame.
 - A try-on link with an unknown frame opens the first frame without saying so.
@@ -140,6 +139,7 @@ Small, or needing a decision. None of them loses an order, a booking or a paymen
 - Prices kept in a guest's cart or compare list can be old until the cart is opened signed in.
 - "Related products" that fail to load are left out without a message.
 - The face-tracking download has no time limit.
+- Text typed on the contact page before its scripts have loaded can still be lost, very rarely: 3 of 706 tries on an overloaded computer. The scripts start before the browser has read the whole page, React reports error 418 and builds the page again. Other forms were not tried this way.
 - "Eldoret" is in the county list, although its county, Uasin Gishu, is there too (app as well).
 
 **Not covered by any test:** the website's error page of last resort (`global-error.jsx`), Safari and Firefox, a real screen reader, the live camera, the real Pesapal page.
@@ -148,6 +148,7 @@ Small, or needing a decision. None of them loses an order, a booking or a paymen
 
 - **A failed list is not an empty list.** Use `LoadFailed` / `useLoad` on the website and the shared error view in the app.
 - **After an unknown outcome, look before you send again.** `lib/request-outcome.js`, `lib/lost-order.js` and `lib/bookings.js` on the website; the lost-answer checks in checkout and booking in the app.
+- **Adding to the cart, "Buy again" and sending a prescription** carry a `requestId` instead, the same one on every try, and the server does it once (migration 0110). `lib/request-id.js` on the website, `RequestIds` in `features/support/request_ids.dart` in the app.
 - **Forms in the page's HTML** use `useTypedEarly`, and their submit button is disabled until it answers `true`.
 - **Tappable cards in the app** use `ButtonInk`, not `InkWell` (`tappable_cards_test.dart` checks this).
 - **Never add or remove a wrapper widget on a condition** around a page: everything under it is rebuilt.

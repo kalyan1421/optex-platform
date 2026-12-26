@@ -1,6 +1,15 @@
-import { Controller, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators';
+import { ApiRequestId, RequestIdPipe } from '../../common/request-id';
 import { ReorderService, type ReorderResultView } from './reorder.service';
 
 /**
@@ -21,6 +30,7 @@ export class ReorderController {
   @ApiOperation({
     summary: "Add the still-available items of one of the caller's orders to their cart",
   })
+  @ApiRequestId()
   @ApiOkResponse({
     description:
       '`{ added, unavailable[], cart }` — `unavailable` lists discontinued, out-of-stock and partly-added lines',
@@ -29,7 +39,8 @@ export class ReorderController {
   reorder(
     @CurrentUser('id') authUserId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('requestId', RequestIdPipe) requestId?: string,
   ): Promise<ReorderResultView> {
-    return this.reorderService.reorder(authUserId, id);
+    return this.reorderService.reorder(authUserId, id, requestId);
   }
 }

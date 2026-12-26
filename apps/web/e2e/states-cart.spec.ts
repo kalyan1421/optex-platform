@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mockApi, type TestSession } from './lib/mock-api';
 import { signUpSession, useSession } from './lib/signed-in';
 import { interactive } from './lib/interactive';
-import { cartOf, DOWN, SHOP } from './lib/shop-fixtures';
+import { cartOf, cartServer, DOWN, SHOP } from './lib/shop-fixtures';
 
 /** The cart when the API is slow, down, or its answer gets lost. */
 
@@ -98,17 +98,9 @@ test('a guest cart that cannot be moved at sign-in is kept and can be sent again
 });
 
 test('a guest line whose answer was lost is not added twice', async ({ page, baseURL }) => {
-  let inAccount = 0;
-  let posts = 0;
-  await mockApi(page, session, {
-    ...SHOP,
-    'GET /cart': () => cartOf(inAccount),
-    'POST /cart/items': (req) => {
-      posts += 1;
-      inAccount += (req.postDataJSON() as { quantity: number }).quantity;
-      return { status: 502, body: { message: 'lost' } };
-    },
-  });
+  const server = cartServer();
+  server.lose(1);
+  await mockApi(page, session, { ...SHOP, ...server.handlers });
   await useSession(page, session, baseURL!);
   await page.addInitScript(
     ([key, line]) => localStorage.setItem(key as string, JSON.stringify([line])),
@@ -119,9 +111,43 @@ test('a guest line whose answer was lost is not added twice', async ({ page, bas
     timeout: 45_000,
   });
   await expect(page.getByText(/Not in your account cart yet/)).toHaveCount(0);
-  expect(posts).toBe(1);
-  expect(inAccount).toBe(2);
+  expect(server.sent).toHaveLength(2);
+  expect(server.sent[0].requestId).toBeTruthy();
+  expect(server.sent[1].requestId).toBe(server.sent[0].requestId);
+  expect(server.units()).toBe(2);
   expect(await page.evaluate((key) => localStorage.getItem(key), GUEST_KEY)).toBeNull();
+});
+
+test('a guest line is sent under the same id after the page is opened again', async ({
+  page,
+  baseURL,
+}) => {
+  const server = cartServer();
+  server.lose(2); // the add, and its second try
+  await mockApi(page, session, { ...SHOP, ...server.handlers });
+  await useSession(page, session, baseURL!);
+  await page.addInitScript(
+    ([key, line]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      localStorage.setItem(key as string, JSON.stringify([line]));
+      sessionStorage.setItem('seeded', '1');
+    },
+    // As an older version of the page left it: marked, and without an id.
+    [GUEST_KEY, { ...guestLine, unitsBefore: 0 }] as const,
+  );
+  await page.goto('/cart');
+  await expect(page.getByText(/Not in your account cart yet: Classic Aviator/)).toBeVisible({
+    timeout: 45_000,
+  });
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Classic Aviator' })).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(page.getByText(/Not in your account cart yet/)).toHaveCount(0);
+  expect(server.sent).toHaveLength(3);
+  expect(new Set(server.sent.map((s) => s.requestId)).size).toBe(1);
+  expect(server.units()).toBe(2);
 });
 
 test('while the cart loads, the page shows no zeros and no "empty"', async ({ page, baseURL }) => {

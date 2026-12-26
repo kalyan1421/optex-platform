@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -11,7 +12,11 @@ import {
 import type { AuthUser } from '../../auth/auth-user';
 import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
 import { sanitizeSearchTerm } from '../../common/search-term';
-import { toHttpException } from '../../common/supabase-error';
+import {
+  isUpstreamUnavailable,
+  toHttpException,
+  type SupabaseErrorLike,
+} from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ConsentsService } from '../consents/consents.service';
@@ -177,11 +182,15 @@ export class PrescriptionsService {
   /**
    * Uploads a prescription file to the private bucket under the caller's
    * `customers.id` folder and inserts a `prescriptions` row referencing it.
+   *
+   * With a `requestId` the prescription is stored once however often it is
+   * sent: a repeat answers with the row the first one made (0110).
    */
   async upload(
     user: AuthUser,
     file: UploadedFileLike | undefined,
     dto: UploadPrescriptionDto,
+    requestId?: string,
   ): Promise<PrescriptionRow> {
     if (!file?.buffer) {
       throw new BadRequestException('No file provided');
@@ -218,6 +227,11 @@ export class PrescriptionsService {
 
     const customerId = await this.resolveOrCreateCustomerId(user);
 
+    if (requestId) {
+      const stored = await this.findStored(customerId, 'request_id', requestId);
+      if (stored) return stored;
+    }
+
     // The order a prescription is attached to must be the caller's own. Checked
     // before anything is stored, so a refused request leaves no object behind.
     // 404 rather than 403: the answer must not confirm that someone else's
@@ -226,7 +240,10 @@ export class PrescriptionsService {
       await this.assertOwnOrder(customerId, dto.order_id);
     }
 
-    const objectPath = `${customerId}/${Date.now()}-${this.sanitizeName(file.originalname)}`;
+    // The random part keeps two copies of one request, arriving in the same
+    // millisecond, from fighting over one path: the loser would be refused.
+    const unique = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const objectPath = `${customerId}/${unique}-${this.sanitizeName(file.originalname)}`;
 
     const { error: uploadError } = await this.supabase.client.storage
       .from(PRESCRIPTIONS_BUCKET)
@@ -246,6 +263,7 @@ export class PrescriptionsService {
       file_url: objectPath,
       status: 'pending',
     };
+    if (requestId) insert.request_id = requestId;
     if (dto.order_id !== undefined) insert.order_id = dto.order_id;
     if (dto.sphere_od !== undefined) insert.sphere_od = dto.sphere_od;
     if (dto.sphere_os !== undefined) insert.sphere_os = dto.sphere_os;
@@ -261,13 +279,66 @@ export class PrescriptionsService {
       .select(PRESCRIPTION_COLUMNS)
       .single<PrescriptionRow>();
 
-    if (error || !data) {
-      // Best-effort cleanup so we never orphan a stored object without a row.
-      await this.supabase.client.storage.from(PRESCRIPTIONS_BUCKET).remove([objectPath]);
-      throw new BadRequestException(error?.message ?? 'Failed to save prescription');
+    if (data) return data;
+    return this.afterFailedUpload(error, customerId, objectPath, requestId);
+  }
+
+  /**
+   * The row was not confirmed. Answers with the one that exists after all, or
+   * takes the file back out and throws.
+   */
+  private async afterFailedUpload(
+    error: SupabaseErrorLike | null,
+    customerId: string,
+    objectPath: string,
+    requestId: string | undefined,
+  ): Promise<PrescriptionRow> {
+    // No verdict from the database: the insert may have gone through with only
+    // its answer lost. Removing the file then would leave a prescription whose
+    // scan is gone, and a repeat of the request would be answered with it. If
+    // that cannot be found out either, `findStored` throws and the file stays:
+    // a file without a row is the smaller harm.
+    if (!error || isUpstreamUnavailable(error)) {
+      const mine = await this.findStored(customerId, 'file_url', objectPath);
+      if (mine) return mine;
     }
 
-    return data;
+    // Best-effort cleanup so we never orphan a stored object without a row.
+    await this.supabase.client.storage.from(PRESCRIPTIONS_BUCKET).remove([objectPath]);
+
+    const first = await this.storedFirst(error, customerId, requestId);
+    if (first) return first;
+    if (error) throw toHttpException(error);
+    throw new InternalServerErrorException('Failed to save prescription');
+  }
+
+  /**
+   * The row another copy of this request stored a moment earlier, when [error]
+   * says the unique index on (customer, request id) turned this copy away.
+   */
+  private async storedFirst(
+    error: SupabaseErrorLike | null,
+    customerId: string,
+    requestId: string | undefined,
+  ): Promise<PrescriptionRow | null> {
+    if (!requestId || error?.code !== '23505') return null;
+    return this.findStored(customerId, 'request_id', requestId);
+  }
+
+  /** The caller's prescription with this request id or stored file, if any. */
+  private async findStored(
+    customerId: string,
+    column: 'request_id' | 'file_url',
+    value: string,
+  ): Promise<PrescriptionRow | null> {
+    const { data, error } = await this.supabase.client
+      .from('prescriptions')
+      .select(PRESCRIPTION_COLUMNS)
+      .eq('customer_id', customerId)
+      .eq(column, value)
+      .maybeSingle<PrescriptionRow>();
+    if (error) throw toHttpException(error);
+    return data ?? null;
   }
 
   /**
@@ -277,8 +348,14 @@ export class PrescriptionsService {
    * Field ranges and steps are already enforced by `ManualPrescriptionDto`; the
    * cross-field rules (axis with cylinder, single vs per-eye PD) are checked
    * here and answered as one 400 listing every problem.
+   *
+   * With a `requestId` it is stored once, like an upload.
    */
-  async createManual(user: AuthUser, dto: ManualPrescriptionDto): Promise<PrescriptionRow> {
+  async createManual(
+    user: AuthUser,
+    dto: ManualPrescriptionDto,
+    requestId?: string,
+  ): Promise<PrescriptionRow> {
     const problems = manualPrescriptionProblems(dto);
     if (problems.length > 0) {
       throw new BadRequestException({
@@ -295,15 +372,18 @@ export class PrescriptionsService {
 
     const { data, error } = await this.supabase.client
       .from('prescriptions')
-      .insert(manualPrescriptionRow(customerId, dto))
+      .insert({
+        ...manualPrescriptionRow(customerId, dto),
+        ...(requestId ? { request_id: requestId } : {}),
+      })
       .select(PRESCRIPTION_COLUMNS)
       .single<PrescriptionRow>();
 
-    if (error || !data) {
-      if (error) throw toHttpException(error);
-      throw new InternalServerErrorException('Failed to save prescription');
-    }
-    return data;
+    if (data) return data;
+    const first = await this.storedFirst(error, customerId, requestId);
+    if (first) return first;
+    if (error) throw toHttpException(error);
+    throw new InternalServerErrorException('Failed to save prescription');
   }
 
   /** Lists the caller's own prescriptions, newest first. */
