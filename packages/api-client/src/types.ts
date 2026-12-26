@@ -1475,7 +1475,8 @@ export interface MeProfile {
 /** Body for `PATCH /me` (`UpdateMeDto`). */
 export interface UpdateMeInput {
   full_name?: string;
-  phone?: string;
+  /** `null` removes the number. */
+  phone?: string | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

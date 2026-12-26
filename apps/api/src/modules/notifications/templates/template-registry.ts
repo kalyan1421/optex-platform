@@ -72,8 +72,8 @@ const REASON: TemplateVariable = {
 };
 const DATE: TemplateVariable = {
   name: 'date',
-  description: 'Appointment date, YYYY-MM-DD',
-  sample: '2026-12-15',
+  description: 'Appointment date, such as Tue 15 Dec 2026',
+  sample: 'Tue 15 Dec 2026',
 };
 const TIME: TemplateVariable = {
   name: 'time',

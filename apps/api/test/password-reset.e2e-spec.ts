@@ -115,13 +115,13 @@ describe('Password reset (e2e)', () => {
       expect(res.status).toBe(401);
     });
 
-    it('rejects a password under 6 characters for a validly authenticated caller', async () => {
+    it('rejects a password shorter than sign up allows (8) for a validly authenticated caller', async () => {
       const { token } = await newAccount();
 
       const res = await request(app.getHttpServer())
         .post('/api/auth/reset-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ password: 'abc' });
+        .send({ password: 'abc1234' });
 
       expect(res.status).toBe(400);
     });

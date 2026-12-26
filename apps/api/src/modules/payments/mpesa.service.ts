@@ -11,6 +11,11 @@ import {
   sandboxInProductionWarning,
   type ProviderEnvironment,
 } from './payments.constants';
+import {
+  MpesaPushRefusedException,
+  PaymentProviderUnavailableException,
+  PaymentStatusUnavailableException,
+} from './payment-errors';
 
 /**
  * The STK push may have reached the handset even though we never got a clean
@@ -29,10 +34,12 @@ import {
  */
 export class MpesaPushOutcomeUnknownException extends ServiceUnavailableException {
   constructor() {
-    super(
-      "We couldn't confirm that the M-Pesa prompt was sent. If it appears on your phone, " +
+    super({
+      code: 'PAYMENT_OUTCOME_UNKNOWN',
+      message:
+        "We couldn't confirm that the M-Pesa prompt was sent. If it appears on your phone, " +
         'enter your M-Pesa PIN to complete payment; otherwise please try again in a minute.',
-    );
+    });
   }
 }
 
@@ -78,7 +85,7 @@ export interface StkQueryResponse {
  *
  * MISSING-CREDS CONTRACT: the constructor never touches the network and never
  * throws. Every method that needs credentials calls `requireCreds()` which
- * throws `ServiceUnavailableException('M-Pesa not configured')` at call time
+ * throws `PaymentProviderUnavailableException` at call time
  * when any required key is empty — so the app boots + serves other modules
  * without M-Pesa creds, and only the M-Pesa endpoints fail (cleanly).
  *
@@ -157,7 +164,7 @@ export class MpesaService implements OnModuleInit {
     const callbackUrl = this.config.get('MPESA_CALLBACK_URL', { infer: true });
 
     if (!consumerKey || !consumerSecret || !shortcode || !passkey) {
-      throw new ServiceUnavailableException('M-Pesa not configured');
+      throw new PaymentProviderUnavailableException('M-Pesa');
     }
     return { consumerKey, consumerSecret, shortcode, passkey, callbackUrl };
   }
@@ -200,13 +207,13 @@ export class MpesaService implements OnModuleInit {
       });
     } catch (e) {
       this.logger.error(`Daraja OAuth request threw: ${(e as Error).message}`);
-      throw new ServiceUnavailableException('M-Pesa authentication failed');
+      throw new PaymentProviderUnavailableException('M-Pesa');
     }
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       this.logger.error(`Daraja OAuth failed (${response.status}): ${detail}`);
-      throw new ServiceUnavailableException('M-Pesa authentication failed');
+      throw new PaymentProviderUnavailableException('M-Pesa');
     }
 
     const body = (await response.json()) as {
@@ -214,7 +221,7 @@ export class MpesaService implements OnModuleInit {
       expires_in?: string | number;
     };
     if (!body.access_token) {
-      throw new ServiceUnavailableException('M-Pesa authentication failed');
+      throw new PaymentProviderUnavailableException('M-Pesa');
     }
 
     // M-5 FIX: guard against NaN — Number() of a non-numeric string produces NaN,
@@ -249,7 +256,7 @@ export class MpesaService implements OnModuleInit {
         : undefined) || shortcode;
     if (!callbackUrl) {
       this.logger.error('MPESA_CALLBACK_URL is empty — STK callback cannot be delivered');
-      throw new ServiceUnavailableException('M-Pesa callback URL not configured');
+      throw new PaymentProviderUnavailableException('M-Pesa');
     }
 
     const token = await this.getAccessToken();
@@ -309,7 +316,7 @@ export class MpesaService implements OnModuleInit {
         response.status >= 500 || (response.ok && body.ResponseCode === undefined);
       if (mayHaveLanded) throw new MpesaPushOutcomeUnknownException();
 
-      throw new ServiceUnavailableException(`M-Pesa STK push failed: ${desc}`);
+      throw new MpesaPushRefusedException();
     }
 
     return body as unknown as StkPushResponse;
@@ -351,7 +358,7 @@ export class MpesaService implements OnModuleInit {
       });
     } catch (e) {
       this.logger.error(`Daraja STK query threw: ${(e as Error).message}`);
-      throw new ServiceUnavailableException('M-Pesa status query failed');
+      throw new PaymentStatusUnavailableException('M-Pesa');
     }
 
     const body = (await response.json().catch(() => ({}))) as StkQueryResponse;

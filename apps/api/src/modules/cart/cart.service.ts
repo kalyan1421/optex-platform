@@ -150,7 +150,7 @@ export class CartService {
       .maybeSingle();
     if (productError) throw toHttpException(productError);
     if (!product) {
-      throw new NotFoundException(`Product "${productId}" is not available`);
+      throw new NotFoundException('This product is no longer available.');
     }
 
     const requestedLensOption = await this.composeLensOption(customerId, lensOption, lens);
@@ -271,7 +271,7 @@ export class CartService {
       .eq('id', itemId)
       .maybeSingle();
     if (readError) throw toHttpException(readError);
-    if (!row) throw new NotFoundException(`Cart item "${itemId}" not found`);
+    if (!row) throw new NotFoundException('This item is no longer in your cart.');
     const line = row as CartItemRow & { lens_option: unknown };
     if (line.cart_id !== cartId) {
       throw new ForbiddenException('This cart item does not belong to you');
@@ -453,7 +453,7 @@ export class CartService {
       .maybeSingle();
     if (error) throw toHttpException(error);
     if (!data) {
-      throw new NotFoundException(`Cart item "${itemId}" not found`);
+      throw new NotFoundException('This item is no longer in your cart.');
     }
     if ((data as CartItemRow).cart_id !== cartId) {
       throw new ForbiddenException('This cart item does not belong to you');

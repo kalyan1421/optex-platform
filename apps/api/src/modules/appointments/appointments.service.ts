@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { readableDate } from '../../common/readable-date';
 import { paginated, pageRange, resolveSort, type Paginated } from '../../common/pagination';
 import { sanitizeSearchTerm } from '../../common/search-term';
 import { toHttpException } from '../../common/supabase-error';
@@ -276,7 +277,7 @@ export class AppointmentsService {
       customerId,
       'appointment',
       'appointment.booked',
-      { date: dto.date, time: dto.time },
+      { date: readableDate(dto.date), time: dto.time },
       '/appointments',
     );
 
@@ -365,7 +366,7 @@ export class AppointmentsService {
       customerId,
       'appointment',
       'appointment.rescheduled',
-      { date: dto.date, time: dto.time },
+      { date: readableDate(dto.date), time: dto.time },
       '/appointments',
     );
     return updated;
@@ -1018,7 +1019,10 @@ export class AppointmentsService {
       const phone = data?.phone?.trim();
       if (!phone) return;
 
-      const msg = await this.templates.render('appointment.booked', 'sms', { date, time });
+      const msg = await this.templates.render('appointment.booked', 'sms', {
+        date: readableDate(date),
+        time,
+      });
       await this.sms.sendSms(phone, msg.body);
     } catch (err) {
       // Never let a notification failure roll back a successful booking.

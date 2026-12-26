@@ -350,6 +350,25 @@ function serializeQuery(query?: QueryParams): string {
   return qs ? `?${qs}` : '';
 }
 
+const REQUEST_TIMEOUT_MS = 20_000;
+/** A 10 MB photo of a prescription over a slow phone connection. */
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/** Settles as `work` does, or fails as soon as `signal` is aborted. */
+async function unlessAborted<T>(work: T | Promise<T>, signal: AbortSignal): Promise<T> {
+  let stop = () => {};
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(new Error('aborted'));
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 /** Extract a normalized `ApiError` from a non-2xx response. */
 async function toApiError(response: Response): Promise<ApiError> {
   let body: ApiErrorBody | undefined;
@@ -463,9 +482,43 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   }
   const origin = options.baseUrl.replace(/\/+$/, '');
   const apiBase = `${origin}/api`;
-  const REQUEST_TIMEOUT_MS = 20_000;
 
+  /**
+   * The whole request, from the session token to the last byte of the answer,
+   * must finish within the limit. It used to cover only the wait for the
+   * headers: a session refresh that hung, or an answer that stopped halfway,
+   * left a page loading for ever.
+   */
   async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      opts.form === undefined ? REQUEST_TIMEOUT_MS : UPLOAD_TIMEOUT_MS,
+    );
+    const externalSignal = opts.init?.signal;
+    const abortFromCaller = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) controller.abort();
+      else externalSignal.addEventListener('abort', abortFromCaller, { once: true });
+    }
+
+    try {
+      return await send<T>(path, opts, controller.signal);
+    } catch (error) {
+      // The server's own verdict stands, however late.
+      if (error instanceof ApiError || !controller.signal.aborted) throw error;
+      throw new Error(
+        externalSignal?.aborted
+          ? 'Request was cancelled.'
+          : 'The request timed out. Please check your connection and try again.',
+      );
+    } finally {
+      clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abortFromCaller);
+    }
+  }
+
+  async function send<T>(path: string, opts: RequestOptions, signal: AbortSignal): Promise<T> {
     const { method = 'GET', body, form, query, init, responseType = 'json' } = opts;
 
     const headers = new Headers(defaultHeaders);
@@ -482,7 +535,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     // token was ever sent in either of those, so there's no session to kill).
     let hasToken = false;
     if (getAccessToken) {
-      const token = await getAccessToken();
+      const token = await unlessAborted(getAccessToken(), signal);
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
         hasToken = true;
@@ -500,37 +553,13 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     }
 
     const url = `${apiBase}${path}${serializeQuery(query)}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const externalSignal = init?.signal;
-    const abortFromCaller = () => controller.abort();
-    if (externalSignal) {
-      if (externalSignal.aborted) controller.abort();
-      else externalSignal.addEventListener('abort', abortFromCaller, { once: true });
-    }
-
-    let response: Response;
-    try {
-      response = await doFetch(url, {
-        ...init,
-        method,
-        headers,
-        body: payload,
-        signal: controller.signal,
-      });
-    } catch (error) {
-      if (controller.signal.aborted) {
-        throw new Error(
-          externalSignal?.aborted
-            ? 'Request was cancelled.'
-            : 'The request timed out. Please check your connection and try again.',
-        );
-      }
-      throw error;
-    } finally {
-      clearTimeout(timeoutId);
-      externalSignal?.removeEventListener('abort', abortFromCaller);
-    }
+    const response = await doFetch(url, {
+      ...init,
+      method,
+      headers,
+      body: payload,
+      signal,
+    });
 
     if (!response.ok) {
       const apiError = await toApiError(response);

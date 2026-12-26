@@ -81,32 +81,36 @@ export class CreateEyeRecordDto {
   @MaxLength(2000)
   historyNotes?: string;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  // The customer copies these from their own card. The limits are wider than
+  // what our lab makes (`MANUAL_POWER_LIMITS`), so an unusual but real
+  // prescription is accepted and a slip such as -99 is not. The app and
+  // `apps/web/lib/rx-number.js` check the same ones before sending.
+  @ApiPropertyOptional({ minimum: -30, maximum: 30 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(-30)
+  @Max(30)
   sphereOd?: number;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  @ApiPropertyOptional({ minimum: -30, maximum: 30 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(-30)
+  @Max(30)
   sphereOs?: number;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  @ApiPropertyOptional({ minimum: -12, maximum: 12 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(-12)
+  @Max(12)
   cylOd?: number;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  @ApiPropertyOptional({ minimum: -12, maximum: 12 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(-12)
+  @Max(12)
   cylOs?: number;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 180 })
@@ -123,31 +127,31 @@ export class CreateEyeRecordDto {
   @Max(180)
   axisOs?: number;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 5 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(0)
+  @Max(5)
   addOd?: number;
 
-  @ApiPropertyOptional({ minimum: -99.99, maximum: 99.99 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 5 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-99.99)
-  @Max(99.99)
+  @Min(0)
+  @Max(5)
   addOs?: number;
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 999.9 })
+  @ApiPropertyOptional({ minimum: 20, maximum: 80 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  @Max(999.9)
+  @Min(20)
+  @Max(80)
   pdOd?: number;
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 999.9 })
+  @ApiPropertyOptional({ minimum: 20, maximum: 80 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  @Max(999.9)
+  @Min(20)
+  @Max(80)
   pdOs?: number;
 }
