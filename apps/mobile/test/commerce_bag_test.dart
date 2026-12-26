@@ -113,6 +113,7 @@ class _FakeCartRepo extends Fake implements CartRepository {
     int quantity = 1,
     LineOption? option,
     Map<String, dynamic>? lens,
+    required String requestId,
   }) async {
     added.add(<String, Object?>{
       'productId': productId,

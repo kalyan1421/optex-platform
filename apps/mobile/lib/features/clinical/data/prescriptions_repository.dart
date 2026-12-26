@@ -2,6 +2,7 @@ import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../support/request_ids.dart';
 import '../domain/prescription.dart';
 import '../domain/scan_file.dart';
 
@@ -52,12 +53,18 @@ class PrescriptionsRepository {
   ///
   /// [onProgress] is handed straight to `ApiClient.upload`, which wires it to
   /// Dio's `onSendProgress`.
+  ///
+  /// The same [requestId] on every try stores the scan once, also when the
+  /// answer to an earlier try was lost (see `RequestIds`).
   Future<Prescription> upload({
     required ScanFile scan,
     PrescriptionMeasurements measurements = PrescriptionMeasurements.empty,
     String? orderId,
     void Function(int sent, int total)? onProgress,
+    String? requestId,
   }) async {
+    final String path =
+        '$_base/upload?requestId=${requestId ?? newRequestId()}';
     Future<FormData> build() async => FormData.fromMap(<String, dynamic>{
       ...measurements.toFields(),
       'order_id': ?orderId,
@@ -72,7 +79,7 @@ class PrescriptionsRepository {
     });
 
     try {
-      return await _post(await build(), onProgress);
+      return await _post(path, await build(), onProgress);
     } on ApiException {
       rethrow;
     } catch (_) {
@@ -82,7 +89,7 @@ class PrescriptionsRepository {
       // about an already-finalised FormData instead of a clean retry. Rebuild
       // and go once more; a second failure is reported honestly.
       try {
-        return await _post(await build(), onProgress);
+        return await _post(path, await build(), onProgress);
       } on ApiException {
         rethrow;
       } catch (_) {
@@ -95,11 +102,12 @@ class PrescriptionsRepository {
   }
 
   Future<Prescription> _post(
+    String path,
     FormData form,
     void Function(int sent, int total)? onProgress,
   ) async {
     final Map<String, dynamic> data = await _api.upload<Map<String, dynamic>>(
-      '$_base/upload',
+      path,
       form: form,
       onProgress: onProgress,
     );

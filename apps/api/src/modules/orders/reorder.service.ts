@@ -1,5 +1,6 @@
-import { LENS_ERROR, type LensSelectionInput } from '../lenses/lens-pricing';
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { LENS_ERROR, type LensSelectionInput } from '../lenses/lens-pricing';
 import { toHttpException } from '../../common/supabase-error';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CartService, type CartView } from '../cart/cart.service';
@@ -73,6 +74,21 @@ export function isLensChoiceError(err: unknown): boolean {
   return typeof code === 'string' && LENS_CHOICE_CODES.has(code);
 }
 
+/**
+ * The id under which one line of a reorder is added (0110). Made from the line
+ * itself, not from its place in the plan: the plan is worked out again on every
+ * try, and a frame that has sold out in between would shift the rest. A try that
+ * failed half-way is so completed by the next one, and nothing goes in twice.
+ */
+export function lineRequestId(
+  requestId: string | undefined,
+  line: Pick<ReorderAddition, 'productId' | 'lensOption'>,
+): string | undefined {
+  if (!requestId) return undefined;
+  const key = `${line.productId}|${JSON.stringify(line.lensOption ?? null)}`;
+  return `${requestId}:${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
+}
+
 @Injectable()
 export class ReorderService {
   constructor(
@@ -80,7 +96,11 @@ export class ReorderService {
     private readonly cart: CartService,
   ) {}
 
-  async reorder(authUserId: string, orderId: string): Promise<ReorderResultView> {
+  async reorder(
+    authUserId: string,
+    orderId: string,
+    requestId?: string,
+  ): Promise<ReorderResultView> {
     const customerId = await this.resolveCustomerId(authUserId);
 
     const { data: order, error } = await this.supabase.client
@@ -129,7 +149,11 @@ export class ReorderService {
     let added = 0;
     for (const addition of plan.additions) {
       try {
-        const lensFallback = await this.addLine(authUserId, addition);
+        const lensFallback = await this.addLine(
+          authUserId,
+          addition,
+          lineRequestId(requestId, addition),
+        );
         added += 1;
         if (lensFallback) {
           unavailable.push({
@@ -169,7 +193,11 @@ export class ReorderService {
    * cart by then. Returns true when that fallback was used, so the caller
    * reports it as `lens_unavailable`.
    */
-  private async addLine(authUserId: string, addition: ReorderAddition): Promise<boolean> {
+  private async addLine(
+    authUserId: string,
+    addition: ReorderAddition,
+    requestId?: string,
+  ): Promise<boolean> {
     const lens = storedLensChoice(addition.lensOption);
     try {
       await this.cart.addItem(
@@ -178,6 +206,7 @@ export class ReorderService {
         addition.quantity,
         addition.lensOption,
         lens,
+        requestId,
       );
       return false;
     } catch (err) {
@@ -185,7 +214,15 @@ export class ReorderService {
     }
     // `composeLensOption` drops the reserved `lens` key from `lensOption`, so
     // passing no `lens` keeps the frame colour etc. and sells the frame as is.
-    await this.cart.addItem(authUserId, addition.productId, addition.quantity, addition.lensOption);
+    // The same id again: a refused add has not used it up.
+    await this.cart.addItem(
+      authUserId,
+      addition.productId,
+      addition.quantity,
+      addition.lensOption,
+      undefined,
+      requestId,
+    );
     return true;
   }
 

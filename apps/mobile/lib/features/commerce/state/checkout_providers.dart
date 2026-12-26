@@ -413,7 +413,9 @@ class CheckoutController extends Notifier<CheckoutState> {
   Order _adopt(Order order) {
     _unsure = false;
     // The cart is emptied server-side inside the same transaction, so the
-    // local copy is stale the moment an order exists.
+    // local copy is stale the moment an order exists. So is anything added
+    // before it that was never confirmed.
+    ref.read(cartRequestIdsProvider).clear();
     unawaited(ref.read(cartControllerProvider.notifier).refresh());
     ref.invalidate(ordersFeedProvider);
     state = state.copyWith(order: order, placing: false, clearMessages: true);

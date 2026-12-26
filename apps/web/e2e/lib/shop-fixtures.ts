@@ -47,6 +47,45 @@ export const DOWN: Handler = () => ({
   body: { statusCode: 500, message: 'Internal server error' } as Json,
 });
 
+/**
+ * A cart that keeps what is added to it and, like the API, does one `requestId`
+ * once (migration 0110). `lose(n)` loses the next n answers: the add is done,
+ * and the customer gets a 502.
+ */
+export function cartServer() {
+  const done = new Set<string>();
+  const sent: { requestId: string | null; quantity: number }[] = [];
+  let units = 0;
+  let losing = 0;
+  let frame = FRAME;
+  const add: Handler = (req, url) => {
+    const requestId = url.searchParams.get('requestId');
+    const { productId, quantity } = req.postDataJSON() as { productId: string; quantity: number };
+    frame = { ...FRAME, id: productId };
+    sent.push({ requestId, quantity });
+    if (!requestId || !done.has(requestId)) units += quantity;
+    if (requestId) done.add(requestId);
+    if (losing > 0) {
+      losing -= 1;
+      return { status: 502, body: { message: 'lost' } };
+    }
+    return cartOf(units, frame);
+  };
+  return {
+    handlers: { 'GET /cart': () => cartOf(units, frame), 'POST /cart/items': add } as Handlers,
+    /** Every `POST /cart/items`, in order. */
+    sent,
+    units: () => units,
+    /** The cart was ordered or cleared somewhere else. */
+    empty: () => {
+      units = 0;
+    },
+    lose: (answers: number) => {
+      losing = answers;
+    },
+  };
+}
+
 /** What the cart and checkout pages ask for besides the cart itself. */
 export const SHOP: Handlers = {
   'GET /delivery/settings': () => ({

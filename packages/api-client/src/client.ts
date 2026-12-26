@@ -622,7 +622,8 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   // ── cart ─────────────────────────────────────────────────────────────────
   const cart: CartApi = {
     get: () => request<Cart>('/cart'),
-    addItem: (input) => request<Cart>('/cart/items', { method: 'POST', body: input }),
+    addItem: (input, requestId) =>
+      request<Cart>('/cart/items', { method: 'POST', body: input, query: { requestId } }),
     updateItem: (itemId, input) =>
       request<Cart>(`/cart/items/${encodeURIComponent(itemId)}`, {
         method: 'PATCH',
@@ -658,8 +659,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         { method: 'POST', body: reasonCode ? { reason, reasonCode } : { reason } },
       ),
     cancellationReasons: () => request<CancellationReason[]>('/cancellation-reasons'),
-    reorder: (id) =>
-      request<ReorderResult>(`/orders/${encodeURIComponent(id)}/reorder`, { method: 'POST' }),
+    reorder: (id, requestId) =>
+      request<ReorderResult>(`/orders/${encodeURIComponent(id)}/reorder`, {
+        method: 'POST',
+        query: { requestId },
+      }),
   };
 
   // ── payments ───────────────────────────────────────────────────────────────
@@ -718,7 +722,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   };
 
   const prescriptions: PrescriptionsApi = {
-    upload: (file, fields) => {
+    upload: (file, fields, requestId) => {
       const form = new FormData();
       form.append('file', file);
       if (fields) {
@@ -731,6 +735,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       return request<Prescription>('/prescriptions/upload', {
         method: 'POST',
         form,
+        query: { requestId },
       });
     },
     listMine: () => request<Prescription[]>('/prescriptions'),
@@ -1288,8 +1293,11 @@ export interface CatalogApi {
 export interface CartApi {
   /** `GET /cart` */
   get: () => Promise<Cart>;
-  /** `POST /cart/items` */
-  addItem: (input: AddCartItemInput) => Promise<Cart>;
+  /**
+   * `POST /cart/items`. With the same `requestId` on every try the add counts
+   * once, also when the answer to an earlier try was lost.
+   */
+  addItem: (input: AddCartItemInput, requestId?: string) => Promise<Cart>;
   /** `PATCH /cart/items/:id` */
   updateItem: (itemId: string, input: UpdateCartItemInput) => Promise<Cart>;
   /** `DELETE /cart/items/:id` */
@@ -1329,8 +1337,9 @@ export interface OrdersApi {
   /**
    * `POST /orders/:id/reorder` — "Buy again" (SPEC-06 R10). Adds the order's
    * still-available lines (same lens option) to the cart; reports the rest.
+   * The same `requestId` on every try adds them once.
    */
-  reorder: (id: string) => Promise<ReorderResult>;
+  reorder: (id: string, requestId?: string) => Promise<ReorderResult>;
 }
 
 /** Authenticated payment rails (`/payments/...`). */
@@ -1375,9 +1384,14 @@ export interface EyeRecordsApi {
 export interface PrescriptionsApi {
   /**
    * `POST /prescriptions/upload` — multipart. Pass the file as a `Blob`/`File`;
-   * optional measurement fields are appended as form fields.
+   * optional measurement fields are appended as form fields. The same
+   * `requestId` on every try stores it once and answers with the same row.
    */
-  upload: (file: Blob, fields?: UploadPrescriptionFields) => Promise<Prescription>;
+  upload: (
+    file: Blob,
+    fields?: UploadPrescriptionFields,
+    requestId?: string,
+  ) => Promise<Prescription>;
   /** `GET /prescriptions` */
   listMine: () => Promise<Prescription[]>;
   /** `GET /prescriptions/:id/download` */

@@ -35,3 +35,9 @@ String? customerCopyForCode(String? code) => code == null ? null : _copy[code];
 /// One sentence for any failed customer-side call.
 String customerErrorCopy(ApiException e) =>
     customerCopyForCode(e.code) ?? e.message;
+
+/// [customerErrorCopy] for an add that goes out under a request id: when it may
+/// have worked although it failed, says that trying again is safe.
+String addErrorCopy(ApiException e) => e.outcomeUnknown
+    ? '${customerErrorCopy(e)} Trying again will not add it twice.'
+    : customerErrorCopy(e);

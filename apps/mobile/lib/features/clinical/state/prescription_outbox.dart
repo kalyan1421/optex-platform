@@ -311,6 +311,9 @@ class PrescriptionOutboxController extends Notifier<OutboxState> {
           .upload(
             scan: job.scan,
             measurements: job.measurements,
+            // The job's own id, kept with it on the phone: a scan whose answer
+            // was lost is stored once, even when it goes again after a relaunch.
+            requestId: job.id,
             onProgress: (int sent, int _) {
               final OutboxItem? live = state.find(job.id);
               if (live != null && !_disposed) {

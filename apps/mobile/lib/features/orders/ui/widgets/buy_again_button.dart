@@ -36,15 +36,24 @@ class _BuyAgainButtonState extends ConsumerState<BuyAgainButton> {
     setState(() => _busy = true);
     try {
       final ReorderResult result = await ref
-          .read(ordersRepositoryProvider)
-          .reorder(widget.orderId);
+          .read(cartRequestIdsProvider)
+          .send(
+            'reorder:${widget.orderId}',
+            (String requestId) => ref
+                .read(ordersRepositoryProvider)
+                .reorder(widget.orderId, requestId: requestId),
+          );
       unawaited(ref.read(cartControllerProvider.notifier).refresh());
       showAppMessage(result.summary, isError: result.added == 0);
       if (!mounted) return;
       // Pushed, so back returns to the order.
       if (result.added > 0) unawaited(context.push(Routes.cart));
     } on ApiException catch (e) {
-      showAppMessage(customerErrorCopy(e), isError: true);
+      // Nobody heard whether they were added, so look.
+      if (e.outcomeUnknown) {
+        unawaited(ref.read(cartControllerProvider.notifier).refresh());
+      }
+      showAppMessage(addErrorCopy(e), isError: true);
     } catch (_) {
       showAppMessage(
         'We could not add these items to your cart. Please try again.',

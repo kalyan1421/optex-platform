@@ -129,17 +129,29 @@ export class CartService {
     return this.buildCartView(cartId);
   }
 
-  /** Add a product to the caller's cart, or increment if already present. */
+  /**
+   * Add a product to the caller's cart, or increment if already present.
+   *
+   * With a `requestId` the add happens once however often it is sent: a repeat
+   * answers with the cart as it is now (0110). Asked first, because by the time
+   * of a second try the frame or the lens may have been retired, and the
+   * customer must not be told that what is in the cart could not be added.
+   */
   async addItem(
     authUserId: string,
     productId: string,
     quantity: number,
     lensOption?: Record<string, unknown>,
     lens?: LensSelectionDto,
+    requestId?: string,
   ): Promise<CartView> {
     const customerId = await this.resolveCustomerId(authUserId);
     const cartId = await this.getOrCreateCartId(authUserId, customerId);
     const qty = Math.max(1, Math.trunc(quantity || 1));
+
+    if (requestId && (await this.alreadyAdded(cartId, requestId))) {
+      return this.buildCartView(cartId);
+    }
 
     // Confirm the product exists and is purchasable before touching the cart.
     const { data: product, error: productError } = await this.supabase.client
@@ -153,58 +165,30 @@ export class CartService {
       throw new NotFoundException('This product is no longer available.');
     }
 
-    const requestedLensOption = await this.composeLensOption(customerId, lensOption, lens);
-
-    // Match the same product + configuration. JSON comparison happens in the
-    // API so two frame colors/lens configurations remain separate cart lines.
-    const { data: existing, error: selectError } = await this.supabase.client
-      .from('cart_items')
-      .select('id, lens_option')
-      .eq('cart_id', cartId)
-      .eq('product_id', productId)
-      .order('id', { ascending: true });
-    if (selectError) throw toHttpException(selectError);
-
-    const existingRow = ((existing ?? []) as { id: string; lens_option: unknown }[]).find(
-      (row) => JSON.stringify(row.lens_option ?? null) === JSON.stringify(requestedLensOption),
-    );
-
-    if (existingRow) {
-      await this.incrementItem(existingRow.id, qty);
-      return this.buildCartView(cartId);
-    }
-
-    const { error: insertError } = await this.supabase.client.from('cart_items').insert({
-      cart_id: cartId,
-      product_id: productId,
-      quantity: qty,
-      lens_option: requestedLensOption,
+    // Two frame colours or lens configurations of one product are separate
+    // lines; the same configuration again raises the quantity of its line.
+    const { error } = await this.supabase.client.rpc('add_cart_item', {
+      p_cart_id: cartId,
+      p_product_id: productId,
+      p_quantity: qty,
+      p_lens_option: await this.composeLensOption(customerId, lensOption, lens),
+      p_request_id: requestId ?? null,
     });
-
-    if (insertError) {
-      // 23505 = unique_violation on (cart_id, product_id, lens_option): a
-      // concurrent request inserted the same line first. Recover by atomically
-      // incrementing the winning row (D-3 race fix mirrored from cart.ts).
-      if ((insertError as { code?: string }).code === '23505') {
-        const { data: winner, error: raceError } = await this.supabase.client
-          .from('cart_items')
-          .select('id, lens_option')
-          .eq('cart_id', cartId)
-          .eq('product_id', productId)
-          .order('id', { ascending: true });
-        if (raceError) throw toHttpException(raceError);
-        const winnerRow = ((winner ?? []) as { id: string; lens_option: unknown }[]).find(
-          (row) => JSON.stringify(row.lens_option ?? null) === JSON.stringify(requestedLensOption),
-        );
-        if (winnerRow) {
-          await this.incrementItem(winnerRow.id, qty);
-          return this.buildCartView(cartId);
-        }
-      }
-      throw toHttpException(insertError);
-    }
+    if (error) throw toHttpException(error);
 
     return this.buildCartView(cartId);
+  }
+
+  /** Whether this cart has already had the add called [requestId]. */
+  private async alreadyAdded(cartId: string, requestId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.client
+      .from('cart_add_requests')
+      .select('request_id')
+      .eq('cart_id', cartId)
+      .eq('request_id', requestId)
+      .maybeSingle();
+    if (error) throw toHttpException(error);
+    return data !== null;
   }
 
   /** Set the absolute quantity of a line (removing it when ≤ 0). */

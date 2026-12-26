@@ -1,6 +1,17 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators';
+import { ApiRequestId, RequestIdPipe } from '../../common/request-id';
 import { CartService, CartView } from './cart.service';
 import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { ApplyPromoDto } from './dto/apply-promo.dto';
@@ -27,14 +38,20 @@ export class CartController {
 
   @Post('items')
   @ApiOperation({ summary: 'Add a product to the cart (or increment quantity)' })
+  @ApiRequestId()
   @ApiOkResponse({ description: 'The updated cart' })
-  addItem(@CurrentUser('id') authUserId: string, @Body() dto: AddCartItemDto): Promise<CartView> {
+  addItem(
+    @CurrentUser('id') authUserId: string,
+    @Body() dto: AddCartItemDto,
+    @Query('requestId', RequestIdPipe) requestId?: string,
+  ): Promise<CartView> {
     return this.cart.addItem(
       authUserId,
       dto.productId,
       dto.quantity ?? 1,
       dto.lensOption,
       dto.lens,
+      requestId,
     );
   }
 

@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthUser } from '../../auth/auth-user';
 import { CurrentUser } from '../../auth/decorators';
+import { ApiRequestId, RequestIdPipe } from '../../common/request-id';
 import { Throttle } from '@nestjs/throttler';
 import { ManualPrescriptionDto } from './dto/manual-prescription.dto';
 import { UploadPrescriptionDto } from './dto/upload-prescription.dto';
@@ -51,6 +53,7 @@ export class PrescriptionsController {
   @Post('upload')
   @ApiOperation({ summary: 'Upload a prescription file (PDF/JPG/PNG, <=10MB)' })
   @ApiConsumes('multipart/form-data')
+  @ApiRequestId()
   @ApiCreatedResponse({ description: 'The created prescription row' })
   // Uploading is not a browsing action, so it does not belong in the global
   // 300/min browsing bucket — the same reasoning that gives payment initiation
@@ -70,8 +73,9 @@ export class PrescriptionsController {
     // Optional measurement fields submitted alongside the file.
     // (Validated by the global ValidationPipe against UploadPrescriptionDto.)
     @Body() body: UploadPrescriptionDto,
+    @Query('requestId', RequestIdPipe) requestId?: string,
   ): Promise<PrescriptionRow> {
-    return this.prescriptions.upload(user, file, body);
+    return this.prescriptions.upload(user, file, body, requestId);
   }
 
   @Post('manual')
@@ -82,14 +86,16 @@ export class PrescriptionsController {
       'reading addition, plus PD as one number or one per eye. Saved with source `manual` ' +
       'and status `pending`, so an optician checks it before lenses are made.',
   })
+  @ApiRequestId()
   @ApiCreatedResponse({ description: 'The created prescription row' })
   // Same ceiling as uploads: writing health data is not browsing.
   @Throttle({ default: { ttl: 60_000, limit: uploadRateLimit } })
   createManual(
     @CurrentUser() user: AuthUser,
     @Body() body: ManualPrescriptionDto,
+    @Query('requestId', RequestIdPipe) requestId?: string,
   ): Promise<PrescriptionRow> {
-    return this.prescriptions.createManual(user, body);
+    return this.prescriptions.createManual(user, body, requestId);
   }
 
   @Get()
