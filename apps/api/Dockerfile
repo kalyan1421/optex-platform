@@ -21,6 +21,8 @@ WORKDIR /repo
 FROM base AS deps
 # Workspace manifests + lockfile first for better layer caching.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+# `patchedDependencies` in pnpm-workspace.yaml: without the files the install stops.
+COPY patches patches
 COPY apps/api/package.json apps/api/package.json
 # `--filter @optex/api...` pulls the api package plus any workspace deps it
 # declares. Foundation has none, but this is forward-compatible.

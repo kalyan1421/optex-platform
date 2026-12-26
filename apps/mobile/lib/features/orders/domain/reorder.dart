@@ -1,14 +1,24 @@
+import '../../support/request_ids.dart';
+
 /// Result of `POST /orders/:id/reorder` ("Buy again", SPEC-06 R10).
 ///
 /// Mirrors `ReorderResultView` in `apps/api/src/modules/orders/reorder.service.ts`.
 /// The returned cart itself is not parsed here — it belongs to the commerce
 /// slice, which re-fetches it through the reorder hook.
 class ReorderResult {
-  const ReorderResult({required this.added, required this.unavailable});
+  const ReorderResult({
+    required this.added,
+    required this.unavailable,
+    this.repeatInCart,
+  });
 
   /// Order lines put back in the cart (fully or partly).
   final int added;
   final List<ReorderUnavailable> unavailable;
+
+  /// Set only when the server had added all of it before (the same
+  /// `requestId`): whether any of it is still in the cart.
+  final bool? repeatInCart;
 
   factory ReorderResult.fromJson(Map<String, dynamic> json) => ReorderResult(
     added: (json['added'] as num?)?.toInt() ?? 0,
@@ -16,6 +26,7 @@ class ReorderResult {
         .whereType<Map<String, dynamic>>()
         .map(ReorderUnavailable.fromJson)
         .toList(growable: false),
+    repeatInCart: repeatInCartFromJson(json),
   );
 
   /// One customer-facing sentence for the snackbar.

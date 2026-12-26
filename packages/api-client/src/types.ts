@@ -231,6 +231,12 @@ export interface Cart {
   discountKes: number;
   vatKes: number;
   totalKes: number;
+  /**
+   * Only in the answer to an add whose `requestId` was carried out before:
+   * whether what it added then is still in the cart, lenses included. Absent
+   * for a first add, and from an API older than migration 0111.
+   */
+  repeat?: { inCart: boolean };
 }
 
 /** Body for `POST /cart/items` (`AddCartItemDto`). */
@@ -1410,6 +1416,11 @@ export interface ReorderResult {
   unavailable: ReorderUnavailableItem[];
   /** The caller's cart after the reorder. */
   cart: Cart;
+  /**
+   * Only when this `requestId` had added every line before: whether any of them
+   * is still in the cart.
+   */
+  repeat?: { inCart: boolean };
 }
 
 /** A `branches` row (`BranchDto` / `BranchRow`). */

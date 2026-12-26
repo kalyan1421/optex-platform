@@ -45,3 +45,12 @@ class RequestIds {
   /// them, so doing the same again means doing it once more.
   void clear() => _open.clear();
 }
+
+/// `repeat.inCart`, which the API adds to the answer when the request had been
+/// carried out before (migration 0111): whether what it added then is still in
+/// the cart. Null when this was not a repeat, or the server does not say.
+bool? repeatInCartFromJson(Map<String, dynamic> json) =>
+    switch (json['repeat']) {
+      {'inCart': final bool inCart} => inCart,
+      _ => null,
+    };

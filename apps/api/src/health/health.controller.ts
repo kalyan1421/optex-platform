@@ -23,6 +23,8 @@ export const SCHEMA_PROBES: { migration: string; table: string; column: string }
   { migration: '0099', table: 'products', column: 'image_variants' },
   // SPEC-12 F: order detail reads it; place_order (0107) writes it.
   { migration: '0106', table: 'orders', column: 'same_day_delivery' },
+  // Every add to the cart that comes with a request id reads it.
+  { migration: '0111', table: 'cart_add_requests', column: 'product_id' },
 ];
 
 /**

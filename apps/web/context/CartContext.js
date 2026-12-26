@@ -165,7 +165,10 @@ export function summariseUnavailable(unavailable = []) {
 /** Pause before an add whose answer was lost is sent again. */
 const RESEND_AFTER_MS = 1000;
 
-const clampQuantity = (n) => Math.min(100, Math.max(1, n));
+/** The most units of one line, as the API enforces it. */
+const MAX_UNITS = 100;
+
+const clampQuantity = (n) => Math.min(MAX_UNITS, Math.max(1, n));
 
 export const CartProvider = ({ children }) => {
   const [items, setItems] = useState([]);
@@ -207,12 +210,19 @@ export const CartProvider = ({ children }) => {
   userIdRef.current = userId;
   const cartRef = useRef(null); // the last `Cart` the API returned
   const wantedRef = useRef({});
+  const itemsRef = useRef(items);
+
+  /** The one way lines are changed, so `itemsRef` always has the latest. */
+  function showItems(next) {
+    itemsRef.current = next;
+    setItems(next);
+  }
 
   /** Apply a `Cart` response — every mutation returns the full, current cart. */
   function applyCart(cart) {
     cartRef.current = cart ?? null;
     setCartId(cart?.cartId ?? null);
-    setItems((cart?.items ?? []).map(apiItemToCartItem));
+    showItems((cart?.items ?? []).map(apiItemToCartItem));
     // Every cart endpoint returns the money alongside the lines. Dropping it
     // here is what left each consumer re-deriving the total for itself.
     setCartView(cart ?? null);
@@ -243,8 +253,9 @@ export const CartProvider = ({ children }) => {
    * @param {string} what Identifies the add. Anything that would make it a
    *   different one (another lens, another quantity) must be part of it.
    * @param {(answer: any) => boolean} [isIn] Whether the cart that came back has
-   *   it. An earlier press may have gone in and left again since (ordered or
-   *   removed on another device); then this press is a new add.
+   *   it, asked when the API does not say so itself (`repeat`). An earlier press
+   *   may have gone in and left again since (ordered or removed on another
+   *   device); then this press is a new add.
    * @returns what `send` answered. Throws when nothing was added, or, with
    *   `unconfirmed` set, when nobody can tell yet.
    */
@@ -275,7 +286,8 @@ export const CartProvider = ({ children }) => {
       );
     }
     ids.delete(what);
-    return pressedAgain && isIn && !isIn(answer) ? addOnce(what, title, send) : answer;
+    const gone = pressedAgain && isIn && !(answer.repeat?.inCart ?? isIn(answer));
+    return gone ? addOnce(what, title, send) : answer;
   }
 
   // Distinguishes "not signed in yet" from "just signed out" — the effect below
@@ -297,7 +309,7 @@ export const CartProvider = ({ children }) => {
     hydratedRef.current = true;
     if (userId) return; // an authenticated cart comes from the server instead
     const stored = readGuestCart();
-    if (stored.length > 0) setItems(stored);
+    if (stored.length > 0) showItems(stored);
     setLoading(false);
   }, [userId, authLoading]);
 
@@ -402,7 +414,7 @@ export const CartProvider = ({ children }) => {
         cartRef.current = null;
         unconfirmedRef.current.clear();
         wantedRef.current = {};
-        setItems([]);
+        showItems([]);
         setCartView(null);
         setWaitingLines([]);
         setWanted({});
@@ -519,20 +531,24 @@ export const CartProvider = ({ children }) => {
     // Guest: kept in this browser, and handed over by the merge at sign-in.
     // M-2 FIX: include the variant (lens option) in the match key so the same
     // frame with different lens options is not collapsed into one cart item.
-    setItems((prev) => {
-      const variantKey = product.variant ?? '';
-      const existing = prev.find(
-        (i) => (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey,
-      );
-      if (existing) {
-        return prev.map((i) =>
-          (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey
-            ? { ...i, quantity: Math.min(100, i.quantity + (product.quantity ?? 1)) }
-            : i,
-        );
-      }
-      return [
-        ...prev,
+    const lines = itemsRef.current;
+    const variantKey = product.variant ?? '';
+    const existing = lines.find(
+      (i) => (i.productId ?? i.id) === product.id && (i.variant ?? '') === variantKey,
+    );
+    const quantity = (existing?.quantity ?? 0) + (product.quantity ?? 1);
+    // Refused like the API does it. The line used to stop at 100 while the
+    // customer was told that everything had been added.
+    if (quantity > MAX_UNITS) {
+      setAddedNotice('');
+      setError(`Cart quantity cannot exceed ${MAX_UNITS} items.`);
+      return false;
+    }
+    if (existing) {
+      showItems(lines.map((i) => (i === existing ? { ...i, quantity } : i)));
+    } else {
+      showItems([
+        ...lines,
         {
           ...product,
           // The line id has to include the variant. Matching on
@@ -550,12 +566,11 @@ export const CartProvider = ({ children }) => {
           // (the PDP already folded the lens price into `price`).
           lensSelection: product.lensSelection,
           lens: product.lens ?? null,
-          // Same ceiling the API enforces, so a guest cannot build a line
-          // locally that the server will refuse to take at sign-in.
-          quantity: Math.min(100, product.quantity ?? 1),
+          quantity,
         },
-      ];
-    });
+      ]);
+    }
+    setError('');
     setAddedNotice(`${title} added to your cart.`);
     return true;
   };
@@ -599,8 +614,10 @@ export const CartProvider = ({ children }) => {
     if (!userIdRef.current) {
       // Same 1–100 bounds the API enforces, so a guest line can never grow past
       // what the server will accept when it is merged at sign-in.
-      setItems((prev) =>
-        prev.map((i) => (i.id === id ? { ...i, quantity: clampQuantity(i.quantity + delta) } : i)),
+      showItems(
+        itemsRef.current.map((i) =>
+          i.id === id ? { ...i, quantity: clampQuantity(i.quantity + delta) } : i,
+        ),
       );
       return;
     }
@@ -641,7 +658,7 @@ export const CartProvider = ({ children }) => {
 
   const removeItem = async (id) => {
     if (!userIdRef.current) {
-      setItems((prev) => prev.filter((i) => i.id !== id));
+      showItems(itemsRef.current.filter((i) => i.id !== id));
       return;
     }
     setRemoving((prev) => ({ ...prev, [id]: true }));
@@ -707,8 +724,8 @@ export const CartProvider = ({ children }) => {
       setAddedNotice('Lenses updated.');
       return cart;
     }
-    setItems((prev) =>
-      prev.map((i) => {
+    showItems(
+      itemsRef.current.map((i) => {
         if (i.id !== id) return i;
         const oldLensKes = Number(i.lens?.lensPriceKes ?? 0);
         const newLensKes = Number(choice?.lensPriceKes ?? 0);
@@ -745,8 +762,12 @@ export const CartProvider = ({ children }) => {
   const reorder = async (orderId) => {
     if (!user) throw new Error('Sign in to reorder.');
     const result = await enqueue(() =>
-      addOnce(`reorder:${orderId}`, 'your order', (requestId) =>
-        api.orders.reorder(orderId, requestId),
+      addOnce(
+        `reorder:${orderId}`,
+        'your order',
+        (requestId) => api.orders.reorder(orderId, requestId),
+        // An API that does not say so: taken as still there, never added twice.
+        () => true,
       ),
     );
     applyCart(result.cart);

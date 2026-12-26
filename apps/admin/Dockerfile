@@ -24,6 +24,8 @@ FROM base AS deps
 # Manifests and lockfile first, for better layer caching: they change far less
 # often than source does, so a code-only edit reuses the install layer.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+# `patchedDependencies` in pnpm-workspace.yaml: without the files the install stops.
+COPY patches patches
 COPY apps/admin/package.json apps/admin/package.json
 COPY packages packages
 RUN pnpm install --filter @optex/admin... --frozen-lockfile

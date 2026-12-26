@@ -139,7 +139,6 @@ Small, or needing a decision. None of them loses an order, a booking or a paymen
 - Prices kept in a guest's cart or compare list can be old until the cart is opened signed in.
 - "Related products" that fail to load are left out without a message.
 - The face-tracking download has no time limit.
-- Text typed on the contact page before its scripts have loaded can still be lost, very rarely: 3 of 706 tries on an overloaded computer. The scripts start before the browser has read the whole page, React reports error 418 and builds the page again. Other forms were not tried this way.
 - "Eldoret" is in the county list, although its county, Uasin Gishu, is there too (app as well).
 
 **Not covered by any test:** the website's error page of last resort (`global-error.jsx`), Safari and Firefox, a real screen reader, the live camera, the real Pesapal page.
@@ -148,7 +147,7 @@ Small, or needing a decision. None of them loses an order, a booking or a paymen
 
 - **A failed list is not an empty list.** Use `LoadFailed` / `useLoad` on the website and the shared error view in the app.
 - **After an unknown outcome, look before you send again.** `lib/request-outcome.js`, `lib/lost-order.js` and `lib/bookings.js` on the website; the lost-answer checks in checkout and booking in the app.
-- **Adding to the cart, "Buy again" and sending a prescription** carry a `requestId` instead, the same one on every try, and the server does it once (migration 0110). `lib/request-id.js` on the website, `RequestIds` in `features/support/request_ids.dart` in the app.
+- **Adding to the cart, "Buy again" and sending a prescription** carry a `requestId` instead, the same one on every try, and the server does it once (migrations 0110 and 0111). A repeat is answered with `repeat.inCart`; when that is false and the customer pressed again, it is a new add. `lib/request-id.js` on the website, `RequestIds` in `features/support/request_ids.dart` in the app.
 - **Forms in the page's HTML** use `useTypedEarly`, and their submit button is disabled until it answers `true`.
 - **Tappable cards in the app** use `ButtonInk`, not `InkWell` (`tappable_cards_test.dart` checks this).
 - **Never add or remove a wrapper widget on a condition** around a page: everything under it is rebuilt.

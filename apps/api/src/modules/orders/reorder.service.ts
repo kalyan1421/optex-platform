@@ -18,6 +18,11 @@ export interface ReorderResultView {
   added: number;
   unavailable: ReorderUnavailableItem[];
   cart: CartView;
+  /**
+   * Only when this `requestId` had already added every line, so that nothing
+   * was added now: whether any of them is still in the cart (see `CartView`).
+   */
+  repeat?: { inCart: boolean };
 }
 
 interface OrderItemRow {
@@ -147,14 +152,16 @@ export class ReorderService {
 
     const unavailable = [...plan.unavailable];
     let added = 0;
+    const repeats: { inCart: boolean }[] = [];
     for (const addition of plan.additions) {
       try {
-        const lensFallback = await this.addLine(
+        const { lensFallback, repeat } = await this.addLine(
           authUserId,
           addition,
           lineRequestId(requestId, addition),
         );
         added += 1;
+        if (repeat) repeats.push(repeat);
         if (lensFallback) {
           unavailable.push({
             productId: addition.productId,
@@ -182,7 +189,13 @@ export class ReorderService {
     }
 
     const cart = await this.cart.getCart(authUserId);
-    return { added, unavailable, cart };
+    const allRepeats = added > 0 && repeats.length === added;
+    return {
+      added,
+      unavailable,
+      cart,
+      ...(allRepeats && { repeat: { inCart: repeats.some((r) => r.inCart) } }),
+    };
   }
 
   /**
@@ -190,17 +203,17 @@ export class ReorderService {
    * (an option retired since, a coating combination now refused, or a
    * prescription that has gone), the line goes in frame-only instead of
    * failing the whole reorder half-way — earlier lines are already in the
-   * cart by then. Returns true when that fallback was used, so the caller
-   * reports it as `lens_unavailable`.
+   * cart by then. `lensFallback` says that this was done, so the caller reports
+   * it as `lens_unavailable`.
    */
   private async addLine(
     authUserId: string,
     addition: ReorderAddition,
     requestId?: string,
-  ): Promise<boolean> {
+  ): Promise<{ lensFallback: boolean; repeat?: { inCart: boolean } }> {
     const lens = storedLensChoice(addition.lensOption);
     try {
-      await this.cart.addItem(
+      const { repeat } = await this.cart.addItem(
         authUserId,
         addition.productId,
         addition.quantity,
@@ -208,14 +221,14 @@ export class ReorderService {
         lens,
         requestId,
       );
-      return false;
+      return { lensFallback: false, repeat };
     } catch (err) {
       if (!lens || !isLensChoiceError(err)) throw err;
     }
     // `composeLensOption` drops the reserved `lens` key from `lensOption`, so
     // passing no `lens` keeps the frame colour etc. and sells the frame as is.
     // The same id again: a refused add has not used it up.
-    await this.cart.addItem(
+    const { repeat } = await this.cart.addItem(
       authUserId,
       addition.productId,
       addition.quantity,
@@ -223,7 +236,7 @@ export class ReorderService {
       undefined,
       requestId,
     );
-    return true;
+    return { lensFallback: true, repeat };
   }
 
   /** Summed `inventory.stock` per product; products with no rows are absent. */

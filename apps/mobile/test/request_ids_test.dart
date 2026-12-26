@@ -132,24 +132,71 @@ void main() {
       expect(c.read(cartItemCountProvider), 1);
     });
 
+    test('the same frame with other lenses does not pass for it', () async {
+      await c.read(cartControllerProvider.future);
+      server.lose(1);
+      await add();
+      server.bag.clear();
+      server.otherLenses['p1'] = 1;
+      expect((await add()).succeeded, isTrue);
+      expect(server.bag, <String, int>{'p1': 1});
+      expect(c.read(cartItemCountProvider), 2);
+    });
+
+    test('a server that does not say so is asked for the frame', () async {
+      server.saysRepeat = false;
+      await c.read(cartControllerProvider.future);
+      server.lose(1);
+      await add();
+      await add();
+      expect(server.bag, <String, int>{'p1': 1}, reason: 'still there');
+
+      server.lose(1);
+      await add();
+      server.bag.clear();
+      await add();
+      expect(server.bag, <String, int>{'p1': 1}, reason: 'gone, so added');
+    });
+
     test('the next customer on this phone starts with no old ids', () async {
       final RequestIds before = c.read(cartRequestIdsProvider);
       (c.read(authControllerProvider.notifier) as _Auth).become('u2');
       expect(c.read(cartRequestIdsProvider), isNot(same(before)));
     });
 
+    Future<void> openOrder(WidgetTester tester) => tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          scaffoldMessengerKey: appMessengerKey,
+          home: const Scaffold(body: BuyAgainButton(orderId: 'o1')),
+        ),
+      ),
+    );
+
+    testWidgets('"Buy again" is new when nothing of the lost one is left', (
+      WidgetTester tester,
+    ) async {
+      await openOrder(tester);
+      server.lose(1);
+      await tester.tap(find.text('Buy again'));
+      await tester.pumpAndSettle();
+      expect(server.bag, <String, int>{'p-ordered': 1});
+
+      server.bag.clear(); // ordered on another phone
+      await tester.tap(find.text('Buy again'));
+      await tester.pumpAndSettle();
+      // This page has no route to the bag to go on to.
+      tester.takeException();
+      expect(server.bag, <String, int>{'p-ordered': 1});
+      expect(server.ids[2], isNot(server.ids[0]));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('"Buy again" after a lost answer adds the order once', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: c,
-          child: MaterialApp(
-            scaffoldMessengerKey: appMessengerKey,
-            home: const Scaffold(body: BuyAgainButton(orderId: 'o1')),
-          ),
-        ),
-      );
+      await openOrder(tester);
       server.lose(1);
       await tester.tap(find.text('Buy again'));
       await tester.pumpAndSettle();

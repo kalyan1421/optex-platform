@@ -5,7 +5,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppModule } from '../src/app.module';
 
 /**
- * Requests that are sent twice (migration 0110).
+ * Requests that are sent twice (migrations 0110 and 0111).
  *
  * The server does the work, the answer is lost, and the client sends the same
  * thing again. With the same `requestId` both sends together must do it once,
@@ -184,6 +184,7 @@ describe('Request ids (e2e)', () => {
       await add({ productId: frameId, quantity: 2 }, id).expect(201);
       const again = await add({ productId: frameId, quantity: 2 }, id).expect(201);
       expect(again.body.itemCount).toBe(2);
+      expect(again.body.repeat).toEqual({ inCart: true });
       expect(await lines()).toEqual([{ product_id: frameId, quantity: 2 }]);
     });
 
@@ -194,6 +195,9 @@ describe('Request ids (e2e)', () => {
       );
       expect(answers.map((r) => r.status)).toEqual(Array(AT_ONCE).fill(201));
       expect(await lines()).toEqual([{ product_id: frameId, quantity: 1 }]);
+      // One of them added it; the others say that it had been done.
+      const repeats = answers.map((r) => r.body.repeat).filter(Boolean);
+      expect(repeats).toEqual(Array(AT_ONCE - 1).fill({ inCart: true }));
     });
 
     it('adds every time for different ids, and into one line', async () => {
@@ -216,6 +220,34 @@ describe('Request ids (e2e)', () => {
       await http().delete(`/api/cart/items/${first.body.items[0].id}`).set(auth(token)).expect(200);
       const again = await add({ productId: frameId }, id).expect(201);
       expect(again.body.items).toEqual([]);
+      expect(again.body.repeat).toEqual({ inCart: false });
+    });
+
+    it('does not take the same frame in another configuration for the one that has gone', async () => {
+      const black = { productId: frameId, lensOption: { frameColor: 'black', tint: 'grey' } };
+      const id = newId();
+      const first = await add(black, id).expect(201);
+      expect(first.body.repeat).toBeUndefined();
+      const lineId = first.body.items[0].id;
+      await add({ productId: frameId, lensOption: { frameColor: 'gold' } }).expect(201);
+      await add({ productId: frameId }).expect(201);
+      expect((await add(black, id).expect(201)).body.repeat).toEqual({ inCart: true });
+
+      await http().delete(`/api/cart/items/${lineId}`).set(auth(token)).expect(200);
+      const again = await add(black, id).expect(201);
+      expect(again.body.repeat).toEqual({ inCart: false });
+      expect(again.body.items).toHaveLength(2);
+    });
+
+    it('says nothing about an add from before it was noted what went in (0111)', async () => {
+      const id = newId();
+      const { error } = await db
+        .from('cart_add_requests')
+        .insert({ cart_id: cartId, request_id: id });
+      if (error) throw error;
+      const again = await add({ productId: frameId }, id).expect(201);
+      expect(again.body.items).toEqual([]);
+      expect(again.body).not.toHaveProperty('repeat');
     });
 
     it('confirms an earlier add although the frame was retired in between', async () => {
@@ -315,9 +347,14 @@ describe('Request ids (e2e)', () => {
       const id = newId();
       await again(id).expect(200);
       const second = await again(id).expect(200);
-      expect(second.body).toMatchObject({ added: 2, unavailable: [] });
+      expect(second.body).toMatchObject({
+        added: 2,
+        unavailable: [],
+        repeat: { inCart: true },
+      });
       expect(await lines()).toEqual(bought());
-      await again(newId()).expect(200);
+      const more = await again(newId()).expect(200);
+      expect(more.body).not.toHaveProperty('repeat');
       expect((await lines()).reduce((sum, l) => sum + l.quantity, 0)).toBe(6);
     });
 
@@ -327,6 +364,32 @@ describe('Request ids (e2e)', () => {
       const after = await lines();
       expect(after).toHaveLength(2);
       expect(after).toEqual(bought());
+    });
+
+    it('says when nothing of an earlier try is left in the cart', async () => {
+      const id = newId();
+      await again(id).expect(200);
+      const remove = (productId: string) =>
+        db.from('cart_items').delete().eq('cart_id', cartId).eq('product_id', productId);
+      await remove(frameId);
+      expect((await again(id).expect(200)).body.repeat).toEqual({ inCart: true });
+      await remove(secondId);
+      expect((await again(id).expect(200)).body.repeat).toEqual({ inCart: false });
+      expect(await lines()).toEqual([]);
+    });
+
+    it('is no repeat when it completes a try that failed half-way', async () => {
+      const id = newId();
+      await db.from('products').update({ is_active: false }).eq('id', secondId);
+      try {
+        await again(id).expect(200);
+      } finally {
+        await db.from('products').update({ is_active: true }).eq('id', secondId);
+      }
+      const completed = await again(id).expect(200);
+      expect(completed.body).toMatchObject({ added: 2 });
+      expect(completed.body).not.toHaveProperty('repeat');
+      expect(await lines()).toEqual(bought());
     });
   });
 
