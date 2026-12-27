@@ -170,7 +170,7 @@ class _Body extends StatelessWidget {
                 key: const Key('order-detail-refunded'),
                 label: 'Refunded to you',
                 value: 'Refunded ${formatKes(order.refundedKes)}',
-                valueColor: AppColors.info,
+                valueColor: AppColors.info.tone(context),
                 emphasised: true,
               ),
             ],
@@ -496,7 +496,9 @@ class _PowerStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tone = onFile ? AppColors.success : AppColors.warning;
+    final Color tone = onFile
+        ? AppColors.success.tone(context)
+        : AppColors.warning;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -545,7 +547,7 @@ class _BillCard extends StatelessWidget {
                   ? 'Discount'
                   : 'Discount (${order.promoCode})',
               value: '-${formatKes(order.discountKes)}',
-              valueColor: AppColors.success,
+              valueColor: AppColors.success.tone(context),
             ),
           DetailRow(label: 'VAT', value: formatKes(order.vatKes)),
           DetailRow(
@@ -553,7 +555,9 @@ class _BillCard extends StatelessWidget {
             value: order.shippingKes == 0
                 ? 'Free'
                 : formatKes(order.shippingKes),
-            valueColor: order.shippingKes == 0 ? AppColors.success : null,
+            valueColor: order.shippingKes == 0
+                ? AppColors.success.tone(context)
+                : null,
           ),
           const Divider(height: AppSpacing.lg),
           DetailRow(

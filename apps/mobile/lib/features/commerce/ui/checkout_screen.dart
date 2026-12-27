@@ -1024,7 +1024,9 @@ class _PaymentStage extends StatelessWidget {
         children: <Widget>[
           CheckoutBanner(
             icon: order.isPaid ? AppIcons.checkCircle : AppIcons.info,
-            tone: order.isPaid ? AppColors.success : AppColors.warning,
+            tone: order.isPaid
+                ? AppColors.success.tone(context)
+                : AppColors.warning,
             message:
                 checkout.notice ??
                 'Order ${order.orderNumber} is no longer awaiting payment.',
@@ -1044,7 +1046,7 @@ class _PaymentStage extends StatelessWidget {
         if (checkout.notice != null) ...<Widget>[
           CheckoutBanner(
             icon: AppIcons.info,
-            tone: AppColors.info,
+            tone: AppColors.info.tone(context),
             message: checkout.notice!,
           ),
           const SizedBox(height: AppSpacing.md),

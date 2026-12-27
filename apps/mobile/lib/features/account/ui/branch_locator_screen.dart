@@ -919,7 +919,7 @@ class _BranchCardState extends ConsumerState<BranchCard> {
   }
 }
 
-/// The card's header: brand blue fading towards the brand's dark, a large
+/// The card's header: brand blue (bronze in dark mode) fading darker, a large
 /// faint storefront glyph, and the branch's name and town in white.
 class _BrandBand extends StatelessWidget {
   const _BrandBand({required this.branch, this.distance});
@@ -930,8 +930,7 @@ class _BrandBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color base = theme.colorScheme.primary;
-    final Color onBand = theme.colorScheme.onPrimary;
+    const Color onBand = Colors.white;
     final bool hasTown = branch.town?.trim().isNotEmpty ?? false;
 
     return Container(
@@ -940,7 +939,7 @@ class _BrandBand extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[base, Color.lerp(base, AppColors.brandDark, 0.35)!],
+          colors: AppColors.hero(theme.brightness),
         ),
       ),
       child: Stack(
@@ -1047,8 +1046,8 @@ class _StatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final Color tone = switch (status.state) {
-      OpenState.open => AppColors.success,
-      OpenState.closed => AppColors.danger,
+      OpenState.open => AppColors.success.tone(context),
+      OpenState.closed => AppColors.danger.tone(context),
       OpenState.unknown => theme.colorScheme.onSurfaceVariant,
     };
     final Widget row = Padding(

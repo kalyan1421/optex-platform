@@ -130,7 +130,7 @@ class OrderCard extends StatelessWidget {
                     key: const Key('order-card-refunded'),
                     icon: PhosphorIconsLight.arrowCounterClockwise,
                     text: 'Refunded ${formatKes(order.refundedKes)}',
-                    color: AppColors.info,
+                    color: AppColors.info.tone(context),
                     bold: true,
                   ),
                 ],
@@ -144,7 +144,7 @@ class OrderCard extends StatelessWidget {
                     // The list response has no shipping block, so this
                     // wording fits both delivery and branch collection.
                     text: 'Pay ${formatKes(order.totalKes)} when you get it',
-                    color: AppColors.info,
+                    color: AppColors.info.tone(context),
                     bold: true,
                   ),
                 ],

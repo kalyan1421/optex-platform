@@ -45,12 +45,16 @@ enum StoryTone { lilac, night, mint, sun }
 class StoryPhoto {
   const StoryPhoto({
     required this.asset,
+    this.darkAsset,
     required this.aspect,
     this.eyes = Offset.zero,
     this.frameWidth = 0,
   });
 
   final String asset;
+
+  /// The same photo on a backdrop that suits dark mode, where it needs one.
+  final String? darkAsset;
 
   /// Width over height.
   final double aspect;
@@ -61,6 +65,7 @@ class StoryPhoto {
 
   static const StoryPhoto frames = StoryPhoto(
     asset: 'assets/branding/banner_frames.webp',
+    darkAsset: 'assets/branding/banner_frames_dark.webp',
     aspect: 2.4,
     eyes: Offset(0.8991, 0.336),
     frameWidth: 0.1047,
@@ -367,7 +372,11 @@ class _HeroCarouselState extends State<HeroCarousel> {
     final HeroSlide current = widget.slides[_index.clamp(0, count - 1)];
     final bool lightDots =
         current is UploadedSlide ||
-        (current is StorySlide && _ToneStyle.of(current.tone).darkBackdrop);
+        (current is StorySlide &&
+            _ToneStyle.of(
+              current.tone,
+              Theme.of(context).brightness,
+            ).darkBackdrop);
 
     return SizedBox(
       height: _heroHeight(context),
@@ -397,7 +406,12 @@ class _HeroCarouselState extends State<HeroCarousel> {
             Positioned(
               left: AppSpacing.md + AppSpacing.xs,
               bottom: AppSpacing.md,
-              child: PagerDots(count: count, active: _index, onDark: lightDots),
+              child: PagerDots(
+                count: count,
+                active: _index,
+                onDark: lightDots,
+                onPale: true,
+              ),
             ),
         ],
       ),
@@ -414,7 +428,32 @@ class _ToneStyle {
     required this.darkBackdrop,
   });
 
-  factory _ToneStyle.of(StoryTone tone) => switch (tone) {
+  factory _ToneStyle.of(StoryTone tone, Brightness brightness) =>
+      brightness == Brightness.dark ? _dark(tone) : _light(tone);
+
+  /// Dark mode: the same photos, with warm backdrops and charcoal buttons.
+  static _ToneStyle _dark(StoryTone tone) => switch (tone) {
+    StoryTone.night => _ToneStyle(
+      colors: AppColors.night(Brightness.dark),
+      ink: Colors.white,
+      ctaBackground: AppColors.darkAccent,
+      ctaInk: AppColors.darkOnAccent,
+      darkBackdrop: true,
+    ),
+    _ => _ToneStyle(
+      colors: tone == StoryTone.mint
+          ? const <Color>[AppColors.tintMint, AppColors.tintMint]
+          : const <Color>[AppColors.tintSun, AppColors.tintPeach],
+      ink: AppColors.darkBackground,
+      ctaBackground: tone == StoryTone.sun
+          ? AppColors.brandRed
+          : AppColors.darkBackground,
+      ctaInk: Colors.white,
+      darkBackdrop: false,
+    ),
+  };
+
+  static _ToneStyle _light(StoryTone tone) => switch (tone) {
     StoryTone.lilac => const _ToneStyle(
       colors: <Color>[AppColors.tintLilac, AppColors.tintSky],
       ink: AppColors.brandDark,
@@ -459,7 +498,10 @@ class _StoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _ToneStyle style = _ToneStyle.of(story.tone);
+    final _ToneStyle style = _ToneStyle.of(
+      story.tone,
+      Theme.of(context).brightness,
+    );
     final String flatTitle = story.title.replaceAll('\n', ' ');
 
     return Semantics(
@@ -719,7 +761,12 @@ class _WornPhotoState extends State<_WornPhoto> {
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            Image.asset(photo.asset, fit: BoxFit.cover),
+            Image.asset(
+              Theme.of(context).brightness == Brightness.dark
+                  ? photo.darkAsset ?? photo.asset
+                  : photo.asset,
+              fit: BoxFit.cover,
+            ),
             for (final (int i, String url) in cuts.indexed)
               Positioned(
                 // A square around the eyes; the cut-out centres itself in it.
@@ -840,8 +887,8 @@ class _UploadedView extends StatelessWidget {
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: <Color>[
-                      AppColors.brandDark.withValues(alpha: 0.72),
-                      AppColors.brandDark.withValues(alpha: 0),
+                      AppColors.darkBackground.withValues(alpha: 0.72),
+                      AppColors.darkBackground.withValues(alpha: 0),
                     ],
                   ),
                 ),
@@ -886,10 +933,14 @@ class PagerDots extends StatelessWidget {
     required this.count,
     required this.active,
     this.onDark = false,
+    this.onPale = false,
   });
 
   final int count;
   final int active;
+
+  /// On a pale banner, where dark mode's gold would vanish.
+  final bool onPale;
 
   /// White dots, for sitting on a photo.
   final bool onDark;
@@ -897,10 +948,13 @@ class PagerDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color on = onDark ? Colors.white : scheme.primary;
+    final Color ink = onPale && scheme.brightness == Brightness.dark
+        ? AppColors.darkBackground
+        : scheme.primary;
+    final Color on = onDark ? Colors.white : ink;
     final Color off = onDark
         ? Colors.white.withValues(alpha: 0.5)
-        : scheme.primary.withValues(alpha: 0.25);
+        : ink.withValues(alpha: 0.25);
     final Duration d = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMotion.medium;

@@ -64,7 +64,7 @@ class MoneySummary extends StatelessWidget {
                       ),
                     MoneyRowEmphasis.credit =>
                       theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.success,
+                        color: AppColors.success.tone(context),
                         fontWeight: FontWeight.w600,
                       ),
                     MoneyRowEmphasis.normal => theme.textTheme.bodyMedium,

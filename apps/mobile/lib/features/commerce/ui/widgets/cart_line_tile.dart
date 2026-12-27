@@ -103,7 +103,7 @@ class CartLineTile extends StatelessWidget {
                                 label: power,
                                 icon: AppIcons.prescription,
                                 color: lens!.prescriptionOnFile
-                                    ? AppColors.success
+                                    ? AppColors.success.tone(context)
                                     : scheme.primary,
                               ),
                             if (lens?.unavailable ?? false)

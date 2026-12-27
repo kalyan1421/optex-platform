@@ -123,19 +123,19 @@ class _CategoryAvatar extends StatelessWidget {
     final (IconData icon, Color tint) = switch (category) {
       NotificationCategory.order => (
         PhosphorIconsLight.package,
-        AppColors.info,
+        AppColors.info.tone(context),
       ),
       NotificationCategory.appointment => (
         PhosphorIconsLight.calendarCheck,
-        AppColors.success,
+        AppColors.success.tone(context),
       ),
       NotificationCategory.offer => (
         PhosphorIconsLight.tag,
-        AppColors.brandRed,
+        AppColors.brandRed.tone(context),
       ),
       // A category this build does not recognise still renders — see
       // NotificationCategory.tryParse.
-      null => (PhosphorIconsLight.bell, AppColors.brandBlue),
+      null => (PhosphorIconsLight.bell, AppColors.brandBlue.tone(context)),
     };
 
     return Container(

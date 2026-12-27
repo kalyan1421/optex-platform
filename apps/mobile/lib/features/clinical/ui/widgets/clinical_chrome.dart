@@ -16,8 +16,8 @@ enum StatusTone { neutral, progress, positive, warning, muted }
 extension StatusToneColors on StatusTone {
   Color foreground(BuildContext context) => switch (this) {
     StatusTone.neutral => Theme.of(context).colorScheme.primary,
-    StatusTone.progress => AppColors.info,
-    StatusTone.positive => AppColors.success,
+    StatusTone.progress => AppColors.info.tone(context),
+    StatusTone.positive => AppColors.success.tone(context),
     StatusTone.warning => AppColors.warning,
     StatusTone.muted => Theme.of(context).colorScheme.onSurfaceVariant,
   };

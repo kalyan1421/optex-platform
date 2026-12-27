@@ -135,7 +135,7 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color onHero = theme.colorScheme.onPrimary;
+    const Color onHero = Colors.white;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -143,10 +143,7 @@ class _Hero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[
-            theme.colorScheme.primary,
-            Color.lerp(theme.colorScheme.primary, AppColors.brandDark, 0.45)!,
-          ],
+          colors: AppColors.hero(theme.brightness),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(
@@ -256,7 +253,7 @@ class _HeroArtState extends State<_HeroArt>
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color on = scheme.onPrimary;
+    const Color on = Colors.white;
     final double s = widget.size;
     return ExcludeSemantics(
       child: SizedBox.square(
@@ -624,7 +621,7 @@ class _HowItWorks extends StatelessWidget {
                           child: Text(
                             '${i + 1}',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onPrimary,
+                              color: Colors.white,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

@@ -83,14 +83,23 @@ String orderStatusLine(String status) => switch (status) {
     color: AppColors.warning,
     icon: PhosphorIconsLight.hourglassMedium,
   ),
-  'received' => (color: AppColors.info, icon: PhosphorIconsLight.package),
-  'processing' => (color: AppColors.info, icon: PhosphorIconsLight.wrench),
+  'received' => (
+    color: AppColors.info.toneFor(scheme.brightness),
+    icon: PhosphorIconsLight.package,
+  ),
+  'processing' => (
+    color: AppColors.info.toneFor(scheme.brightness),
+    icon: PhosphorIconsLight.wrench,
+  ),
   'dispatched' => (color: scheme.primary, icon: PhosphorIconsLight.truck),
   'delivered' => (
-    color: AppColors.success,
+    color: AppColors.success.toneFor(scheme.brightness),
     icon: PhosphorIconsLight.checkCircle,
   ),
-  'cancelled' => (color: AppColors.danger, icon: PhosphorIconsLight.xCircle),
+  'cancelled' => (
+    color: AppColors.danger.toneFor(scheme.brightness),
+    icon: PhosphorIconsLight.xCircle,
+  ),
   _ => (color: scheme.outline, icon: PhosphorIconsLight.info),
 };
 
@@ -99,18 +108,24 @@ String orderStatusLine(String status) => switch (status) {
   String status,
   ColorScheme scheme,
 ) => switch (status) {
-  'paid' => (color: AppColors.success, icon: PhosphorIconsLight.sealCheck),
+  'paid' => (
+    color: AppColors.success.toneFor(scheme.brightness),
+    icon: PhosphorIconsLight.sealCheck,
+  ),
   'pending' => (
     color: AppColors.warning,
     icon: PhosphorIconsLight.hourglassMedium,
   ),
-  'failed' => (color: AppColors.danger, icon: PhosphorIconsLight.warningCircle),
+  'failed' => (
+    color: AppColors.danger.toneFor(scheme.brightness),
+    icon: PhosphorIconsLight.warningCircle,
+  ),
   'refunded' => (
-    color: AppColors.info,
+    color: AppColors.info.toneFor(scheme.brightness),
     icon: PhosphorIconsLight.arrowCounterClockwise,
   ),
   'partially_refunded' => (
-    color: AppColors.info,
+    color: AppColors.info.toneFor(scheme.brightness),
     icon: PhosphorIconsLight.arrowCounterClockwise,
   ),
   _ => (color: scheme.outline, icon: PhosphorIconsLight.info),

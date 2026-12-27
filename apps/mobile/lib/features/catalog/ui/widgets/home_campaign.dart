@@ -131,6 +131,19 @@ class PromoStrip extends ConsumerWidget {
   }
 }
 
+/// Pale studio tints would glare on a dark page, so a card of words there is a
+/// plain dark card. The mid-tone photo tiles are dark already and stay.
+Color _plain(BuildContext context, Color tint) =>
+    Theme.of(context).brightness == Brightness.dark &&
+        tint.computeLuminance() > 0.5
+    ? AppColors.darkSurface
+    : tint;
+
+Color _quiet(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? AppColors.darkText.withValues(alpha: 0.86)
+    : AppColors.lightMuted;
+
 class _PromoCardTile extends StatelessWidget {
   const _PromoCardTile({required this.item, required this.tint});
 
@@ -153,7 +166,7 @@ class _PromoCardTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.md - 2),
             decoration: BoxDecoration(
-              color: tint,
+              color: _plain(context, tint),
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Row(
@@ -171,7 +184,7 @@ class _PromoCardTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AppColors.brandDark,
+                          color: AppColors.brandDark.tone(context),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -180,16 +193,16 @@ class _PromoCardTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.lightMuted,
+                          color: _quiet(context),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   AppIcons.chevronRight,
                   size: 18,
-                  color: AppColors.brandDark,
+                  color: AppColors.brandDark.tone(context),
                 ),
               ],
             ),
@@ -210,11 +223,17 @@ class _IconDisc extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: const BoxDecoration(
-      color: Colors.white,
+    decoration: BoxDecoration(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkRaised
+          : Colors.white,
       shape: BoxShape.circle,
     ),
-    child: Icon(icon, size: size * 0.5, color: AppColors.brandBlue),
+    child: Icon(
+      icon,
+      size: size * 0.5,
+      color: AppColors.brandBlue.tone(context),
+    ),
   );
 }
 
@@ -255,7 +274,7 @@ class CategoryTiles extends ConsumerWidget {
       for (int i = 0; i < categories.length; i++)
         _PhotoTile(
           label: categories[i].name,
-          tint: AppColors.tileTints[i % AppColors.tileTints.length],
+          tint: AppColors.tileTint(Theme.of(context).brightness, i),
           cutout: cutoutFor(categories[i], sample),
           glyph: _categoryGlyph(categories[i]),
           onTap: () => showCategorySheet(context, categories[i]),
@@ -263,7 +282,7 @@ class CategoryTiles extends ConsumerWidget {
       if (tryOnFits)
         _PhotoTile(
           label: CatalogStrings.tryOnTile,
-          tint: AppColors.campaignNight,
+          tint: AppColors.night(Theme.of(context).brightness).first,
           glyph: AppIcons.tryOn,
           onDark: true,
           onTap: () => context.push(Routes.tryOn),
@@ -333,7 +352,7 @@ class _PhotoTile extends StatelessWidget {
                 aspectRatio: 1,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: tint,
+                    color: _plain(context, tint),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   padding: const EdgeInsets.all(AppSpacing.sm),
@@ -343,7 +362,9 @@ class _PhotoTile extends StatelessWidget {
                       : Icon(
                           glyph,
                           size: 34,
-                          color: onDark ? Colors.white : AppColors.brandBlue,
+                          color: onDark
+                              ? Colors.white
+                              : AppColors.brandBlue.tone(context),
                         ),
                 ),
               ),
@@ -441,16 +462,20 @@ class ShapeGridSection extends ConsumerWidget {
                       Expanded(
                         child: _ShapeTile(
                           entry: shown[i],
-                          tint: AppColors
-                              .tileTints[(i + 2) % AppColors.tileTints.length],
+                          tint: AppColors.tileTint(
+                            Theme.of(context).brightness,
+                            i + 2,
+                          ),
                         ),
                       ),
                       const SizedBox(width: gap),
                       Expanded(
                         child: _ShapeTile(
                           entry: shown[i + 1],
-                          tint: AppColors
-                              .tileTints[(i + 3) % AppColors.tileTints.length],
+                          tint: AppColors.tileTint(
+                            Theme.of(context).brightness,
+                            i + 3,
+                          ),
                         ),
                       ),
                     ],
@@ -489,7 +514,7 @@ class _ShapeTile extends StatelessWidget {
             ),
             padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
             decoration: BoxDecoration(
-              color: tint,
+              color: _plain(context, tint),
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Column(
@@ -507,13 +532,13 @@ class _ShapeTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.brandDark,
+                    color: AppColors.brandDark.tone(context),
                   ),
                 ),
                 Text(
                   CatalogStrings.shapeCount(entry.count),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.lightMuted,
+                    color: _quiet(context),
                   ),
                 ),
               ],
@@ -573,10 +598,10 @@ class TryOnCampaignCard extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.xl),
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: <Color>[AppColors.campaignNight, AppColors.brandBlue],
+                  colors: AppColors.night(theme.brightness),
                 ),
               ),
               child: LayoutBuilder(
@@ -752,7 +777,7 @@ class _SpotlightCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.md - 2),
             decoration: BoxDecoration(
-              color: tint,
+              color: _plain(context, tint),
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Column(
@@ -764,7 +789,7 @@ class _SpotlightCard extends StatelessWidget {
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.brandDark,
+                    color: AppColors.brandDark.tone(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -773,7 +798,7 @@ class _SpotlightCard extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.lightMuted,
+                    color: _quiet(context),
                   ),
                 ),
                 const Spacer(),
@@ -786,16 +811,16 @@ class _SpotlightCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: AppColors.brandBlue,
+                          color: AppColors.brandBlue.tone(context),
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    const Icon(
+                    Icon(
                       AppIcons.arrowRight,
                       size: 16,
-                      color: AppColors.brandBlue,
+                      color: AppColors.brandBlue.tone(context),
                     ),
                   ],
                 ),

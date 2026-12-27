@@ -25,8 +25,10 @@ class OfflineBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool offline = ref.watch(isOfflineProvider);
     if (!offline && ref.watch(slowServerProvider)) {
-      return const _Strip(
-        color: AppColors.brandBlue,
+      return _Strip(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkBronze
+            : AppColors.brandBlue,
         icon: PhosphorIconsLight.hourglass,
         text: 'This is taking longer than usual. Still trying…',
       );

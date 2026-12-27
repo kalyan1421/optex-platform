@@ -783,7 +783,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
           systemNavigationBarContrastEnforced: false,
         ),
         child: Scaffold(
-          backgroundColor: AppColors.brandDark,
+          backgroundColor: AppColors.darkBackground,
           body: Flex(
             direction: sideways ? Axis.horizontal : Axis.vertical,
             children: <Widget>[
@@ -1142,7 +1142,7 @@ class _Glass extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: BoxDecoration(
-      color: AppColors.brandDark.withValues(alpha: 0.62),
+      color: AppColors.darkBackground.withValues(alpha: 0.62),
       shape: shape ?? BoxShape.rectangle,
       borderRadius: shape == BoxShape.circle
           ? null
@@ -1209,8 +1209,8 @@ class _TopScrim extends StatelessWidget {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: <Color>[
-          AppColors.brandDark.withValues(alpha: 0.55),
-          AppColors.brandDark.withValues(alpha: 0),
+          AppColors.darkBackground.withValues(alpha: 0.55),
+          AppColors.darkBackground.withValues(alpha: 0),
         ],
       ),
     ),
@@ -1797,8 +1797,8 @@ class _FramePanel extends ConsumerWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: <Color>[
-                  AppColors.brandDark.withValues(alpha: 0),
-                  AppColors.brandDark.withValues(alpha: 0.82),
+                  AppColors.darkBackground.withValues(alpha: 0),
+                  AppColors.darkBackground.withValues(alpha: 0.82),
                 ],
                 stops: const <double>[0, 0.55],
               ),

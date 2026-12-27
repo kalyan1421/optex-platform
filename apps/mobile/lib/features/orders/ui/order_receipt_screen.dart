@@ -166,9 +166,9 @@ class _Receipt extends StatelessWidget {
     final String? deliveryNote = order.delivery?.summary;
     final String state = receiptPaymentState(order);
     final Color stateColor = switch (state) {
-      'Paid' => AppColors.success,
-      'Refunded' || 'To be paid on delivery' => AppColors.info,
-      'Cancelled' || 'Payment failed' => AppColors.danger,
+      'Paid' => AppColors.success.tone(context),
+      'Refunded' || 'To be paid on delivery' => AppColors.info.tone(context),
+      'Cancelled' || 'Payment failed' => AppColors.danger.tone(context),
       _ => AppColors.warning,
     };
 
@@ -317,7 +317,7 @@ class _Receipt extends StatelessWidget {
                   DetailRow(
                     label: 'Refunded',
                     value: formatKes(order.refundedKes),
-                    valueColor: AppColors.info,
+                    valueColor: AppColors.info.tone(context),
                   ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(

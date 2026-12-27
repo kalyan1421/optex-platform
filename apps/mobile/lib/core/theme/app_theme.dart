@@ -19,16 +19,39 @@ class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final bool isDark = brightness == Brightness.dark;
 
-    final ColorScheme scheme =
-        ColorScheme.fromSeed(
-          seedColor: AppColors.brandBlue,
-          brightness: brightness,
-        ).copyWith(
-          primary: isDark ? const Color(0xFF8A8DE0) : AppColors.brandBlue,
-          secondary: AppColors.brandRed,
-          error: AppColors.brandRed,
-          surface: isDark ? AppColors.darkSurface : AppColors.lightBackground,
-        );
+    // Dark has its own seed: the roles not named below (chips, menus, sheets)
+    // come from it, and a navy seed tints every one of them blue.
+    final ColorScheme scheme = isDark
+        ? ColorScheme.fromSeed(
+            seedColor: AppColors.darkAccent,
+            brightness: brightness,
+          ).copyWith(
+            primary: AppColors.darkAccent,
+            onPrimary: AppColors.darkOnAccent,
+            secondary: AppColors.brandRed,
+            onSecondary: Colors.white,
+            tertiary: AppColors.darkInfo,
+            error: AppColors.darkDanger,
+            onError: AppColors.darkBackground,
+            surface: AppColors.darkSurface,
+            onSurface: AppColors.darkText,
+            onSurfaceVariant: AppColors.darkMuted,
+            surfaceContainerLowest: AppColors.darkBackground,
+            surfaceContainerLow: AppColors.darkSurface,
+            surfaceContainer: AppColors.darkSurface,
+            surfaceContainerHigh: AppColors.darkRaised,
+            surfaceContainerHighest: AppColors.darkRaised,
+            outlineVariant: AppColors.darkBorder,
+          )
+        : ColorScheme.fromSeed(
+            seedColor: AppColors.brandBlue,
+            brightness: brightness,
+          ).copyWith(
+            primary: AppColors.brandBlue,
+            secondary: AppColors.brandRed,
+            error: AppColors.brandRed,
+            surface: AppColors.lightBackground,
+          );
 
     final Color border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final Color muted = isDark ? AppColors.darkMuted : AppColors.lightMuted;
@@ -52,7 +75,7 @@ class AppTheme {
         backgroundColor: isDark
             ? AppColors.darkBackground
             : AppColors.lightBackground,
-        foregroundColor: isDark ? Colors.white : AppColors.brandDark,
+        foregroundColor: isDark ? AppColors.darkText : AppColors.brandDark,
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
@@ -60,7 +83,7 @@ class AppTheme {
           fontFamily: fontFamily,
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          color: isDark ? Colors.white : AppColors.brandDark,
+          color: isDark ? AppColors.darkText : AppColors.brandDark,
         ),
       ),
       cardTheme: CardThemeData(

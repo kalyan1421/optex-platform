@@ -299,7 +299,7 @@ class PromoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color accent = tone ?? theme.colorScheme.primary;
+    final Color accent = tone?.tone(context) ?? theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: PressScale(
@@ -469,11 +469,13 @@ class _QuoteCard extends StatelessWidget {
             children: <Widget>[
               CircleAvatar(
                 radius: 14,
-                backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.12,
+                ),
                 child: Text(
                   quote.initials,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.brandBlue,
+                    color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

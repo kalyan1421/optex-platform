@@ -66,7 +66,7 @@ class _SuccessMarkState extends State<SuccessMark>
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color tone = widget.color ?? AppColors.success;
+    final Color tone = widget.color ?? AppColors.success.tone(context);
     // The burst spills outside the circle, so the canvas is larger than it.
     final double canvas = widget.size * 2;
     return ExcludeSemantics(
