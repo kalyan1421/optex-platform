@@ -10,6 +10,7 @@ import '../../../../core/models/paginated.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../try_on/data/frame_renderer.dart' show frontAsset;
 import '../../../ui_kit/ui_kit.dart';
 import '../../catalog_links.dart';
 import '../../catalog_strings.dart';
@@ -34,11 +35,57 @@ class UploadedSlide extends HeroSlide {
 }
 
 /// Backdrop and ink of a drawn banner.
-enum StoryTone { brand, night, mint, sun }
+enum StoryTone { lilac, night, mint, sun }
 
-/// A banner the app draws itself: a coloured backdrop, frame cut-outs or an
-/// icon, a short headline and one call to action. Used until the owner
-/// uploads banners, so Home never opens on an empty slot.
+/// A portrait bundled with the app, and where a frame sits on its face. All
+/// numbers are shares of the photo's own size, measured from its top left.
+///
+/// The people are generated, not customers; the frames they wear are the
+/// shop's own cut-outs, laid on live.
+class StoryPhoto {
+  const StoryPhoto({
+    required this.asset,
+    required this.aspect,
+    this.eyes = Offset.zero,
+    this.frameWidth = 0,
+  });
+
+  final String asset;
+
+  /// Width over height.
+  final double aspect;
+
+  /// The point between the eyes.
+  final Offset eyes;
+  final double frameWidth;
+
+  static const StoryPhoto frames = StoryPhoto(
+    asset: 'assets/branding/banner_frames.webp',
+    aspect: 2.4,
+    eyes: Offset(0.8991, 0.336),
+    frameWidth: 0.1047,
+  );
+  static const StoryPhoto tryOn = StoryPhoto(
+    asset: 'assets/branding/banner_try_on.webp',
+    aspect: 0.75,
+    eyes: Offset(0.5, 0.439),
+    frameWidth: 0.525,
+  );
+  static const StoryPhoto eyeTest = StoryPhoto(
+    asset: 'assets/branding/banner_eye_test.webp',
+    aspect: 2.4,
+  );
+  static const StoryPhoto kids = StoryPhoto(
+    asset: 'assets/branding/banner_kids.webp',
+    aspect: 2.4,
+    eyes: Offset(0.9039, 0.346),
+    frameWidth: 0.1,
+  );
+}
+
+/// A banner the app draws itself: a portrait wearing the shop's own frames, a
+/// short headline and one call to action. Used until the owner uploads
+/// banners, so Home never opens on an empty slot.
 class StorySlide extends HeroSlide {
   const StorySlide({
     required this.kicker,
@@ -47,8 +94,8 @@ class StorySlide extends HeroSlide {
     required this.cta,
     required this.location,
     required this.tone,
+    required this.photo,
     this.cutouts = const <String>[],
-    this.icon,
   });
 
   final String kicker;
@@ -60,12 +107,23 @@ class StorySlide extends HeroSlide {
   final String location;
   final StoryTone tone;
 
-  /// Up to three cut-out URLs, the first drawn largest.
-  final List<String> cutouts;
+  final StoryPhoto photo;
 
-  /// Drawn instead of cut-outs when there are none.
-  final IconData? icon;
+  /// Cut-out URLs of the frames worn in the photo, one after the other.
+  final List<String> cutouts;
 }
+
+/// Frames whose photo has no maker's print on the lens, so nothing sits over
+/// the eyes on a banner. They are worn first; any other frame can follow.
+const Set<String> _clearLensSlugs = <String>{
+  'full-rim-wayfarer-classic-eyeglasses-black',
+  'full-rim-cat-eye-classic-eyeglasses-black-green',
+  'full-rim-rectangle-classic-eyeglasses-greyvorin-gj3088-black-silver',
+  'full-rim-square-classic-eyeglasses-100108-blue',
+};
+
+/// How many frames a banner goes through.
+const int _maxWorn = 4;
 
 /// The drawn banners, from live data only.
 ///
@@ -83,14 +141,18 @@ List<StorySlide> builtInStories({
       .where((Product p) => p.cutoutUrl != null)
       .toList(growable: false);
 
-  // Three frames of different shapes read as a range, not one style thrice.
+  // Frames of different shapes read as a range, not one style repeated.
   final List<String> varied = <String>[];
   final Set<String> shapes = <String>{};
-  for (final Product p in cut) {
+  final List<Product> clearFirst = <Product>[
+    ...cut.where((Product p) => _clearLensSlugs.contains(p.slug)),
+    ...cut.where((Product p) => !_clearLensSlugs.contains(p.slug)),
+  ];
+  for (final Product p in clearFirst) {
     if (shapes.add((p.frameShape ?? p.id).toLowerCase())) {
       varied.add(p.cutoutUrl!);
     }
-    if (varied.length == 3) break;
+    if (varied.length == _maxWorn) break;
   }
 
   final List<StorySlide> slides = <StorySlide>[];
@@ -113,7 +175,8 @@ List<StorySlide> builtInStories({
             : CatalogStrings.shapeCount(count),
         cta: CatalogStrings.storyFramesCta,
         location: shopLocation(everything: true),
-        tone: StoryTone.brand,
+        tone: StoryTone.lilac,
+        photo: StoryPhoto.frames,
         cutouts: varied,
       ),
     );
@@ -127,10 +190,9 @@ List<StorySlide> builtInStories({
       cta: CatalogStrings.storyTryOnCta,
       location: Routes.tryOn,
       tone: StoryTone.night,
-      cutouts: varied.length > 1
-          ? <String>[varied[1]]
-          : varied.take(1).toList(growable: false),
-      icon: AppIcons.tryOn,
+      photo: StoryPhoto.tryOn,
+      // Starts on the second frame, so it is not the banner before again.
+      cutouts: <String>[...varied.skip(1), ...varied.take(1)],
     ),
   );
 
@@ -142,7 +204,7 @@ List<StorySlide> builtInStories({
       cta: CatalogStrings.storyEyeCta,
       location: Routes.appointmentBooking,
       tone: StoryTone.mint,
-      icon: AppIcons.eyeTest,
+      photo: StoryPhoto.eyeTest,
     ),
   );
 
@@ -170,6 +232,7 @@ List<StorySlide> builtInStories({
           cta: CatalogStrings.storyKidsCta,
           location: categoryLocation(kids.slug),
           tone: StoryTone.sun,
+          photo: StoryPhoto.kids,
           cutouts: <String>[kidsCut],
         ),
       );
@@ -249,7 +312,7 @@ class HeroCarousel extends StatefulWidget {
 }
 
 class _HeroCarouselState extends State<HeroCarousel> {
-  static const Duration _interval = Duration(seconds: 5);
+  static const Duration _interval = Duration(seconds: 6);
 
   final PageController _controller = PageController();
   Timer? _timer;
@@ -332,9 +395,8 @@ class _HeroCarouselState extends State<HeroCarousel> {
           ),
           if (count > 1)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: AppSpacing.sm + AppSpacing.xs,
+              left: AppSpacing.md + AppSpacing.xs,
+              bottom: AppSpacing.md,
               child: PagerDots(count: count, active: _index, onDark: lightDots),
             ),
         ],
@@ -353,15 +415,15 @@ class _ToneStyle {
   });
 
   factory _ToneStyle.of(StoryTone tone) => switch (tone) {
-    StoryTone.brand => const _ToneStyle(
-      colors: <Color>[AppColors.brandBlue, AppColors.brandIndigo],
-      ink: Colors.white,
-      ctaBackground: Colors.white,
-      ctaInk: AppColors.brandBlue,
-      darkBackdrop: true,
+    StoryTone.lilac => const _ToneStyle(
+      colors: <Color>[AppColors.tintLilac, AppColors.tintSky],
+      ink: AppColors.brandDark,
+      ctaBackground: AppColors.brandBlue,
+      ctaInk: Colors.white,
+      darkBackdrop: false,
     ),
     StoryTone.night => const _ToneStyle(
-      colors: <Color>[AppColors.campaignNight, AppColors.brandDark],
+      colors: <Color>[AppColors.campaignNight, AppColors.brandBlue],
       ink: Colors.white,
       ctaBackground: Colors.white,
       ctaInk: AppColors.campaignNight,
@@ -397,7 +459,6 @@ class _StoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final _ToneStyle style = _ToneStyle.of(story.tone);
     final String flatTitle = story.title.replaceAll('\n', ' ');
 
@@ -421,64 +482,46 @@ class _StoryView extends StatelessWidget {
             builder: (BuildContext context, BoxConstraints box) {
               final double w = box.maxWidth;
               final double h = box.maxHeight;
-              final Color ring = style.ink.withValues(alpha: 0.07);
+              final bool viewfinder = story.photo.aspect < 1;
+              final double copyWidth = w * (viewfinder ? 0.42 : 0.46);
               return Stack(
                 clipBehavior: Clip.hardEdge,
                 children: <Widget>[
-                  // Two soft rings give the flat backdrop some depth.
-                  Positioned(
-                    right: -w * 0.22,
-                    top: -w * 0.18,
-                    child: _Ring(size: w * 0.8, color: ring),
-                  ),
-                  Positioned(
-                    left: -w * 0.28,
-                    bottom: -w * 0.34,
-                    child: _Ring(size: w * 0.7, color: ring),
-                  ),
-                  Positioned(
-                    top: AppSpacing.md,
-                    right: AppSpacing.sm,
-                    width: w * 0.64,
-                    height: h * 0.44,
-                    child: _StoryArt(story: story, style: style),
-                  ),
+                  if (viewfinder)
+                    Positioned(
+                      right: AppSpacing.md + AppSpacing.xs,
+                      top: h * 0.12,
+                      height: h * 0.76,
+                      width: h * 0.76 * story.photo.aspect * 0.86,
+                      child: _Viewfinder(story: story),
+                    )
+                  else
+                    // Full height, held to the right: the people stay whole on
+                    // a tablet and the plain left side makes room for words.
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      height: h,
+                      width: h * story.photo.aspect,
+                      child: _WornPhoto(story: story),
+                    ),
                   Positioned(
                     left: AppSpacing.md + AppSpacing.xs,
-                    right: AppSpacing.md + AppSpacing.xs,
-                    bottom: AppSpacing.xl,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        _Kicker(text: story.kicker, ink: style.ink),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          story.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: style.ink,
-                            fontWeight: FontWeight.w800,
-                            height: 1.12,
-                          ),
+                    top: AppSpacing.lg,
+                    bottom: AppSpacing.xl + AppSpacing.sm,
+                    width: copyWidth,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      // Very large text shrinks to fit rather than running
+                      // off the banner.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: copyWidth),
+                          child: _StoryCopy(story: story, style: style),
                         ),
-                        const SizedBox(height: AppSpacing.xs + 2),
-                        Text(
-                          story.body,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: style.ink.withValues(alpha: 0.82),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
-                        _CtaPill(
-                          label: story.cta,
-                          background: style.ctaBackground,
-                          ink: style.ctaInk,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -491,98 +534,210 @@ class _StoryView extends StatelessWidget {
   }
 }
 
-/// The picture half of a drawn banner: up to three cut-outs stacked at
-/// slight angles, or a large icon in a disc.
-class _StoryArt extends StatelessWidget {
-  const _StoryArt({required this.story, required this.style});
+class _StoryCopy extends StatelessWidget {
+  const _StoryCopy({required this.story, required this.style});
 
   final StorySlide story;
   final _ToneStyle style;
 
   @override
   Widget build(BuildContext context) {
-    final List<String> cuts = story.cutouts;
-    if (cuts.isEmpty) {
-      final IconData? icon = story.icon;
-      if (icon == null) return const SizedBox.shrink();
-      return LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints box) {
-          final double d = box.maxHeight * 0.92;
-          return Align(
-            alignment: const Alignment(0.55, 0),
-            child: Container(
-              width: d,
-              height: d,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: style.darkBackdrop
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.white.withValues(alpha: 0.7),
-              ),
-              child: Icon(
-                icon,
-                size: d * 0.5,
-                color: style.darkBackdrop ? Colors.white : AppColors.brandBlue,
+    final TextTheme text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _Kicker(text: story.kicker, ink: style.ink),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          story.title,
+          style: text.headlineMedium?.copyWith(
+            color: style.ink,
+            fontWeight: FontWeight.w800,
+            height: 1.08,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          story.body,
+          style: text.bodyMedium?.copyWith(
+            color: style.ink.withValues(alpha: 0.82),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: _CtaPill(
+            label: story.cta,
+            background: style.ctaBackground,
+            ink: style.ctaInk,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The try-on banner's picture: a face in a camera viewfinder.
+class _Viewfinder extends StatelessWidget {
+  const _Viewfinder({required this.story});
+
+  final StorySlide story;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: 0.9),
+        width: 3,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      ),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: OverflowBox(
+                maxWidth: box.maxHeight * story.photo.aspect,
+                child: _WornPhoto(story: story),
               ),
             ),
-          );
-        },
-      );
-    }
+            const Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: CustomPaint(painter: _CornerMarks()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
+/// Four camera-style corner marks.
+class _CornerMarks extends CustomPainter {
+  const _CornerMarks();
+
+  static const double _arm = 20;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3;
+    for (final (double x, double dx) in <(double, double)>[
+      (0, _arm),
+      (size.width, -_arm),
+    ]) {
+      for (final (double y, double dy) in <(double, double)>[
+        (0, _arm),
+        (size.height, -_arm),
+      ]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x + dx, y)
+            ..lineTo(x, y)
+            ..lineTo(x, y + dy),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CornerMarks oldDelegate) => false;
+}
+
+/// A portrait wearing the slide's frames, one after the other. All frames are
+/// laid out from the start, so each is loaded before its turn comes; with
+/// reduced motion on, the first one stays.
+class _WornPhoto extends StatefulWidget {
+  const _WornPhoto({required this.story});
+
+  final StorySlide story;
+
+  @override
+  State<_WornPhoto> createState() => _WornPhotoState();
+}
+
+class _WornPhotoState extends State<_WornPhoto> {
+  static const Duration _each = Duration(milliseconds: 1800);
+
+  Timer? _timer;
+  int _worn = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _timer?.cancel();
+    _timer = null;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _worn = 0;
+      return;
+    }
+    if (widget.story.cutouts.length < 2) return;
+    _timer = Timer.periodic(_each, (_) {
+      if (mounted) setState(() => _worn++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// The clean front view the try-on draws, with nothing over the eyes. A
+  /// frame the app has none for shows its cut-out from the shop.
+  Widget _glasses(String url) {
+    final List<String> path = Uri.parse(url).pathSegments;
+    final String slug = path.length < 2 ? '' : path[path.length - 2];
+    return Image.asset(
+      frontAsset(slug),
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => FrameCutout(url: url),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final StoryPhoto photo = widget.story.photo;
+    final List<String> cuts = widget.story.cutouts;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
         final double w = box.maxWidth;
+        final double h = box.maxHeight;
+        final double frame = w * photo.frameWidth;
         return Stack(
-          clipBehavior: Clip.none,
+          fit: StackFit.expand,
           children: <Widget>[
-            if (cuts.length > 1)
-              Align(
-                alignment: const Alignment(-0.9, -1),
-                child: SizedBox(
-                  width: w * 0.6,
-                  child: FrameCutout(url: cuts[1], angle: 0.14),
+            Image.asset(photo.asset, fit: BoxFit.cover),
+            for (final (int i, String url) in cuts.indexed)
+              Positioned(
+                // A square around the eyes; the cut-out centres itself in it.
+                left: w * photo.eyes.dx - frame / 2,
+                top: h * photo.eyes.dy - frame / 2,
+                width: frame,
+                height: frame,
+                child: AnimatedOpacity(
+                  opacity: i == _worn % cuts.length ? 1 : 0,
+                  duration: AppMotion.medium,
+                  child: _glasses(url),
                 ),
               ),
-            if (cuts.length > 2)
-              Align(
-                alignment: const Alignment(1, 1),
-                child: SizedBox(
-                  width: w * 0.56,
-                  child: FrameCutout(url: cuts[2], angle: -0.12),
-                ),
-              ),
-            Align(
-              alignment: cuts.length == 1
-                  ? Alignment.center
-                  : const Alignment(0.2, 0.1),
-              child: SizedBox(
-                width: w * (cuts.length == 1 ? 0.98 : 0.86),
-                child: FrameCutout(url: cuts.first, angle: -0.05),
-              ),
-            ),
           ],
         );
       },
     );
   }
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(color: color, width: size * 0.09),
-    ),
-  );
 }
 
 class _Kicker extends StatelessWidget {
@@ -592,22 +747,12 @@ class _Kicker extends StatelessWidget {
   final Color ink;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.sm + 2,
-      vertical: AppSpacing.xs - 1,
-    ),
-    decoration: BoxDecoration(
-      color: ink.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-    ),
-    child: Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: ink,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.1,
-      ),
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: ink.withValues(alpha: 0.82),
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.2,
     ),
   );
 }

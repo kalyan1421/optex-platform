@@ -49,11 +49,12 @@ class CatalogStrings {
       '$count styles, from $fromPrice';
   static const String storyFramesCta = 'Shop frames';
   static const String storyTryOnKicker = 'Live try-on';
-  static const String storyTryOnTitle = 'See it on you\nbefore you buy';
-  static const String storyTryOnBody = 'Point your camera and swipe frames';
+  static const String storyTryOnTitle = 'See it on\nyou first';
+  static const String storyTryOnBody =
+      'Point your camera and swipe through frames';
   static const String storyTryOnCta = 'Try on now';
   static const String storyEyeKicker = 'Eye care';
-  static const String storyEyeTitle = 'Eye tests at a\nbranch near you';
+  static const String storyEyeTitle = 'Eye tests\nnear you';
   static const String storyEyeBody = 'Book online, pay at the branch';
   static const String storyEyeCta = 'Book a slot';
   static const String storyKidsKicker = 'Kids';
