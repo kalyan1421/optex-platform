@@ -6,9 +6,9 @@ import '../../data/health_consent_repository.dart';
 import '../../domain/booking_options.dart';
 import '../../state/booking_options_providers.dart';
 
-/// Asks for the health-data consent before the first booking or prescription
-/// upload, once per consent version. Returns true when the action may go
-/// ahead.
+/// Asks for the health-data consent before the first booking, eye-health form
+/// or prescription (uploaded or typed in), once per consent version. Returns
+/// true when the action may go ahead.
 ///
 /// Fails open: if the status cannot be read (an API without the consents
 /// module, a network blip) it returns true and lets the server decide — the

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../clinical/ui/widgets/health_consent_gate.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../data/lens_power_repository.dart';
 import '../../data/manual_power.dart';
@@ -78,6 +79,7 @@ class _ManualPowerScreenState extends ConsumerState<ManualPowerScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
     final ManualPowerInput input = _input();
     final List<String> problems = input.problems();
@@ -90,6 +92,13 @@ class _ManualPowerScreenState extends ConsumerState<ManualPowerScreen> {
       _problems = const <String>[];
     });
     try {
+      // Health-data consent, once per consent version. "Not now" keeps the
+      // form as typed and saves nothing.
+      if (!await ensureHealthConsent(context, ref)) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      if (!mounted) return;
       final SavedPrescriptionRef saved = await ref
           .read(lensPowerRepositoryProvider)
           .saveManual(input);
