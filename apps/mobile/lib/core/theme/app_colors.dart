@@ -19,17 +19,27 @@ class AppColors {
   static const Color lightBorder = Color(0xFFE4E4EC);
   static const Color lightMuted = Color(0xFF6B6B80);
 
-  // Dark
-  static const Color darkBackground = Color(0xFF121220);
-  static const Color darkSurface = Color(0xFF1E1E32);
-  static const Color darkBorder = Color(0xFF2E2E48);
-  static const Color darkMuted = Color(0xFFA0A0B8);
+  // Dark: warm charcoal with a champagne-gold accent, and no blue anywhere
+  // (owner, 2026-12-27). The brand navy cannot be read on a dark page.
+  static const Color darkBackground = Color(0xFF131211);
+  static const Color darkSurface = Color(0xFF1F1D1B);
+  static const Color darkRaised = Color(0xFF2B2825);
+  static const Color darkBorder = Color(0xFF3A3631);
+  static const Color darkMuted = Color(0xFFB0A99F);
+  static const Color darkText = Color(0xFFF4F0EA);
+  static const Color darkAccent = Color(0xFFE6C287);
+  static const Color darkOnAccent = Color(0xFF2A1E08);
 
   // Status — used by order timelines, stock badges and payment states.
   static const Color success = Color(0xFF2E7D32);
   static const Color warning = Color(0xFFED6C02);
   static const Color danger = brandRed;
   static const Color info = Color(0xFF0288D1);
+
+  // The same three, light enough to read as small text on a dark page.
+  static const Color darkSuccess = Color(0xFF81C784);
+  static const Color darkDanger = Color(0xFFFF8A7A);
+  static const Color darkInfo = Color(0xFF7CC7B8);
 
   // Campaign surfaces: home banners, promo cards and photo tiles. A brighter
   // partner for the brand blue, a near-black for night banners, and pale
@@ -52,4 +62,54 @@ class AppColors {
     tintSun,
     tintRose,
   ];
+
+  /// The same tiles in dark mode: mid earth tones, light enough for a black
+  /// frame to show and dark enough for white words.
+  static const Color darkClay = Color(0xFF7A5F4E);
+  static const Color darkOlive = Color(0xFF6E6647);
+  static const Color darkSage = Color(0xFF5F6B58);
+  static const Color darkTaupe = Color(0xFF6E655B);
+  static const Color darkRose = Color(0xFF7A5A56);
+  static const List<Color> darkTileTints = <Color>[
+    darkTaupe,
+    darkClay,
+    darkSage,
+    darkRose,
+    darkOlive,
+  ];
+
+  /// The tile backdrop at place [i] in a row.
+  static Color tileTint(Brightness brightness, int i) =>
+      brightness == Brightness.dark
+      ? darkTileTints[i % darkTileTints.length]
+      : tileTints[i % tileTints.length];
+
+  /// Campaign and header cards that carry white words.
+  static const Color darkBronze = Color(0xFF6B5230);
+  static List<Color> hero(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const <Color>[darkBronze, Color(0xFF2A2119)]
+      : <Color>[brandBlue, Color.lerp(brandBlue, brandDark, 0.4)!];
+  static List<Color> night(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const <Color>[Color(0xFF2A2119), darkBronze]
+      : const <Color>[campaignNight, brandBlue];
+}
+
+/// Picks the dark partner of a status or brand colour when the page is dark,
+/// and leaves every other colour alone.
+extension AppTone on Color {
+  Color tone(BuildContext context) => toneFor(Theme.of(context).brightness);
+
+  Color toneFor(Brightness brightness) {
+    if (brightness != Brightness.dark) return this;
+    return switch (this) {
+      AppColors.success => AppColors.darkSuccess,
+      AppColors.danger => AppColors.darkDanger,
+      AppColors.info => AppColors.darkInfo,
+      AppColors.brandBlue => AppColors.darkAccent,
+      AppColors.brandDark => AppColors.darkText,
+      _ => this,
+    };
+  }
 }

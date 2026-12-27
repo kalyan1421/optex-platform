@@ -1,7 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/routes.dart';
+import '../../core/theme/app_theme.dart';
 import 'ui/try_on_screen.dart';
 
 /// The try-on slice's routes. Mounted top-level (outside the shell) by
@@ -11,7 +12,11 @@ import 'ui/try_on_screen.dart';
 List<RouteBase> tryOnRoutes() => <RouteBase>[
   GoRoute(
     path: Routes.tryOn,
-    builder: (BuildContext context, GoRouterState state) =>
-        TryOnScreen(initialSlug: state.uri.queryParameters['product']),
+    // Always dark, like any camera, so it takes the dark theme's colours in
+    // light mode too.
+    builder: (BuildContext context, GoRouterState state) => Theme(
+      data: AppTheme.dark,
+      child: TryOnScreen(initialSlug: state.uri.queryParameters['product']),
+    ),
   ),
 ];

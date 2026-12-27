@@ -13,10 +13,10 @@ const Color _on = AppColors.lightBackground;
 
 /// The colour of a fit, dark enough for small white text.
 Color fitColor(FitLevel level) => switch (level) {
-  FitLevel.best || FitLevel.good => AppColors.brandBlue,
+  FitLevel.best || FitLevel.good => AppColors.success,
   FitLevel.tooWide || FitLevel.tooNarrow => Color.lerp(
     AppColors.brandRed,
-    AppColors.brandDark,
+    AppColors.darkBackground,
     0.2,
   )!,
 };
@@ -54,7 +54,7 @@ class ToolRail extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: width,
     decoration: BoxDecoration(
-      color: AppColors.brandDark.withValues(alpha: 0.72),
+      color: AppColors.darkBackground.withValues(alpha: 0.72),
       borderRadius: const BorderRadius.horizontal(
         left: Radius.circular(AppRadius.xl),
       ),
@@ -174,7 +174,7 @@ class FitChip extends StatelessWidget {
           vertical: AppSpacing.xs + 2,
         ),
         decoration: BoxDecoration(
-          color: AppColors.brandDark.withValues(alpha: 0.72),
+          color: AppColors.darkBackground.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Row(

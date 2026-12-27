@@ -82,7 +82,7 @@ class PaymentPanel extends StatelessWidget {
           ),
           PaymentPhase.success => _Resolved(
             icon: AppIcons.checkCircle,
-            tone: AppColors.success,
+            tone: AppColors.success.tone(context),
             title: 'Payment confirmed',
             detail:
                 attempt.message ?? 'Thank you — your order is being processed.',

@@ -393,13 +393,13 @@ class _Sent extends StatelessWidget {
                 height: 88,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
+                  color: AppColors.success.tone(context).withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   PhosphorIconsLight.envelopeOpen,
                   size: 44,
-                  color: AppColors.success,
+                  color: AppColors.success.tone(context),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),

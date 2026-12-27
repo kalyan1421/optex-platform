@@ -37,7 +37,7 @@ class RxSourceTag extends StatelessWidget {
       icon: source.icon,
       color: switch (source) {
         RxSource.issued => scheme.primary,
-        RxSource.uploaded => AppColors.info,
+        RxSource.uploaded => AppColors.info.tone(context),
         RxSource.typedIn => scheme.onSurfaceVariant,
       },
     );

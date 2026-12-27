@@ -217,7 +217,9 @@ class _RequestActionState extends ConsumerState<_RequestAction> {
           onPressed: _busy ? null : _open,
           icon: const Icon(PhosphorIconsLight.prohibit, size: 18),
           label: const Text('Request cancellation'),
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.danger.tone(context),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -411,7 +413,7 @@ class _Notice extends StatelessWidget {
     final Color color = switch (tone) {
       _Tone.neutral => theme.colorScheme.outline,
       _Tone.warning => AppColors.warning,
-      _Tone.danger => AppColors.danger,
+      _Tone.danger => AppColors.danger.tone(context),
     };
 
     return Container(

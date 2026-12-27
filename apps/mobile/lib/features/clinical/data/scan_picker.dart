@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Brightness, PlatformDispatcher;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -117,6 +118,8 @@ class ScanPicker {
     if (!scan.mime.isImage) {
       return const ScanPickResult.failed(ScanPickFailure.unsupportedType);
     }
+    final bool dark =
+        PlatformDispatcher.instance.platformBrightness == Brightness.dark;
     final CroppedFile? cropped;
     try {
       cropped = await _cropper.cropImage(
@@ -128,9 +131,11 @@ class ScanPicker {
         uiSettings: <PlatformUiSettings>[
           AndroidUiSettings(
             toolbarTitle: 'Crop prescription',
-            toolbarColor: AppColors.brandBlue,
+            toolbarColor: dark ? AppColors.darkSurface : AppColors.brandBlue,
             toolbarWidgetColor: AppColors.lightBackground,
-            activeControlsWidgetColor: AppColors.brandBlue,
+            activeControlsWidgetColor: dark
+                ? AppColors.darkBronze
+                : AppColors.brandBlue,
             lockAspectRatio: false,
             showCropGrid: true,
           ),

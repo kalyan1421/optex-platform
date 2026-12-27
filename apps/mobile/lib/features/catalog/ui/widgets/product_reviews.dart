@@ -347,16 +347,16 @@ class _ReviewTile extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: <Widget>[
-                const Icon(
+                Icon(
                   PhosphorIconsFill.sealCheck,
                   size: 14,
-                  color: AppColors.success,
+                  color: AppColors.success.tone(context),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Text(
                   CatalogStrings.verifiedPurchase,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.success,
+                    color: AppColors.success.tone(context),
                   ),
                 ),
               ],

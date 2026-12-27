@@ -226,9 +226,15 @@ class _CompareTable extends StatelessWidget {
     if (row == 'Stock') {
       final int? stock = item.availableStock;
       if (stock != null && stock <= 0) {
-        return base?.copyWith(color: AppColors.danger);
+        return base?.copyWith(
+          color: AppColors.danger.toneFor(theme.brightness),
+        );
       }
-      if (stock != null) return base?.copyWith(color: AppColors.success);
+      if (stock != null) {
+        return base?.copyWith(
+          color: AppColors.success.toneFor(theme.brightness),
+        );
+      }
     }
     return base;
   }

@@ -75,13 +75,19 @@ class _PromoFieldState extends State<PromoField> {
       return Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.08),
+          color: AppColors.success.tone(context).withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: AppColors.success.tone(context).withValues(alpha: 0.4),
+          ),
         ),
         child: Row(
           children: <Widget>[
-            const Icon(AppIcons.tag, size: 18, color: AppColors.success),
+            Icon(
+              AppIcons.tag,
+              size: 18,
+              color: AppColors.success.tone(context),
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

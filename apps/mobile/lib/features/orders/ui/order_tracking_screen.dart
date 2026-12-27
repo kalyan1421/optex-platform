@@ -104,7 +104,7 @@ class _Body extends StatelessWidget {
       ),
       if (tracking.cancelled)
         _Banner(
-          color: AppColors.danger,
+          color: AppColors.danger.tone(context),
           icon: PhosphorIconsLight.xCircle,
           title: 'This order was cancelled',
           body: <String>[

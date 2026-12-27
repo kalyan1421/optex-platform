@@ -86,7 +86,7 @@ class _PendingPaymentCardState extends ConsumerState<PendingPaymentCard> {
       if (widget.compact) return const SizedBox.shrink();
       final bool pickup = order is OrderDetail && order.branchPickup != null;
       return _Shell(
-        tone: AppColors.info,
+        tone: AppColors.info.tone(context),
         icon: PhosphorIconsLight.money,
         title: pickup
             ? 'Pay ${formatKes(order.totalKes)} when you collect'

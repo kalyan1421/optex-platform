@@ -47,14 +47,14 @@ class StockNotice extends StatelessWidget {
     if (!product.isActive) {
       return (
         CatalogStrings.unavailableNotice,
-        AppColors.danger,
+        AppColors.danger.toneFor(theme.brightness),
         PhosphorIconsLight.prohibit,
       );
     }
     if (product.isOutOfStock) {
       return (
         CatalogStrings.outOfStockNotice,
-        AppColors.danger,
+        AppColors.danger.toneFor(theme.brightness),
         PhosphorIconsLight.xCircle,
       );
     }
@@ -74,7 +74,7 @@ class StockNotice extends StatelessWidget {
     }
     return (
       CatalogStrings.inStockNotice,
-      AppColors.success,
+      AppColors.success.toneFor(theme.brightness),
       PhosphorIconsLight.checkCircle,
     );
   }
@@ -88,7 +88,7 @@ class OutOfStockBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.brandDark.withValues(alpha: 0.82),
+        color: AppColors.darkBackground.withValues(alpha: 0.82),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: const Padding(
