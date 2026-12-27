@@ -4,11 +4,13 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../auth/auth-user';
 import { readAllPages } from '../../common/read-all-pages';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { ConsentsService } from '../consents/consents.service';
 import { CreateEyeRecordDto } from './dto/create-eye-record.dto';
 import type { AdminEyeRecordDto, EyeRecordDto, EyeRecordStatus } from './dto/eye-record.dto';
 import { EyeRecordQueryDto } from './dto/eye-record-query.dto';
@@ -58,10 +60,14 @@ export class EyeRecordsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly auditLog: AuditLogService,
+    @Optional() private readonly consents?: ConsentsService,
   ) {}
 
   /** Submit an intake record for the calling customer. */
   async create(user: AuthUser, dto: CreateEyeRecordDto): Promise<EyeRecordRow> {
+    // Health-data consent (R5 follow-ups); a no-op unless HEALTH_CONSENT_REQUIRED=true.
+    await this.consents?.assertHealthConsent(user);
+
     const customerId = await this.resolveOrCreateCustomerId(user);
 
     // An appointment id supplied by the client is only trusted after we

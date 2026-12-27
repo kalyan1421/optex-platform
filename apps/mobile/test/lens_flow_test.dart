@@ -10,6 +10,9 @@ import 'package:optex_mobile/features/catalog/domain/lens_option.dart';
 import 'package:optex_mobile/features/catalog/domain/product.dart';
 import 'package:optex_mobile/features/catalog/state/lens_providers.dart';
 import 'package:optex_mobile/features/catalog/ui/lens_flow/lens_flow.dart';
+import 'package:optex_mobile/features/clinical/data/health_consent_repository.dart';
+import 'package:optex_mobile/features/clinical/domain/booking_options.dart';
+import 'package:optex_mobile/features/clinical/state/booking_options_providers.dart';
 
 /// The three-step lens flow (S10–S14, S13a) behind `showLensFlow`.
 
@@ -126,6 +129,25 @@ class _FakeRepo extends Fake implements LensPowerRepository {
   }
 }
 
+/// The health-data consent; already given unless a test says otherwise.
+class _FakeConsent extends Fake implements HealthConsentRepository {
+  _FakeConsent({this.accepted = true});
+
+  bool accepted;
+
+  @override
+  Future<HealthConsent?> status() async => HealthConsent(
+    version: 'v1',
+    title: 'Your eye-health information',
+    body: const <String>['We store your prescription.'],
+    acceptLabel: 'I agree',
+    accepted: accepted,
+  );
+
+  @override
+  Future<void> accept(String version) async => accepted = true;
+}
+
 /// Holds what `showLensFlow` resolved to.
 class _Outcome {
   bool resolved = false;
@@ -136,6 +158,7 @@ Future<_Outcome> _open(
   WidgetTester tester, {
   List<LensOption>? options,
   _FakeRepo? repo,
+  _FakeConsent? consent,
   bool signedIn = true,
   LensChoice? initial,
   bool reduceMotion = false,
@@ -154,6 +177,9 @@ Future<_Outcome> _open(
           (Ref ref) async => options ?? allOptions,
         ),
         lensSignedInProvider.overrideWithValue(signedIn),
+        healthConsentRepositoryProvider.overrideWithValue(
+          consent ?? _FakeConsent(),
+        ),
         lensPowerRepositoryProvider.overrideWithValue(
           repo ?? _FakeRepo(<SavedPrescriptionRef>[typed]),
         ),
@@ -590,6 +616,51 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(outcome.choice?.prescriptionId, 'rx-new');
+    });
+
+    testWidgets('typing it in asks for the health-data consent first', (
+      WidgetTester tester,
+    ) async {
+      final _FakeRepo repo = _FakeRepo(<SavedPrescriptionRef>[]);
+      final _FakeConsent consent = _FakeConsent(accepted: false);
+      await _open(tester, repo: repo, consent: consent, reduceMotion: true);
+      await tester.tap(find.text('Single vision'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue to your power'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Upload a photo'),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Type it in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('same-power')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('sph-right')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('option-\u22120.75')));
+      await tester.pumpAndSettle();
+
+      // "Not now" saves nothing and leaves the form as it was typed.
+      await tester.tap(find.text('Save my power'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your eye-health information'), findsOneWidget);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(repo.savedInput, isNull);
+      expect(consent.accepted, isFalse);
+      expect(find.text('Type in your power'), findsOneWidget);
+      expect(find.textContaining('0.75'), findsWidgets);
+
+      // Agreeing records the consent, then saves.
+      await tester.tap(find.text('Save my power'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I agree'));
+      await tester.pumpAndSettle();
+      expect(consent.accepted, isTrue);
+      expect(repo.savedInput?.sphereRight, -0.75);
+      expect(find.text('Typed in by you'), findsOneWidget);
     });
 
     testWidgets('the full form, with cylinder and PD per eye, fits and saves', (
