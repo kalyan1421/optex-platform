@@ -1,3 +1,5 @@
+import 'domain/face_fit.dart';
+
 /// Every user-visible string in the try-on slice (see `CatalogStrings`).
 class TryOnStrings {
   const TryOnStrings._();
@@ -39,7 +41,6 @@ class TryOnStrings {
       'This frame could not be loaded. Check your connection.';
 
   // Controls
-  static const String size = 'Size';
   static const String share = 'Share';
   static const String snapshotFailed =
       'Could not take the snapshot. Hold still with your face in view and try again.';
@@ -53,8 +54,62 @@ class TryOnStrings {
   static const String back = 'Back';
   static const String bag = 'Bag';
   static const String frameSize = 'Frame size';
-  static const String larger = 'Larger';
-  static const String smaller = 'Smaller';
+
+  // Tools beside the live picture
+  static const String toolFace = 'Face shape';
+  static const String toolFit = 'My fit';
+  static const String toolHide = 'Hide frame';
+  static const String toolShow = 'Show frame';
+  static const String toolSimilar = 'Similar';
+  static const String toolForYou = 'For you';
+  static const String viewProduct = 'View product';
+  static const String showAll = 'Show all frames';
+  static const String similarTitle = 'Similar styles';
+  static const String forYouTitle = 'Best fit for you';
+  static const String noneFit =
+      'None of our measured frames is a close fit. Visit a branch and we will '
+      'help you find one.';
+  static const String measureFirst =
+      'Look straight at the camera for a moment so we can measure your face.';
+  static const String liveNote =
+      'Processed on your phone; nothing is uploaded. A guide only: get fitted '
+      'in branch.';
+
+  // Fit
+  static const String measuring = 'Look straight to measure fit';
+  static const String sizeNotListed = 'Size not listed';
+  static String fitLabel(FitLevel level) => switch (level) {
+    FitLevel.best => 'Best fit',
+    FitLevel.good => 'Good fit',
+    FitLevel.tooWide => 'Too wide',
+    FitLevel.tooNarrow => 'Too narrow',
+  };
+  static const String myFitTitle = 'My fit';
+  static const String reset = 'Reset';
+  static const String normal = 'Normal';
+  static const String realSize = 'Real size';
+  static const String pupilDistance = 'Distance between pupils (PD)';
+  static const String pupilHint =
+      'Your PD is often on your prescription. Not sure? Leave it at 63 mm, '
+      'which is usual for adults.';
+  static const String noseHeight = 'Height on the nose';
+
+  // Face shape
+  static const String faceNotMeasured = 'Find your face shape';
+  static String faceLooks(String shape) => 'Your face looks $shape';
+  static String faceDetail(int widthMm, List<String> suits) =>
+      'It is about $widthMm mm wide. Frames that often suit it: '
+      '${suits.join(', ')}.';
+  static const List<String> faceTips = <String>[
+    'Look straight at the camera, held at eye level.',
+    'Take off any glasses and move hair off your face.',
+    'Stand in even light, with your whole face in view.',
+  ];
+  static const String showForMe = 'Show frames for me';
+  static const String measureNow = 'Measure my face';
+  static const String measureAgain = 'Measure again';
+  static const String faceEstimate =
+      'An estimate made on your phone. Nothing is uploaded or stored.';
 
   // Loading and permission
   static const String loadingFrames = 'Getting the frames ready…';

@@ -8,10 +8,10 @@
 /// on an old build instead of showing nothing.
 library;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../catalog/ui/widgets/product_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../catalog/domain/catalog_image.dart';
@@ -449,17 +449,13 @@ class ProductThumb extends StatelessWidget {
                 borderRadius: radius,
                 child: (url == null || url.isEmpty)
                     ? Center(child: fallback)
-                    : CachedNetworkImage(
-                        imageUrl: url,
-                        memCacheWidth:
+                    : ProductPicture(
+                        url: url,
+                        cacheWidth:
                             (size * MediaQuery.devicePixelRatioOf(context))
                                 .ceil(),
-                        fit: BoxFit.contain,
-                        fadeInDuration: AppMotion.medium,
-                        placeholder: (BuildContext c, String _) =>
-                            Center(child: fallback),
-                        errorWidget: (BuildContext c, String _, Object _) =>
-                            Center(child: fallback),
+                        placeholder: Center(child: fallback),
+                        error: Center(child: fallback),
                       ),
               ),
             ),

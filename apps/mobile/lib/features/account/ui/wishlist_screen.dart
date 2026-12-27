@@ -1,8 +1,8 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../catalog/ui/widgets/product_image.dart';
 import '../../catalog/catalog_links.dart';
 import '../../../core/models/money.dart';
 import '../../../core/network/api_exception.dart';
@@ -391,17 +391,15 @@ class _Image extends StatelessWidget {
         ? placeholder
         : LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) =>
-                CachedNetworkImage(
-                  imageUrl: url!,
+                ProductPicture(
+                  url: url!,
                   // Decoded at tile size rather than the full upload.
-                  memCacheWidth:
+                  cacheWidth:
                       (constraints.maxWidth *
                               MediaQuery.devicePixelRatioOf(context))
                           .ceil(),
-                  fit: BoxFit.contain,
-                  placeholder: (BuildContext context, String _) => placeholder,
-                  errorWidget: (BuildContext context, String _, Object _) =>
-                      placeholder,
+                  placeholder: placeholder,
+                  error: placeholder,
                 ),
           );
 

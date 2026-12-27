@@ -1,15 +1,12 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'try_on_asset.dart';
 
 /// Placement math for the virtual try-on.
 ///
-/// Ported from the storefront (`apps/web/components/try-on/face-tracking.js`)
-/// so a frame sits the same way on the phone as on the web. The one real
-/// difference is the input: MediaPipe gives the web 478 3D landmarks, ML Kit
-/// gives the app one 2D point per eye plus the head's Euler angles. The
-/// constants below convert one to the other; see [poseFromEyes].
+/// The head's own pose is in `head_pose.dart`. This file holds the flat overlay
+/// for a frame without 3D parts, the size slider's range, and the step from
+/// the camera's picture to the screen.
 
 /// Frame width as a multiple of the outer-eye-corner span. Same value as the
 /// web's `FRAME_TO_EYE_SPAN`: adult outer canthal distance is ~90 mm and a
@@ -22,15 +19,6 @@ const double kFrameToEyeSpan = 1.6;
 /// centres. Adult outer canthal distance (~90 mm) over interpupillary
 /// distance (~63 mm) is ~1.43, so this keeps the web's span rule intact.
 const double kOuterSpanPerEyeCentreSpan = 1.43;
-
-/// Floor for the yaw correction. The web uses the 3D corner-to-corner span so
-/// turning the head does not shrink the frame; ML Kit's points are 2D, so the
-/// projected span is divided by cos(yaw) instead. Past ~60° the correction
-/// would blow up on noise, so it is capped.
-const double kMinYawCosine = 0.5;
-
-/// Weight of a new sample in [smoothPose]. Same as the web.
-const double kPoseSmoothing = 0.45;
 
 /// Size slider range, as on the web.
 const double kMinFrameScale = 0.8;
@@ -51,63 +39,9 @@ class FramePose {
   final double width;
   final double angle;
 
-  /// The same pose in a canvas [factor] times larger.
-  FramePose scaled(double factor) => FramePose(
-    cx: cx * factor,
-    cy: cy * factor,
-    width: width * factor,
-    angle: angle,
-  );
-
   @override
   String toString() =>
       'FramePose(cx: $cx, cy: $cy, width: $width, angle: $angle)';
-}
-
-/// Pose from the two eye centres, already in canvas coordinates (that is,
-/// after any mirroring — see [mapImagePoint]).
-///
-/// [yawDegrees] is ML Kit's `headEulerAngleY`; pass 0 when unknown.
-FramePose poseFromEyes(Offset eyeA, Offset eyeB, {double yawDegrees = 0}) {
-  final double centreSpan = (eyeB - eyeA).distance;
-  final double cosYaw = math
-      .cos(yawDegrees * math.pi / 180)
-      .abs()
-      .clamp(kMinYawCosine, 1.0);
-  final double outerSpan = centreSpan * kOuterSpanPerEyeCentreSpan / cosYaw;
-  // Angle from the screen-left eye to the screen-right eye, whichever is
-  // which anatomically, exactly as the web does.
-  final (Offset a, Offset b) = eyeA.dx <= eyeB.dx ? (eyeA, eyeB) : (eyeB, eyeA);
-  return FramePose(
-    cx: (eyeA.dx + eyeB.dx) / 2,
-    cy: (eyeA.dy + eyeB.dy) / 2,
-    width: outerSpan * kFrameToEyeSpan,
-    angle: math.atan2(b.dy - a.dy, b.dx - a.dx),
-  );
-}
-
-/// Exponential moving average over poses (web: `smoothPose`). Takes the
-/// jitter out of per-frame landmark noise without visible lag. The angle is
-/// blended along the shorter way round.
-FramePose smoothPose(
-  FramePose? prev,
-  FramePose next, {
-  double k = kPoseSmoothing,
-}) {
-  if (prev == null) return next;
-  double da = next.angle - prev.angle;
-  while (da > math.pi) {
-    da -= 2 * math.pi;
-  }
-  while (da < -math.pi) {
-    da += 2 * math.pi;
-  }
-  return FramePose(
-    cx: prev.cx + k * (next.cx - prev.cx),
-    cy: prev.cy + k * (next.cy - prev.cy),
-    width: prev.width + k * (next.width - prev.width),
-    angle: prev.angle + k * da,
-  );
 }
 
 /// The overlay's rectangle in the pose's local frame: origin at the pose
@@ -163,10 +97,19 @@ Offset mapImagePoint(
       : imageSize.height;
   final double x = point.dx * canvasSize.width / srcW;
   final double y = point.dy * canvasSize.height / srcH;
-  final bool mirror = switch (rotationDegrees) {
-    90 => false,
-    270 => true,
-    _ => frontCamera,
-  };
-  return Offset(mirror ? canvasSize.width - x : x, y);
+  return Offset(
+    isMirrored(rotationDegrees, frontCamera: frontCamera)
+        ? canvasSize.width - x
+        : x,
+    y,
+  );
 }
+
+/// Whether the screen shows the analysed picture the other way round, which
+/// swaps the points and the direction the head turns.
+bool isMirrored(int rotationDegrees, {required bool frontCamera}) =>
+    switch (rotationDegrees) {
+      90 => false,
+      270 => true,
+      _ => frontCamera,
+    };

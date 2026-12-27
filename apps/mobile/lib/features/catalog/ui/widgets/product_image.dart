@@ -16,7 +16,8 @@ import '../../catalog_strings.dart';
 ///
 /// `BoxFit.contain` rather than `cover`: these are frames photographed on
 /// white, and cropping a pair of glasses to fill a square is how you lose the
-/// temples.
+/// temples. A contained picture stands on [productTile] with no white box
+/// around it; a `cover` picture (an uploaded banner) is shown as it is.
 class ProductImage extends StatelessWidget {
   const ProductImage({
     super.key,
@@ -63,6 +64,18 @@ class ProductImage extends StatelessWidget {
       constraints.maxWidth,
       MediaQuery.devicePixelRatioOf(context),
     );
+    if (fit == BoxFit.contain) {
+      return ProductPicture(
+        url: source,
+        padding: padding,
+        cacheWidth: cacheWidth,
+        placeholder: const _Skeleton(),
+        error: _Fallback(
+          showLabel: showLabelOnError,
+          icon: PhosphorIconsLight.imageBroken,
+        ),
+      );
+    }
     return CachedNetworkImage(
       imageUrl: source,
       fit: fit,
@@ -84,6 +97,91 @@ class ProductImage extends StatelessWidget {
           ),
     );
   }
+}
+
+/// The colour a product stands on. In dark mode it is a mid slate, not the
+/// page's near-black: half the catalogue is black frames.
+Color productTile(Brightness brightness) => brightness == Brightness.dark
+    ? Color.lerp(AppColors.darkSurface, AppColors.darkMuted, 0.55)!
+    : AppColors.lightSurface;
+
+final RegExp _shopPhoto = RegExp(r'/products/([a-z0-9-]+)/(front|angle)\.webp');
+final RegExp _seedPhoto = RegExp(r'/seed/([a-z0-9_]+)\.png');
+
+/// The bundled cut-out of one of the shop's own photos, or null for any other
+/// picture. Made by `tool/make_product_cutouts.py`.
+String? productCutoutAsset(String url) {
+  final RegExpMatch? shop = _shopPhoto.firstMatch(url);
+  if (shop != null) {
+    return 'assets/branding/cut_${shop.group(1)}_${shop.group(2)}.webp';
+  }
+  final RegExpMatch? seed = _seedPhoto.firstMatch(url);
+  return seed == null ? null : 'assets/branding/cut_seed_${seed.group(1)}.webp';
+}
+
+/// A product with its background gone, on [productTile].
+///
+/// The shop's own photos have a bundled cut-out. Any other picture (one added
+/// in admin) is multiplied into the tile, which turns its white backdrop into
+/// the tile's colour.
+class ProductPicture extends StatelessWidget {
+  const ProductPicture({
+    super.key,
+    required this.url,
+    required this.placeholder,
+    required this.error,
+    this.padding = 0,
+    this.cacheWidth,
+  });
+
+  final String url;
+  final Widget placeholder;
+  final Widget error;
+  final double padding;
+  final int? cacheWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color tile = productTile(Theme.of(context).brightness);
+    final String? cutout = productCutoutAsset(url);
+    return ColoredBox(
+      color: tile,
+      child: SizedBox.expand(
+        child: cutout == null
+            ? _photo(tile)
+            : Padding(
+                padding: EdgeInsets.all(padding),
+                child: Image.asset(
+                  cutout,
+                  fit: BoxFit.contain,
+                  cacheWidth: cacheWidth,
+                  excludeFromSemantics: true,
+                  // A frame added to the shop after this version of the app.
+                  errorBuilder: (_, _, _) => _photo(tile),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _photo(Color tile) => CachedNetworkImage(
+    imageUrl: url,
+    memCacheWidth: cacheWidth,
+    fadeInDuration: const Duration(milliseconds: 180),
+    fadeOutDuration: const Duration(milliseconds: 120),
+    imageBuilder: (BuildContext context, ImageProvider<Object> image) =>
+        Padding(
+          padding: EdgeInsets.all(padding),
+          child: Image(
+            image: image,
+            fit: BoxFit.contain,
+            color: tile,
+            colorBlendMode: BlendMode.multiply,
+          ),
+        ),
+    placeholder: (BuildContext context, String _) => placeholder,
+    errorWidget: (BuildContext context, String _, Object _) => error,
+  );
 }
 
 /// Pixel width to decode an image at, for a box [logicalWidth] wide.

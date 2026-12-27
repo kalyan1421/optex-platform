@@ -26,28 +26,44 @@ import '../../commerce/state/cart_providers.dart';
 import '../../ui_kit/phosphor.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../data/face_tracker.dart';
+import '../data/frame_3d_painter.dart';
 import '../data/frame_renderer.dart';
+import '../domain/face_fit.dart';
+import '../domain/frame_model.dart';
 import '../domain/frame_placement.dart';
+import '../domain/head_pose.dart';
 import '../domain/try_on_asset.dart';
 import '../state/try_on_providers.dart';
 import '../try_on_strings.dart';
 import 'widgets/frame_carousel.dart';
+import 'widgets/try_on_tools.dart';
 import '../../support/open_route.dart';
+
+/// Which frames the strip shows.
+enum _Strip { all, similar, forYou }
+
+/// Straight looks needed to call a face measured, and how often to take one.
+const int _looksNeeded = 5;
+const Duration _lookGap = Duration(milliseconds: 250);
+
+/// Away this long, the next face may be someone else's.
+const Duration _newFaceAfter = Duration(seconds: 3);
 
 enum _Phase { intro, starting, camera, cameraDenied, cameraUnavailable, photo }
 
-/// Live camera frames are analysed at most this often. Detection is the
-/// expensive part; ~12 per second plus smoothing reads as live.
-const Duration _minFrameGap = Duration(milliseconds: 80);
+/// Live camera frames are analysed at most this often, about as fast as the
+/// camera delivers them. A slower phone skips frames by itself: one is only
+/// looked at when the last is done.
+const Duration _minFrameGap = Duration(milliseconds: 30);
 
 /// How long without a face before the frame is hidden (web: 12 video frames).
 const Duration _faceLostAfter = Duration(milliseconds: 400);
 
 /// `/try-on?product=<slug>` — virtual try-on.
 ///
-/// Front camera + on-device ML Kit face detection places a transparent frame
-/// overlay from the two eye centres, with the storefront's span rule and
-/// smoothing (see `domain/frame_placement.dart`). A privacy note is shown
+/// Front camera + on-device ML Kit face detection gives the head's place and
+/// direction (`domain/head_pose.dart`), and the frame is drawn on it in 3D
+/// (`data/frame_3d_painter.dart`). A privacy note is shown
 /// before the OS camera prompt; if the camera is refused or missing, a photo
 /// from the gallery is analysed once instead.
 class TryOnScreen extends ConsumerStatefulWidget {
@@ -63,9 +79,21 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     with WidgetsBindingObserver {
   _Phase _phase = _Phase.intro;
   String? _slug;
-  double _scale = 1;
+  FitSettings _fit = const FitSettings();
 
-  final Map<String, ui.Image> _overlays = <String, ui.Image>{};
+  /// Drops the frame, to compare with the bare face.
+  bool _hidden = false;
+  _Strip _strip = _Strip.all;
+
+  /// The frame the "similar" strip was opened from.
+  String? _similarTo;
+
+  /// The face, once enough straight looks agree.
+  FaceMeasure? _face;
+  final List<FaceMeasure> _looks = <FaceMeasure>[];
+  DateTime _lastLook = DateTime.fromMillisecondsSinceEpoch(0);
+
+  final Map<String, FrameParts> _overlays = <String, FrameParts>{};
   final Set<String> _overlayFailed = <String>{};
   final Set<String> _overlayLoading = <String>{};
 
@@ -74,16 +102,22 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
   CameraDescription? _camera;
   FaceTracker? _tracker;
   bool _processing = false;
+
+  /// The face as last seen in the live picture, in the preview's pixels.
+  EyeObservation? _liveEyes;
   DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastFace = DateTime.fromMillisecondsSinceEpoch(0);
   bool _resumeCameraOnForeground = false;
 
   /// Pose in the stage's canvas space (camera preview or photo pixels).
-  final ValueNotifier<FramePose?> _pose = ValueNotifier<FramePose?>(null);
+  final ValueNotifier<HeadPose?> _pose = ValueNotifier<HeadPose?>(null);
+  final HeadPoseSteadier _steadier = HeadPoseSteadier();
+  final Stopwatch _clock = Stopwatch()..start();
   final ValueNotifier<bool?> _faceFound = ValueNotifier<bool?>(null);
 
   // Photo fallback
   ui.Image? _photo;
+  EyeObservation? _photoEyes;
   bool _detectingPhoto = false;
 
   bool _sharing = false;
@@ -101,8 +135,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     WidgetsBinding.instance.removeObserver(this);
     _disposeCamera();
     _tracker?.close();
-    for (final ui.Image img in _overlays.values) {
-      img.dispose();
+    for (final FrameParts parts in _overlays.values) {
+      parts.dispose();
     }
     _photo?.dispose();
     _pose.dispose();
@@ -153,12 +187,15 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     }
     _overlayLoading.add(slug);
     try {
-      final ui.Image img = await loadOverlayImage(asset);
+      final Map<String, FrameModel> models = await ref.read(
+        frameModelsProvider.future,
+      );
+      final FrameParts parts = await loadFrameParts(asset, models[slug]);
       if (!mounted) {
-        img.dispose();
+        parts.dispose();
         return;
       }
-      setState(() => _overlays[slug] = img);
+      setState(() => _overlays[slug] = parts);
     } catch (_) {
       if (mounted) setState(() => _overlayFailed.add(slug));
     } finally {
@@ -262,18 +299,47 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
           isIOS: Platform.isIOS,
           frontCamera: camera.lensDirection == CameraLensDirection.front,
         );
-        _pose.value = smoothPose(
-          _pose.value,
-          poseFromEyes(
-            map(eyes.eyeA),
-            map(eyes.eyeB),
-            yawDegrees: eyes.yawDegrees,
-          ),
+        final bool mirrored = isMirrored(
+          rotation,
+          frontCamera: camera.lensDirection == CameraLensDirection.front,
         );
+        if (DateTime.now().difference(_lastFace) > _newFaceAfter) {
+          _forgetFace();
+        }
+        _liveEyes = EyeObservation(
+          eyeA: map(eyes.eyeA),
+          eyeB: map(eyes.eyeB),
+          yawDegrees: mirrored ? -eyes.yawDegrees : eyes.yawDegrees,
+          pitchDegrees: eyes.pitchDegrees,
+        );
+        final HeadPose raw = _poseFrom(
+          map(eyes.eyeA),
+          map(eyes.eyeB),
+          yaw: mirrored ? -eyes.yawDegrees : eyes.yawDegrees,
+          pitch: eyes.pitchDegrees,
+          longSide: canvas.longestSide,
+        );
+        _pose.value = _steadier.next(raw, _clock.elapsed);
         _lastFace = DateTime.now();
         _faceFound.value = true;
+        if (_face == null &&
+            eyes.isStraight &&
+            now.difference(_lastLook) >= _lookGap) {
+          _lastLook = now;
+          final List<Offset> outline = await _faceTracker.outline(input);
+          if (!mounted || _controller != controller) return;
+          _look(
+            FaceMeasure.fromOutline(
+              outline.map(map).toList(growable: false),
+              map(eyes.eyeA),
+              map(eyes.eyeB),
+              distanceMm: raw.distanceMm,
+            ),
+          );
+        }
       } else if (DateTime.now().difference(_lastFace) > _faceLostAfter) {
         _pose.value = null;
+        _liveEyes = null;
         _faceFound.value = false;
       }
     } catch (e) {
@@ -281,6 +347,38 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     } finally {
       _processing = false;
     }
+  }
+
+  HeadPose _poseFrom(
+    Offset eyeA,
+    Offset eyeB, {
+    required double yaw,
+    required double pitch,
+    required double longSide,
+  }) => HeadPose.fromEyes(
+    eyeA,
+    eyeB,
+    yawDegrees: yaw,
+    pitchDegrees: pitch,
+    longSidePx: longSide,
+    eyeDistanceMm: _fit.eyeDistanceMm,
+    headScale: _face?.headScale(_fit.eyeDistanceMm) ?? 1,
+  );
+
+  void _look(FaceMeasure? look) {
+    if (look == null) return;
+    _looks.add(look);
+    if (_looks.length < _looksNeeded) return;
+    setState(() => _face = FaceMeasure.median(_looks));
+  }
+
+  void _forgetFace() {
+    _looks.clear();
+    if (_face == null) return;
+    setState(() {
+      _face = null;
+      if (_strip == _Strip.forYou) _strip = _Strip.all;
+    });
   }
 
   /// The preview in portrait: the plugin reports `previewSize` landscape.
@@ -336,9 +434,21 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
       }
       _photo?.dispose();
       _photo = photo;
-      _pose.value = eyes == null
-          ? null
-          : poseFromEyes(eyes.eyeA, eyes.eyeB, yawDegrees: eyes.yawDegrees);
+      _photoEyes = eyes;
+      _forgetFace();
+      if (eyes != null && eyes.isStraight) {
+        final List<Offset> outline = await _faceTracker.outlineOfFile(
+          file.path,
+        );
+        if (!mounted) return;
+        _face = FaceMeasure.fromOutline(
+          outline,
+          eyes.eyeA,
+          eyes.eyeB,
+          distanceMm: _poseIn(photo, eyes).distanceMm,
+        );
+      }
+      _pose.value = eyes == null ? null : _poseIn(photo, eyes);
       _faceFound.value = eyes != null;
     } catch (e) {
       debugPrint('[try-on] photo detection error: $e');
@@ -348,18 +458,126 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     }
   }
 
+  /// The head in a still picture, in that picture's pixels.
+  HeadPose _poseIn(ui.Image picture, EyeObservation eyes) => _poseFrom(
+    eyes.eyeA,
+    eyes.eyeB,
+    yaw: eyes.yawDegrees,
+    pitch: eyes.pitchDegrees,
+    longSide: math.max(picture.width, picture.height).toDouble(),
+  );
+
+  // ── Tools ────────────────────────────────────────────────────────────────
+
+  void _setFit(FitSettings next) {
+    setState(() => _fit = next);
+    // The camera's next frame picks it up; a photo has no next frame.
+    final ui.Image? photo = _photo;
+    final EyeObservation? eyes = _photoEyes;
+    if (_phase == _Phase.photo && photo != null && eyes != null) {
+      _pose.value = _poseIn(photo, eyes);
+    }
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  void _showForYou(TryOnManifest frames) {
+    if (_face == null) return _say(TryOnStrings.measureFirst);
+    if (_forYou(frames).isEmpty) return _say(TryOnStrings.noneFit);
+    setState(() => _strip = _Strip.forYou);
+  }
+
+  List<String> _forYou(TryOnManifest frames) => _face == null
+      ? const <String>[]
+      : recommendedFrames(
+          frames.slugs.toList(growable: false),
+          ref.read(frameModelsProvider).value ?? const <String, FrameModel>{},
+          _face!,
+          _fit.eyeDistanceMm,
+        );
+
+  Future<void> _openFaceShape(TryOnManifest frames) async {
+    final FaceShapeAction? next = await showFaceShapeSheet(
+      context,
+      face: _face,
+      eyeDistanceMm: _fit.eyeDistanceMm,
+    );
+    if (!mounted) return;
+    switch (next) {
+      case FaceShapeAction.recommend:
+        _showForYou(frames);
+      case FaceShapeAction.again when _phase == _Phase.photo:
+        await _pickPhoto(); // the same photo would only say the same again
+      case FaceShapeAction.again:
+        _forgetFace();
+      case null:
+    }
+  }
+
+  List<TryOnTool> _tools(TryOnAsset asset, TryOnManifest frames) {
+    final bool drawn = _overlays.containsKey(asset.slug);
+    return <TryOnTool>[
+      TryOnTool(
+        icon: AppIcons.share,
+        label: TryOnStrings.share,
+        busy: _sharing,
+        onTap:
+            drawn &&
+                !_hidden &&
+                (_phase == _Phase.camera || _pose.value != null)
+            ? (Rect? origin) => _share(asset, origin)
+            : null,
+      ),
+      TryOnTool(
+        icon: PhosphorIconsLight.smiley,
+        label: TryOnStrings.toolFace,
+        onTap: (_) => _openFaceShape(frames),
+      ),
+      TryOnTool(
+        icon: PhosphorIconsLight.slidersHorizontal,
+        label: TryOnStrings.toolFit,
+        onTap: (_) => showFitSheet(context, settings: _fit, onChanged: _setFit),
+      ),
+      TryOnTool(
+        icon: _hidden ? PhosphorIconsLight.eye : PhosphorIconsLight.eyeSlash,
+        label: _hidden ? TryOnStrings.toolShow : TryOnStrings.toolHide,
+        active: _hidden,
+        onTap: (_) => setState(() => _hidden = !_hidden),
+      ),
+      TryOnTool(
+        icon: AppIcons.eyeglasses,
+        label: TryOnStrings.toolSimilar,
+        active: _strip == _Strip.similar,
+        onTap: (_) => setState(() {
+          _similarTo = asset.slug;
+          _strip = _strip == _Strip.similar ? _Strip.all : _Strip.similar;
+        }),
+      ),
+      TryOnTool(
+        icon: PhosphorIconsLight.star,
+        label: TryOnStrings.toolForYou,
+        active: _strip == _Strip.forYou,
+        onTap: (_) => _strip == _Strip.forYou
+            ? setState(() => _strip = _Strip.all)
+            : _showForYou(frames),
+      ),
+    ];
+  }
+
   // ── Share ────────────────────────────────────────────────────────────────
 
   Future<void> _share(TryOnAsset asset, Rect? origin) async {
-    final ui.Image? overlay = _overlays[asset.slug];
-    if (_sharing || overlay == null) return;
+    final FrameParts? parts = _overlays[asset.slug];
+    if (_sharing || parts == null) return;
     setState(() => _sharing = true);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     String? path;
     try {
       path = _phase == _Phase.photo
-          ? await _composePhoto(asset, overlay)
-          : await _composeCameraShot(asset, overlay);
+          ? await _composePhoto(asset, parts)
+          : await _composeCameraShot(asset, parts);
       if (path == null) {
         messenger.showSnackBar(
           const SnackBar(content: Text(TryOnStrings.snapshotFailed)),
@@ -369,7 +587,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[XFile(path, mimeType: 'image/png')],
-          text: TryOnStrings.shareText,
+          // On iOS some apps drop the picture when text comes with it.
+          text: Platform.isIOS ? null : TryOnStrings.shareText,
           sharePositionOrigin: origin,
         ),
       );
@@ -383,39 +602,42 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     }
   }
 
-  Future<String?> _composePhoto(TryOnAsset asset, ui.Image overlay) async {
+  Future<String?> _composePhoto(TryOnAsset asset, FrameParts parts) async {
     final ui.Image? photo = _photo;
-    final FramePose? pose = _pose.value;
+    final HeadPose? pose = _pose.value;
     if (photo == null || pose == null) return null;
     return composeSnapshot(
       base: photo,
-      overlay: overlay,
+      parts: parts,
       asset: asset,
       pose: pose,
-      scale: _scale,
+      scale: _fit.scale,
+      drop: _fit.drop,
     );
   }
 
   /// Takes a still, finds the face in it again (the still's resolution and
   /// orientation differ from the stream's) and composes the frame onto it.
   /// The saved picture is the un-mirrored view, as phone camera apps save it.
-  Future<String?> _composeCameraShot(TryOnAsset asset, ui.Image overlay) async {
+  Future<String?> _composeCameraShot(TryOnAsset asset, FrameParts parts) async {
     final CameraController? c = _controller;
     if (c == null || !c.value.isInitialized) return null;
     if (c.value.isStreamingImages) await c.stopImageStream();
     XFile? shot;
     try {
       shot = await c.takePicture();
-      final EyeObservation? eyes = await _faceTracker.processFile(shot.path);
-      if (eyes == null) return null;
       final ui.Image base = await decodeImageFile(shot.path);
       try {
+        final EyeObservation? eyes =
+            await _eyesInStill(base) ?? _eyesFromPreview(c, base);
+        if (eyes == null) return null;
         return await composeSnapshot(
           base: base,
-          overlay: overlay,
+          parts: parts,
           asset: asset,
-          pose: poseFromEyes(eyes.eyeA, eyes.eyeB, yawDegrees: eyes.yawDegrees),
-          scale: _scale,
+          pose: _poseIn(base, eyes),
+          scale: _fit.scale,
+          drop: _fit.drop,
         );
       } finally {
         base.dispose();
@@ -425,15 +647,50 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
         unawaited(File(shot.path).delete().catchError((Object _) => File('')));
       }
       if (mounted && _controller == c && !c.value.isStreamingImages) {
-        await c.startImageStream(_onFrame);
+        try {
+          await c.startImageStream(_onFrame);
+        } on CameraException catch (e) {
+          // The picture is made: do not lose it because the camera did not
+          // start again.
+          debugPrint('[try-on] stream restart error: $e');
+        }
       }
     }
   }
 
+  /// The face in a camera still. A phone saves the still sideways with a note
+  /// to turn it, and ML Kit on iOS reads the pixels as they are stored, so it
+  /// gets an upright copy: the same pixels the frame is drawn on.
+  Future<EyeObservation?> _eyesInStill(ui.Image still) async {
+    File? upright;
+    try {
+      upright = await writeUprightCopy(still);
+      return await _faceTracker.processFile(upright.path);
+    } catch (e) {
+      debugPrint('[try-on] still detection error: $e');
+      return null;
+    } finally {
+      if (upright != null) {
+        unawaited(upright.delete().catchError((Object _) => File('')));
+      }
+    }
+  }
+
+  /// Where the face was on screen a moment ago, for a still in which it was
+  /// not found again.
+  EyeObservation? _eyesFromPreview(CameraController c, ui.Image still) {
+    final EyeObservation? live = _liveEyes;
+    final Size? canvas = _previewCanvasSize(c);
+    if (live == null || canvas == null) return null;
+    return eyesOnStill(
+      live,
+      preview: canvas,
+      still: Size(still.width.toDouble(), still.height.toDouble()),
+      mirrored: c.description.lensDirection == CameraLensDirection.front,
+    );
+  }
+
   // ── Build ────────────────────────────────────────────────────────────────
-  //
-  // Everything below is chrome. The camera, face tracking, placement and
-  // snapshot code above is unchanged.
 
   void _back() {
     final GoRouter? router = GoRouter.maybeOf(context);
@@ -463,7 +720,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     }
   }
 
-  bool get _showSizeSlider =>
+  /// A face can be on screen, so the tools and the fit are shown.
+  bool get _live =>
       _phase == _Phase.camera || (_phase == _Phase.photo && _photo != null);
 
   @override
@@ -508,6 +766,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     // they covered the camera button. They go beside it instead.
     final Size screen = MediaQuery.sizeOf(context);
     final bool sideways = screen.width > screen.height && screen.height < 600;
+    final bool live = _live && current != null && frames != null;
+    final Widget? panel = current == null || frames == null
+        ? null
+        : _framePanel(current, frames, live: live, sideways: sideways);
 
     return PopScope(
       canPop: router == null || router.canPop(),
@@ -538,67 +800,112 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
                       height: 120,
                       child: IgnorePointer(child: _TopScrim()),
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      child: SafeArea(
-                        bottom: false,
-                        child: _TopBar(
-                          onBack: _back,
-                          modeSwitch:
-                              _phase == _Phase.camera || _phase == _Phase.photo
-                              ? (
-                                  _phase == _Phase.photo,
-                                  _phase == _Phase.photo
-                                      ? _startCamera
-                                      : _pickPhoto,
-                                )
-                              : null,
-                        ),
+                    Positioned.fill(
+                      child: Column(
+                        children: <Widget>[
+                          SafeArea(
+                            bottom: false,
+                            right: !sideways,
+                            child: _TopBar(
+                              onBack: _back,
+                              modeSwitch:
+                                  _phase == _Phase.camera ||
+                                      _phase == _Phase.photo
+                                  ? (
+                                      _phase == _Phase.photo,
+                                      _phase == _Phase.photo
+                                          ? _startCamera
+                                          : _pickPhoto,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          if (live)
+                            Expanded(
+                              child: Row(
+                                children: <Widget>[
+                                  Expanded(child: _fitChip(current)),
+                                  ToolRail(tools: _tools(current, frames)),
+                                ],
+                              ),
+                            ),
+                          if (live && !sideways) panel!,
+                        ],
                       ),
                     ),
-                    if (current != null && _showSizeSlider)
-                      Positioned(
-                        right: AppSpacing.sm,
-                        top: 0,
-                        bottom: 0,
-                        child: Center(
-                          child: _SizeSlider(
-                            value: _scale,
-                            onChanged: (double v) => setState(() => _scale = v),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
-              if (current != null && frames != null)
-                _FramePanel(
-                  sideways: sideways,
-                  manifest: frames,
-                  asset: current,
-                  sharing: _sharing,
-                  canShare:
-                      _overlays.containsKey(current.slug) &&
-                      (_phase == _Phase.camera ||
-                          (_phase == _Phase.photo && _pose.value != null)),
-                  // The fit disclaimer is about the overlay, so it shows while
-                  // one can be on screen. The intro already says the camera
-                  // stays on the phone, and the room goes to its buttons.
-                  showDisclaimer: _showSizeSlider,
-                  onSelect: (String slug) => setState(() {
-                    _slug = slug;
-                    _overlayFailed.remove(slug);
-                  }),
-                  onShare: (Rect? origin) => _share(current, origin),
-                ),
+              if (panel != null && (!live || sideways)) panel,
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _framePanel(
+    TryOnAsset asset,
+    TryOnManifest frames, {
+    required bool live,
+    required bool sideways,
+  }) {
+    final Map<String, FrameModel> models =
+        ref.watch(frameModelsProvider).value ?? const <String, FrameModel>{};
+    final List<String> all = frames.slugs.toList(growable: false);
+    final List<String> shown = switch (live ? _strip : _Strip.all) {
+      _Strip.all => all,
+      _Strip.similar => similarFrames(all, _similarTo ?? asset.slug),
+      _Strip.forYou => _forYou(frames),
+    };
+    final double? face = _face?.widthMm(_fit.eyeDistanceMm);
+    return _FramePanel(
+      sideways: sideways,
+      live: live,
+      assets: <TryOnAsset>[for (final String s in shown) ?frames[s]],
+      bundled: models.keys.toSet(),
+      fits: !live || face == null
+          ? null
+          : <String, FrameFit>{
+              for (final String s in shown) s: ?FrameFit.of(models[s], face),
+            },
+      heading: !live
+          ? null
+          : switch (_strip) {
+              _Strip.all => null,
+              _Strip.similar => TryOnStrings.similarTitle,
+              _Strip.forYou => TryOnStrings.forYouTitle,
+            },
+      onShowAll: () => setState(() => _strip = _Strip.all),
+      asset: asset,
+      onSelect: (String slug) => setState(() {
+        _slug = slug;
+        _hidden = false;
+        _overlayFailed.remove(slug);
+      }),
+    );
+  }
+
+  Widget _fitChip(TryOnAsset asset) => Align(
+    alignment: Alignment.topLeft,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: ValueListenableBuilder<bool?>(
+        valueListenable: _faceFound,
+        builder: (BuildContext context, bool? found, _) => found != true
+            ? const SizedBox.shrink()
+            : FitChip(
+                measured: _face != null,
+                fit: _face == null
+                    ? null
+                    : FrameFit.of(
+                        ref.watch(frameModelsProvider).value?[asset.slug],
+                        _face!.widthMm(_fit.eyeDistanceMm),
+                      ),
+              ),
+      ),
+    ),
+  );
 
   Widget _stage(TryOnAsset asset) {
     return switch (_phase) {
@@ -639,9 +946,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
 
   Widget _overlayLayer(TryOnAsset asset) => CustomPaint(
     painter: _FramePainter(
-      overlay: _overlays[asset.slug],
+      parts: _hidden ? null : _overlays[asset.slug],
       asset: asset,
-      scale: _scale,
+      scale: _fit.scale,
+      drop: _fit.drop,
       pose: _pose,
     ),
   );
@@ -677,13 +985,31 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : AppMotion.medium,
-              child: const Center(child: _DottedOval(size: Size(220, 290))),
+              child: const Align(
+                alignment: Alignment(0, -0.2),
+                child: _DottedOval(size: Size(220, 290)),
+              ),
             ),
           ),
         ),
         _statusBanner(asset, TryOnStrings.lookAtCamera),
       ],
     );
+  }
+
+  /// How far to slide a photo so that the tools do not cover the face in it.
+  double _clearOfRail(ui.Image photo, Size room) {
+    final HeadPose? pose = _pose.value;
+    if (pose == null) return 0;
+    final double fit = math.min(
+      room.width / photo.width,
+      room.height / photo.height,
+    );
+    final double x = (room.width - photo.width * fit) / 2 + pose.eyes.dx * fit;
+    final double half = 85 * pose.pxPerMm * fit;
+    final double over = x + half - (room.width - ToolRail.width);
+    // Never push the other side of the face off the screen instead.
+    return -math.min(math.max(0.0, over), math.max(0.0, x - half));
   }
 
   Widget _photoStage(TryOnAsset asset) {
@@ -701,19 +1027,25 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        FittedBox(
-          fit: BoxFit.contain,
-          child: SizedBox(
-            width: photo.width.toDouble(),
-            height: photo.height.toDouble(),
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                RawImage(image: photo, fit: BoxFit.fill),
-                _overlayLayer(asset),
-              ],
-            ),
-          ),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints room) =>
+              Transform.translate(
+                offset: Offset(_clearOfRail(photo, room.biggest), 0),
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: photo.width.toDouble(),
+                    height: photo.height.toDouble(),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        RawImage(image: photo, fit: BoxFit.fill),
+                        _overlayLayer(asset),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
         ),
         _statusBanner(asset, TryOnStrings.noFaceInPhoto),
       ],
@@ -766,28 +1098,34 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen>
 
 class _FramePainter extends CustomPainter {
   _FramePainter({
-    required this.overlay,
+    required this.parts,
     required this.asset,
     required this.scale,
+    required this.drop,
     required this.pose,
   }) : super(repaint: pose);
 
-  final ui.Image? overlay;
+  final FrameParts? parts;
   final TryOnAsset asset;
   final double scale;
-  final ValueListenable<FramePose?> pose;
+  final double drop;
+  final ValueListenable<HeadPose?> pose;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ui.Image? img = overlay;
-    final FramePose? p = pose.value;
-    if (img == null || p == null) return;
-    paintFrame(canvas, img, asset, p, scale: scale);
+    final FrameParts? f = parts;
+    final HeadPose? p = pose.value;
+    if (f == null || p == null) return;
+    canvas.clipRect(Offset.zero & size);
+    paintTryOn(canvas, f, asset, p, scale: scale, drop: drop);
   }
 
   @override
   bool shouldRepaint(_FramePainter old) =>
-      old.overlay != overlay || old.asset != asset || old.scale != scale;
+      old.parts != parts ||
+      old.asset != asset ||
+      old.scale != scale ||
+      old.drop != drop;
 }
 
 // ─── Chrome ──────────────────────────────────────────────────────────────────
@@ -937,64 +1275,6 @@ class _TopBar extends ConsumerWidget {
                 : '${TryOnStrings.bag}, $bag ${bag == 1 ? 'item' : 'items'}',
             onPressed: () => context.push(Routes.cart),
             child: CountBadge(count: bag, child: const Icon(AppIcons.bag)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The frame-size control: a vertical slider on the right edge, larger at
-/// the top. Bounds are the renderer's own (`kMinFrameScale`–`kMaxFrameScale`).
-class _SizeSlider extends StatelessWidget {
-  const _SizeSlider({required this.value, required this.onChanged});
-
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    const Color on = AppColors.lightBackground;
-    return _Glass(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const Tooltip(
-            message: TryOnStrings.larger,
-            child: Icon(AppIcons.plus, size: 16, color: on),
-          ),
-          SizedBox(
-            height: 168,
-            width: 36,
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 3,
-                  activeTrackColor: on,
-                  inactiveTrackColor: on.withValues(alpha: 0.25),
-                  thumbColor: on,
-                  overlayColor: on.withValues(alpha: 0.12),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 8,
-                  ),
-                ),
-                child: Slider(
-                  value: value.clamp(kMinFrameScale, kMaxFrameScale),
-                  min: kMinFrameScale,
-                  max: kMaxFrameScale,
-                  label: '${(value * 100).round()}%',
-                  semanticFormatterCallback: (double v) =>
-                      '${TryOnStrings.frameSize} ${(v * 100).round()} percent',
-                  onChanged: onChanged,
-                ),
-              ),
-            ),
-          ),
-          const Tooltip(
-            message: TryOnStrings.smaller,
-            child: Icon(AppIcons.minus, size: 16, color: on),
           ),
         ],
       ),
@@ -1300,24 +1580,30 @@ class _Notice extends StatelessWidget {
 class _FramePanel extends ConsumerWidget {
   const _FramePanel({
     required this.sideways,
-    required this.manifest,
+    required this.live,
+    required this.assets,
+    required this.bundled,
+    required this.fits,
+    required this.heading,
+    required this.onShowAll,
     required this.asset,
-    required this.sharing,
-    required this.canShare,
-    required this.showDisclaimer,
     required this.onSelect,
-    required this.onShare,
   });
 
   /// Beside the picture, on a phone held sideways, instead of under it.
   final bool sideways;
-  final TryOnManifest manifest;
+
+  /// Over the live picture: see-through, and short.
+  final bool live;
+  final List<TryOnAsset> assets;
+  final Set<String> bundled;
+  final Map<String, FrameFit>? fits;
+
+  /// What the strip is narrowed to, or null for every frame.
+  final String? heading;
+  final VoidCallback onShowAll;
   final TryOnAsset asset;
-  final bool sharing;
-  final bool canShare;
-  final bool showDisclaimer;
   final ValueChanged<String> onSelect;
-  final void Function(Rect? origin) onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1383,8 +1669,33 @@ class _FramePanel extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (heading != null)
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.md),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    heading!,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: on,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: TryOnStrings.showAll,
+                  color: on,
+                  icon: const Icon(AppIcons.close, size: 20),
+                  onPressed: onShowAll,
+                ),
+              ],
+            ),
+          ),
         FrameCarousel(
-          assets: manifest.assets.values.toList(growable: false),
+          assets: assets,
+          bundled: bundled,
+          fits: fits,
           selected: asset.slug,
           onSelected: onSelect,
         ),
@@ -1412,68 +1723,51 @@ class _FramePanel extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Builder(
-                builder: (BuildContext ctx) => _GlassIconButton(
-                  tooltip: TryOnStrings.share,
-                  onPressed: () {
-                    if (!canShare || sharing) return;
-                    final RenderBox? box = ctx.findRenderObject() as RenderBox?;
-                    onShare(
-                      box == null
-                          ? null
-                          : box.localToGlobal(Offset.zero) & box.size,
-                    );
-                  },
-                  child: sharing
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: on,
-                          ),
-                        )
-                      : Opacity(
-                          opacity: canShare ? 1 : 0.4,
-                          child: const Icon(AppIcons.share),
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: OutlinedButton(
+              if (live) ...<Widget>[
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
                   onPressed: () =>
                       openRoute(context, Routes.productOf(asset.slug)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: on,
-                    side: BorderSide(color: on.withValues(alpha: 0.4)),
-                  ),
-                  child: const Text(TryOnStrings.seeDetails),
+                  child: const Text(TryOnStrings.viewProduct),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
-              Expanded(
-                child: FilledButton(
-                  onPressed: product.hasError
-                      ? null
-                      : () => openRoute(context, Routes.productOf(asset.slug)),
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(TryOnStrings.chooseFrame),
-                  ),
-                ),
-              ),
+              ],
             ],
           ),
         ),
-        if (!showDisclaimer)
+        if (!live) const SizedBox(height: AppSpacing.md),
+        if (!live)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        openRoute(context, Routes.productOf(asset.slug)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: on,
+                      side: BorderSide(color: on.withValues(alpha: 0.4)),
+                    ),
+                    child: const Text(TryOnStrings.seeDetails),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: product.hasError
+                        ? null
+                        : () =>
+                              openRoute(context, Routes.productOf(asset.slug)),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(TryOnStrings.chooseFrame),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (!live)
           const SizedBox(height: AppSpacing.md)
         else
           Padding(
@@ -1484,9 +1778,9 @@ class _FramePanel extends ConsumerWidget {
               AppSpacing.sm,
             ),
             child: Text(
-              TryOnStrings.disclaimer,
+              TryOnStrings.liveNote,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.darkMuted,
+                color: on,
                 height: 1.4,
               ),
             ),
@@ -1497,13 +1791,27 @@ class _FramePanel extends ConsumerWidget {
     const Radius corner = Radius.circular(AppRadius.xl);
     const BorderSide edge = BorderSide(color: AppColors.darkBorder);
     final Widget panel = DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: sideways
-            ? const BorderRadius.horizontal(left: corner)
-            : const BorderRadius.vertical(top: corner),
-        border: sideways ? const Border(left: edge) : const Border(top: edge),
-      ),
+      decoration: live && !sideways
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  AppColors.brandDark.withValues(alpha: 0),
+                  AppColors.brandDark.withValues(alpha: 0.82),
+                ],
+                stops: const <double>[0, 0.55],
+              ),
+            )
+          : BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: sideways
+                  ? const BorderRadius.horizontal(left: corner)
+                  : const BorderRadius.vertical(top: corner),
+              border: sideways
+                  ? const Border(left: edge)
+                  : const Border(top: edge),
+            ),
       child: SafeArea(
         top: sideways,
         left: !sideways,

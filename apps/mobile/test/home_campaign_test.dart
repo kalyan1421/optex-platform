@@ -198,4 +198,83 @@ void main() {
     expect(find.text(CatalogStrings.storyFramesTitle), findsOneWidget);
     expect(find.text(CatalogStrings.storyFramesCta), findsOneWidget);
   });
+
+  group('drawn banner pages', () {
+    final List<StorySlide> slides = builtInStories(
+      products: <Product>[
+        fakeProduct('1', shape: 'Round', cutout: cut('1')),
+        fakeProduct('2', shape: 'Square', cutout: cut('2')),
+        fakeProduct('k', categoryId: 'c3', shape: 'Oval', cutout: cut('k')),
+      ],
+      total: 3,
+      categories: const <Category>[kids],
+    );
+
+    test('the try-on banner opens on another frame than the first banner', () {
+      expect(slides[0].cutouts.first, isNot(slides[1].cutouts.first));
+      expect(slides[1].cutouts, unorderedEquals(slides[0].cutouts));
+    });
+
+    for (final (String name, Size size, double text)
+        in <(String, Size, double)>[
+          ('small phone', const Size(320, 568), 1),
+          ('small phone, very large text', const Size(320, 568), 3),
+          ('tablet', const Size(1024, 1366), 1),
+        ]) {
+      testWidgets('every page fits: $name', (WidgetTester tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        for (final StorySlide slide in slides) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  textScaler: TextScaler.linear(text),
+                ),
+                child: Scaffold(
+                  body: HeroCarousel(
+                    key: ValueKey<String>(slide.title),
+                    slides: <HeroSlide>[slide],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 2));
+          expect(tester.takeException(), isNull, reason: slide.title);
+          expect(find.text(slide.cta), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('frames take turns, and stay put with reduced motion', (
+      WidgetTester tester,
+    ) async {
+      usePhoneSize(tester);
+      Future<List<double>> shown({required bool still}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (BuildContext context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: still),
+                child: Scaffold(
+                  body: HeroCarousel(slides: <HeroSlide>[slides.first]),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        return tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .map((AnimatedOpacity o) => o.opacity)
+            .toList();
+      }
+
+      expect(await shown(still: false), <double>[0, 1, 0]);
+      expect(await shown(still: true), <double>[1, 0, 0]);
+    });
+  });
 }
