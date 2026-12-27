@@ -19,6 +19,22 @@ storefront shows "This frame could not be loaded" on the try-on screen.
 Only `pubspec.yaml`'s explicit `assets/tryon/tryon-manifest.json` entry is
 bundled, so this README does not ship in the app.
 
+## The 3D parts
+
+The app draws each frame in 3D from its own pictures: the front, with clear
+lenses, and one arm. They are bundled as `assets/branding/tryon_*` (a folder
+`pubspec.yaml` already lists) and made from the shop's `front.webp` and
+`angle.webp`:
+
+```bash
+python3 apps/mobile/tool/make_tryon_3d.py --sizes products.json --debug /tmp
+```
+
+Run it from the repo root whenever a frame is added, and look at the sheet
+`--debug` writes. `products.json` is the API's product list; it is where the
+real frame widths come from. A frame without 3D parts still works, drawn flat
+from the overlay above; `test/try_on_3d_test.dart` fails until it has them.
+
 ## Native setup the try-on depends on
 
 - **iOS.** `google_mlkit_face_detection` comes in through SwiftPM

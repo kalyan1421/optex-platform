@@ -1,6 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../catalog/ui/widgets/product_image.dart';
 import '../../../catalog/domain/catalog_image.dart';
 import '../../../ui_kit/phosphor.dart';
 import '../../../ui_kit/ui_kit.dart';
@@ -34,16 +34,15 @@ class ProductThumbnail extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: resolved == null
           ? placeholder
-          : CachedNetworkImage(
-              imageUrl: resolved,
-              memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                  .ceil(),
-              height: size,
-              width: size,
-              fit: BoxFit.cover,
-              placeholder: (BuildContext context, String url) => placeholder,
-              errorWidget: (BuildContext context, String url, Object error) =>
-                  placeholder,
+          : SizedBox.square(
+              dimension: size,
+              child: ProductPicture(
+                url: resolved,
+                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
+                placeholder: placeholder,
+                error: placeholder,
+              ),
             ),
     );
   }

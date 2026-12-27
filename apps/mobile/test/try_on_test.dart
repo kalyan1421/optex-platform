@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:optex_mobile/core/router/routes.dart';
 import 'package:optex_mobile/core/router/web_links.dart';
 import 'package:optex_mobile/features/try_on/domain/frame_placement.dart';
+import 'package:optex_mobile/features/try_on/domain/head_pose.dart';
 import 'package:optex_mobile/features/try_on/domain/try_on_asset.dart';
 
 const TryOnAsset _asset = TryOnAsset(
@@ -18,114 +18,6 @@ const TryOnAsset _asset = TryOnAsset(
 );
 
 void main() {
-  group('poseFromEyes', () {
-    test('level eyes: centre between them, web span rule, no roll', () {
-      final FramePose p = poseFromEyes(
-        const Offset(100, 200),
-        const Offset(200, 200),
-      );
-      expect(p.cx, 150);
-      expect(p.cy, 200);
-      expect(p.angle, 0);
-      // 100 px between eye centres -> 143 px outer-corner span -> x1.6.
-      expect(
-        p.width,
-        closeTo(100 * kOuterSpanPerEyeCentreSpan * kFrameToEyeSpan, 1e-9),
-      );
-    });
-
-    test('argument order does not matter (screen-left eye first)', () {
-      final FramePose a = poseFromEyes(
-        const Offset(100, 210),
-        const Offset(200, 190),
-      );
-      final FramePose b = poseFromEyes(
-        const Offset(200, 190),
-        const Offset(100, 210),
-      );
-      expect(a.angle, closeTo(b.angle, 1e-12));
-      expect(a.width, closeTo(b.width, 1e-12));
-      expect(a.cx, b.cx);
-      expect(a.cy, b.cy);
-    });
-
-    test('roll follows the eye line (canvas y down = clockwise)', () {
-      final FramePose p = poseFromEyes(
-        const Offset(0, 0),
-        const Offset(100, 100),
-      );
-      expect(p.angle, closeTo(math.pi / 4, 1e-12));
-      expect(
-        p.width,
-        closeTo(
-          math.sqrt2 * 100 * kOuterSpanPerEyeCentreSpan * kFrameToEyeSpan,
-          1e-9,
-        ),
-      );
-    });
-
-    test('yaw widens the projected span back to the frontal size', () {
-      final FramePose frontal = poseFromEyes(
-        const Offset(0, 0),
-        const Offset(100, 0),
-      );
-      // Turned 60°: the 2D span halves; the pose should not shrink.
-      final FramePose turned = poseFromEyes(
-        const Offset(0, 0),
-        const Offset(50, 0),
-        yawDegrees: 60,
-      );
-      expect(turned.width, closeTo(frontal.width, 1e-9));
-      // Sign of yaw is irrelevant.
-      final FramePose turnedOther = poseFromEyes(
-        const Offset(0, 0),
-        const Offset(50, 0),
-        yawDegrees: -60,
-      );
-      expect(turnedOther.width, closeTo(turned.width, 1e-9));
-    });
-
-    test('yaw correction is capped', () {
-      final FramePose extreme = poseFromEyes(
-        const Offset(0, 0),
-        const Offset(10, 0),
-        yawDegrees: 89,
-      );
-      expect(
-        extreme.width,
-        closeTo(
-          10 * kOuterSpanPerEyeCentreSpan * kFrameToEyeSpan / kMinYawCosine,
-          1e-9,
-        ),
-      );
-    });
-  });
-
-  group('smoothPose', () {
-    const FramePose a = FramePose(cx: 0, cy: 0, width: 100, angle: 0);
-    const FramePose b = FramePose(cx: 100, cy: 50, width: 200, angle: 0.2);
-
-    test('first sample passes through', () {
-      expect(identical(smoothPose(null, b), b), isTrue);
-    });
-
-    test('moves k of the way to the new sample (web k = 0.45)', () {
-      final FramePose s = smoothPose(a, b);
-      expect(s.cx, closeTo(45, 1e-9));
-      expect(s.cy, closeTo(22.5, 1e-9));
-      expect(s.width, closeTo(145, 1e-9));
-      expect(s.angle, closeTo(0.09, 1e-9));
-    });
-
-    test('blends the angle the short way round', () {
-      const FramePose p = FramePose(cx: 0, cy: 0, width: 1, angle: 3.1);
-      const FramePose n = FramePose(cx: 0, cy: 0, width: 1, angle: -3.1);
-      final FramePose s = smoothPose(p, n, k: 0.5);
-      // Halfway along the short arc through pi, not through 0.
-      expect(s.angle.abs(), greaterThan(3.1));
-    });
-  });
-
   group('overlayRect', () {
     const FramePose pose = FramePose(cx: 0, cy: 0, width: 400, angle: 0);
 
@@ -206,11 +98,16 @@ void main() {
       );
       // In image space the right-hand eye is lower; mirrored on screen it
       // becomes the left-hand eye, so the frame rolls the other way.
-      final FramePose p = poseFromEyes(
+      final HeadPose p = HeadPose.fromEyes(
         map(const Offset(300, 500)),
         map(const Offset(400, 520)),
+        yawDegrees: 0,
+        pitchDegrees: 0,
+        longSidePx: 1280,
       );
-      expect(p.angle, lessThan(0));
+      expect(p.roll, lessThan(0));
+      expect(isMirrored(270, frontCamera: true), isTrue);
+      expect(isMirrored(90, frontCamera: true), isFalse);
     });
   });
 

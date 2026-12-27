@@ -5,12 +5,15 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../ui_kit/ui_kit.dart';
 import '../../data/frame_renderer.dart';
+import '../../domain/face_fit.dart';
 import '../../domain/try_on_asset.dart';
+import '../../try_on_strings.dart';
+import 'try_on_tools.dart';
 
 /// Horizontal strip of frames to switch between, for the dark try-on screen.
 ///
-/// Thumbnails are the overlays themselves, so the image the shopper taps is
-/// already cached by the time it is drawn on their face. Tiles stay white —
+/// Thumbnails are the pictures drawn on the shopper's face, so what they tap
+/// is what they get. Tiles stay white —
 /// the overlays are dark frames on transparency and would vanish on the dark
 /// panel — and the chosen one grows a ring with a gap, so it reads at a
 /// glance. The strip scrolls the chosen tile into view when it changes.
@@ -20,12 +23,22 @@ class FrameCarousel extends StatefulWidget {
     required this.assets,
     required this.selected,
     required this.onSelected,
+    this.bundled = const <String>{},
+    this.fits,
   });
 
   final List<TryOnAsset> assets;
   final String? selected;
   final ValueChanged<String> onSelected;
 
+  /// Slugs whose clean front view ships with the app.
+  final Set<String> bundled;
+
+  /// How each frame fits, once the face is measured. A frame that is missing
+  /// has no listed size.
+  final Map<String, FrameFit>? fits;
+
+  static const double _band = 18;
   static const double tileWidth = 84;
   static const double tileHeight = 56;
   static const double _ring = 3;
@@ -93,7 +106,9 @@ class _FrameCarouselState extends State<FrameCarousel> {
         ? Duration.zero
         : AppMotion.medium;
     return SizedBox(
-      height: FrameCarousel._outerHeight,
+      height:
+          FrameCarousel._outerHeight +
+          (widget.fits == null ? 0 : FrameCarousel._band),
       child: ListView.separated(
         controller: _scroll,
         scrollDirection: Axis.horizontal,
@@ -103,10 +118,18 @@ class _FrameCarouselState extends State<FrameCarousel> {
         itemBuilder: (BuildContext context, int i) {
           final TryOnAsset asset = widget.assets[i];
           final bool isSelected = asset.slug == widget.selected;
+          final FrameFit? fit = widget.fits?[asset.slug];
+          final String? band = widget.fits == null
+              ? null
+              : fit == null
+              ? TryOnStrings.sizeNotListed
+              : '${TryOnStrings.fitLabel(fit.level)} ${fit.percent}%';
           return Semantics(
             button: true,
             selected: isSelected,
-            label: 'Frame ${i + 1} of ${widget.assets.length}',
+            label:
+                'Frame ${i + 1} of ${widget.assets.length}'
+                '${band == null ? '' : ', $band'}',
             child: PressScale(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -135,19 +158,37 @@ class _FrameCarouselState extends State<FrameCarousel> {
                       duration: duration,
                       opacity: isSelected ? 1 : 0.78,
                       child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.xs + 2),
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: AppColors.lightBackground,
                           borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
-                        child: CachedNetworkImage(
-                          imageUrl: overlayUrl(asset),
-                          fit: BoxFit.contain,
-                          memCacheWidth: 240,
-                          errorWidget: (_, _, _) => const Icon(
-                            AppIcons.eyeglasses,
-                            color: AppColors.lightMuted,
-                          ),
+                        child: Column(
+                          children: <Widget>[
+                            if (band != null) _FitBand(text: band, fit: fit),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(
+                                  AppSpacing.xs + 2,
+                                ),
+                                child: widget.bundled.contains(asset.slug)
+                                    ? Image.asset(
+                                        frontAsset(asset.slug),
+                                        fit: BoxFit.contain,
+                                        cacheWidth: 240,
+                                      )
+                                    : CachedNetworkImage(
+                                        imageUrl: overlayUrl(asset),
+                                        fit: BoxFit.contain,
+                                        memCacheWidth: 240,
+                                        errorWidget: (_, _, _) => const Icon(
+                                          AppIcons.eyeglasses,
+                                          color: AppColors.lightMuted,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -160,4 +201,31 @@ class _FrameCarouselState extends State<FrameCarousel> {
       ),
     );
   }
+}
+
+class _FitBand extends StatelessWidget {
+  const _FitBand({required this.text, required this.fit});
+
+  final String text;
+  final FrameFit? fit;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: FrameCarousel._band,
+    width: double.infinity,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+    color: fit == null ? AppColors.lightMuted : fitColor(fit!.level),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        maxLines: 1,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.lightBackground,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
 }
